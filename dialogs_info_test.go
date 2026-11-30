@@ -85,30 +85,45 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 
 func TestInfoBodyChildrenWithGrowAndPercentStayContentSized(t *testing.T) {
 	const width, height = 640, 480
-	const growHeight, percentHeight = 24, 36
-	var info Info
-	info.Show("Info child sizing", func(c *ui.Context) {
-		ui.Column(c).Grow(1).Label("Grow child").Children(func() {
-			ui.Box(c).Height(growHeight)
-		})
-		ui.Column(c).HeightPercent(100).Label("Percent child").Children(func() {
-			ui.Box(c).Height(percentHeight)
-		})
-		ui.Box(c).Height(height).Label("Overflow marker")
-	})
-	tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{})
-	grow := infoVisible(t, tt, "Grow child", width, height)
-	percent := infoVisible(t, tt, "Percent child", width, height)
-	overflow := infoVisible(t, tt, "Overflow marker", width, height)
-	// Find clips the last marker at the scroll viewport's bottom. The
-	// first child starts at its top, so no header or font metrics are needed.
-	viewportHeight := overflow.Y + overflow.H - grow.Y
-	if overflow.H >= height || viewportHeight <= max(grow.H, percent.H) {
-		t.Fatalf("expected a clipped marker and a viewport taller than either child: marker=%+v, viewport height=%v, child heights=%v and %v",
-			overflow, viewportHeight, grow.H, percent.H)
+	for _, tc := range []struct {
+		name   string
+		height float32
+		probe  func(*ui.Context)
+	}{
+		{name: "grow", height: 24, probe: func(c *ui.Context) {
+			ui.Column(c).Grow(1).Label("Probe").Children(func() {
+				ui.Box(c).Height(24)
+			})
+		}},
+		{name: "percent", height: 36, probe: func(c *ui.Context) {
+			// Prevent flex shrink from hiding a resolved percentage.
+			ui.Column(c).HeightPercent(100).Shrink(0).Label("Probe").Children(func() {
+				ui.Box(c).Height(36)
+			})
+		}},
+	} {
+		for _, dark := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/dark=%v", tc.name, dark), func(t *testing.T) {
+				var info Info
+				info.Show("Info child sizing", func(c *ui.Context) {
+					tc.probe(c)
+					ui.Box(c).Height(height).Label("Overflow marker")
+				})
+				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{Dark: dark})
+				probe, ok := tt.Find("Probe")
+				if !ok || math.Abs(float64(probe.H-tc.height)) > 0.01 {
+					t.Fatalf("probe height = %v, want %v (found=%v)", probe.H, tc.height, ok)
+				}
+				overflow := infoVisible(t, tt, "Overflow marker", width, height)
+				// Find clips the marker at the viewport bottom. The probe starts at its top.
+				viewportHeight := overflow.Y + overflow.H - probe.Y
+				if overflow.H >= height || viewportHeight <= probe.H {
+					t.Fatalf("expected a clipped marker and a viewport taller than the probe: marker=%+v, viewport height=%v, probe height=%v",
+						overflow, viewportHeight, probe.H)
+				}
+			})
+		}
 	}
-	infoSameHeight(t, "Grow(1) child", grow.H, growHeight)
-	infoSameHeight(t, "HeightPercent(100) child", percent.H, percentHeight)
 }
 
 func TestInfoNilBodyKeepsExistingBehavior(t *testing.T) {

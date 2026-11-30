@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-30",
+  "scope": "tests",
+  "correction": "Isolate the Info body sizing probes and disable shrink on the percentage probe so flex shrink cannot mask percentage resolution under a bounded height.",
+  "evidence": "frostyard/frostui#88, Claude Sonnet 5.5 cross-review of aea657a, finding 1",
+  "promoted_to": "dialogs_info_test.go"
+}
