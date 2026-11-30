@@ -83,6 +83,34 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 	}
 }
 
+func TestInfoBodyChildrenWithGrowAndPercentStayContentSized(t *testing.T) {
+	const width, height = 640, 480
+	const growHeight, percentHeight = 24, 36
+	var info Info
+	info.Show("Info child sizing", func(c *ui.Context) {
+		ui.Column(c).Grow(1).Label("Grow child").Children(func() {
+			ui.Box(c).Height(growHeight)
+		})
+		ui.Column(c).HeightPercent(100).Label("Percent child").Children(func() {
+			ui.Box(c).Height(percentHeight)
+		})
+		ui.Box(c).Height(height).Label("Overflow marker")
+	})
+	tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{})
+	grow := infoVisible(t, tt, "Grow child", width, height)
+	percent := infoVisible(t, tt, "Percent child", width, height)
+	overflow := infoVisible(t, tt, "Overflow marker", width, height)
+	// Find clips the last marker at the scroll viewport's bottom. The
+	// first child starts at its top, so no header or font metrics are needed.
+	viewportHeight := overflow.Y + overflow.H - grow.Y
+	if overflow.H >= height || viewportHeight <= max(grow.H, percent.H) {
+		t.Fatalf("expected a clipped marker and a viewport taller than either child: marker=%+v, viewport height=%v, child heights=%v and %v",
+			overflow, viewportHeight, grow.H, percent.H)
+	}
+	infoSameHeight(t, "Grow(1) child", grow.H, growHeight)
+	infoSameHeight(t, "HeightPercent(100) child", percent.H, percentHeight)
+}
+
 func TestInfoNilBodyKeepsExistingBehavior(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
