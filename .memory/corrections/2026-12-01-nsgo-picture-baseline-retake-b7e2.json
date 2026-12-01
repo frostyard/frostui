@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-01",
+  "scope": "workspaceui/gallery",
+  "correction": "An NSGo upgrade that changes the gallery's Linux pictures commits the pre-bump baseline retake and the new set as 2 commits from the same runner, so the upgrade's visual change is reviewable on its own.",
+  "evidence": "frostyard/frostui 3da45fd88711d76c3a82742b10edc41c80c13da8, Mohiam cross-review blocker",
+  "promoted_to": "AGENTS.md"
+}
