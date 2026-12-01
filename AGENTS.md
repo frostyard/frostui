@@ -250,10 +250,10 @@ not repeated here.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
 - Who uses this repository: frostyard/chairlift, frostyard/frostmail,
-  frostyard/frostnotes, frostyard/firn (`gui/`) and frostyard/pocket, each
-  through its `go.mod`. `workspaceui`: frostyard/frostmail
-  (`cmd/frostmail-nsgo`), frostyard/frostnotes (`cmd/frostnotes-nsgo`) and
-  frostyard/pocketgo (`desktop`), each through its NSGo client's `go.mod`.
+  frostyard/frostnotes and frostyard/firn (`gui/`), each through its
+  `go.mod`. `workspaceui`: frostyard/frostmail (`cmd/frostmail-nsgo`) and
+  frostyard/frostnotes (`cmd/frostnotes-nsgo`), each through its NSGo
+  client's `go.mod`.
 
 ## Documentation rules (enforced)
 
