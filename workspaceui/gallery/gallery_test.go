@@ -212,6 +212,46 @@ func TestCompactSortSelector(t *testing.T) {
 	}
 }
 
+// Opening the menu while its hover tooltip shows is one transition: the pointer
+// stays on the trigger, the menu opens and the tooltip goes away.
+func TestCompactSortSelectorOpensUnderHoverTooltip(t *testing.T) {
+	const (
+		buttonID = "id:compact-selector"
+		initial  = "Updated by the project team"
+	)
+	a := start(t, false, 1280, 820)
+	a.Press("text:Controls and colors")
+	a.Press("sidebar-panel >> text:Dialogs and menus")
+
+	// The tooltip's text repeats the trigger's caption and the menu option's,
+	// and it stays mounted while hidden. Its overlay takes no pointer events,
+	// which tells the tooltip apart from the caption and from the menu option.
+	tooltip := func() *nsgotest.View {
+		t.Helper()
+		for _, text := range a.QueryMounted(`text:"` + initial + `"`) {
+			for v := text.Parent; v != nil; v = v.Parent {
+				if v.Props.PointerEvents == core.PointerEventsNone {
+					return v
+				}
+			}
+		}
+		t.Fatal("the compact sort selector has no mounted tooltip")
+		return nil
+	}
+
+	a.Hover(buttonID)
+	a.Advance(time.Second) // past NSGo's half-second hover delay and its motion
+	if tooltip().Style.Hidden {
+		t.Fatal("the hover tooltip is hidden before the press")
+	}
+	a.Press(buttonID) // the pointer stays on the trigger
+	a.Find("role:menu")
+	a.Find("role:menu >> role:menuitem " + initial)
+	if !tooltip().Style.Hidden {
+		t.Fatal("the tooltip is still shown under the open menu")
+	}
+}
+
 // More open states: a toast with its way back, a popover, and the palette.
 func TestPicturesOfMoreOverlays(t *testing.T)       { picturesOfMoreOverlays(t, false) }
 func TestPicturesOfMoreOverlaysInDark(t *testing.T) { picturesOfMoreOverlays(t, true) }
