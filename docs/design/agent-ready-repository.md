@@ -52,7 +52,7 @@ The parts that the template brings are:
 | `docs/plans/` | Phased plans; when; also `TEMPLATE.md` |
 | `Makefile` | Verify, check and CI triad, and the Go targets |
 | `mise.toml`, `mise.lock` | `mise.toml` pins golangci-lint and Node; `mise.lock` records resolved versions and checksums for both and for Go, whose version comes from `go.mod` |
-| `LICENSE` | GPL-3.0 license text, from ChairLift, where the code comes from |
+| `LICENSE` | MIT license text, FrostUI's license. Its code came from ChairLift (GPL-3.0-or-later), whose author relicensed it ([AGENTS.md](../../AGENTS.md), "License") |
 | `SECURITY.md` | Private vulnerability reporting |
 | `scripts/` | Template and corrections gates |
 | `scripts/lib/risk-paths.mjs` | Pinned risk-path validator, matcher and levels |
