@@ -17,7 +17,7 @@ of the look that ADR-0014 decides is not part of this contract until
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/workspaceui` |
 | Package | `workspaceui` |
-| Direct requirement | `github.com/nsgo-dev/nsgo` v0.3.0, and no other |
+| Direct requirement | `github.com/nsgo-dev/nsgo` v0.4.0, and no other |
 | Tags | `workspaceui/vMAJOR.MINOR.PATCH` |
 | Targets | linux, windows and darwin on amd64 and arm64, and js/wasm, with `CGO_ENABLED=0` |
 

@@ -245,7 +245,7 @@ not repeated here.
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
-  (`github.com/nsgo-dev/nsgo` v0.3.0), which frostyard does not own.
+  (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
 - Who uses this repository: frostyard/chairlift, frostyard/frostmail,
   frostyard/frostnotes, frostyard/firn (`gui/`) and frostyard/pocket, each
   through its `go.mod`. `workspaceui`: frostyard/frostmail
