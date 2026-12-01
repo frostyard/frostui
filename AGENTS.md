@@ -36,7 +36,10 @@ again in that module's directory.
   gallery-live` runs its picture tours in a real GTK 4 window under Xvfb,
   and `make gallery-pictures` takes the kept pictures again
   (`workspaceui/gallery/comparison/linux`). A change of the kit's look runs
-  `make gallery-pictures` and commits the changed PNGs. `make
+  `make gallery-pictures` and commits the changed PNGs. An NSGo upgrade
+  that changes them commits 2 sets on its branch, the pre-bump baseline
+  retaken first and the new set second, each from the same runner, so the
+  upgrade's change is reviewable on its own. `make
   gallery-pictures-web` takes the same pictures in a headless Chromium,
   to look at; git ignores them. A real-window run
   goes through these targets, which set `GDK_BACKEND=x11`: `xvfb-run` alone
@@ -245,7 +248,7 @@ not repeated here.
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
-  (`github.com/nsgo-dev/nsgo` v0.3.0), which frostyard does not own.
+  (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
 - Who uses this repository: frostyard/chairlift, frostyard/frostmail,
   frostyard/frostnotes, frostyard/firn (`gui/`) and frostyard/pocket, each
   through its `go.mod`. `workspaceui`: frostyard/frostmail
