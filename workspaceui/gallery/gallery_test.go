@@ -239,17 +239,24 @@ func TestCompactSortSelectorOpensUnderHoverTooltip(t *testing.T) {
 		return nil
 	}
 
+	checkOpen := func() {
+		t.Helper()
+		a.Find("role:menu")
+		a.Find("role:menu >> role:menuitem " + initial)
+		if !tooltip().Style.Hidden {
+			t.Fatal("the tooltip is still shown under the open menu")
+		}
+	}
+
 	a.Hover(buttonID)
 	a.Advance(time.Second) // past NSGo's half-second hover delay and its motion
 	if tooltip().Style.Hidden {
 		t.Fatal("the hover tooltip is hidden before the press")
 	}
 	a.Press(buttonID) // the pointer stays on the trigger
-	a.Find("role:menu")
-	a.Find("role:menu >> role:menuitem " + initial)
-	if !tooltip().Style.Hidden {
-		t.Fatal("the tooltip is still shown under the open menu")
-	}
+	checkOpen()
+	a.Advance(time.Second) // no pointer movement: the menu and suppression hold
+	checkOpen()
 }
 
 // More open states: a toast with its way back, a popover, and the palette.

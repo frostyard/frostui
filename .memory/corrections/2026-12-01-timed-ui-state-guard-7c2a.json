@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-01",
+  "scope": "workspaceui/gallery tests",
+  "correction": "A timed UI state claimed to persist is checked again after the injected clock advances past the relevant delay.",
+  "evidence": "frostyard/frostui#90, Mohiam review of 960282d6aef2af10e6bddebe35c7a67f005ce9fc",
+  "promoted_to": "AGENTS.md"
+}

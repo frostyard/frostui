@@ -162,9 +162,11 @@ its skills there (core ADR-0026); start a repo-local one from
   for the same check locally.
 
 **Test reliability.** No sleeps for timing (wait on a condition or inject a
-clock). No network and no wall clock in unit tests (inject them). A flaky test
-gets an issue, then a fix or a quarantine (skip with the issue link) in the
-same PR. Never retry a job or a test until it is green.
+clock). No network and no wall clock in unit tests (inject them). A timed UI
+state claimed to persist is checked again after the injected clock advances
+past the relevant delay. A flaky test gets an issue, then a fix or a quarantine
+(skip with the issue link) in the same PR. Never retry a job or a test until it
+is green.
 
 **Blocker to guard.** When a review (agent cross-review, owner review, or a
 human) finds a blocking point, the PR that fixes it also adds a guard: a
