@@ -32,6 +32,7 @@ func overlaysPage(cx *core.Scope) core.Node {
 				ui.MenuSeparator{},
 				ui.MenuItem{Text: "Delete message", Icon: lucide.Trash, Variant: ui.MenuItemDanger, Shortcut: "Delete", OnSelect: nothing},
 			}})),
+		section("A compact sort selector", compactSortSelector(cx)),
 		section("Banners: a tone's fill and line, an icon, a sentence, at most one button",
 			workspaceui.Banner{Tone: workspaceui.Neutral, Icon: lucide.ImageOff, Text: "1 remote image is not shown.", Action: "Load", OnAction: nothing},
 			workspaceui.Banner{Tone: workspaceui.Warning, Icon: lucide.TriangleAlert, Text: "This message may not be from skyline-travel.example.", Action: "Details", OnAction: nothing},
@@ -51,4 +52,54 @@ func overlaysPage(cx *core.Scope) core.Node {
 				ui.Button{Text: "Cancel", Variant: ui.ButtonSecondary, OnPress: func() { form.Set(false) }},
 				ui.Button{Text: "Create", OnPress: func() { form.Set(false) }}}},
 	)
+}
+
+func compactSortSelector(cx *core.Scope) core.Node {
+	choices := []string{"Updated by the project team", "Newest", "Alphabetical by project title"}
+	selected := core.NewSignal(cx, 0)
+	label := func() string { return choices[selected.Get()] }
+	items := make([]core.Node, 0, len(choices))
+	for i, text := range choices {
+		items = append(items, ui.MenuItem{Text: text, Checked: func() bool { return selected.Get() == i },
+			OnSelect: func() { selected.Set(i) }})
+	}
+
+	colors := ui.ColorsOf(cx)
+	glyph := core.Style{Width: core.Pt(14), Height: core.Pt(14), FlexShrink: 0}
+	face := core.View{
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, Gap: 6,
+			Padding: core.Symmetric(0, 8), CornerRadius: ui.RadiusControl},
+		StyleFunc: func() core.Style {
+			hover := &core.Style{Background: colors.Hover()}
+			return core.Style{Color: colors.Text(), GroupStyle: &core.GroupStyle{
+				Hover: hover, Expanded: hover, Active: &core.Style{Background: colors.Pressed()},
+			}}
+		},
+		Children: []core.Node{
+			core.Show{When: func() bool { return selected.Get() < 2 }, Then: func(*core.Scope) core.Node {
+				return core.Icon{SVG: lucide.ArrowDownWideNarrow(), Style: glyph, TestID: "compact-selector-icon"}
+			}},
+			core.Text{ContentFunc: label, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, TestID: "compact-selector-caption",
+				Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)})},
+			core.Icon{SVG: lucide.ChevronDown(), Style: glyph, TestID: "compact-selector-chevron"},
+		},
+	}
+	menuOpen, hintOpen := core.NewSignal(cx, false), core.NewSignal(cx, false)
+	menu := ui.Menu{LabelFunc: label, TestID: "compact-selector", Face: face, Children: items,
+		Trigger: ui.Button{Style: core.Style{Height: core.Pt(ui.ButtonHeight)}}, Open: menuOpen.Get,
+		OnOpenChange: func(open bool, _ base.Reason) {
+			menuOpen.Set(open)
+			if open {
+				hintOpen.Set(false)
+			}
+		}}
+	// Suppress the tooltip while the menu is open so Escape closes the menu.
+	hint := ui.Tooltip{TextFunc: label, Trigger: menu, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+		Open: func() bool { return !menuOpen.Get() && hintOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open || !menuOpen.GetUntracked() {
+				hintOpen.Set(open)
+			}
+		}}
+	return ui.Toolbar{Label: "Sort", TestID: "compact-selector-host", Style: core.Style{Width: core.Pt(160)}, Children: []core.Node{hint}}
 }
