@@ -9,11 +9,10 @@ Built in: [roadmap](../plans/roadmap.md), [the Frostyard look](../plans/frostyar
 `github.com/frostyard/frostui` is a thin layer over MyGo's native UI package
 (`github.com/egoist/mygo/ui`) that gives frostyard's desktop apps one look
 and one set of behaviors. It came out of ChairLift's `internal/frostui`
-([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)). Five
+([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)). Four
 apps build their windows from it: ChairLift (frostyard/chairlift), Frostmail
-(frostyard/frostmail), Frostnotes (frostyard/frostnotes), the Firn GUI
-installer (the `gui/` module of frostyard/firn) and the Pocket client
-(frostyard/pocket). It builds without CGO
+(frostyard/frostmail), Frostnotes (frostyard/frostnotes) and the Firn GUI
+installer (the `gui/` module of frostyard/firn). It builds without CGO
 for Linux, Windows, macOS and js/wasm
 ([ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)).
 

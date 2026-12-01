@@ -250,10 +250,10 @@ not repeated here.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
 - Who uses this repository: frostyard/chairlift, frostyard/frostmail,
-  frostyard/frostnotes, frostyard/firn (`gui/`) and frostyard/pocket, each
-  through its `go.mod`. `workspaceui`: frostyard/frostmail
-  (`cmd/frostmail-nsgo`), frostyard/frostnotes (`cmd/frostnotes-nsgo`) and
-  frostyard/pocketgo (`desktop`), each through its NSGo client's `go.mod`.
+  frostyard/frostnotes and frostyard/firn (`gui/`), each through its
+  `go.mod`. `workspaceui`: frostyard/frostmail (`cmd/frostmail-nsgo`) and
+  frostyard/frostnotes (`cmd/frostnotes-nsgo`), each through its NSGo
+  client's `go.mod`.
 
 ## Documentation rules (enforced)
 
@@ -272,8 +272,9 @@ category's `TEMPLATE.md`** and follows its structure:
 - `docs/plans/` — order of work. Phases with "Done when" outcomes.
 
 After a change to the kit, update `docs/design/frostui.md`, `README.md` and
-this file where they describe it; check a current-state claim against the
-source, never against an old document.
+this file where they describe it; Then check a current-state claim against the
+source, never against an old document. A claim that tests cover a part
+needs those tests read and run, not their file names alone.
 
 ### Cross-linking is mandatory
 

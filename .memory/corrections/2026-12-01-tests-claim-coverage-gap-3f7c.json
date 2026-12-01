@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-01",
+  "scope": "docs/design",
+  "correction": "A docs claim that package tests show a part's behavior needs those tests read and run first; the file names alone do not establish coverage.",
+  "evidence": "frostyard/frostui docs/workspaceui-control-map, cross-review (claude-sonnet-5-5) blocker on 85ba68da757ccb0cedeae82297ccf12b5ee27af8",
+  "promoted_to": "AGENTS.md"
+}
