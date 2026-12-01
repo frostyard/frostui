@@ -69,36 +69,34 @@ no window controls and resizes no window under a hidden one (ADR-0014).
 
 ## Using the parts
 
-The gallery is the working reference for the parts it draws. `make gallery`
-opens it in a window, `make gallery-live` runs its tours in a real GTK 4
-window under Xvfb, and `make gallery-pictures-web` takes the same pages in
-a headless Chromium. Each link below opens the gallery source that draws
-the part, ready to copy: the standard window, or one page per family
-(`page_colors.go`, `page_buttons.go`, `page_fields.go`, `page_rows.go`,
-`page_overlays.go`, `page_more.go`, `page_settings.go`). A part the gallery
-does not draw yet says so in its row.
+The gallery is the working reference for the parts it draws; the targets in
+[the gallery note](#operational-notes) open it and run its tours. Each link
+below opens the gallery source that draws the part: the standard window, or
+one page per family (`page_colors.go`, `page_buttons.go`, `page_fields.go`,
+`page_rows.go`, `page_overlays.go`, `page_more.go`, `page_settings.go`). A
+part the gallery does not draw yet says so in its row.
 
 | Part | Use it when | Gallery |
 | --- | --- | --- |
 | `Shell` | An app needs its whole window: navigation, content, an optional inspector and auxiliary panel. It owns the panes' widths and the narrow layout. | [the standard window](../../workspaceui/gallery/window.go), [the gallery's own shell](../../workspaceui/gallery/main.go) |
 | `Page` | Every page of content: the scrolling column at most 920 wide, centred, with its padding. | [the gallery's pages](../../workspaceui/gallery/main.go) |
-| `Row`, `Stack` | The gaps between a page's blocks; `Row` wraps and centres in a narrow pane. | [colors and type](../../workspaceui/gallery/page_colors.go), [rows and marks](../../workspaceui/gallery/page_rows.go) |
-| `Heading` | A heading inside a document the app draws, such as a note. App chrome takes NSGo's type styles instead. | [flags, a page, sizes](../../workspaceui/gallery/page_colors.go) |
-| `ColorsOf`, `Tone` | A color NSGo has no role for: the chrome, the panel, the chosen row's fill, a tone's fill and line. Read them inside a `StyleFunc`. | [colors and type](../../workspaceui/gallery/page_colors.go) |
-| `SpaceXS` to `SpaceXL` | Every padding and gap, in place of a number: 4 beside a mark, 8 at a pane's edge, 12 between blocks, 16 in a reading pane, 24 for a page. | [flags, a page, sizes](../../workspaceui/gallery/page_colors.go) |
+| `Row`, `Stack` | Gap 8 between a page's blocks; `Row` wraps and centres on the cross axis. | [the colors and type page](../../workspaceui/gallery/page_colors.go), [the rows and marks page](../../workspaceui/gallery/page_rows.go) |
+| `Heading` | A heading inside a document the app draws, such as a note. App chrome takes NSGo's type styles instead. | [the flags, a page and sizes page](../../workspaceui/gallery/page_colors.go) |
+| `ColorsOf`, `Tone` | A color NSGo has no role for: the chrome, the panel, the chosen row's fill, a tone's fill and line. Read them inside a `StyleFunc`. | [the colors and type page](../../workspaceui/gallery/page_colors.go) |
+| `SpaceXS` to `SpaceXL` | Every padding and gap, in place of a number: 4 beside a mark, 8 at a pane's edge, 12 between blocks, 16 in a reading pane, 24 for a page. | [the flags, a page and sizes page](../../workspaceui/gallery/page_colors.go) |
 | `Indent` | A tree or outline row's leading inset by its depth. | no gallery example yet |
-| `PageFrame` | A page that is not the app's own, such as a message: the sender's ground inside a hairline, in both themes. | [flags, a page, sizes](../../workspaceui/gallery/page_colors.go) |
-| `AppearanceChoice` | The System, Light or Dark setting in a toolbar or a settings row. It applies the choice at once; the app saves it in `OnChange`. | [the standard window](../../workspaceui/gallery/main.go), [settings](../../workspaceui/gallery/page_settings.go), [fields and forms](../../workspaceui/gallery/page_fields.go) |
+| `PageFrame` | A page that is not the app's own, such as a message: the sender's ground inside a hairline, in both themes. | [the flags, a page and sizes page](../../workspaceui/gallery/page_colors.go) |
+| `AppearanceChoice` | The System, Light or Dark setting in a toolbar or a settings row. It applies the choice at once; the app saves it in `OnChange`. | [the standard window](../../workspaceui/gallery/main.go), [the settings page](../../workspaceui/gallery/page_settings.go), [the fields and forms page](../../workspaceui/gallery/page_fields.go) |
 | `ConnectionItem` | One line of connection state at the sidebar's foot, such as "Local" or a server's name. | [the standard window](../../workspaceui/gallery/window.go), [the gallery's own shell](../../workspaceui/gallery/main.go) |
-| `NavLabel` | The content of a navigation row: icon, name and count, with `Tint` for a flag's row. | [rows and marks](../../workspaceui/gallery/rows.go), [flags, a page, sizes](../../workspaceui/gallery/page_colors.go) |
-| `SummaryRow` | The content of a list row of things with a sender or an owner: the unread dot, the avatar, the title with its date, the subject with its marks and the preview. `Scale` follows an app's text size. | [rows and marks](../../workspaceui/gallery/rows.go), [flags, a page, sizes](../../workspaceui/gallery/page_colors.go) |
-| `SoftRows` | The rows' hover and chosen fills for NSGo's list, with the text's colors kept. | [rows and marks](../../workspaceui/gallery/page_rows.go), [the standard window](../../workspaceui/gallery/window.go) |
+| `NavLabel` | The content of a navigation row: icon, name and count, with `Tint` for a flag's row. | [the rows and marks page](../../workspaceui/gallery/rows.go), [the flags, a page and sizes page](../../workspaceui/gallery/page_colors.go) |
+| `SummaryRow` | The content of a list row of things with a sender or an owner: the unread dot, the avatar, the title with its date, the subject with its marks and the preview. `Scale` follows an app's text size. | [the rows and marks page](../../workspaceui/gallery/rows.go), [the flags, a page and sizes page](../../workspaceui/gallery/page_colors.go) |
+| `SoftRows` | The rows' hover and chosen fills for NSGo's list, with the text's colors kept. | [the rows and marks page](../../workspaceui/gallery/page_rows.go), [the standard window](../../workspaceui/gallery/window.go) |
 | `BranchLabel` | The content of a navigation group's row: a disclosure chevron when `Expanded` is set, the icon and name, and a `Trailing` node. | no gallery example yet |
 | `ChildLabel` | The content of a child row below the first level: the indent by `Depth` and the guide back to the parent's icon, `Last` ending it at the final child. | no gallery example yet |
-| `Banner` | Something a pane has to say about its content, such as blocked remote images or a failed send. It belongs inside a pane; `Notice` is for the app's own messages over the window. | [dialogs and menus](../../workspaceui/gallery/page_overlays.go), [the standard window](../../workspaceui/gallery/window.go) |
-| `EmptyState` | A pane with nothing in it: an icon, a title, a hint and up to a few actions. | [search, trees and popovers](../../workspaceui/gallery/page_more.go), [rows and marks](../../workspaceui/gallery/page_rows.go), [the standard window](../../workspaceui/gallery/window.go) |
-| `DialogPanel` | The opaque ground of anything that floats over the window: a dialog, an alert, the command palette, a popover or a toast, with NSGo's control on top. | [dialogs and menus](../../workspaceui/gallery/page_overlays.go), [search, trees and popovers](../../workspaceui/gallery/page_more.go) |
-| `SearchField` | A search field inside a pane, with its keys while empty and its clear button while it holds text. | [search, trees and popovers](../../workspaceui/gallery/page_more.go), [the standard window](../../workspaceui/gallery/window.go) |
+| `Banner` | Something a pane has to say about its content, such as blocked remote images or a failed send. It belongs inside a pane; `Notice` is for the app's own messages over the window. | [the dialogs and menus page](../../workspaceui/gallery/page_overlays.go), [the standard window](../../workspaceui/gallery/window.go) |
+| `EmptyState` | A pane with nothing in it: an icon, a title, a hint and its action buttons in a centred row. | [the search, trees and popovers page](../../workspaceui/gallery/page_more.go), [the rows and marks page](../../workspaceui/gallery/page_rows.go), [the standard window](../../workspaceui/gallery/window.go) |
+| `DialogPanel` | The opaque ground of anything that floats over the window: a dialog, an alert, the command palette, a popover or a toast, with NSGo's control on top. | [the dialogs and menus page](../../workspaceui/gallery/page_overlays.go), [the search, trees and popovers page](../../workspaceui/gallery/page_more.go) |
+| `SearchField` | A search field inside a pane, with its keys while empty and its clear button while it holds text. | [the search, trees and popovers page](../../workspaceui/gallery/page_more.go), [the standard window](../../workspaceui/gallery/window.go) |
 | `Section`, `Card`, `InspectorGroup`, `InspectorRow` | Long reference content: cards grouped under a disclosure whose content is built only while open, and a labelled value with its actions in the right panel. | no gallery example yet |
 | `Conversation`, `Message`, `ConversationEntries` | A transcript the app feeds: the scroll-following chat view, one message in the incoming or outgoing layout, and its entries. | no gallery example yet |
 | `FileExplorer` | A folder tree beside a preview, with the tree's width kept by the app. | no gallery example yet |
@@ -107,8 +105,7 @@ does not draw yet says so in its row.
 
 The canonical table of needs and the control each takes is the spec's
 [control map](../specs/workspaceui.md#the-control-map). A row marked "no
-gallery example yet" has no page in the gallery today; its package tests
-show the behavior it has now.
+gallery example yet" has no page in the gallery today.
 
 ## Operational notes
 

@@ -272,8 +272,9 @@ category's `TEMPLATE.md`** and follows its structure:
 - `docs/plans/` — order of work. Phases with "Done when" outcomes.
 
 After a change to the kit, update `docs/design/frostui.md`, `README.md` and
-this file where they describe it; check a current-state claim against the
-source, never against an old document.
+this file where they describe it; Then check a current-state claim against the
+source, never against an old document. A claim that tests cover a part
+needs those tests read and run, not their file names alone.
 
 ### Cross-linking is mandatory
 
