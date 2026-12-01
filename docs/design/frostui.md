@@ -284,7 +284,9 @@ within that height.
 
 The [headless tests](../../dialogs_info_test.go) check short-body sizing,
 scrolling, resizing, dismissal and focus in both themes, natively and as
-js/wasm. At 240×480 DIPs in the native Tester, the long header title
+js/wasm. Fixed-height markers also check that direct children with
+`Grow(1)` or `HeightPercent(100)` keep their content height in the body
+viewport. At 240×480 DIPs in the native Tester, the long header title
 wraps beside Close, which stays in the viewport and dismisses the dialog.
 The narrow-header check does not assert a line count or run under Node's
 non-wrapping text stub. A [narrow, short viewport can lose the body scroll
