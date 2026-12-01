@@ -16,9 +16,14 @@ import (
 // (make gallery-pictures), where each Screenshot is a PNG.
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
-func start(t *testing.T, dark bool, width, height core.Points) *nsgotest.App {
+func start(t *testing.T, dark bool, width, height core.Points, observe ...func(*core.Scope)) *nsgotest.App {
 	t.Helper()
-	return nsgotest.Start(t, root, nsgotest.Size(width, height),
+	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		for _, f := range observe {
+			f(cx)
+		}
+		return root(cx)
+	}, nsgotest.Size(width, height),
 		nsgotest.Environment(core.Environment{OS: "linux", Idiom: core.IdiomDesktop, PixelRatio: 1, Dark: dark}))
 }
 
@@ -85,6 +90,126 @@ func picturesOfTheOverlays(t *testing.T, dark bool) {
 	a.Press("role:button More")
 	a.WaitFor("text:Show headers", 5*time.Second)
 	a.Screenshot("overlay-menu-" + look(dark))
+}
+
+func TestCompactSortSelector(t *testing.T) {
+	const (
+		hostID   = "id:compact-selector-host"
+		buttonID = "id:compact-selector"
+		caption  = "id:compact-selector-caption"
+		leading  = "id:compact-selector-icon"
+		chevron  = "id:compact-selector-chevron"
+		initial  = "Updated by the project team"
+		short    = "Newest"
+		iconless = "Alphabetical by project title"
+	)
+	var scope *core.Scope
+	a := start(t, false, 1280, 820, func(cx *core.Scope) { scope = cx })
+	a.Press("text:Controls and colors")
+	a.Press("sidebar-panel >> text:Dialogs and menus")
+	host := a.Find(hostID)
+	if host.Props.Role != core.RoleToolbar || host.Bounds().Size.Width != 160 {
+		t.Fatalf("host role = %v, width = %v; want a 160-point toolbar", host.Props.Role, host.Bounds().Size.Width)
+	}
+	anchor := a.Find(hostID + " >> " + buttonID).ID
+	right := func(b core.Bounds) core.Points { return b.Origin.X + b.Size.Width }
+	bottom := func(b core.Bounds) core.Points { return b.Origin.Y + b.Size.Height }
+	inside := func(id string, outer core.Bounds) core.Bounds {
+		t.Helper()
+		b := a.Find(id).Bounds()
+		if !(b.Size.Width > 0 && b.Size.Height > 0 && b.Origin.X >= outer.Origin.X && b.Origin.Y >= outer.Origin.Y &&
+			right(b) <= right(outer) && bottom(b) <= bottom(outer)) {
+			t.Fatalf("%s bounds %v do not fit in %v", id, b, outer)
+		}
+		return b
+	}
+	checkFace := func(name string, withIcon, fits bool) core.Bounds {
+		t.Helper()
+		button := a.Find("role:button " + name)
+		if button.ID != anchor || button.Props.Label != name {
+			t.Fatalf("button %q: got anchor %v, name %q; want anchor %v", name, button.ID, button.Props.Label, anchor)
+		}
+		bounds := inside(buttonID, host.Bounds())
+		glyph := func(id string) core.Bounds {
+			t.Helper()
+			b := inside(id, bounds)
+			if b.Size != (core.Size{Width: 14, Height: 14}) {
+				t.Fatalf("%s size = %v; want 14 by 14 points", id, b.Size)
+			}
+			return b
+		}
+		text := a.Find(caption)
+		if text.Text != name || text.MaxLines != 1 || text.Ellipsize != core.EllipsizeTail {
+			t.Fatalf("caption = %q, max lines = %d, ellipsize = %v; want %q on one line with tail ellipsis", text.Text, text.MaxLines, text.Ellipsize, name)
+		}
+		b := inside(caption, bounds)
+		if arrow := glyph(chevron); right(b) > arrow.Origin.X {
+			t.Fatalf("caption %v overlaps chevron %v", b, arrow)
+		}
+		if withIcon {
+			if icon := glyph(leading); right(icon) > b.Origin.X {
+				t.Fatalf("leading icon %v overlaps caption %v", icon, b)
+			}
+		} else if a.Exists(leading) {
+			t.Fatal("the iconless choice still shows a leading icon")
+		}
+		// Measure with this surface's text engine and the caption's resolved font.
+		font := text.TextStyle.Font
+		var natural core.Points
+		a.Post(func() { natural = core.Points(scope.MeasureText(name, font).Width) })
+		a.Settle()
+		if natural <= 0 || (natural <= b.Size.Width) != fits {
+			t.Fatalf("%q: natural width %v, caption width %v, want fits = %v", name, natural, b.Size.Width, fits)
+		}
+		return b
+	}
+	first := checkFace(initial, true, false)
+
+	checkHint := func(name string) {
+		t.Helper()
+		// Query excludes the hidden, mounted tooltip before the hover.
+		label := `text:"` + name + `"`
+		if got := len(a.Query(label)); got != 1 {
+			t.Fatalf("before hover, got %d visible copies of %q; want only the caption", got, name)
+		}
+		a.Hover(buttonID)
+		a.Advance(time.Second)
+		if got := len(a.Query(label)); got != 2 {
+			t.Fatalf("after hover, got %d visible copies of %q; want caption and tooltip", got, name)
+		}
+		a.Hover("role:button More")
+	}
+	checkHint(initial)
+
+	choose := func(name string) {
+		t.Helper()
+		a.Press(buttonID)
+		a.Press("role:menu >> role:menuitem " + name)
+		a.WaitForGone("role:menu", time.Second)
+	}
+	choose(short)
+	checkFace(short, true, true)
+	choose(iconless)
+	last := checkFace(iconless, false, false)
+	if first.Origin.X-last.Origin.X < 14 || last.Size.Width-first.Size.Width < 14 {
+		t.Fatalf("removing the leading icon did not free its space: caption bounds %v → %v", first, last)
+	}
+	checkHint(iconless)
+
+	choose(initial)
+	a.Focus(`role:button "` + initial + `"`)
+	if !a.Find(buttonID).Focused {
+		t.Fatal("the initial button did not take keyboard focus")
+	}
+	a.Key("Return")
+	a.Find("role:menu")
+	a.Key("Escape")
+	if a.Exists("role:menu") {
+		t.Error("one Escape must close the open menu")
+	}
+	if button := a.Find(buttonID); button.ID != anchor || !button.Focused {
+		t.Error("Escape did not return focus to the original button")
+	}
 }
 
 // More open states: a toast with its way back, a popover, and the palette.

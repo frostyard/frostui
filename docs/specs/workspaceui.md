@@ -184,6 +184,7 @@ draws each row of this table in both themes.
 | A settings view | `ui.Settings`: categories, groups of rows, its own search | settings |
 | A form in a dialog | `ui.Dialog` with `DialogPanel`; Cancel secondary, the confirming button primary | dialogs |
 | A menu | `ui.Menu` with icons, shortcuts, `ui.MenuSeparator` and the danger variant | dialogs |
+| A compact sort selector in a toolbar | `ui.Toolbar` with a `ui.Menu` whose `Face` shows the selected option | [dialogs and menus](../../workspaceui/gallery/page_overlays.go) |
 | Settings rows | `ui.FormSection` and `ui.FormRow` | fields |
 | An on/off setting | `ui.Switch`; `ui.Checkbox` for an item of a list and a task's done mark | fields |
 | A choice from a list | `ui.Select` | fields |
@@ -194,10 +195,20 @@ draws each row of this table in both themes.
 
 | A search field | `SearchField` (NSGo has none) | search, trees and popovers; the window |
 
-The owner accepted every row as the gallery draws it (2026-11-24), in 3
-rounds. The search field's clear button was added after he accepted the
-field: it is in the gallery's pictures, and he has looked at every one of
-them.
+The owner accepted the Phase 2 control map as the gallery drew it
+(2026-11-24), in 3 rounds. The search field's clear button was added after
+he accepted the field: it is in the gallery's pictures, and he has looked
+at every one of them.
+
+The compact sort selector is a gallery recipe, not a kit part. Use a
+bounded `ui.Toolbar` (160 points in the example). In `ui.Menu.Face`, put
+an optional leading icon and a trailing chevron, both 14 points square
+and fixed. Give the caption `FlexShrink: 1`, `MinWidth: core.Pt(0)`,
+`MaxLines: 1` and `EllipsizeMode: core.EllipsizeTail`. Use the full caption
+for the menu's `LabelFunc` and the wrapping `ui.Tooltip`'s `TextFunc`.
+Control both with `Open` and `OnOpenChange`: clear the tooltip when the
+menu opens and ignore tooltip show requests while it is open, so Escape
+closes the menu.
 
 What NSGo draws that the theme cannot reach: a menu's ground is NSGo's
 translucent one, since `ui.Menu` takes no style; and the side of
