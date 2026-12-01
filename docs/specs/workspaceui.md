@@ -210,6 +210,10 @@ Control both with `Open` and `OnOpenChange`: clear the tooltip when the
 menu opens and ignore tooltip show requests while it is open, so Escape
 closes the menu.
 
+The gallery's 160-point toolbar and its `ui.ButtonHeight` trigger are
+desktop sizes. An app that reuses this recipe on touch must choose a
+touch-appropriate trigger height.
+
 What NSGo draws that the theme cannot reach: a menu's ground is NSGo's
 translucent one, since `ui.Menu` takes no style; and the side of
 `ui.Settings` is a neutral gray, not `inset`.
