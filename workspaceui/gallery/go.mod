@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/frostyard/frostui/workspaceui v0.2.0
-	github.com/nsgo-dev/nsgo v0.3.0
+	github.com/nsgo-dev/nsgo v0.3.4
 )
 
 require (
