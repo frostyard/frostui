@@ -137,14 +137,18 @@ func (p Pipeline) Render(cx *core.Scope) core.Node {
 // by the title.
 func pipelineStageView(stage PipelineStage) core.Node {
 	steps := stage.Steps
-	list := ui.List{Label: stage.Title, TestID: "pipeline-stage", Count: func() int { return len(steps) },
+	list := ui.List{TestID: "pipeline-stage", Count: func() int { return len(steps) },
 		EstimatedSize: 44, Gap: 2, Style: core.Style{Width: core.Pt(240), MaxWidth: core.Pct(100)},
-		RowLabel: func(i int) string { return pipelineStepLabel(steps[i]) },
 		Row: func(cx *core.Scope, row core.ListRow) core.Node {
 			return pipelineStepView(cx, steps[row.Index()])
 		}}
-	return core.View{Style: core.Style{Gap: SpaceXS}, Children: []core.Node{
-		core.Text{Content: stage.Title, Style: ui.TypeLabel},
+	// The stage is the named group, so its title is not read twice: the
+	// visible line is not an element of its own.
+	return core.View{Role: core.RoleGroup, Label: stage.Title, Style: core.Style{Gap: SpaceXS}, Children: []core.Node{
+		// Hidden from assistive technology: the group above already carries it.
+		core.View{AccessibilityElementsHidden: func() bool { return true }, Children: []core.Node{
+			core.Text{Content: stage.Title, Style: ui.TypeLabel},
+		}},
 		list,
 	}}
 }
@@ -185,7 +189,11 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 		mark = core.Icon{TestID: step.State.testID(), SVG: icon(),
 			Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}, StyleFunc: func() core.Style { return core.Style{Color: ink()} }}
 	} else {
-		mark = ui.Spinner{Size: 14, TestID: "pipeline-spinner"}
+		// The spinner says the same as the words beside it, so it is no
+		// element of its own for a reader.
+		mark = core.View{AccessibilityElementsHidden: func() bool { return true }, Children: []core.Node{
+			ui.Spinner{Size: 14, TestID: "pipeline-spinner"},
+		}}
 	}
 	lines := []core.Node{core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: SpaceXS}, Children: []core.Node{
 		mark,
@@ -200,5 +208,9 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 	if step.State == PipelineFailed && step.Error != "" {
 		lines = append(lines, core.Text{Content: step.Error, MaxLines: 3, TestID: "pipeline-error", Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Danger)})
 	}
-	return core.View{TestID: "pipeline-step", Style: core.Style{Gap: 2, Padding: core.Symmetric(4, 6), Width: core.Pct(100)}, Children: lines}
+	// One element for the step: assistive technology hears its state, title,
+	// detail and error once, and not the marks or lines inside it. The list
+	// row takes no label of its own, so nothing is read twice.
+	return core.View{TestID: "pipeline-step", Accessible: true, Label: pipelineStepLabel(step),
+		Style: core.Style{Gap: 2, Padding: core.Symmetric(4, 6), Width: core.Pct(100)}, Children: lines}
 }

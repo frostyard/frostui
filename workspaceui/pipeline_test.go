@@ -179,6 +179,62 @@ func TestPipelineHidesAStaleError(t *testing.T) {
 	}
 }
 
+// TestPipelineStepsAreOneElementEach checks what a reader gets from the tree:
+// a running step is one element named by its state and title, its spinner and
+// text are inside it and not elements of their own, no other element repeats
+// its parts, and the only named bar is the run's own progress.
+// withinView reports whether v sits inside ancestor.
+func withinView(v, ancestor *nsgotest.View) bool {
+	for p := v.Parent; p != nil; p = p.Parent {
+		if p == ancestor {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPipelineStepsAreOneElementEach(t *testing.T) {
+	half := float32(0.5)
+	app := pipelineOf(t, Pipeline{Progress: &half, Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
+		{Title: "web", Detail: "0.12.0", State: PipelineRunning},
+	}}}})
+
+	step := app.Find("label:Running, web. 0.12.0")
+	if step.Props.Accessible != core.AccessibleYes {
+		t.Errorf("the step is not one accessible element: %v", step.Props.Accessible)
+	}
+	for _, inside := range []string{"id:pipeline-spinner", "text:Running", "text:web"} {
+		if !app.Exists("label:Running, web. 0.12.0 >> " + inside) {
+			t.Errorf("%s is not inside the step's element", inside)
+		}
+	}
+	// No second element is named after any part alone: a list row's own
+	// label used to repeat it.
+	for _, name := range []string{"Running", "web", "0.12.0"} {
+		if n := len(app.Query("label:" + name)); n != 0 {
+			t.Errorf("%d elements are named %q alone, want the step to own its name", n, name)
+		}
+	}
+	// One named bar for the run; the running step's ring is the only other,
+	// and it is inside the step's element rather than an element beside it.
+	named := ""
+	for _, bar := range app.Query("role:progressbar") {
+		if withinView(bar, step) {
+			continue
+		}
+		if bar.Props.TestID != "pipeline-progress" {
+			t.Errorf("a bar outside the step is not the run's: %q", bar.Props.TestID)
+		}
+		named = bar.Props.Label
+	}
+	if named != "Overall progress" {
+		t.Errorf("the bar outside the step is named %q, want %q", named, "Overall progress")
+	}
+	if !app.Exists("role:group Packages >> label:Running, web. 0.12.0") {
+		t.Error("the step is not inside the named stage group")
+	}
+}
+
 // TestPipelineOverallProgressIsOptional checks the bar: none when no fraction
 // is given, a named native one at half for 0.5, and a bar at its start for an
 // explicit zero, which is not the same as absent.
@@ -207,5 +263,9 @@ func TestPipelineOverallProgressIsOptional(t *testing.T) {
 	over := float32(2)
 	if app := pipeline(&over); app.Find("id:pipeline-progress").Props.Value.Now != 100 {
 		t.Error("a fraction over 1 is not clamped to 100")
+	}
+	under := float32(-0.5)
+	if app := pipeline(&under); app.Find("id:pipeline-progress").Props.Value.Now != 0 {
+		t.Error("a fraction under 0 is not clamped to 0")
 	}
 }
