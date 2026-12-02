@@ -65,10 +65,38 @@ func picturesOfThePages(t *testing.T, dark bool) {
 	a := start(t, dark, 1280, 1100)
 	a.Press("text:Controls and colors")
 	for _, p := range pages {
+		// A pipeline's running step turns a spinner, and a picture of it is
+		// not the same twice; its own tour takes it under reduced motion.
+		if p.id == "pipeline" {
+			continue
+		}
 		a.Press("sidebar-panel >> text:" + p.title)
 		a.Settle()
 		a.Screenshot("page-" + p.id + "-" + look(dark))
 	}
+}
+
+// The pipeline page: an update and an install run, every state, a failure
+// with its error, and the bar with a fraction and at its start.
+func TestPicturesOfThePipeline(t *testing.T)       { picturesOfThePipeline(t, false) }
+func TestPicturesOfThePipelineInDark(t *testing.T) { picturesOfThePipeline(t, true) }
+
+func picturesOfThePipeline(t *testing.T, dark bool) {
+	// Reduced motion leaves the running step's ring where it starts, so two
+	// takes of the picture are the same bytes.
+	a := nsgotest.Start(t, root, nsgotest.Size(1280, 820),
+		nsgotest.Environment(core.Environment{OS: "linux", Idiom: core.IdiomDesktop, PixelRatio: 1, Dark: dark, ReduceMotion: true}))
+	a.Press("text:Controls and colors")
+	a.Press("sidebar-panel >> text:A pipeline")
+	for _, word := range []string{"Ready", "Queued", "Running", "Done", "Failed", "Held", "Skipped"} {
+		if !a.Exists("text:" + word) {
+			t.Errorf("the pipeline page does not show %q", word)
+		}
+	}
+	if !a.Exists("label:Update run") || !a.Exists("label:Pipeline") {
+		t.Errorf("the runs are not named")
+	}
+	a.Screenshot("pipeline-runs-" + look(dark))
 }
 
 // The open states: a confirmation, a form in a dialog, and a menu.

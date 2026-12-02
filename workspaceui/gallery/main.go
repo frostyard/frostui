@@ -30,6 +30,7 @@ var pages = []page{
 	{"fields", "Fields and forms", lucide.TextCursorInput, fieldsPage},
 	{"rows", "Rows and marks", lucide.List, rowsPage},
 	{"overlays", "Dialogs and menus", lucide.PanelTop, overlaysPage},
+	{"pipeline", "A pipeline", lucide.Workflow, pipelinePage},
 	{"more", "Search, trees and popovers", lucide.Layers, morePage},
 	{"settings", "Settings", lucide.Settings, settingsPage},
 }
