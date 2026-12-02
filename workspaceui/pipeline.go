@@ -156,7 +156,7 @@ func pipelineStepLabel(step PipelineStep) string {
 	if step.Detail != "" {
 		label += ". " + step.Detail
 	}
-	if step.Error != "" {
+	if step.State == PipelineFailed && step.Error != "" {
 		label += ". " + step.Error
 	}
 	return label
@@ -195,7 +195,9 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 	if step.Detail != "" {
 		lines = append(lines, core.Text{Content: step.Detail, MaxLines: 2, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)})
 	}
-	if step.Error != "" {
+	// A step's error belongs to a failed step: a state moves on while a
+	// stale message stays behind, and it must not be shown once it has.
+	if step.State == PipelineFailed && step.Error != "" {
 		lines = append(lines, core.Text{Content: step.Error, MaxLines: 3, TestID: "pipeline-error", Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Danger)})
 	}
 	return core.View{TestID: "pipeline-step", Style: core.Style{Gap: 2, Padding: core.Symmetric(4, 6), Width: core.Pct(100)}, Children: lines}

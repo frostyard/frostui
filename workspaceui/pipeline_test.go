@@ -1,57 +1,113 @@
 package workspaceui
 
 import (
+	"fmt"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
-// pipelineOf starts a pipeline of one stage with the given steps, in a box
-// wide enough for it.
+// pipelineOf starts a pipeline in a box wide enough for one stage.
 func pipelineOf(t *testing.T, p Pipeline) *nsgotest.App {
 	t.Helper()
 	return themed(t, false, 900, func(*core.Scope) core.Node { return p })
 }
 
-// TestPipelineStepShowsItsStateInWords checks each of the seven states: its
-// word is visible, its mark is its own, and Running shows NSGo's spinner
-// instead of a still mark.
-func TestPipelineStepShowsItsStateInWords(t *testing.T) {
-	states := []PipelineState{
-		PipelineReady, PipelineQueued, PipelineRunning, PipelineDone, PipelineFailed, PipelineHeld, PipelineSkipped,
+// geometry is what a mark draws, without the colors a state tints it with, so
+// a test compares the glyph itself.
+func geometry[T any](ops []T) string {
+	var b strings.Builder
+	for _, op := range ops {
+		v := reflect.ValueOf(op)
+		t := v.Type()
+		for i := 0; i < v.NumField(); i++ {
+			switch t.Field(i).Name {
+			case "Color", "Gradient", "Dash", "Mesh", "Sampling", "Composite", "ImageIndex", "Text", "Font":
+				continue
+			}
+			fmt.Fprintf(&b, "%s=%v;", t.Field(i).Name, v.Field(i).Interface())
+		}
+		b.WriteString("\n")
 	}
-	marks := map[string]bool{}
-	for _, state := range states {
-		t.Run(state.Words(), func(t *testing.T) {
+	return b.String()
+}
+
+// glyphGeometry renders a glyph the test names and digests what it draws.
+func glyphGeometry(t *testing.T, glyph func() *core.SVG) string {
+	t.Helper()
+	app := themed(t, false, 100, func(*core.Scope) core.Node {
+		return core.Icon{SVG: glyph(), TestID: "ref-mark", Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}}
+	})
+	return geometry(app.Find("id:ref-mark").Ops)
+}
+
+// TestPipelineStepShowsItsStateInWords checks each of the seven states against
+// its own literal words and glyph: the word is visible, the mark is that
+// glyph drawn, and Running shows NSGo's spinner instead.
+func TestPipelineStepShowsItsStateInWords(t *testing.T) {
+	cases := []struct {
+		state PipelineState
+		words string
+		glyph func() *core.SVG
+	}{
+		{PipelineReady, "Ready", lucide.Circle},
+		{PipelineQueued, "Queued", lucide.Clock},
+		{PipelineDone, "Done", lucide.CircleCheck},
+		{PipelineFailed, "Failed", lucide.CircleX},
+		{PipelineHeld, "Held", lucide.CirclePause},
+		{PipelineSkipped, "Skipped", lucide.CircleSlash},
+	}
+	shapes := map[string]string{}
+	for _, tc := range cases {
+		t.Run(tc.words, func(t *testing.T) {
 			app := pipelineOf(t, Pipeline{Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
-				{Title: "maild", State: state},
+				{Title: "maild", State: tc.state},
 			}}}})
-			if !app.Exists("id:pipeline-step >> text:" + state.Words()) {
-				t.Errorf("the step does not show %q", state.Words())
+			if !app.Exists("id:pipeline-step >> text:" + tc.words) {
+				t.Errorf("the step does not show %q", tc.words)
 			}
-			if state == PipelineRunning {
-				app.Find("id:pipeline-spinner")
-				if app.Exists("id:" + state.testID()) {
-					t.Errorf("the running step shows a still mark as well as the spinner")
-				}
-				return
+			mark := app.Find("id:pipeline-icon-" + tc.words)
+			if got, want := geometry(mark.Ops), glyphGeometry(t, tc.glyph); got != want {
+				t.Errorf("the %q mark is not %s drawn", tc.words, glyphName(tc.glyph))
 			}
-			if !app.Exists("id:" + state.testID()) {
-				t.Errorf("the step has no mark of its own for %q", state.Words())
-			}
-			if app.Exists("id:pipeline-spinner") {
-				t.Errorf("a step that is %q shows the running spinner", state.Words())
-			}
-			marks[state.testID()] = true
+			shapes[geometry(mark.Ops)] = tc.words
 		})
 	}
-	if len(marks) != len(states)-1 {
-		t.Errorf("the still states share marks: %v", marks)
+	t.Run("Running", func(t *testing.T) {
+		app := pipelineOf(t, Pipeline{Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
+			{Title: "maild", State: PipelineRunning},
+		}}}})
+		if !app.Exists("id:pipeline-step >> text:Running") {
+			t.Error("the running step does not say Running")
+		}
+		app.Find("id:pipeline-spinner")
+		if app.Exists("id:pipeline-icon-Running") {
+			t.Error("the running step draws a still mark as well as the spinner")
+		}
+	})
+	if len(shapes) != len(cases) {
+		t.Errorf("the still states share a mark: %v", shapes)
 	}
 }
 
-// TestPipelineIsNamedPipeline checks the run's accessible name: "Pipeline"
+// glyphName names a glyph for a failure message.
+func glyphName(glyph func() *core.SVG) string {
+	for name, g := range map[string]func() *core.SVG{
+		"Circle": lucide.Circle, "Clock": lucide.Clock, "CircleCheck": lucide.CircleCheck,
+		"CircleX": lucide.CircleX, "CirclePause": lucide.CirclePause, "CircleSlash": lucide.CircleSlash,
+	} {
+		if reflect.ValueOf(g).Pointer() == reflect.ValueOf(glyph).Pointer() {
+			return name
+		}
+	}
+	return "another glyph"
+}
+
+// TestPipelineIsNamedPipeline checks the run's accessible name, "Pipeline"
 // unless the caller names it, and a stage's list named by the stage.
 func TestPipelineIsNamedPipeline(t *testing.T) {
 	for _, tc := range []struct {
@@ -69,15 +125,30 @@ func TestPipelineIsNamedPipeline(t *testing.T) {
 			if !app.Exists("role:group " + tc.want) {
 				t.Fatalf("no group named %q", tc.want)
 			}
-			if !app.Exists("label:Packages") {
-				t.Errorf("the stage's list is not named by the stage")
+			if !app.Exists("role:group " + tc.want + " >> label:Packages") {
+				t.Errorf("the run does not hold the stage's list")
 			}
 		})
 	}
 }
 
-// TestPipelineShowsTheFailedStepsError checks a failed step's error text,
-// with the detail too when the caller supplies both.
+// TestPipelineRowsAreInTheAccessibilityTree checks that a reader hears a row's
+// state, title, detail and, for a failed step, its error.
+func TestPipelineRowsAreInTheAccessibilityTree(t *testing.T) {
+	app := pipelineOf(t, Pipeline{Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
+		{Title: "maild", Detail: "0.12.0", Error: "exit status 1", State: PipelineFailed},
+		{Title: "web", Detail: "0.12.0", State: PipelineDone},
+	}}}})
+	if !app.Exists("label:Failed, maild. 0.12.0. exit status 1") {
+		t.Error("the failed row is not in the accessibility tree with its state, title, detail and error")
+	}
+	if !app.Exists("label:Done, web. 0.12.0") {
+		t.Error("a done row is not in the accessibility tree with its state, title and detail")
+	}
+}
+
+// TestPipelineShowsTheFailedStepsError checks a failed step's error text, with
+// the detail too when the caller supplies both.
 func TestPipelineShowsTheFailedStepsError(t *testing.T) {
 	app := pipelineOf(t, Pipeline{Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
 		{Title: "maild", Detail: "0.12.0", Error: "exit status 1", State: PipelineFailed},
@@ -87,9 +158,30 @@ func TestPipelineShowsTheFailedStepsError(t *testing.T) {
 	}
 }
 
-// TestPipelineOverallProgressIsOptional checks the bar: none when no
-// fraction is given, a native one at half for 0.5, and a bar at its start
-// for an explicit zero, which is not the same as absent.
+// TestPipelineHidesAStaleError checks that an error left behind on a step that
+// moved on is neither drawn nor read, since the state says it is not failed.
+func TestPipelineHidesAStaleError(t *testing.T) {
+	for _, state := range []PipelineState{PipelineDone, PipelineRunning, PipelineQueued} {
+		t.Run(state.Words(), func(t *testing.T) {
+			app := pipelineOf(t, Pipeline{Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
+				{Title: "maild", Error: "exit status 1", State: state},
+			}}}})
+			if app.Exists("id:pipeline-error") || app.Exists("id:pipeline-step >> text:exit status 1") {
+				t.Error("a step that is not failed shows its stale error")
+			}
+			if app.Exists("label:" + state.Words() + ", maild. exit status 1") {
+				t.Error("a step that is not failed reads its stale error")
+			}
+			if !app.Exists("label:" + state.Words() + ", maild") {
+				t.Errorf("the row is not read as %q", state.Words()+", maild")
+			}
+		})
+	}
+}
+
+// TestPipelineOverallProgressIsOptional checks the bar: none when no fraction
+// is given, a named native one at half for 0.5, and a bar at its start for an
+// explicit zero, which is not the same as absent.
 func TestPipelineOverallProgressIsOptional(t *testing.T) {
 	pipeline := func(p *float32) *nsgotest.App {
 		return pipelineOf(t, Pipeline{Progress: p, Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
@@ -102,8 +194,8 @@ func TestPipelineOverallProgressIsOptional(t *testing.T) {
 	half := float32(0.5)
 	app := pipeline(&half)
 	bar := app.Find("id:pipeline-progress")
-	if bar.Props.Role != core.RoleProgressBar {
-		t.Fatalf("the bar is not native progress: role %v", bar.Props.Role)
+	if bar.Props.Role != core.RoleProgressBar || bar.Props.Label != "Overall progress" {
+		t.Fatalf("the bar is not a named native progress: role %v, label %q", bar.Props.Role, bar.Props.Label)
 	}
 	if got := bar.Props.Value.Now; got != 50 {
 		t.Errorf("the bar is at %v, want 50", got)
@@ -111,5 +203,9 @@ func TestPipelineOverallProgressIsOptional(t *testing.T) {
 	zero := float32(0)
 	if app := pipeline(&zero); !app.Exists("id:pipeline-progress") {
 		t.Error("an explicit zero shows no bar, which is not the same as absent")
+	}
+	over := float32(2)
+	if app := pipeline(&over); app.Find("id:pipeline-progress").Props.Value.Now != 100 {
+		t.Error("a fraction over 1 is not clamped to 100")
 	}
 }

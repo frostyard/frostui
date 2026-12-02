@@ -156,7 +156,7 @@ The owner accepted these as the gallery draws them (2026-11-24,
 | `ConnectionItem` | a dot 8 in the tone's color and 1 line of muted caption |
 | `PageFrame` | a page that is not the app's own, such as a message: `Page` on the `frost-page` ground inside a 1-point line in the border's color, corners 12, clipped; `Size` is the frame's size in its parent |
 | `SearchField` | NSGo's control height, corners 8, the field's ground and line, the accent's line while focused: a search icon 14, the platform's text field at 13, and at its end the keys of `Keys` while empty, or a "Clear search" button while it holds text |
-| `Pipeline` | the stages of a run side by side as columns 240 wide that wrap, gap 12, each a list named by its title, in their order; a step: its state's mark 14 (a still icon of its own, or NSGo's spinner while it runs), the state's words at 12 in its tone's color, the title at 13 on 1 line, `Detail` at 12 muted on up to 2 lines and a failed step's `Error` at 12 in the danger color on up to 3; the run's `ui.Progress` 6 high when `Progress` is set, 0 being a bar at its start, and the run a group named "Pipeline" unless `Label` names it |
+| `Pipeline` | the stages of a run side by side as columns 240 wide that wrap, gap 12, each a list named by its title, in their order; a step: its state's mark 14 (a still icon of its own, or NSGo's spinner while it runs), the state's words at 12 in its tone's color, the title at 13 on 1 line, `Detail` at 12 muted on up to 2 lines and, on a step whose state is `PipelineFailed` only, its `Error` at 12 in the danger color on up to 3 lines, the row's accessible name keeping the whole message; the run's `ui.Progress` 6 high when `Progress` is set, 0 being a bar at its start, and the run a group named "Pipeline" unless `Label` names it |
 
 ### The control map
 
@@ -193,7 +193,6 @@ draws each row of this table in both themes.
 | Recipients | `ui.TagInput` | fields |
 | A notice about a pane's content | `Banner` (NSGo has none) | dialogs; the window |
 | A pane with nothing in it | `EmptyState` (NSGo has none) | rows; the window |
-
 | A search field | `SearchField` (NSGo has none) | search, trees and popovers; the window |
 | A run's stages and steps | `Pipeline` (NSGo has none): a `ui.List` per stage, `ui.Progress` for the run, `ui.Spinner` for a running step | [a pipeline](../../workspaceui/gallery/page_pipeline.go) |
 
