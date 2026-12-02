@@ -51,20 +51,33 @@ type Inspector struct {
 
 type PaneWidths struct{ Navigation, Inspector, Auxiliary core.Points }
 
-func paneWidth(value, initial, lo, hi core.Points) core.Points {
-	if value <= 0 {
-		return initial
+// paneLimits are one pane's default width and the range it resizes within.
+// The same three numbers serve the width restored from the app's saved value
+// and the control's own default and limits, so they cannot drift apart.
+type paneLimits struct{ defaultWidth, min, max core.Points }
+
+var (
+	navigationLimits = paneLimits{defaultWidth: 246, min: 180, max: 420}
+	inspectorLimits  = paneLimits{defaultWidth: 300, min: 240, max: 420}
+	auxiliaryLimits  = paneLimits{defaultWidth: 510, min: 340, max: 900}
+)
+
+// width restores a saved width: the pane's default when none is kept, and the
+// nearest end of its range otherwise.
+func (l paneLimits) width(saved core.Points) core.Points {
+	if saved <= 0 {
+		return l.defaultWidth
 	}
-	return min(hi, max(lo, value))
+	return min(l.max, max(l.min, saved))
 }
 
 func (s Shell) Render(cx *core.Scope) core.Node {
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < 720 }).Get
 	open := core.NewSignal(cx, !compact())
 	cx.Effect(func() { open.Set(!compact()) })
-	width := core.NewSignal(cx, paneWidth(s.Widths.Navigation, 246, 180, 420))
-	rightWidth := core.NewSignal(cx, paneWidth(s.Widths.Inspector, 300, 240, 420))
-	auxWidth := core.NewSignal(cx, paneWidth(s.Widths.Auxiliary, 510, 340, 900))
+	width := core.NewSignal(cx, navigationLimits.width(s.Widths.Navigation))
+	rightWidth := core.NewSignal(cx, inspectorLimits.width(s.Widths.Inspector))
+	auxWidth := core.NewSignal(cx, auxiliaryLimits.width(s.Widths.Auxiliary))
 	var cancel func() bool
 	save := func() {
 		cancel = nil
@@ -182,7 +195,7 @@ func (s Shell) Render(cx *core.Scope) core.Node {
 				}
 				return ui.ResizablePanelGroup{Style: ui.FillRest, HandleLabel: "Resize " + aux.Title, Panels: []base.ResizablePanel{
 					{MinSize: 280, Children: []core.Node{center.Place()}},
-					{Size: auxWidth.Get, MinSize: 340, MaxSize: 900, OnResize: resize(auxWidth), Children: []core.Node{panel}},
+					{Size: auxWidth.Get, MinSize: auxiliaryLimits.min, MaxSize: auxiliaryLimits.max, OnResize: resize(auxWidth), Children: []core.Node{panel}},
 				}}
 			}, Else: func(*core.Scope) core.Node { return center.Place() }}
 		}
@@ -213,7 +226,7 @@ func (s Shell) Render(cx *core.Scope) core.Node {
 			}, Children: []core.Node{core.View{Style: core.Style{Direction: core.Row, Gap: 4, AlignItems: core.AlignCenter}, Children: buttons}, core.Show{When: open.Get, Then: func(*core.Scope) core.Node { return core.Scroll{Style: ui.FillRest, Children: navContent} }, Else: func(*core.Scope) core.Node { return content }}}}
 		}
 		shell := ui.SidebarShell{
-			Variant: ui.SidebarShellInset, DefaultWidth: 246, MinWidth: 180, MaxWidth: 420,
+			Variant: ui.SidebarShellInset, DefaultWidth: navigationLimits.defaultWidth, MinWidth: navigationLimits.min, MaxWidth: navigationLimits.max,
 			Open: open.Get, OnOpenChange: open.Set, Width: width.Get, OnWidthChange: resize(width),
 			ToggleLabel: "Navigation", ResizeLabel: "Resize navigation",
 			SidebarActions: s.brand(cx),
@@ -227,7 +240,7 @@ func (s Shell) Render(cx *core.Scope) core.Node {
 			shell.RightResizeLabel = "Resize right panel"
 			shell.RightOpen, shell.OnRightOpenChange = rightOpen.Get, setDetails
 			shell.RightWidth, shell.OnRightWidthChange = rightWidth.Get, resize(rightWidth)
-			shell.RightDefaultWidth, shell.RightMinWidth, shell.RightMaxWidth = 300, 240, 420
+			shell.RightDefaultWidth, shell.RightMinWidth, shell.RightMaxWidth = inspectorLimits.defaultWidth, inspectorLimits.min, inspectorLimits.max
 		}
 		// GTK drops its resize borders along with a hidden title bar.
 		// Render the standard shell, then restore system decorations on Linux.
