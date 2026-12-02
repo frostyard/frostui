@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui gallery gallery-live gallery-pictures gallery-pictures-web gallery-contrast
+.PHONY: verify verify-static verify-template check ci fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -200,14 +200,6 @@ gallery-live:
 gallery-pictures:
 	@command -v xvfb-run >/dev/null 2>&1 || { echo "make gallery-pictures needs xvfb-run (the xvfb package)"; exit 1; }
 	cd $(GALLERY) && $(GALLERY_LIVE) -screenshots comparison/linux .
-
-# gallery-contrast measures the rendered unselected label of the gallery's
-# AppearanceChoice in a real GTK 4 window under Xvfb (frostui#93): the light
-# appearances must reach WCAG AA's 4.5:1 and the dark ones keep their baseline.
-# It needs pixels, so it skips when run headless.
-gallery-contrast:
-	@command -v xvfb-run >/dev/null 2>&1 || { echo "make gallery-contrast needs xvfb-run (the xvfb package)"; exit 1; }
-	cd $(GALLERY) && $(GALLERY_LIVE) -run TestAppearanceChoiceLabelContrast .
 
 # The same tours in a headless Chromium, for workspaceui/gallery/comparison/web.
 # NSGo finds Chrome, Chromium or Edge, or takes the one NSGO_BROWSER names.
