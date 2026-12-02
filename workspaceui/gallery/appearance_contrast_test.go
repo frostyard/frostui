@@ -26,19 +26,35 @@ import (
 // own text frame is the sample (no hand-picked coordinates); the background is
 // the modal RGB in it, and the glyph the most frequent colour that repeats at
 // least 3 times and lies at least half the maximum colour distance from the
-// background, which leaves single-pixel subpixel-antialias fringes out.
+// background, which prefers the glyph's rendered core over its thin
+// antialias fringe.
+//
+// That colour is a representative core of the ink as actually rasterized, not
+// the palette's value: a label drawn over a tinted ground, as the header's
+// Actions and the settings page's item are, can rasterize tinted subpixel
+// pixels, so its sampled core carries that tint while the fields page's label
+// over a neutral card stays neutral. The recorded ratios are therefore
+// measurements of this rendering, kept to compare like with like.
+//
 // Relative luminance is WCAG 2's, unrounded. Ties sort by count, then by R, G
 // and B, so the sample is deterministic; a frame whose colours are uniform has
 // no ink and fails.
 //
-// It needs real pixels, so it requires the native target and skips headless.
-// From the repository root, the same command the gallery's other real-window
-// targets use (GTK 4 under Xvfb, on X11):
+// This is a manually run native pixel check, not a gate. It needs real
+// pixels, so it requires the native target and skips headless; regular CI
+// runs the modeled checks instead: TestAppearanceChoiceLabelContrast in
+// workspaceui/theme_test.go over the palettes' composed colours, and
+// TestAppearanceChoiceLabelStylesAcrossSwitches in
+// workspaceui/appearance_test.go over the labels' reactive styles. From the
+// repository root, the same environment the gallery's other real-window
+// targets use (GTK 4 under Xvfb, on X11); `go tool nsgo test` has no verbose
+// flag, so the run prints its result line and the per-case ratios appear only
+// with a failure:
 //
 //	cd workspaceui/gallery && env -u WAYLAND_DISPLAY GDK_BACKEND=x11 \
 //	  XDG_SESSION_TYPE=x11 XDG_CONFIG_DIRS=/etc/xdg:$(pwd -P)/testdata/xdg \
 //	  xvfb-run -a -s "-screen 0 1600x1200x24" go tool nsgo test -target linux \
-//	  -v -run TestAppearanceChoiceLabelContrast .
+//	  -run TestAppearanceChoiceLabelContrast .
 func TestAppearanceChoiceLabelContrast(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, size := range []struct {

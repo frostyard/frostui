@@ -120,13 +120,22 @@ gallery example yet" has no page in the gallery today.
   one takes `appearanceLabelAlphaLight` (`0.72`) in the light appearance or
   NSGo's 0.6 in the dark one. A `TabStyle` cannot do this: it is a static
   style, so after a switch it would keep the colour of the appearance it was
-  built in. The per-label style reads the appearance shown, leaves the
+  built in. The per-label style reads the appearance shown, and leaves the
   selected label, the thumb, the focus ring, keyboard and press behaviour
-  alone, and the tab views are not rebuilt by a switch, so focus and selection
-  stay.
-  The rendered check is `TestAppearanceChoiceLabelContrast` in
+  alone. A switch keeps the tab views' IDs, so the tested tab is not rebuilt
+  and its state survives; the tests observe which tab is selected and the
+  callbacks `OnChange` receives, and read no focus state, so they claim
+  nothing about keyboard focus being observed or retained.
+  That rendering is checked by two modeled tests in regular CI:
+  `TestAppearanceChoiceLabelContrast` in `workspaceui/theme_test.go` composes
+  the palettes' alphas over each placement's ground, and
+  `TestAppearanceChoiceLabelStylesAcrossSwitches` in
+  `workspaceui/appearance_test.go` reads the labels' reactive styles through a
+  switch. The native pixel check is a separate, manually run measurement:
+  `TestAppearanceChoiceLabelContrast` in
   `workspaceui/gallery/appearance_contrast_test.go`. It needs real pixels, so
-  it requires the native target and skips headless; from the repository root:
+  it requires the native target and skips headless, and no gate runs it; from
+  the repository root:
   `cd workspaceui/gallery && env -u WAYLAND_DISPLAY GDK_BACKEND=x11
   XDG_SESSION_TYPE=x11 XDG_CONFIG_DIRS=/etc/xdg:$(pwd -P)/testdata/xdg
   xvfb-run -a -s "-screen 0 1600x1200x24" go tool nsgo test -target linux
@@ -135,7 +144,12 @@ gallery example yet" has no page in the gallery today.
   that repeats at least 3 times at least half the maximum colour distance away,
   with a total colour tie-break; a frame of one colour fails as no ink), and
   requires 4.5:1 in light and a 5.0:1 tolerance in dark, below the measured
-  dark values. Measured before and after (light before: header 3.7099/3.7032,
+  dark values. The sampled colour is a representative rendered core of the
+  glyph, not the palette's value: the labels over a tinted ground, the header's
+  Actions and the settings page's item, rasterize tinted subpixel pixels and
+  sample near `#7a5577`, while the fields page's label over its neutral card
+  samples a neutral `#49525c`. Measured before and after (light before:
+  header 3.7099/3.7032,
   fields 4.1686/4.1647, settings 3.7099/3.7032 across wide/compact; after:
   header 5.1521/5.1396, fields 6.0170/6.0288, settings 5.1521/5.1396; dark
   before and after, unchanged: header 5.2741/5.3188, fields 5.5333/5.5380,
