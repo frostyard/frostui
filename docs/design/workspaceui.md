@@ -109,6 +109,22 @@ gallery example yet" has no page in the gallery today.
 
 ## Operational notes
 
+- **The AppearanceChoice label, measured.** NSGo draws a segmented tab's
+  unselected label at `Alpha(text, 0.6)` (`ui/tabs.go`, `tabLook`); on the
+  light appearances' track that rendered at 3.70 to 4.17:1 in the gallery's
+  three placements, under WCAG AA's 4.5:1 for the small text (frostui#93), so
+  `AppearanceChoice` gives the unselected label `appearanceLabelAlphaLight`
+  (`0.72`, light appearance only; the dark one keeps NSGo's 0.6) through
+  `ui.Tabs.TabStyle`, which leaves the selected label, its thumb and the focus
+  ring alone. `make gallery-contrast` measures it on real pixels: it renders
+  the header Actions, the fields page's row and the settings page's item, wide
+  and compact, both appearances, samples each label's own frame (background is
+  the modal colour there, the glyph the most frequent colour that repeats at
+  least 3 times at least half the maximum colour distance away, WCAG 2
+  luminance, unrounded) and requires 4.5:1 in light and a 5.0:1 floor in dark.
+  Measured after the change: light 5.15 to 6.02:1, dark 5.27 to 5.54:1, the
+  dark value unchanged (GTK 4 under Xvfb, X11, Inter, scale 1). The test skips
+  headless, so the normal gate and the web tour stay nonvisual.
 - **The gallery on the web.** `make gallery-pictures-web` runs the tours
   in a headless Chromium (`NSGO_BROWSER` names one) and writes
   `workspaceui/gallery/comparison/web`, which git ignores: its 30 pictures
