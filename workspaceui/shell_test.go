@@ -2,6 +2,7 @@ package workspaceui
 
 import (
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -125,5 +126,244 @@ func TestCompactShellClosesNavigationAfterAChoice(t *testing.T) {
 	app.Find("body")
 	if app.Exists("text:Archive") {
 		t.Fatal("the navigation stays open after a choice")
+	}
+}
+
+// widthSavingShell is a shell that keeps the widths it reports and, when
+// asked, makes room for both rails and can be taken away.
+func widthSavingShell(widths PaneWidths, saves *[]PaneWidths, shown *core.Signal[bool]) func(*core.Scope) core.Node {
+	return func(cx *core.Scope) core.Node {
+		return core.Dynamic(func(*core.Scope) core.Node {
+			if shown != nil && !shown.Get() {
+				return core.Text{Content: "away", TestID: "away"}
+			}
+			return Shell{
+				Brand: "App",
+				Sections: func() []ui.SidebarSection {
+					return []ui.SidebarSection{{Title: "Places", Items: []ui.SidebarItem{{ID: "inbox", Text: "Inbox"}}}}
+				},
+				Selected: func() string { return "inbox" },
+				Navigate: func(string) {},
+				Content:  []core.Node{core.Text{Content: "Body", TestID: "body"}},
+				Actions:  []core.Node{ui.Button{Label: "Away", OnPress: func() { shown.Set(false) }}},
+				Widths:   widths,
+				OnWidthsChange: func(w PaneWidths) {
+					*saves = append(*saves, w)
+				},
+				Inspector: &Inspector{Title: "Details", Open: true, Content: func(*core.Scope) core.Node {
+					return core.Text{Content: "inspector content", TestID: "inspector"}
+				}},
+				Auxiliary: &Inspector{Title: "Related", Content: func(*core.Scope) core.Node {
+					return core.Text{Content: "aux content", TestID: "aux"}
+				}},
+			}
+		})
+	}
+}
+
+// TestShellRestoresTheInspectorWidth pins the right panel's default and its
+// clamp of a saved width: 300 by default, at least 240, at most 420.
+func TestShellRestoresTheInspectorWidth(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved core.Points
+		want  core.Points
+	}{
+		{"default", 0, 300},
+		{"nonpositive", -5, 300},
+		{"too narrow", 100, 240},
+		{"saved", 260, 260},
+		{"too wide", 900, 420},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var saves []PaneWidths
+			app := nsgotest.Start(t, widthSavingShell(PaneWidths{Inspector: tc.saved}, &saves, nil), nsgotest.Size(1600, 900))
+			if got := app.Find("id:inspector").Bounds().Size.Width; got != tc.want {
+				t.Errorf("inspector width = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestShellRestoresTheAuxiliaryWidth pins the auxiliary panel's default and
+// its clamp of a saved width: 510 by default, at least 340.
+func TestShellRestoresTheAuxiliaryWidth(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved core.Points
+		want  core.Points
+	}{
+		{"default", 0, 510},
+		{"nonpositive", -5, 510},
+		{"too narrow", 100, 340},
+		{"saved", 400, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var saves []PaneWidths
+			app := nsgotest.Start(t, widthSavingShell(PaneWidths{Auxiliary: tc.saved}, &saves, nil), nsgotest.Size(1600, 900))
+			app.Press("label:Related")
+			app.Settle()
+			if got := app.Find("id:aux").Bounds().Size.Width; got != tc.want {
+				t.Errorf("auxiliary width = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestShellClampsEachPaneAtItsLimits drags every resize control past its range
+// in a window with room for it: the navigation stops at 180 and 420, the
+// right panel at 240 and 420, and the auxiliary panel at 340 and 900.
+func TestShellClampsEachPaneAtItsLimits(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(2400, 1000))
+	app.WaitFor("id:inspector", 3*time.Second)
+	app.Press("label:Related")
+	app.Settle()
+
+	navWidth := func() core.Points { return app.Find("sidebar-panel").Frame.Size.Width }
+	inspectorWidth := func() core.Points { return app.Find("id:inspector").Bounds().Size.Width }
+	auxWidth := func() core.Points { return app.Find("id:aux").Bounds().Size.Width }
+
+	for _, step := range []struct {
+		name   string
+		handle string
+		drag   core.Points
+		width  func() core.Points
+		want   core.Points
+	}{
+		{"navigation at its widest", "label:Resize navigation", 900, navWidth, 420},
+		{"navigation at its narrowest", "label:Resize navigation", -900, navWidth, 180},
+		{"right panel at its widest", "label:Resize right panel", -900, inspectorWidth, 420},
+		{"right panel at its narrowest", "label:Resize right panel", 900, inspectorWidth, 240},
+		{"auxiliary at its widest", "label:Resize Related", -900, auxWidth, 900},
+		{"auxiliary at its narrowest", "label:Resize Related", 900, auxWidth, 340},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			app.Drag(step.handle, core.Point{X: step.drag})
+			app.Settle()
+			if got := step.width(); got != step.want {
+				t.Errorf("%s: width = %v, want %v", step.name, got, step.want)
+			}
+		})
+	}
+}
+
+// TestShellSavesEveryPaneAfterOneDrag pins the saved snapshot: one save after
+// a drag, 200 ms later, naming all three panes' widths.
+func TestShellSavesEveryPaneAfterOneDrag(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize navigation", core.Point{X: 40})
+	app.Settle()
+	app.Advance(200 * time.Millisecond)
+
+	want := PaneWidths{Navigation: 286, Inspector: 300, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want one snapshot %+v", saves, want)
+	}
+}
+
+// TestShellSavesAtTheTwoHundredMillisecondBoundary pins the debounce boundary:
+// nothing is saved at 199 ms, and the snapshot arrives at 200 ms.
+func TestShellSavesAtTheTwoHundredMillisecondBoundary(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize right panel", core.Point{X: -60})
+	app.Settle()
+	app.Advance(199 * time.Millisecond)
+	if len(saves) != 0 {
+		t.Fatalf("saved %v before the 200 ms boundary", saves)
+	}
+	app.Advance(1 * time.Millisecond)
+	want := PaneWidths{Navigation: 246, Inspector: 360, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want one snapshot %+v at the boundary", saves, want)
+	}
+}
+
+// TestShellSharesOneSaveAcrossPaneDrags pins the single debounce: two drags of
+// one pane within the window still make one save, and it names the last width.
+func TestShellSharesOneSaveAcrossPaneDrags(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize right panel", core.Point{X: -10})
+	app.Settle()
+	app.Drag("label:Resize right panel", core.Point{X: -10})
+	app.Settle()
+	app.Advance(200 * time.Millisecond)
+
+	want := PaneWidths{Navigation: 246, Inspector: 320, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want one snapshot %+v across two drags", saves, want)
+	}
+}
+
+// TestShellFlushesAPendingSaveWhenItGoesAway pins the unmount flush: a drag
+// whose 200 ms has not passed is saved when the shell is taken away.
+func TestShellFlushesAPendingSaveWhenItGoesAway(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return widthSavingShell(PaneWidths{}, &saves, core.NewSignal(cx, true))(cx)
+	}, nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize right panel", core.Point{X: -15})
+	app.Settle()
+	app.Press("label:Away")
+	app.Settle()
+
+	want := PaneWidths{Navigation: 246, Inspector: 315, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want the pending %+v flushed as the shell goes away", saves, want)
+	}
+}
+
+// TestShellSavesNothingForTheWidthItHas pins that a drag which leaves a pane
+// at its width saves nothing.
+func TestShellSavesNothingForTheWidthItHas(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize right panel")
+	app.Settle()
+	app.Advance(200 * time.Millisecond)
+
+	if len(saves) != 0 {
+		t.Errorf("saved %v, want nothing for a drag that changed no width", saves)
+	}
+}
+
+// TestShellReportsTheClampedSavedWidth pins that an out-of-range saved width
+// is the pane's range that is kept, not the saved number: a later drag reports
+// the clamped value.
+func TestShellReportsTheClampedSavedWidth(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved core.Points
+		want  core.Points
+	}{
+		{"too narrow", 100, 240},
+		{"too wide", 900, 420},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var saves []PaneWidths
+			app := nsgotest.Start(t, widthSavingShell(PaneWidths{Inspector: tc.saved}, &saves, nil), nsgotest.Size(1600, 900))
+			app.WaitFor("id:inspector", 3*time.Second)
+
+			app.Drag("label:Resize navigation", core.Point{X: 40})
+			app.Settle()
+			app.Advance(200 * time.Millisecond)
+
+			if len(saves) != 1 || saves[0].Inspector != tc.want {
+				t.Errorf("saved %v, want the inspector width %v", saves, tc.want)
+			}
+		})
 	}
 }
