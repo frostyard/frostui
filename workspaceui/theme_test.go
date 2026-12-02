@@ -196,6 +196,70 @@ func TestThemeContrast(t *testing.T) {
 	}
 }
 
+// TestAppearanceChoiceLabelContrast measures the segmented AppearanceChoice
+// that the gallery places, in both themes and both shell layouts: the
+// unselected label NSGo v0.4.0 dims (ui/tabs.go, tabLook: Alpha(text, 0.6))
+// on the segmented track it draws (ui/tabs.go, the segmented list:
+// Alpha(text, 0.06)). The three placements are the gallery's own:
+//
+//   - the shell header's Actions (workspaceui/gallery/main.go);
+//   - the Appearance row of the fields page (page_fields.go), inside
+//     NSGo's FormSection card (Alpha(text, 0.045));
+//   - the Appearance item of the settings page (page_settings.go), whose
+//     rows sit on the page's ground (ui/settings.go, Narrow defaults false).
+//
+// A wide window shows Actions and content on the SidebarShellInset card
+// (Alpha(background, 0.9) over Chrome); below 720 points workspaceui's
+// compact branch paints the one pane with opaque colors.Background() under
+// the same Actions and page. Every measured pair must reach 4.5:1 before
+// rounding.
+func TestAppearanceChoiceLabelContrast(t *testing.T) {
+	theme := Theme()
+	const (
+		unselectedLabel = 0.6   // NSGo v0.4.0 ui/tabs.go: the unselected tab's color.
+		segmentedTrack  = 0.06  // NSGo v0.4.0 ui/tabs.go: the segmented list's background.
+		formSectionCard = 0.045 // NSGo v0.4.0 ui/formsection.go: the rows' card.
+		insetCard       = 0.9   // NSGo v0.4.0 ui/sidebarshell.go: the content card.
+	)
+	placements := []struct {
+		name  string
+		card  bool
+		where string
+	}{
+		{"gallery header Actions", false, "workspaceui/gallery/main.go Actions"},
+		{"fields page Appearance row", true, "workspaceui/gallery/page_fields.go"},
+		{"settings page Appearance item", false, "workspaceui/gallery/page_settings.go"},
+	}
+	for _, appearance := range []struct {
+		name string
+		p    core.Palette
+	}{{"Frostyard", theme.Dark}, {"Frostyard light", theme.Light}} {
+		layouts := []struct {
+			name   string
+			ground func() core.Color
+		}{
+			{"wide inset shell", func() core.Color {
+				return over(ui.Alpha(appearance.p.Background, insetCard), role(t, appearance.p, roleChrome))
+			}},
+			{"compact shell", func() core.Color { return appearance.p.Background }},
+		}
+		for _, layout := range layouts {
+			for _, placement := range placements {
+				ground := layout.ground()
+				if placement.card {
+					ground = over(ui.Alpha(appearance.p.Text, formSectionCard), ground)
+				}
+				track := over(ui.Alpha(appearance.p.Text, segmentedTrack), ground)
+				label := over(ui.Alpha(appearance.p.Text, unselectedLabel), track)
+				if got := contrast(label, track, ground); got < 4.5 {
+					t.Errorf("%s %s %s (%s): unselected segmented label is %.4f:1, under 4.5:1",
+						appearance.name, layout.name, placement.name, placement.where, got)
+				}
+			}
+		}
+	}
+}
+
 // TestColorsOfFollowsTheAppearance checks that Apply reaches the views: a
 // control draws the theme's accent, the kit's colors read the palette shown,
 // and a text in a Frame takes the kit's font family.
