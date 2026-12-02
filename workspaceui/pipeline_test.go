@@ -179,10 +179,17 @@ func TestPipelineHidesAStaleError(t *testing.T) {
 	}
 }
 
-// TestPipelineStepsAreOneElementEach checks what a reader gets from the tree:
-// a running step is one element named by its state and title, its spinner and
-// text are inside it and not elements of their own, no other element repeats
-// its parts, and the only named bar is the run's own progress.
+// hiddenBelow reports whether v has an ElementsHidden ancestor under root, so
+// assistive technology does not reach it on a backend without grouping.
+func hiddenBelow(v, root *nsgotest.View) bool {
+	for p := v.Parent; p != nil && p != root; p = p.Parent {
+		if p.Props.ElementsHidden {
+			return true
+		}
+	}
+	return false
+}
+
 // withinView reports whether v sits inside ancestor.
 func withinView(v, ancestor *nsgotest.View) bool {
 	for p := v.Parent; p != nil; p = p.Parent {
@@ -197,38 +204,57 @@ func TestPipelineStepsAreOneElementEach(t *testing.T) {
 	half := float32(0.5)
 	app := pipelineOf(t, Pipeline{Progress: &half, Stages: []PipelineStage{{Title: "Packages", Steps: []PipelineStep{
 		{Title: "web", Detail: "0.12.0", State: PipelineRunning},
+		{Title: "maild", Detail: "0.12.0", Error: "exit status 1", State: PipelineFailed},
 	}}}})
 
-	step := app.Find("label:Running, web. 0.12.0")
-	if step.Props.Accessible != core.AccessibleYes {
-		t.Errorf("the step is not one accessible element: %v", step.Props.Accessible)
-	}
-	for _, inside := range []string{"id:pipeline-spinner", "text:Running", "text:web"} {
-		if !app.Exists("label:Running, web. 0.12.0 >> " + inside) {
-			t.Errorf("%s is not inside the step's element", inside)
+	for _, tc := range []struct {
+		name    string
+		visible []string
+	}{
+		{"Running, web. 0.12.0", []string{"text:Running", "text:web", "text:0.12.0", "id:pipeline-spinner"}},
+		{"Failed, maild. 0.12.0. exit status 1", []string{"text:Failed", "text:maild", "text:0.12.0", "text:exit status 1"}},
+	} {
+		step := app.Find("label:" + tc.name)
+		if step.Props.Accessible != core.AccessibleYes {
+			t.Errorf("%s is not one accessible element: %v", tc.name, step.Props.Accessible)
+		}
+		// Everything the step draws sits under an ElementsHidden ancestor:
+		// GTK honours that and has no grouping, so this is what keeps the
+		// parts from being read after the step's own name.
+		for _, visible := range tc.visible {
+			found := app.Query("label:" + tc.name + " >> " + visible)
+			if len(found) == 0 {
+				t.Errorf("%s is not inside %s", visible, tc.name)
+				continue
+			}
+			for _, v := range found {
+				if !hiddenBelow(v, step) {
+					t.Errorf("%s in %s is reachable: no ElementsHidden ancestor below the step", visible, tc.name)
+				}
+			}
 		}
 	}
-	// No second element is named after any part alone: a list row's own
-	// label used to repeat it.
-	for _, name := range []string{"Running", "web", "0.12.0"} {
+	// No second element is named after a part alone: a list row's own label
+	// used to repeat it.
+	for _, name := range []string{"Running", "web", "Failed", "maild", "0.12.0", "exit status 1"} {
 		if n := len(app.Query("label:" + name)); n != 0 {
 			t.Errorf("%d elements are named %q alone, want the step to own its name", n, name)
 		}
 	}
-	// One named bar for the run; the running step's ring is the only other,
-	// and it is inside the step's element rather than an element beside it.
-	named := ""
+	// The run's bar is outside every step and still named for a reader.
+	outside := 0
 	for _, bar := range app.Query("role:progressbar") {
-		if withinView(bar, step) {
+		if withinView(bar, app.Find("label:Running, web. 0.12.0")) || withinView(bar, app.Find("label:Failed, maild. 0.12.0. exit status 1")) {
 			continue
 		}
-		if bar.Props.TestID != "pipeline-progress" {
-			t.Errorf("a bar outside the step is not the run's: %q", bar.Props.TestID)
+		outside++
+		if bar.Props.Label != "Overall progress" || bar.Props.TestID != "pipeline-progress" || bar.Props.ElementsHidden {
+			t.Errorf("the bar outside the steps is %q (id %q, hidden %v), want the run's named progress",
+				bar.Props.Label, bar.Props.TestID, bar.Props.ElementsHidden)
 		}
-		named = bar.Props.Label
 	}
-	if named != "Overall progress" {
-		t.Errorf("the bar outside the step is named %q, want %q", named, "Overall progress")
+	if outside != 1 {
+		t.Errorf("%d bars outside the steps, want the run's one", outside)
 	}
 	if !app.Exists("role:group Packages >> label:Running, web. 0.12.0") {
 		t.Error("the step is not inside the named stage group")

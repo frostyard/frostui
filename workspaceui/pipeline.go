@@ -189,11 +189,7 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 		mark = core.Icon{TestID: step.State.testID(), SVG: icon(),
 			Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}, StyleFunc: func() core.Style { return core.Style{Color: ink()} }}
 	} else {
-		// The spinner says the same as the words beside it, so it is no
-		// element of its own for a reader.
-		mark = core.View{AccessibilityElementsHidden: func() bool { return true }, Children: []core.Node{
-			ui.Spinner{Size: 14, TestID: "pipeline-spinner"},
-		}}
+		mark = ui.Spinner{Size: 14, TestID: "pipeline-spinner"}
 	}
 	lines := []core.Node{core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: SpaceXS}, Children: []core.Node{
 		mark,
@@ -208,9 +204,14 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 	if step.State == PipelineFailed && step.Error != "" {
 		lines = append(lines, core.Text{Content: step.Error, MaxLines: 3, TestID: "pipeline-error", Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Danger)})
 	}
-	// One element for the step: assistive technology hears its state, title,
-	// detail and error once, and not the marks or lines inside it. The list
-	// row takes no label of its own, so nothing is read twice.
+	// One element for the step, named for it: what it draws is one child
+	// hidden from assistive technology. GTK honours ElementsHidden and has no
+	// grouping (NSGo's Linux backend), so the label is what a reader hears,
+	// once, and the marks, words and spinner under it are not read again.
+	// The list row takes no label of its own either.
 	return core.View{TestID: "pipeline-step", Accessible: true, Label: pipelineStepLabel(step),
-		Style: core.Style{Gap: 2, Padding: core.Symmetric(4, 6), Width: core.Pct(100)}, Children: lines}
+		Style: core.Style{Padding: core.Symmetric(4, 6), Width: core.Pct(100)}, Children: []core.Node{
+			core.View{AccessibilityElementsHidden: func() bool { return true },
+				Style: core.Style{Gap: 2, Width: core.Pct(100)}, Children: lines},
+		}}
 }
