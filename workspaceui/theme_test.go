@@ -216,10 +216,13 @@ func TestThemeContrast(t *testing.T) {
 func TestAppearanceChoiceLabelContrast(t *testing.T) {
 	theme := Theme()
 	const (
-		unselectedLabel = 0.6   // NSGo v0.4.0 ui/tabs.go: the unselected tab's color.
-		segmentedTrack  = 0.06  // NSGo v0.4.0 ui/tabs.go: the segmented list's background.
-		formSectionCard = 0.045 // NSGo v0.4.0 ui/formsection.go: the rows' card.
-		insetCard       = 0.9   // NSGo v0.4.0 ui/sidebarshell.go: the content card.
+		// The unselected tab's color: NSGo v0.4.0 ui/tabs.go's Alpha(text, 0.6)
+		// in the dark appearance, and the kit's light-appearance alpha, which
+		// frostui#93 raised so the rendered label clears 4.5:1.
+		nsgoUnselectedLabel = 0.6
+		segmentedTrack      = 0.06  // NSGo v0.4.0 ui/tabs.go: the segmented list's background.
+		formSectionCard     = 0.045 // NSGo v0.4.0 ui/formsection.go: the rows' card.
+		insetCard           = 0.9   // NSGo v0.4.0 ui/sidebarshell.go: the content card.
 	)
 	placements := []struct {
 		name  string
@@ -250,6 +253,10 @@ func TestAppearanceChoiceLabelContrast(t *testing.T) {
 					ground = over(ui.Alpha(appearance.p.Text, formSectionCard), ground)
 				}
 				track := over(ui.Alpha(appearance.p.Text, segmentedTrack), ground)
+				var unselectedLabel float32 = nsgoUnselectedLabel
+				if appearance.name == "Frostyard light" {
+					unselectedLabel = appearanceLabelAlphaLight
+				}
 				label := over(ui.Alpha(appearance.p.Text, unselectedLabel), track)
 				if got := contrast(label, track, ground); got < 4.5 {
 					t.Errorf("%s %s %s (%s): unselected segmented label is %.4f:1, under 4.5:1",

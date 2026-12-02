@@ -280,6 +280,17 @@ them. That is each app's.
   row; the accent's text on its 3 faces; a tooltip's text; and each tone on
   its fill over the panel (`TestThemeContrast`). The lowest is Frostyard
   light's accent on `surface`, 4.53:1.
+- The unselected label of `AppearanceChoice` holds 4.5:1 against its
+  segmented track in the light appearance, where NSGo's 0.6 alpha rendered
+  at 3.70 to 4.17:1. Each option's content colours its own label: the chosen
+  label keeps NSGo's text colour, an unselected one takes
+  `appearanceLabelAlphaLight` (0.72) in the light appearance and NSGo's 0.6 in
+  the dark one, and the style follows the appearance shown so a switch
+  recolours without a remount (`TestAppearanceChoiceLabelStylesAcrossSwitches`).
+  `TestAppearanceChoiceLabelContrast` models the palette pairs with that
+  constant, and the gallery's rendered check measures the pixels in the three
+  placements: 4.5:1 in light, a 5.0:1 tolerance in dark under the measured
+  5.2741 to 5.5380:1, light after the change 5.1396 to 6.0288:1.
 - `ColorsOf` and NSGo's controls follow the appearance shown, and a text in
   a `Frame` has the kit's family (`TestColorsOfFollowsTheAppearance`,
   `TestAppearanceChoiceShowsAndReportsTheChoice`).

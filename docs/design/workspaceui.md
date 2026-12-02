@@ -111,6 +111,36 @@ gallery example yet" has no page in the gallery today.
 
 ## Operational notes
 
+- **The AppearanceChoice label, measured.** NSGo draws a segmented tab's
+  unselected label at `Alpha(text, 0.6)` (`ui/tabs.go`, `tabLook`); on the
+  light appearances' track that rendered at 3.70 to 4.17:1 in the gallery's
+  three placements, under WCAG AA's 4.5:1 for the small text (frostui#93).
+  Each of `AppearanceChoice`'s three labels now colours itself through its
+  option content: the chosen label keeps NSGo's text colour and an unselected
+  one takes `appearanceLabelAlphaLight` (`0.72`) in the light appearance or
+  NSGo's 0.6 in the dark one. A `TabStyle` cannot do this: it is a static
+  style, so after a switch it would keep the colour of the appearance it was
+  built in. The per-label style reads the appearance shown, leaves the
+  selected label, the thumb, the focus ring, keyboard and press behaviour
+  alone, and the tab views are not rebuilt by a switch, so focus and selection
+  stay.
+  The rendered check is `TestAppearanceChoiceLabelContrast` in
+  `workspaceui/gallery/appearance_contrast_test.go`. It needs real pixels, so
+  it requires the native target and skips headless; from the repository root:
+  `cd workspaceui/gallery && env -u WAYLAND_DISPLAY GDK_BACKEND=x11
+  XDG_SESSION_TYPE=x11 XDG_CONFIG_DIRS=/etc/xdg:$(pwd -P)/testdata/xdg
+  xvfb-run -a -s "-screen 0 1600x1200x24" go tool nsgo test -target linux
+  -run TestAppearanceChoiceLabelContrast .` It samples each label's own frame
+  (background is the modal colour there; the glyph is the most frequent colour
+  that repeats at least 3 times at least half the maximum colour distance away,
+  with a total colour tie-break; a frame of one colour fails as no ink), and
+  requires 4.5:1 in light and a 5.0:1 tolerance in dark, below the measured
+  dark values. Measured before and after (light before: header 3.7099/3.7032,
+  fields 4.1686/4.1647, settings 3.7099/3.7032 across wide/compact; after:
+  header 5.1521/5.1396, fields 6.0170/6.0288, settings 5.1521/5.1396; dark
+  before and after, unchanged: header 5.2741/5.3188, fields 5.5333/5.5380,
+  settings 5.2741/5.3188). GTK 4 under Xvfb, X11, Inter, scale 1; two captures
+  agree exactly.
 - **The gallery on the web.** `make gallery-pictures-web` runs the tours
   in a headless Chromium (`NSGO_BROWSER` names one) and writes
   `workspaceui/gallery/comparison/web`, which git ignores: its 30 pictures
