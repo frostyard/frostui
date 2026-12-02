@@ -18,23 +18,27 @@ import (
 // in both appearances and both shell layouts. It asserts WCAG AA's 4.5:1 for
 // this small text in the light appearance, where frostui#93 measured 3.70 to
 // 4.17:1 with NSGo's unselected alpha, and holds the dark appearance at its
-// baseline (5.27 to 5.54:1), so a dark change shows here too.
+// measured baseline (5.2741 to 5.5380:1): the dark floor below is a tolerance,
+// not a claim about the measured values, which are logged exactly.
 //
-// Method, comparable with the frostui#93 baseline: the label's own nsgotest
-// frame is the sample (no hand-picked coordinates); the background is the
-// modal RGB in it, and the glyph is the most frequent colour that repeats at
+// Method, comparable with the frostui#93 baseline: the label is the "Light"
+// tab of each Appearance tablist, with "System" selected and "Light" not; its
+// own text frame is the sample (no hand-picked coordinates); the background is
+// the modal RGB in it, and the glyph the most frequent colour that repeats at
 // least 3 times and lies at least half the maximum colour distance from the
-// background, which leaves out single-pixel subpixel-antialias fringes.
-// Relative luminance is WCAG 2's, unrounded. Ties sort by count, then RGB, so
-// the sample is deterministic.
+// background, which leaves single-pixel subpixel-antialias fringes out.
+// Relative luminance is WCAG 2's, unrounded. Ties sort by count, then by R, G
+// and B, so the sample is deterministic; a frame whose colours are uniform has
+// no ink and fails.
 //
-// It needs real pixels, so it requires the native target and skips headless:
+// It needs real pixels, so it requires the native target and skips headless.
+// From the repository root, the same command the gallery's other real-window
+// targets use (GTK 4 under Xvfb, on X11):
 //
-//	make gallery-contrast
-//
-// which runs, from workspaceui/gallery,
-//
-//	GDK_BACKEND=x11 xvfb-run -a go tool nsgo test -target linux -run TestAppearanceChoiceLabelContrast .
+//	cd workspaceui/gallery && env -u WAYLAND_DISPLAY GDK_BACKEND=x11 \
+//	  XDG_SESSION_TYPE=x11 XDG_CONFIG_DIRS=/etc/xdg:$(pwd -P)/testdata/xdg \
+//	  xvfb-run -a -s "-screen 0 1600x1200x24" go tool nsgo test -target linux \
+//	  -v -run TestAppearanceChoiceLabelContrast .
 func TestAppearanceChoiceLabelContrast(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, size := range []struct {
@@ -67,16 +71,16 @@ func TestAppearanceChoiceLabelContrast(t *testing.T) {
 
 					img := a.Capture() // headless runs skip here
 
-					// The unselected label: "System" is chosen, so "Light" is
-					// unselected. Its frame is 18 high; the page's own prose can
-					// contain the word, so only the compact labels count.
-					labels := labelFrames(t, a, "Light")
+					// The two Appearance tablists: the header's Actions and the
+					// page's own. Each has System selected and Light not.
+					labels := appearanceLightFrames(t, a)
 					if len(labels) != 2 {
-						t.Fatalf("%d compact \"Light\" labels, want the header's and the page's", len(labels))
+						t.Fatalf("%d Appearance \"Light\" tabs, want the header's and the page's", len(labels))
 					}
-					header, placement := labels[0], labels[1]
-					for name, frame := range map[string]image.Rectangle{"header Actions": header, "page": placement} {
-						if frame.Dx() <= 0 || frame.Dy() <= 0 || frame.Max.X > img.Bounds().Max.X || frame.Max.Y > img.Bounds().Max.Y {
+					for _, name := range []string{"header Actions", "page"} {
+						frame := labels[name]
+						if frame.Min.X < img.Bounds().Min.X || frame.Min.Y < img.Bounds().Min.Y ||
+							frame.Max.X > img.Bounds().Max.X || frame.Max.Y > img.Bounds().Max.Y || frame.Empty() {
 							t.Fatalf("%s label frame %v is empty or outside the capture %v", name, frame, img.Bounds())
 						}
 						bg, fg, solid, err := labelColours(img, frame)
@@ -84,13 +88,14 @@ func TestAppearanceChoiceLabelContrast(t *testing.T) {
 							t.Fatalf("%s: %v", name, err)
 						}
 						ratio := contrastRatio(fg, bg)
+						t.Logf("%s %s %s %s: fg #%02x%02x%02x on #%02x%02x%02x, %d ink pixels, %.4f:1",
+							page.id, size.name, look(dark), name, fg.R, fg.G, fg.B, bg.R, bg.G, bg.B, solid, ratio)
 						if dark {
-							// The dark baseline, measured on frostui#93's
-							// renderer: 5.2741 (header, settings) to 5.5380
-							// (fields). A lower value means a dark regression.
+							// Tolerance under the measured dark baseline, which
+							// is 5.2741 to 5.5380:1 on this renderer.
 							const darkFloor = 5.0
 							if ratio < darkFloor {
-								t.Errorf("%s %s %s: unselected label is %.4f:1 (fg #%02x%02x%02x on #%02x%02x%02x), under the dark baseline floor %.1f:1",
+								t.Errorf("%s %s %s: unselected label is %.4f:1 (fg #%02x%02x%02x on #%02x%02x%02x), under the dark baseline tolerance %.1f:1",
 									page.id, size.name, name, ratio, fg.R, fg.G, fg.B, bg.R, bg.G, bg.B, darkFloor)
 							}
 							continue
@@ -99,7 +104,6 @@ func TestAppearanceChoiceLabelContrast(t *testing.T) {
 							t.Errorf("%s %s %s: unselected label is %.4f:1 (fg #%02x%02x%02x on #%02x%02x%02x), under WCAG AA's 4.5:1 for this text",
 								page.id, size.name, name, ratio, fg.R, fg.G, fg.B, bg.R, bg.G, bg.B)
 						}
-						_ = solid
 					}
 				})
 			}
@@ -107,27 +111,73 @@ func TestAppearanceChoiceLabelContrast(t *testing.T) {
 	}
 }
 
-// labelFrames returns the frames of the compact text views showing word, the
-// header's first, so a page's prose with the same word is left out.
-func labelFrames(t *testing.T, a *nsgotest.App, word string) []image.Rectangle {
+// appearanceLightFrames returns the text frame of the unselected "Light" tab in
+// each Appearance tablist, keyed by placement, header first. It fails when a
+// tablist does not have System selected and Light unselected, so a stray text
+// cannot stand in for a tab.
+func appearanceLightFrames(t *testing.T, a *nsgotest.App) map[string]image.Rectangle {
 	t.Helper()
-	var frames []image.Rectangle
-	for _, v := range a.Query("text:" + word) {
-		b := v.Bounds()
-		w, h := int(b.Size.Width), int(b.Size.Height)
-		// The segmented labels are 28 to 45 wide and 18 high at scale 1; the
-		// page's own sentences are much wider or taller.
-		if h != 18 || w < 20 || w > 50 {
-			continue
-		}
-		frames = append(frames, image.Rect(int(b.Origin.X), int(b.Origin.Y), int(b.Origin.X)+w, int(b.Origin.Y)+h))
+	type tab struct {
+		view *nsgotest.View
+		y    int
 	}
-	sort.Slice(frames, func(i, j int) bool { return frames[i].Min.Y < frames[j].Min.Y })
-	return frames
+	var lights, systems []tab
+	for _, v := range a.Query("role:tablist >> role:tab Light") {
+		if !v.Props.Selected {
+			b := v.Bounds()
+			lights = append(lights, tab{v, int(b.Origin.Y)})
+		}
+	}
+	for _, v := range a.Query("role:tablist >> role:tab System") {
+		if v.Props.Selected {
+			b := v.Bounds()
+			systems = append(systems, tab{v, int(b.Origin.Y)})
+		}
+	}
+	sort.Slice(lights, func(i, j int) bool { return lights[i].y < lights[j].y })
+	sort.Slice(systems, func(i, j int) bool { return systems[i].y < systems[j].y })
+	if len(lights) != 2 || len(systems) != 2 {
+		t.Fatalf("%d unselected Light tabs and %d selected System tabs, want 2 and 2", len(lights), len(systems))
+	}
+	// Every Light tab sits in the same tablist as a selected System tab.
+	for _, light := range lights {
+		paired := false
+		for _, system := range systems {
+			if light.view.Parent != nil && system.view.Parent == light.view.Parent {
+				paired = true
+			}
+		}
+		if !paired {
+			t.Fatalf("a Light tab is not in a tablist whose System tab is selected")
+		}
+	}
+	frame := func(v *nsgotest.View) image.Rectangle {
+		text := textWithin(v, "Light")
+		if text == nil {
+			t.Fatalf("the Light tab has no text view")
+		}
+		b := text.Bounds()
+		return image.Rect(int(b.Origin.X), int(b.Origin.Y), int(b.Origin.X)+int(b.Size.Width), int(b.Origin.Y)+int(b.Size.Height))
+	}
+	return map[string]image.Rectangle{"header Actions": frame(lights[0].view), "page": frame(lights[1].view)}
+}
+
+// textWithin returns the first text view under v showing content.
+func textWithin(v *nsgotest.View, content string) *nsgotest.View {
+	for _, child := range v.Children {
+		if child.Text == content {
+			return child
+		}
+		if found := textWithin(child, content); found != nil {
+			return found
+		}
+	}
+	return nil
 }
 
 // labelColours returns the label's background and solid glyph colours, and how
-// many pixels made the glyph, from one capture.
+// many pixels made the glyph, from one capture. A frame with one colour has no
+// ink, which is an error rather than a zero-contrast pass.
 func labelColours(img image.Image, frame image.Rectangle) (bg, fg color.NRGBA, solid int, err error) {
 	counts := map[color.NRGBA]int{}
 	for y := frame.Min.Y; y < frame.Max.Y; y++ {
@@ -152,7 +202,13 @@ func labelColours(img image.Image, frame image.Rectangle) (bg, fg color.NRGBA, s
 		if entries[i].n != entries[j].n {
 			return entries[i].n > entries[j].n
 		}
-		return entries[i].c.R < entries[j].c.R || entries[i].c.R == entries[j].c.R && entries[i].c.G < entries[j].c.G
+		if entries[i].c.R != entries[j].c.R {
+			return entries[i].c.R < entries[j].c.R
+		}
+		if entries[i].c.G != entries[j].c.G {
+			return entries[i].c.G < entries[j].c.G
+		}
+		return entries[i].c.B < entries[j].c.B
 	})
 	bg = entries[0].c
 	distance := func(c color.NRGBA) float64 {
@@ -162,6 +218,9 @@ func labelColours(img image.Image, frame image.Rectangle) (bg, fg color.NRGBA, s
 	maxDistance := 0.0
 	for c := range counts {
 		maxDistance = math.Max(maxDistance, distance(c))
+	}
+	if maxDistance == 0 {
+		return bg, fg, 0, fmt.Errorf("the frame %v is one colour; it holds no ink", frame)
 	}
 	for _, e := range entries {
 		if e.n < 3 || distance(e.c) < 0.5*maxDistance {
