@@ -129,6 +129,15 @@ func TestCompactShellClosesNavigationAfterAChoice(t *testing.T) {
 	}
 }
 
+// awayAction is the button that takes the shell away, for a fixture given a
+// signal; without one there is no button, so no nil signal can be set.
+func awayAction(shown *core.Signal[bool]) []core.Node {
+	if shown == nil {
+		return nil
+	}
+	return []core.Node{ui.Button{Label: "Away", OnPress: func() { shown.Set(false) }}}
+}
+
 // widthSavingShell is a shell that keeps the widths it reports and, when
 // asked, makes room for both rails and can be taken away.
 func widthSavingShell(widths PaneWidths, saves *[]PaneWidths, shown *core.Signal[bool]) func(*core.Scope) core.Node {
@@ -145,7 +154,7 @@ func widthSavingShell(widths PaneWidths, saves *[]PaneWidths, shown *core.Signal
 				Selected: func() string { return "inbox" },
 				Navigate: func(string) {},
 				Content:  []core.Node{core.Text{Content: "Body", TestID: "body"}},
-				Actions:  []core.Node{ui.Button{Label: "Away", OnPress: func() { shown.Set(false) }}},
+				Actions:  awayAction(shown),
 				Widths:   widths,
 				OnWidthsChange: func(w PaneWidths) {
 					*saves = append(*saves, w)
@@ -265,21 +274,22 @@ func TestShellSavesEveryPaneAfterOneDrag(t *testing.T) {
 	}
 }
 
-// TestShellSavesAtTheTwoHundredMillisecondBoundary pins the debounce boundary:
-// nothing is saved at 199 ms, and the snapshot arrives at 200 ms.
+// TestShellSavesAtTheTwoHundredMillisecondBoundary pins the debounce boundary
+// on the app's own clock: the step arms the timer as it reports the width, so
+// 199 ms later nothing is saved and the next millisecond saves once.
 func TestShellSavesAtTheTwoHundredMillisecondBoundary(t *testing.T) {
 	var saves []PaneWidths
 	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
 	app.WaitFor("id:inspector", 3*time.Second)
 
-	app.Drag("label:Resize right panel", core.Point{X: -60})
+	app.AccessibilityAction("label:Resize right panel", core.ActionDecrement)
 	app.Settle()
 	app.Advance(199 * time.Millisecond)
 	if len(saves) != 0 {
 		t.Fatalf("saved %v before the 200 ms boundary", saves)
 	}
 	app.Advance(1 * time.Millisecond)
-	want := PaneWidths{Navigation: 246, Inspector: 360, Auxiliary: 510}
+	want := PaneWidths{Navigation: 246, Inspector: 310, Auxiliary: 510}
 	if len(saves) != 1 || saves[0] != want {
 		t.Errorf("saved %v, want one snapshot %+v at the boundary", saves, want)
 	}
@@ -380,32 +390,35 @@ func TestShellRestoresADefaultNavigationForANonpositiveWidth(t *testing.T) {
 	}
 }
 
-// TestShellSavesEachPaneOnItsOwnDeadline pins what a cross-pane sequence can
-// show. nsgotest's Drag holds the press 100 ms before it moves, so two drags
-// span more than the 200 ms window and each pane's change reaches its own
-// snapshot; the shared timer itself is pinned by the same-pane test, where a
-// second drag inside the window replaces the pending save.
-func TestShellSavesEachPaneOnItsOwnDeadline(t *testing.T) {
+// TestShellHoldsOneSaveAcrossPanes pins one debounce for both panes: an
+// assistive step moves the navigation, 100 ms later another moves the right
+// panel, and the first change's own 200 ms passes without a save. One snapshot
+// arrives 200 ms after the second step, holding both new widths. A timer for
+// each pane would save twice instead.
+func TestShellHoldsOneSaveAcrossPanes(t *testing.T) {
 	var saves []PaneWidths
 	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
 	app.WaitFor("id:inspector", 3*time.Second)
 
-	app.Drag("label:Resize navigation", core.Point{X: 40})
+	// A screen reader's step is a drag of 10 points: the navigation widens to
+	// 256 and the right panel to 310.
+	app.AccessibilityAction("label:Resize navigation", core.ActionIncrement)
 	app.Settle()
-	app.Advance(250 * time.Millisecond)
+	app.Advance(100 * time.Millisecond)
+	app.AccessibilityAction("label:Resize right panel", core.ActionDecrement)
+	app.Settle()
 
-	first := PaneWidths{Navigation: 286, Inspector: 300, Auxiliary: 510}
-	if len(saves) != 1 || saves[0] != first {
-		t.Fatalf("saved %v, want the navigation's own snapshot %+v", saves, first)
+	// 200 ms after the first step, which is 100 ms after the second: the
+	// first step's own deadline has come, and the moved one has not.
+	app.Advance(100 * time.Millisecond)
+	if len(saves) != 0 {
+		t.Fatalf("saved %v at the first step's deadline, want nothing while the second step's deadline stands", saves)
 	}
 
-	app.Drag("label:Resize right panel", core.Point{X: -60})
-	app.Settle()
-	app.Advance(200 * time.Millisecond)
-
-	second := PaneWidths{Navigation: 286, Inspector: 360, Auxiliary: 510}
-	if len(saves) != 2 || saves[1] != second {
-		t.Errorf("saved %v, want the right panel's snapshot %+v second", saves, second)
+	app.Advance(100 * time.Millisecond)
+	want := PaneWidths{Navigation: 256, Inspector: 310, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want one snapshot %+v 200 ms after the second step", saves, want)
 	}
 }
 
