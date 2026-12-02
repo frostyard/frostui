@@ -295,22 +295,39 @@ func TestShellSavesAtTheTwoHundredMillisecondBoundary(t *testing.T) {
 	}
 }
 
-// TestShellSharesOneSaveAcrossPaneDrags pins the single debounce: two drags of
-// one pane within the window still make one save, and it names the last width.
-func TestShellSharesOneSaveAcrossPaneDrags(t *testing.T) {
+// TestShellHoldsOneSaveAcrossSamePaneSteps pins one debounce for one pane: two
+// assistive steps on the right panel's handle, 100 ms apart, make one save at
+// 200 ms after the second step, and the first step's own deadline saves
+// nothing.
+func TestShellHoldsOneSaveAcrossSamePaneSteps(t *testing.T) {
 	var saves []PaneWidths
 	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
 	app.WaitFor("id:inspector", 3*time.Second)
 
-	app.Drag("label:Resize right panel", core.Point{X: -10})
+	// A screen reader's step is a drag of 10 points: the right panel goes
+	// 300 -> 310 -> 320.
+	app.AccessibilityAction("label:Resize right panel", core.ActionDecrement)
 	app.Settle()
-	app.Drag("label:Resize right panel", core.Point{X: -10})
+	app.Advance(100 * time.Millisecond)
+	app.AccessibilityAction("label:Resize right panel", core.ActionDecrement)
 	app.Settle()
-	app.Advance(200 * time.Millisecond)
 
+	// 200 ms after the first step, which is 100 ms after the second: the
+	// first step's own deadline has come, and the moved one has not.
+	app.Advance(100 * time.Millisecond)
+	if len(saves) != 0 {
+		t.Fatalf("saved %v at the first step's deadline, want nothing while the second step's deadline stands", saves)
+	}
+	// Just before the second step's deadline, still nothing.
+	app.Advance(99 * time.Millisecond)
+	if len(saves) != 0 {
+		t.Fatalf("saved %v 1 ms before the second step's deadline", saves)
+	}
+
+	app.Advance(1 * time.Millisecond)
 	want := PaneWidths{Navigation: 246, Inspector: 320, Auxiliary: 510}
 	if len(saves) != 1 || saves[0] != want {
-		t.Errorf("saved %v, want one snapshot %+v across two drags", saves, want)
+		t.Errorf("saved %v, want one snapshot %+v 200 ms after the second step", saves, want)
 	}
 }
 
