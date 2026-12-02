@@ -367,3 +367,62 @@ func TestShellReportsTheClampedSavedWidth(t *testing.T) {
 		})
 	}
 }
+
+// TestShellRestoresADefaultNavigationForANonpositiveWidth pins the saved
+// navigation width's fallback: a zero or negative value restores the default.
+func TestShellRestoresADefaultNavigationForANonpositiveWidth(t *testing.T) {
+	for _, saved := range []core.Points{0, -5} {
+		var navigated []string
+		app := nsgotest.Start(t, testShell(PaneWidths{Navigation: saved}, &navigated), nsgotest.Size(1200, 800))
+		if got := app.Find("sidebar-panel").Frame.Size.Width; got != 246 {
+			t.Errorf("navigation width for a saved %v = %v, want the default 246", saved, got)
+		}
+	}
+}
+
+// TestShellSavesEachPaneOnItsOwnDeadline pins what a cross-pane sequence can
+// show. nsgotest's Drag holds the press 100 ms before it moves, so two drags
+// span more than the 200 ms window and each pane's change reaches its own
+// snapshot; the shared timer itself is pinned by the same-pane test, where a
+// second drag inside the window replaces the pending save.
+func TestShellSavesEachPaneOnItsOwnDeadline(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize navigation", core.Point{X: 40})
+	app.Settle()
+	app.Advance(250 * time.Millisecond)
+
+	first := PaneWidths{Navigation: 286, Inspector: 300, Auxiliary: 510}
+	if len(saves) != 1 || saves[0] != first {
+		t.Fatalf("saved %v, want the navigation's own snapshot %+v", saves, first)
+	}
+
+	app.Drag("label:Resize right panel", core.Point{X: -60})
+	app.Settle()
+	app.Advance(200 * time.Millisecond)
+
+	second := PaneWidths{Navigation: 286, Inspector: 360, Auxiliary: 510}
+	if len(saves) != 2 || saves[1] != second {
+		t.Errorf("saved %v, want the right panel's snapshot %+v second", saves, second)
+	}
+}
+
+// TestShellClampsASavedAuxiliaryWidth pins the auxiliary panel's greatest
+// width for a saved value beyond it: the save reports the limit, not the saved
+// number, while the panel's own laid-out width depends on the window.
+func TestShellClampsASavedAuxiliaryWidth(t *testing.T) {
+	var saves []PaneWidths
+	app := nsgotest.Start(t, widthSavingShell(PaneWidths{Auxiliary: 2000}, &saves, nil), nsgotest.Size(1600, 900))
+	app.WaitFor("id:inspector", 3*time.Second)
+
+	app.Drag("label:Resize navigation", core.Point{X: 40})
+	app.Settle()
+	app.Advance(200 * time.Millisecond)
+
+	want := PaneWidths{Navigation: 286, Inspector: 300, Auxiliary: 900}
+	if len(saves) != 1 || saves[0] != want {
+		t.Errorf("saved %v, want the auxiliary width clamped to %v", saves, want)
+	}
+}
