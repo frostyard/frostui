@@ -12,11 +12,9 @@ import (
 // TestAppearanceChoiceLabelStylesAcrossSwitches holds the tabs' real styles
 // through light -> dark -> light: the unselected label is the kit's light
 // alpha in the light appearance and NSGo's 0.6 in the dark one, the selected
-// label keeps NSGo's full text colour, and OnChange hears each press. It also
-// holds the tested tab's view ID across a switch: the same ID establishes that
-// the tab did not remount, and the test observes which tab is selected and the
-// callbacks it receives. It reads no focus state, so it makes no claim that
-// keyboard focus was observed or retained.
+// label keeps NSGo's full text colour, and OnChange hears each press. A
+// stable view ID shows the tested tab was not remounted; the test asserts the
+// selection and the callbacks, and measures no focus.
 func TestAppearanceChoiceLabelStylesAcrossSwitches(t *testing.T) {
 	var changes []core.Appearance
 	var textColor core.Color
@@ -91,9 +89,9 @@ func TestAppearanceChoiceLabelStylesAcrossSwitches(t *testing.T) {
 	if !tab("Dark").Props.Selected {
 		t.Errorf("after pressing Dark it is not the selected tab")
 	}
-	// The tab view kept its ID across the switch, so the tab was not rebuilt and
-	// its state survives a change of appearance. This reads no focus state; it
-	// establishes only that the tested view did not remount.
+	// A stable view ID across the switch shows the tested tab was not
+	// remounted. The test asserts the selection and the callbacks; it measures
+	// no focus.
 	if got := tab("Light").ID; got != lightID {
 		t.Errorf("the Light tab was rebuilt by the appearance switch (%v, was %v)", got, lightID)
 	}

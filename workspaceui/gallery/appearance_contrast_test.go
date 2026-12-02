@@ -29,12 +29,12 @@ import (
 // background, which prefers the glyph's rendered core over its thin
 // antialias fringe.
 //
-// That colour is a representative core of the ink as actually rasterized, not
-// the palette's value: a label drawn over a tinted ground, as the header's
-// Actions and the settings page's item are, can rasterize tinted subpixel
-// pixels, so its sampled core carries that tint while the fields page's label
-// over a neutral card stays neutral. The recorded ratios are therefore
-// measurements of this rendering, kept to compare like with like.
+// That colour is a representative rendered core of the glyph, not the
+// palette's value: in the recorded GTK runs the header's Actions and the
+// settings page's item sample cores that include tinted subpixel values, such
+// as #7a5577, while the fields page's label samples a different core. The
+// recorded ratios are therefore measurements of this rendering, kept to
+// compare like with like.
 //
 // Relative luminance is WCAG 2's, unrounded. Ties sort by count, then by R, G
 // and B, so the sample is deterministic; a frame whose colours are uniform has

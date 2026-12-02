@@ -122,10 +122,9 @@ gallery example yet" has no page in the gallery today.
   style, so after a switch it would keep the colour of the appearance it was
   built in. The per-label style reads the appearance shown, and leaves the
   selected label, the thumb, the focus ring, keyboard and press behaviour
-  alone. A switch keeps the tab views' IDs, so the tested tab is not rebuilt
-  and its state survives; the tests observe which tab is selected and the
-  callbacks `OnChange` receives, and read no focus state, so they claim
-  nothing about keyboard focus being observed or retained.
+  alone. A switch keeps the tab views' IDs, so the tested tab is not
+  remounted; the tests assert the selection and the callbacks `OnChange`
+  receives, and measure no focus.
   That rendering is checked by two modeled tests in regular CI:
   `TestAppearanceChoiceLabelContrast` in `workspaceui/theme_test.go` composes
   the palettes' alphas over each placement's ground, and
@@ -145,10 +144,10 @@ gallery example yet" has no page in the gallery today.
   with a total colour tie-break; a frame of one colour fails as no ink), and
   requires 4.5:1 in light and a 5.0:1 tolerance in dark, below the measured
   dark values. The sampled colour is a representative rendered core of the
-  glyph, not the palette's value: the labels over a tinted ground, the header's
-  Actions and the settings page's item, rasterize tinted subpixel pixels and
-  sample near `#7a5577`, while the fields page's label over its neutral card
-  samples a neutral `#49525c`. Measured before and after (light before:
+  glyph, not the palette's value: in the recorded GTK runs the header's Actions
+  and the settings page's item sample cores that include tinted subpixel
+  values, such as `#7a5577`, and the fields page's label samples a different
+  core, such as `#49525c`. Measured before and after (light before:
   header 3.7099/3.7032,
   fields 4.1686/4.1647, settings 3.7099/3.7032 across wide/compact; after:
   header 5.1521/5.1396, fields 6.0170/6.0288, settings 5.1521/5.1396; dark
