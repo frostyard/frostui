@@ -35,6 +35,7 @@ The module is one package:
 | `theme.go` | `Theme`, the Frostyard look as an NSGo theme with a dark and a light palette; `Apply`, which sets it and registers Inter; `Frame`, the window's root view, which sets the font family. `fonts/` holds Inter's upright variable file. |
 | `colors.go` | `ColorsOf` and `Tone`: the Frostyard colors NSGo has no role for (the chrome, the panel, the chosen row's fill, the label, each tone's fill and line). |
 | `appearance.go` | `AppearanceChoice`: the System, Light or Dark setting, as a segmented control. |
+| `pipeline.go` | `Pipeline`: the stages of a run as columns of steps, each step showing its state in words and with its own mark (NSGo's spinner while it runs), a failed step's error, and an optional overall bar. `PipelineState`, `PipelineStep` and `PipelineStage` are its inputs. |
 | `space.go` | The spacing steps (`SpaceXS` to `SpaceXL`) and `Indent`, a tree row's inset by its depth; `Heading`, the type of a document's headings by level. |
 | `parts.go` | The parts NSGo has no control for, and the content of its rows: `NavLabel` (a sidebar row's icon, name and count), `SummaryRow` (a list row of a sender, a subject and a preview), `SoftRows` (the rows' hover and chosen fills), `Banner`, `EmptyState`, `DialogPanel` (a floating panel's opaque ground), `ConnectionItem` and `SearchField`. |
 
@@ -97,6 +98,7 @@ part the gallery does not draw yet says so in its row.
 | `EmptyState` | A pane with nothing in it: an icon, a title, a hint and its action buttons in a centred row. | [the search, trees and popovers page](../../workspaceui/gallery/page_more.go), [the rows and marks page](../../workspaceui/gallery/page_rows.go), [the standard window](../../workspaceui/gallery/window.go) |
 | `DialogPanel` | The opaque ground of anything that floats over the window: a dialog, an alert, the command palette, a popover or a toast, with NSGo's control on top. | [the dialogs and menus page](../../workspaceui/gallery/page_overlays.go), [the search, trees and popovers page](../../workspaceui/gallery/page_more.go) |
 | `SearchField` | A search field inside a pane, with its keys while empty and its clear button while it holds text. | [the search, trees and popovers page](../../workspaceui/gallery/page_more.go), [the standard window](../../workspaceui/gallery/window.go) |
+| `Pipeline` | A run of stages and steps, such as an update or an install: each step shows its state in words and with its own mark, a failed one its error. It draws what it is given and runs nothing. | [a pipeline](../../workspaceui/gallery/page_pipeline.go) |
 | `Section`, `Card`, `InspectorGroup`, `InspectorRow` | Long reference content: cards grouped under a disclosure whose content is built only while open, and a labelled value with its actions in the right panel. | no gallery example yet |
 | `Conversation`, `Message`, `ConversationEntries` | A transcript the app feeds: the scroll-following chat view, one message in the incoming or outgoing layout, and its entries. | no gallery example yet |
 | `FileExplorer` | A folder tree beside a preview, with the tree's width kept by the app. | no gallery example yet |

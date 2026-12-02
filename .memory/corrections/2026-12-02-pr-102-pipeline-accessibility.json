@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-02",
+  "scope": "workspaceui pipeline accessibility",
+  "correction": "A pipeline step is one accessible element: the step view carries Accessible and the full state, title, detail and failed-only error label, the base list row takes no RowLabel of its own, and a stage is a named RoleGroup whose visible title is hidden from assistive technology. A decorative running spinner is hidden so it is not an unnamed progress bar, and the run's own bar stays a separate named native progress bar.",
+  "evidence": "frostyard/frostui#102, cross-review round 1 (claude-sonnet-5-5) blocker on head 609ac79b1d62fd287f49663e57a2a4a960f9fa38: a running step exposed an unnamed RoleProgressBar and read its state, title, detail and error twice.",
+  "promoted_to": "workspaceui/pipeline_test.go"
+}
