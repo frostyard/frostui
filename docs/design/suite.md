@@ -508,9 +508,12 @@ The console view and the status bar draw them.
 - The web package is source with no build step. Each app's bundler compiles
   it, and each app bundles its own copy, as lodge's CSP requires.
 - An app's Flatpak fetches the web package as a git dependency, as it
-  fetches lodge-ui today. Once Frostmail's Flatpak holds its Wails client,
-  each change of its `suite/` pin updates the Flatpak's offline sources
-  and runs its offline build again.
+  fetches lodge-ui today. Frostmail's Flatpak embeds a UI artifact built
+  outside its sandbox from the frozen lock
+  ([frostmail ADR-0067](https://github.com/frostyard/frostmail/blob/main/docs/adr/0067-the-flatpak-takes-the-ui-as-built-files.md)).
+  Each change of its `suite/` pin rebuilds that artifact and runs the
+  offline build again. A change of the Go module regenerates its Go
+  sources.
 - **Who uses it:**
   - Frostmail's Wails client: both halves;
   - frostnotes and frostmarks: the look, and `./controls` when each
