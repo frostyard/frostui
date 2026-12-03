@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -160,170 +161,157 @@ func TestConsoleWriterClassifiesEachLineOfAWrite(t *testing.T) {
 	}
 }
 
-// TestJobsRunOneAtATimeInOrder holds every job at an explicit gate: while a
-// job runs, the next must still be queued, in order, and no second job may
-// start. Only the test opens a gate, so the scheduler cannot change the
-// order or hide an overlap.
+// TestJobsRunOneAtATimeInOrder runs in a synctest bubble. Each job holds at
+// a precreated gate, and synctest.Wait makes its worker quiescent before the
+// test reads what the worker wrote: while a job holds, only that worker has
+// started, the jobs after it stay queued in order, and no second job may
+// run. Only the test opens a gate.
 func TestJobsRunOneAtATimeInOrder(t *testing.T) {
-	sp := frostuitest.NewLoop()
-	con := NewConsole(64)
-	q := NewJobs(sp.Post, con)
-	var mu sync.Mutex
-	var order, started []string
-	var running, maxRunning int
-	gates := map[string]chan struct{}{}
-	released := map[string]bool{}
-	// release opens a job's gate once; the cleanup opens the rest when an
-	// assertion failed while a job was held.
-	release := func(name string) {
-		mu.Lock()
-		defer mu.Unlock()
-		if !released[name] {
-			released[name] = true
-			close(gates[name])
+	synctest.Test(t, func(t *testing.T) {
+		sp := frostuitest.NewLoop()
+		con := NewConsole(64)
+		q := NewJobs(sp.Post, con)
+		names := [3]string{"a", "b", "c"}
+		gates := [3]chan struct{}{
+			make(chan struct{}), make(chan struct{}), make(chan struct{}),
 		}
-	}
-	t.Cleanup(func() {
-		for _, name := range []string{"a", "b", "c"} {
-			release(name)
+		opened := [3]bool{}
+		release := func(i int) {
+			if !opened[i] {
+				opened[i] = true
+				close(gates[i])
+			}
+		}
+		// A failed checkpoint must not leave a worker blocked in the bubble.
+		defer func() {
+			for i := range gates {
+				release(i)
+			}
+		}()
+		var started, order []string
+		var running, maxRunning int
+		work := func(i int, err error) *Job {
+			name := names[i]
+			return &Job{
+				Title: name, Source: "brew", Key: name,
+				Run: func(_ context.Context, p *Progress) error {
+					running++
+					maxRunning = max(maxRunning, running)
+					p.Set(0.5, "half")
+					p.Log(LevelOutput, "working on %s", name)
+					started = append(started, name)
+					<-gates[i] // held until the test lets this job end
+					running--
+					return err
+				},
+				Done: func(error) { order = append(order, name) },
+			}
+		}
+		var idle []*Job
+		q.OnIdle = func(b []*Job) { idle = b }
+		failure := errors.New("boom")
+		a, b, c := work(0, nil), work(1, failure), work(2, nil)
+		q.Enqueue(a, b)
+		q.Enqueue(c)
+		if !q.Busy() || !q.Pending("brew", "c") {
+			t.Fatal("queue is not busy after Enqueue")
+		}
+		if done, total := q.Batch(); done != 0 || total != 3 {
+			t.Errorf("Batch = %d of %d", done, total)
+		}
+		// step ends the job the test just released, applies its post, and
+		// lets the next worker reach its gate.
+		step := func() {
+			t.Helper()
+			synctest.Wait() // the released worker ends here
+			sp.Flush()      // its post ends the job and starts the next
+			synctest.Wait() // the next worker reaches its gate
+		}
+		checkStarted := func(want ...string) {
+			t.Helper()
+			if strings.Join(started, "") != strings.Join(want, "") {
+				t.Fatalf("started %v, want %v", started, want)
+			}
+		}
+
+		// a runs and holds: b and c wait, in order, and neither started.
+		synctest.Wait()
+		checkStarted("a")
+		if running != 1 || maxRunning != 1 || len(order) != 0 {
+			t.Fatalf("while a holds: %d running (max %d), %v ended", running, maxRunning, order)
+		}
+		if a.State != JobRunning || b.State != JobQueued || c.State != JobQueued {
+			t.Errorf("while a holds: a %v, b %v, c %v", a.State, b.State, c.State)
+		}
+		if got := q.Queued(); len(got) != 2 || got[0] != b || got[1] != c {
+			t.Errorf("while a holds: queued %d jobs, want b then c", len(got))
+		}
+		if q.Find("brew", "b") != b || !q.Pending("brew", "c") {
+			t.Error("a waiting job is not reported while a holds")
+		}
+		if got := con.Lines(nil, "working on a"); len(got) != 1 {
+			t.Errorf("job log line missing: %v", con.Lines(nil, ""))
+		}
+
+		// a ends: b runs and holds; c still waits behind it.
+		release(0)
+		step()
+		checkStarted("a", "b")
+		if running != 1 || maxRunning != 1 || strings.Join(order, "") != "a" {
+			t.Fatalf("while b holds: %d running (max %d), %v ended", running, maxRunning, order)
+		}
+		if a.State != JobDone || b.State != JobRunning || c.State != JobQueued {
+			t.Errorf("while b holds: a %v, b %v, c %v", a.State, b.State, c.State)
+		}
+		if q.Current() != b || q.Find("brew", "c") != c {
+			t.Error("b does not hold the queue while c waits")
+		}
+		if done, total := q.Batch(); done != 1 || total != 3 {
+			t.Errorf("while b holds: Batch = %d of %d", done, total)
+		}
+		if got := con.Lines(nil, "✓ a"); len(got) != 1 {
+			t.Error("the line for a's end is missing")
+		}
+
+		// b fails: c runs last, still alone.
+		release(1)
+		step()
+		checkStarted("a", "b", "c")
+		if running != 1 || maxRunning != 1 || strings.Join(order, "") != "ab" {
+			t.Fatalf("while c holds: %d running (max %d), %v ended", running, maxRunning, order)
+		}
+		if b.State != JobFailed || !errors.Is(b.Err, failure) || c.State != JobRunning {
+			t.Errorf("while c holds: b %v (%v), c %v", b.State, b.Err, c.State)
+		}
+		if got := con.Lines(nil, "b failed: boom"); len(got) != 1 {
+			t.Error("failure line missing")
+		}
+
+		// c ends: the queue goes idle and runs OnIdle.
+		release(2)
+		step()
+		if running != 0 || maxRunning != 1 || strings.Join(order, "") != "abc" {
+			t.Errorf("at idle: %d running (max %d), ended %v", running, maxRunning, order)
+		}
+		if len(order) != 3 {
+			t.Errorf("%d jobs ended", len(order))
+		}
+		if idle == nil {
+			t.Fatal("OnIdle did not run")
+		}
+		if idle[1].State != JobFailed || !errors.Is(idle[1].Err, failure) || idle[0].State != JobDone {
+			t.Errorf("states = %v %v", idle[0].State, idle[1].State)
+		}
+		if q.Busy() || q.Find("brew", "a") != nil {
+			t.Error("an idle queue still reports jobs")
+		}
+		if len(q.History()) != 3 {
+			t.Errorf("history has %d jobs", len(q.History()))
+		}
+		if got := con.Lines(nil, "working on b"); len(got) != 1 {
+			t.Errorf("job log line missing: %v", con.Lines(nil, ""))
 		}
 	})
-	work := func(name string, err error) *Job {
-		mu.Lock()
-		gate := make(chan struct{})
-		gates[name] = gate
-		mu.Unlock()
-		return &Job{
-			Title: name, Source: "brew", Key: name,
-			Run: func(ctx context.Context, p *Progress) error {
-				mu.Lock()
-				running++
-				maxRunning = max(maxRunning, running)
-				mu.Unlock()
-				p.Set(0.5, "half")
-				p.Log(LevelOutput, "working on %s", name)
-				mu.Lock()
-				started = append(started, name)
-				mu.Unlock()
-				<-gate // hold here until the test lets the job end
-				mu.Lock()
-				running--
-				mu.Unlock()
-				return err
-			},
-			Done: func(error) {
-				mu.Lock()
-				defer mu.Unlock()
-				order = append(order, name)
-			},
-		}
-	}
-	var idle []*Job
-	q.OnIdle = func(b []*Job) { idle = b }
-	failure := errors.New("boom")
-	a, b, c := work("a", nil), work("b", failure), work("c", nil)
-	q.Enqueue(a, b)
-	q.Enqueue(c)
-	startedSoFar := func() []string {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]string(nil), started...)
-	}
-	waitStarted := func(name string) {
-		t.Helper()
-		sp.RunUntil(t, func() bool {
-			s := startedSoFar()
-			return len(s) > 0 && s[len(s)-1] == name
-		})
-	}
-	snapshot := func() (runs, maxRuns int, ended []string) {
-		mu.Lock()
-		defer mu.Unlock()
-		return running, maxRunning, append([]string(nil), order...)
-	}
-	if !q.Busy() || !q.Pending("brew", "c") {
-		t.Fatal("queue is not busy after Enqueue")
-	}
-	if done, total := q.Batch(); done != 0 || total != 3 {
-		t.Errorf("Batch = %d of %d", done, total)
-	}
-
-	// a runs and holds: b and c wait, in order, and neither started.
-	waitStarted("a")
-	if runs, maxRuns, ended := snapshot(); runs != 1 || maxRuns != 1 || len(ended) != 0 {
-		t.Fatalf("while a holds: %d running (max %d), %v ended", runs, maxRuns, ended)
-	}
-	if a.State != JobRunning || b.State != JobQueued || c.State != JobQueued {
-		t.Errorf("while a holds: a %v, b %v, c %v", a.State, b.State, c.State)
-	}
-	if got := q.Queued(); len(got) != 2 || got[0] != b || got[1] != c {
-		t.Errorf("while a holds: queued %d jobs, want b then c", len(got))
-	}
-	if q.Find("brew", "b") != b || !q.Pending("brew", "c") {
-		t.Error("a waiting job is not reported while a holds")
-	}
-	if got := con.Lines(nil, "working on a"); len(got) != 1 {
-		t.Errorf("job log line missing: %v", con.Lines(nil, ""))
-	}
-
-	// a ends: b runs and holds; c still waits behind it.
-	release("a")
-	waitStarted("b")
-	if runs, maxRuns, ended := snapshot(); runs != 1 || maxRuns != 1 || strings.Join(ended, "") != "a" {
-		t.Fatalf("while b holds: %d running (max %d), %v ended", runs, maxRuns, ended)
-	}
-	if a.State != JobDone || b.State != JobRunning || c.State != JobQueued {
-		t.Errorf("while b holds: a %v, b %v, c %v", a.State, b.State, c.State)
-	}
-	if q.Current() != b || q.Find("brew", "c") != c {
-		t.Error("b does not hold the queue while c waits")
-	}
-	if done, total := q.Batch(); done != 1 || total != 3 {
-		t.Errorf("while b holds: Batch = %d of %d", done, total)
-	}
-	if got := con.Lines(nil, "✓ a"); len(got) != 1 {
-		t.Error("the line for a's end is missing")
-	}
-
-	// b fails: c runs last, still alone.
-	release("b")
-	waitStarted("c")
-	if runs, maxRuns, ended := snapshot(); runs != 1 || maxRuns != 1 || strings.Join(ended, "") != "ab" {
-		t.Fatalf("while c holds: %d running (max %d), %v ended", runs, maxRuns, ended)
-	}
-	if b.State != JobFailed || !errors.Is(b.Err, failure) || c.State != JobRunning {
-		t.Errorf("while c holds: b %v (%v), c %v", b.State, b.Err, c.State)
-	}
-	if got := con.Lines(nil, "b failed: boom"); len(got) != 1 {
-		t.Error("failure line missing")
-	}
-
-	release("c")
-	sp.RunUntil(t, func() bool { return idle != nil })
-	if got := strings.Join(startedSoFar(), ""); got != "abc" {
-		t.Errorf("started %q, want abc", got)
-	}
-	if runs, maxRuns, ended := snapshot(); runs != 0 || maxRuns != 1 || strings.Join(ended, "") != "abc" {
-		t.Errorf("at idle: %d running (max %d), ended %v", runs, maxRuns, ended)
-	}
-	if strings.Join(order, "") != "abc" {
-		t.Errorf("order = %v", order)
-	}
-	if len(order) != 3 {
-		t.Errorf("%d jobs ended", len(order))
-	}
-	if idle[1].State != JobFailed || !errors.Is(idle[1].Err, failure) || idle[0].State != JobDone {
-		t.Errorf("states = %v %v", idle[0].State, idle[1].State)
-	}
-	if q.Busy() || q.Find("brew", "a") != nil {
-		t.Error("an idle queue still reports jobs")
-	}
-	if len(q.History()) != 3 {
-		t.Errorf("history has %d jobs", len(q.History()))
-	}
-	if got := con.Lines(nil, "working on b"); len(got) != 1 {
-		t.Errorf("job log line missing: %v", con.Lines(nil, ""))
-	}
 }
 
 func TestJobsFindTheNewestJobOfAKey(t *testing.T) {
