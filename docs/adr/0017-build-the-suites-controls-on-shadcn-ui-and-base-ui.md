@@ -41,45 +41,60 @@
 ## Decision
 
 1. **The suite kit's controls are shadcn/ui components on Base UI.**
-   - **Kept in the kit:** they are copied into `suite/web/src/react/`,
-     restyled onto the suite's tokens and density, and exported from
-     `./react`.
+   - **Kept in the kit:** they are copied into `suite/web/src/controls/`,
+     restyled onto the suite's tokens and density, and exported from a
+     subpath of their own, `./controls`. `./react` stays lodge-ui's API,
+     unchanged.
    - **Apps never copy:** an app imports a control from the kit, so every
      app draws the same control from 1 release.
    - **Our own parts:** the kit's own parts are built from these controls
      where they fit. These are the shells, the title bar, the wizard frame,
      the step list, the command center's parts and connection status.
-2. **1 theme bridge.** A file of the look sets every shadcn variable from a
-   suite token, for example `--background` from `--bg-window` and
-   `--primary` from `--accent`. It also sets the radius and the control
-   and row heights from the density tokens. No component carries a color
-   or a size of its own. The suite's token names stay the contract
+2. **1 theme bridge.** An opt-in stylesheet, `controls.css`, sets the
+   copies' variables from suite tokens. It uses a namespace of its own, so
+   that no existing utility changes meaning: for example, `--ui-background`
+   comes from `--bg-window` and `--ui-primary` from `--accent`. It also
+   sets the radius and the control and row heights from the look's tokens.
+   No component carries a color or a size of its own. The suite's token
+   names stay the contract
    ([lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md)).
 3. **The look decides, not shadcn's defaults.** Each restyled control is
-   drawn in the gallery in both schemes. Where it replaces a control that
-   an app draws today, its picture is compared with that control's. A
-   visible difference is a look change of its own, as
-   [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md) decision 4
-   holds.
-4. **Runtime dependencies.** `./react` depends on Base UI and on shadcn's
-   helpers (the class-name helper and the animation CSS). A control that
-   needs cmdk, TanStack Table, React DayPicker or Recharts brings that
-   library in with it, and only then. The look's CSS files and `./theme`
-   still need no runtime package.
+   drawn in the gallery in both schemes, and those pictures are the
+   suite's reference.
+   - When an app replaces its own control with the kit's, the app's pull
+     request shows both. It names each difference, and the maintainer's
+     merge accepts them.
+   - A change of a token's value stays a look change of its own, as
+     [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md) decision 4
+     holds.
+4. **Runtime dependencies.** `./controls` depends on Base UI and on
+   shadcn's helpers (the class-name helper and the animation CSS).
+   - A control that needs another library brings it in with it: cmdk for
+     the palette, react-resizable-panels for split panes, and later
+     TanStack Table, React DayPicker or Recharts.
+   - cmdk brings Radix's dialog in as its own dependency. The kit never
+     uses that dialog, only cmdk's input and list inside its own Base UI
+     dialog.
+   - Each app installs the package's dependencies, and bundles only what
+     it imports.
+   - The look's CSS files, `./theme` and `./react` still need none of
+     them.
 5. **Upstream changes are taken by hand.** At each kit release, the
    maintainer may compare the kit's copies with shadcn's current ones and
    take a change in a pull request of its own. No tool updates them on its
    own.
-6. **lodge-ui's 6 primitives give way to shadcn's.**
+6. **lodge-ui's primitives give way to shadcn's**, app by app, in each
+   app's own work:
    - `Button` replaces `IconButton`.
    - `DropdownMenu` and `ContextMenu` replace `Menu`.
    - `Command` and `Dialog` replace `Prompt`.
    - `Sheet` and `Dialog` replace `Sheet`.
    - `Resizable` replaces `Splitter`.
-   - `WindowControls` stays the kit's own.
+   - `WindowControls` and its platform helpers stay the kit's own, and
+     permanent.
 
-   The old exports stay, marked deprecated, until no app imports them.
-   Their removal is a breaking change.
+   The other exports of `./react` stay, marked deprecated, until no app's
+   `main` imports them. Their removal is a breaking change.
 7. **1 command palette.** shadcn's `Command` (cmdk) is the suite's palette.
    It ranks as the MyGo kit's `Match` ranks. It takes its commands from
    sources the app supplies, which may answer later, so the kit holds no
