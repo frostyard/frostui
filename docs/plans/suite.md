@@ -239,8 +239,8 @@ controls to the kit's, are plans and work of their own.
 - **One-app controls join with their app's plan:** a data table, charts,
   a tree, a date picker, a diff view, a find bar, a chat view.
 - **A high-contrast block**, `prefers-contrast: more`, as a look change.
-- **Retiring `workspaceui`** after both Frostmail's and frostnotes' NSGo
-  clients are removed, and
+- **Retiring `workspaceui`** after Frostmail's NSGo client, its last user,
+  is removed, and
   the MyGo kit after ChairLift and Firn move. Each is an ADR.
 
 ## Open questions
@@ -255,6 +255,6 @@ None. The design's questions were answered before this plan.
   [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
   [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md),
   [lodge ADR-0027](https://github.com/frostyard/lodge/blob/main/docs/adr/0027-the-ui-package-moves-to-frostui.md)
-- Waits on: [frostmail plan 0020](https://github.com/frostyard/frostmail/blob/main/docs/plans/0020-the-wails-client.md),
-  Phase 4
+- Followed: [frostmail plan 0020](https://github.com/frostyard/frostmail/blob/main/docs/plans/0020-the-wails-client.md),
+  Phase 4, closed on 2026-12-03
 - Coordinates with: frostui #108 (required checks on `main`)
