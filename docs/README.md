@@ -57,6 +57,7 @@ Docs are split by the question they answer:
 - [Roadmap](plans/roadmap.md)
 - [The Frostyard look](plans/frostyard-look.md)
 - [The NSGo kit and its look](plans/workspaceui.md)
+- [The suite kit for apps on Wails](plans/suite.md)
 
 ## Conventions
 
