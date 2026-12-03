@@ -74,7 +74,7 @@ with a JSON parser, not a text pattern.
    line is a minor version; a removed or changed line needs a major version,
    or a minor one while the module is v0, with this spec updated in the same
    change. Rewrite the file only with
-   `go test ./suite -run TestSuiteExportedAPIIsUnchanged -update`.
+   `cd suite && go test -run TestSuiteExportedAPIIsUnchanged -update`.
 4. `suite/web/package.json`'s top-level version and the whole first word of
    `suite/web/CHANGELOG.md`'s first `##` heading are equal and canonical
    `MAJOR.MINOR.PATCH` (`TestSuiteVersionParity`). A prerelease such as

@@ -284,14 +284,18 @@ func compareAPI(want, got []string) (removed, added []string) {
 // spec updated in the same change (AGENTS.md, "API stability"). After a
 // deliberate change, rewrite the file with
 //
-//	go test ./suite -run TestSuiteExportedAPIIsUnchanged -update
+//	cd suite && go test -run TestSuiteExportedAPIIsUnchanged -update
 func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
 	got, err := exportedAPI(".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if *update {
-		if err := os.WriteFile(apiFile, []byte(strings.Join(got, "\n")+"\n"), 0o644); err != nil { //nolint:gosec // a tracked text file
+		text := ""
+		if len(got) > 0 {
+			text = strings.Join(got, "\n") + "\n"
+		}
+		if err := os.WriteFile(apiFile, []byte(text), 0o644); err != nil { //nolint:gosec // a tracked text file
 			t.Fatal(err)
 		}
 		return
@@ -308,7 +312,7 @@ func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
 		t.Errorf("added (a minor version): %s", line)
 	}
 	if len(removed)+len(added) > 0 {
-		t.Log("after a deliberate API change: go test ./suite -run TestSuiteExportedAPIIsUnchanged -update")
+		t.Log("after a deliberate API change: cd suite && go test -run TestSuiteExportedAPIIsUnchanged -update")
 	}
 }
 
