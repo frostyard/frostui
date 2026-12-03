@@ -1,7 +1,8 @@
 # suite: the kit for frostyard's apps on Wails
 
 Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
-[ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md).
+[ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
+[ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md).
 Contracts: the suite's spec is written with its first code (`specs/suite.md`).
 Built in: [plan: the suite kit](../plans/suite.md).
 
@@ -25,8 +26,9 @@ app's Go program ──► suite (Go) ──► Wails v3 ──► GTK 4 + WebKi
        └──► app's daemon (Unix socket) ◄── line bridge ── each window
 ```
 
-lodge's web apps take only the look and the controls. They have no Go side
-of the kit.
+lodge's web apps have no Go side of the kit. frostnotes and frostmarks are
+React and take the look and the controls. Porter and lodge's shell are plain
+TypeScript and take the look only.
 
 ## Design
 
@@ -54,7 +56,9 @@ that holds every text token to 4.5:1.
 The scheme comes from 3 places:
 - in a browser, from `prefers-color-scheme`;
 - in lodge's frame, from lodge's `theme` message, through `./theme`;
-- in a Wails window, from the desktop, through `./desktop`.
+- in a Wails window, from the desktop through `./desktop`, unless the app
+  sets light or dark (Firn's and ChairLift's appearance choices, lodge's
+  theme setting).
 
 In a Wails window, `./desktop` sets `data-theme` from the desktop's scheme.
 When the desktop names an accent, `./desktop` sets:
@@ -67,40 +71,93 @@ When neither text color reaches 4.5:1, the kit keeps its own accent. The
 palette is the same in every app
 ([ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md)).
 
+Frostmail's tests record that `--text-tertiary` reaches only 1.26:1 on the
+accent (`MessageRow.contrast.test.tsx`). The kit fixes that as a look change
+of its own, in a release of its own.
+
 The look's contract moves with it: lodge's `specs/ui-package.md` becomes
 this repository's `specs/suite-web.md`. lodge keeps an indexed page that
 points to it.
 
 ### Controls
 
-`./react` holds the controls. React, react-dom and lucide-react are
-optional peers, as lodge-ui's are.
+`./react` holds the controls: shadcn/ui components on Base UI, copied into
+`suite/web/src/react/` and restyled onto the suite's tokens
+([ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)).
+Apps import them and never copy them.
 
-- **From lodge-ui:** `IconButton`, `Menu`, `Prompt`, `Sheet`, `Splitter`,
-  `WindowControls`, `useNarrow`.
-- **From Frostmail's Wails client**, without its mail:
-  - the command palette, ranked as the MyGo kit's `Match` ranks;
-  - the context menu, which is the desktop's popover menu in a Wails window
-    and `Menu` elsewhere;
-  - the source list, a sidebar of sections and items with counts;
-  - the settings layout, with search over every page;
-  - the toolbar, which fits its width;
-  - the search field, banners and notices, and toasts.
-- **For the command center:** the console view (filters by level and text,
-  follow, copy, clear), the job card, and the status bar's items.
+**The theme bridge** is a file of the look. It sets each shadcn variable
+from a suite token:
 
-A control joins the kit when 2 apps need it or a shell does. It is drawn
-in the gallery, in both schemes, before an app takes it.
-- The first cut is what the 2 shells use: the title bar, the window
-  controls, the context menu, the palette, the source list, the splitter,
-  the sheet, the toolbar's fit and the settings layout.
-- Search fields, banners and toasts join when a second app needs them.
-- A control is controlled: the app passes its items and state, and
-  receives its events. The kit holds no app's state store.
-- A control's accessibility tests (axe-core, keyboard, focus return)
-  move with it.
-- On macOS, the shortcuts that use Ctrl elsewhere use Cmd.
-- Motion follows `prefers-reduced-motion`.
+| shadcn | Suite token |
+| --- | --- |
+| `--background`, `--foreground` | `--bg-window`, `--text-primary` |
+| `--muted`, `--muted-foreground` | `--bg-sidebar`, `--text-secondary` |
+| `--primary`, `--primary-foreground`, `--ring` | `--accent`, `--accent-contrast`, `--focus-ring` |
+| `--border`, `--input` | `--separator` |
+| `--popover`, `--card` | `--bg-window` |
+| `--sidebar` and its family | `--bg-sidebar`, `--selection-sidebar` |
+
+The builder fills in the rest of the table from the tokens. It also sets
+the radius and the heights from `--control-h`, `--row-h` and `--pad-x`.
+Danger, warning and success need tokens of their own, which the look gains
+as a change of its own.
+
+**The controls, by where they come from** (S is under a day, M 1 to 3
+days, L about a week, for 1 implementer, including the gallery and tests):
+
+| Control | shadcn/ui | Who needs it | Size |
+| --- | --- | --- | --- |
+| Button (default, primary, quiet, danger, icon) | Button | every React app | S |
+| Input, TextArea, Select, Checkbox, Switch, RadioGroup | the same names | every React app | M for the set |
+| Field: label, description, error | Field, Label | Firn, Frostmail, frostnotes, frostmarks | S |
+| Confirm dialog: busy state, error kept, a queue | Alert Dialog | ChairLift, Firn, frostnotes, frostmarks, Frostmail | S |
+| Dialog, sheet, drawer | Dialog, Sheet, Drawer | every React app | S |
+| Menus (in a browser; native on the desktop) | Dropdown Menu, Context Menu | every React app | S |
+| Command palette, with app sources | Command (cmdk) | Frostmail, frostnotes, ChairLift | M |
+| Toasts with an action and a countdown | Toast | Frostmail, ChairLift, frostnotes | S |
+| Banners, callouts, inline error with Retry | Alert | every app | S |
+| Search field | Input Group | Frostmail, ChairLift, frostnotes, frostmarks | S |
+| Empty, loading and problem states; spinner; progress bar | Empty, Spinner, Skeleton, Progress | ChairLift, Firn, Frostmail, frostnotes | S |
+| Tabs, segmented control | Tabs, Toggle Group | Frostmail, ChairLift, frostnotes | S–M |
+| Badge, pill, tag, count | Badge | every app | S |
+| Avatar | Avatar | Frostmail, ChairLift | S |
+| Tooltip | Tooltip | ChairLift, Firn | S |
+| Autocomplete | Combobox | Frostmail, Firn | M |
+| Code block with copy | Code Block | ChairLift, Firn | S |
+| Split panes | Resizable | Frostmail, frostnotes | S |
+| Cards and rows: card, page and section headers, key-values, switch row, command row, disclosure | Card, Item, Collapsible, Separator | ChairLift, Firn | M |
+| Source list: sections, items, counts | Sidebar | Frostmail, ChairLift, lodge's shell (look) | S–M |
+| Settings layout with search | the kit's own, of the above | Frostmail, ChairLift, frostnotes | S–M |
+| Toolbar that fits its width | the kit's own | Frostmail | S |
+| Step list: steps with states and timers | the kit's own | ChairLift, Firn | M |
+| Connection status and the connecting screen | the kit's own | Frostmail, frostnotes, Porter (look) | S–M |
+| Status bar, in either shell | the kit's own | frostnotes, ChairLift | S |
+| Key map and shortcut help | Kbd, Dialog; the rest is the kit's own | every app | M |
+| Window controls | the kit's own (`WindowControls`) | every desktop app | — (exists) |
+
+lodge-ui's 6 primitives stay exported and deprecated until no app imports
+them. The table's shadcn controls replace them.
+
+**The rules:**
+- **Joining:** a control used by 1 app only joins with that app's plan.
+  Examples are a data table, a chart, a tree, a date picker, a diff view,
+  a find bar and a chat view.
+- **Controlled:** an app passes a control's items and state, and receives
+  its events. The kit holds no app's state store.
+- **The palette:** it ranks as the MyGo kit's `Match` ranks. Its commands
+  come from sources the app supplies; a source may answer later.
+- **The key map:** the kit parses and formats chords and holds editor
+  scopes, as the MyGo kit's command table does
+  ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
+  It shows Cmd for Ctrl on macOS, and draws the shortcut help. An app
+  keeps its own bindings.
+- **Tests:** each control has axe-core, keyboard and focus-return tests in
+  Vitest, in a harness the kit adds. No app has one today.
+- **Look:** each control is drawn in the gallery in both schemes. Where it
+  replaces a control an app draws today, its picture is compared with
+  that control's.
+- **Motion** follows `prefers-reduced-motion`.
 
 ### Shells
 
@@ -131,7 +188,15 @@ In a browser or lodge's frame, the title bar draws no window buttons.
   [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)
   describes.
 
-Other shells, such as a wizard, join when an app's plan needs them.
+- **The wizard frame**: a step rail, a page header, a footer with Back
+  and Next, step dots and a hero. The app validates each page. A window
+  can refuse to close while a step runs (see the quit and close rules).
+  The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
+  in Firn: no close, power off, full screen.
+
+Other shells join when an app's plan needs them. frostnotes' layout has a
+ribbon, 2 sidebars, a tabbed and split workspace and a status bar. It fits
+neither shell, and would need one only if frostnotes gets a desktop window.
 
 ### Desktop integration
 
@@ -142,15 +207,24 @@ Other shells, such as a wizard, join when an app's plan needs them.
   closes with which;
 - the tray with its close-to-tray choice;
 - the kept size of the main window;
-- a quit that asks the windows that hold unsaved work before it ends.
+- the quit and close rules:
+  - any window can refuse to close, giving a reason the page shows.
+    ChairLift refuses while a job that cannot stop runs, and the Firn GUI
+    while it installs;
+  - a quit asks every window that may refuse, and waits for them up to the
+    app's timeout;
+  - a quit that the system sends is refused the same way.
 
 It binds 1 service, `Desktop`, whose methods a page calls by name:
 - the window's commands;
 - `chrome`, the title bar's facts;
 - a popover menu at a point, which answers with the chosen item;
-- the open and save dialogs;
+- the open and save dialogs, and the question and warning dialogs;
+- files dropped on a window, as an event;
 - a link opened after the opener's check;
-- a notification.
+- another desktop app, launched by its ID;
+- a notification;
+- the scheme: the desktop's, or light or dark when the app sets it.
 
 An app binds its own service beside it for its own methods. A test holds
 the names in the Go service and in `./desktop` together, as Frostmail's
@@ -247,7 +321,7 @@ that the app's dialer returns.
 - its window roles, their URLs and payloads;
 - which daemon it reaches and how, credentials, greetings and switching;
 - its own routes and their policy;
-- its notifications' routing and counts, and its hotkeys;
+- its notifications' routing and counts, and its key bindings;
 - its own bound service for its own methods;
 - its end-to-end and hostile-content tests. Frostmail keeps
   `wails-ui-check`, `wails-test`, `wails-live` and its canary tests. The

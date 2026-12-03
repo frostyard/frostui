@@ -61,11 +61,13 @@
 2. **4 layers.** An app takes the layers it needs:
    - **the look:** tokens, theme, base layer and font, which every app
      takes, lodge's web apps included;
-   - **controls:** the React parts that every app shares;
+   - **controls:** the React parts that every app shares, on shadcn/ui
+    ([ADR-0017](0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md));
    - **shells:** a window layout for each kind of app, all with the same
-     title bar. There is a pane workspace (Frostmail's kind) and a
-     command center (ChairLift's kind). A shell joins the kit when an app
-     needs it, and is shown in the kit's gallery first;
+     title bar. There is a pane workspace (Frostmail's kind), a command
+     center (ChairLift's kind) and a wizard frame (the Firn GUI and
+     ChairLift's first run). A shell is shown in the kit's gallery before
+     an app takes it;
    - **desktop integration:** the Go module and its page side.
 3. **The look moves here from lodge.** `@frostyard/lodge-ui` moves into
    `suite/web/` with its history, its tests and its changelog. It keeps
@@ -129,9 +131,13 @@
 7. **Its imports.** The Go module imports the standard library, Wails v3,
    godbus (for the portals on Linux) and its own packages. It never
    imports MyGo, NSGo, the root module or `workspaceui`, and they never
-   import it. The web package's runtime dependencies are the Inter font,
-   with React, react-dom, lucide-react and `@wailsio/runtime` as optional
-   peers. The look and `./theme` need none of them.
+   import it. The web package's runtime dependencies are:
+   - the Inter font;
+   - for `./react`, the controls' libraries
+     ([ADR-0017](0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md));
+   - React, react-dom, lucide-react and `@wailsio/runtime`, as optional
+     peers.
+   The look and `./theme` need none of them.
 8. **The older kits retire with their last app.** `workspaceui` retires
    when Frostmail's NSGo client is removed. The MyGo kit at the root
    retires when ChairLift and the Firn GUI have moved. Each retirement is
@@ -183,4 +189,5 @@
   [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md),
   [frostmail ADR-0066](https://github.com/frostyard/frostmail/blob/main/docs/adr/0066-draw-the-desktop-app-in-a-wails-window.md)
 - The look's palette: [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md)
+- The controls: [ADR-0017](0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
 - Moves lodge's package: [lodge ADR-0027](https://github.com/frostyard/lodge/blob/main/docs/adr/0027-the-ui-package-moves-to-frostui.md)
