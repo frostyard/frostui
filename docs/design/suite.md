@@ -429,8 +429,11 @@ file exports nothing.
   plain fallbacks.
 - **Fail closed:** until a platform's page policy has been shown in a
   real web view of that platform, `desktop.New` refuses app routes for
-  untrusted content there. If a rule has no Wails API that holds it, the
-  plan stops and is revised.
+  untrusted content there. The refusal lands with the page policy itself,
+  before any tag ships the desktop module. It lifts on a platform only
+  when all 4 rules (navigation, new windows, the opener and the CSP) are
+  shown there with the shipped code. If a rule has no Wails API that
+  holds it, the plan stops and is revised.
 - **Allowed fallbacks:**
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
@@ -537,15 +540,19 @@ The console view and the status bar draw them.
   | --- | --- | --- | --- |
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
-  | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures | no: it needs a display stack | `suite-live` |
-  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build | no | `suite-windows`, `suite-macos` |
+  | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
+  | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite-windows` runs the tests too |
+  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build, on a Mac. It needs cgo and macOS, so it has no local run; AGENTS.md records this one CI-only lane | no | `suite-macos` |
 
   The jobs pin actions by SHA, set `permissions: {}`, and check out with
   `persist-credentials: false`. The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
   names. A change of the look commits the changed pictures (Linux only).
-- **Required checks:** `suite` and `suite-live` join `main`'s required
-  checks when they exist, together with the baseline's required-check fix
+- **From the first tag:** the `suite-windows` and `suite-macos` jobs run
+  the Go module's tests before `suite/v0.8.0`, and take the gallery when
+  it exists.
+- **Required checks:** `suite`, `suite-live`, `suite-windows` and
+  `suite-macos` join `main`'s required checks when they exist, together with the baseline's required-check fix
   (frostui #108).
 - **Real windows:** hosted Windows and macOS runners build and test. A
   policy rule on Windows or macOS counts only when it is seen in a real
