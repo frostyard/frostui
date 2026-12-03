@@ -167,6 +167,11 @@ is unchanged.
   only the look builds a bundle with no React, Base UI or Wails code, and
   a test checks it.
 - **Axe** is a development dependency only.
+- **No new page policy.** The controls run under the apps' policies as
+  they are today. They use no inline script and no `eval`, load nothing
+  from the network, and take their styles from the bundle's CSS: Base UI's
+  CSP provider is set to inject no style element. `make suite-live` runs
+  them under Frostmail's Wails policy and lodge's app policy.
 
 **The controls, by where they come from** (S is under a day, M 1 to 3
 days, L about a week, for 1 implementer, including the gallery and tests):
@@ -503,7 +508,9 @@ The console view and the status bar draw them.
 - The web package is source with no build step. Each app's bundler compiles
   it, and each app bundles its own copy, as lodge's CSP requires.
 - An app's Flatpak fetches the web package as a git dependency, as it
-  fetches lodge-ui today.
+  fetches lodge-ui today. Once Frostmail's Flatpak holds its Wails client,
+  each change of its `suite/` pin updates the Flatpak's offline sources
+  and runs its offline build again.
 - **Who uses it:**
   - Frostmail's Wails client: both halves;
   - frostnotes and frostmarks: the look, and `./controls` when each
