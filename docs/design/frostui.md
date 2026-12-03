@@ -1007,4 +1007,6 @@ nothing; an app that filtered mailto links itself can drop its copy.
 - Contracts: [spec: API stability](../specs/api-stability.md)
 - Beside it: [workspaceui](workspaceui.md), the kit for NSGo apps, a module
   of its own ([ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md))
+- Beside it: [suite](suite.md), the kit for apps on Wails, a module and a web
+  package of its own ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md))
 - Built in: [roadmap — Phase 1](../plans/roadmap.md#phase-1--extract-the-kit-done), [Phase 5](../plans/roadmap.md#phase-5--the-frame-and-the-layout-done), [Phase 6](../plans/roadmap.md#phase-6--commands-navigation-and-settings-for-v020-medium-done), [Phase 7](../plans/roadmap.md#phase-7--native-diff-viewer), [Phase 8](../plans/roadmap.md#phase-8--tray-icon-small)

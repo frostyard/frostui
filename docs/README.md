@@ -27,6 +27,8 @@ Docs are split by the question they answer:
 - [0012 — One tray component, with a close-to-tray check the app switches](adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)
 - [0013 — Hold text to 7:1 under the desktop's high contrast](adr/0013-hold-text-to-7-to-1-under-high-contrast.md)
 - [0014 — Hold the NSGo kit as a second module, and give it the Frostyard look](adr/0014-hold-the-nsgo-kit-as-a-second-module.md)
+- [0015 — One suite kit for apps on Wails, with the web look, held here](adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+- [0016 — The suite draws the web look's palette](adr/0016-the-suite-draws-the-web-looks-palette.md)
 
 ### Org-wide decisions
 
@@ -40,6 +42,7 @@ Docs are split by the question they answer:
 
 - [frostui: frostyard's desktop UI kit](design/frostui.md): start here
 - [workspaceui: the kit for NSGo apps](design/workspaceui.md): the second module
+- [suite: the kit for apps on Wails](design/suite.md): the third module and the web package
 - [Agent-ready repository](design/agent-ready-repository.md)
 
 ### Specs
