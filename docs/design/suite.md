@@ -548,8 +548,9 @@ The console view and the status bar draw them.
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
-  | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite-windows` runs the tests too |
-  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build, on a Mac. It needs cgo and macOS, so it has no local run; AGENTS.md records this one CI-only lane | no | `suite-macos` |
+  | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
+  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build, on Windows | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
+  | — | the same on a Mac, with cgo | no: the same exception | `suite-macos` |
 
   The jobs pin actions by SHA, set `permissions: {}`, and check out with
   `persist-credentials: false`. The `suite` and `suite-live` jobs install

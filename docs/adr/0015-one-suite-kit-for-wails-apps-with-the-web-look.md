@@ -130,6 +130,16 @@
    - A platform's integration is done when the gallery has been seen
      working in a real window of that platform. Hosted CI runners build
      and test, and show no window.
+   - **An exception to core's local CI gate
+     ([core ADR-0083](https://github.com/frostyard/core/blob/main/docs/adr/0083-run-the-ci-gate-locally-as-make-ci.md),
+     baseline B19).** The Go module's tests on Windows and its build and
+     tests on macOS run only in CI, in the `suite-windows` and
+     `suite-macos` jobs. They need that operating system: Windows to run
+     the tests, and a Mac with cgo for macOS. So no Linux machine can run
+     them in `make ci`. Every other suite check is in `make ci`, and
+     `make suite-cross` vets the module for Windows locally. The exception
+     covers these 2 jobs only, and the maintainer approved it on
+     2026-12-03.
 7. **Its imports.** The Go module imports the standard library, Wails v3,
    godbus (for the portals on Linux) and its own packages. It never
    imports MyGo, NSGo, the root module or `workspaceui`, and they never
