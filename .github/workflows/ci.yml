@@ -53,27 +53,76 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
 
-  # The suite's web package: its own setup (mise's Node, the packageManager's
-  # pnpm), so the verify job installs no pnpm or Node package (baseline B12).
+  # The suite's checks: its own setup (Go from suite/go.mod, mise's lint and
+  # Node, the packageManager's pnpm), so the verify job installs no pnpm or
+  # Node package (baseline B12). make suite-ci runs suite-check and
+  # suite-cross.
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Node comes from mise.toml and mise.lock (ADR-0043), checksum-verified;
-      # corepack takes pnpm from suite/web/package.json's packageManager.
+      # Go comes from suite/go.mod's go line, the suite module's only Go pin.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: suite/go.mod
+      # golangci-lint and Node come from mise.toml and mise.lock (ADR-0043),
+      # checksum-verified; corepack takes pnpm from
+      # suite/web/package.json's packageManager.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           install: true
-          install_args: node
+          install_args: golangci-lint node
           cache: true
       - run: make suite-ci
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+  # The suite's tests on the platforms a Linux host cannot run them on
+  # (ADR-0015 decision 6): the 2 jobs outside make ci, and the only 2. The
+  # gallery joins them in P2. They run go vet and go test in the suite module
+  # and never tag, push or release.
+  suite-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions: {}
+    defaults:
+      run:
+        working-directory: suite
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: suite/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  suite-macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions: {}
+    defaults:
+      run:
+        working-directory: suite
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: suite/go.mod
+      - run: go vet ./...
+      - run: go test ./...
 
   # Each target on a runner of its own, so a failure names its platform.
   # internal/repocheck's TestKitCrossCompiles and the Makefile's CROSS_TARGETS

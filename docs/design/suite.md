@@ -3,9 +3,9 @@
 Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md).
-Contracts: the web package's spec moves here from lodge as `specs/suite-web.md`,
-and the Go module's, `specs/suite.md`, is written with its first code. Each
-grows with the exports it pins.
+Contracts: the web package's [spec](../specs/suite-web.md) moves here from
+lodge, and the Go module's [spec](../specs/suite.md) pins its imports, its
+API and its tag. Each grows with the exports it pins.
 Built in: [plan: the suite kit](../plans/suite.md).
 
 ## Overview

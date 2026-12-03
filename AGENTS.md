@@ -10,14 +10,19 @@ windows from it. It came out of ChairLift's `internal/frostui`
 at [docs/design/frostui.md](docs/design/frostui.md), then
 [docs/README.md](docs/README.md).
 
-The repository holds a second Go module, `workspaceui/`
-(`github.com/frostyard/frostui/workspaceui`): the kit for frostyard's apps
+The repository holds 2 more Go modules: `workspaceui/`
+(`github.com/frostyard/frostui/workspaceui`), the kit for frostyard's apps
 on [NSGo](https://github.com/nsgo-dev/nsgo)
 ([ADR-0014](docs/adr/0014-hold-the-nsgo-kit-as-a-second-module.md),
 [design](docs/design/workspaceui.md), [spec](docs/specs/workspaceui.md),
-[plan](docs/plans/workspaceui.md)). The two modules share no code. In this
-file "the kit" is the MyGo kit at the root, and a rule is the root
-module's unless it names `workspaceui`.
+[plan](docs/plans/workspaceui.md)), and `suite/`
+(`github.com/frostyard/frostui/suite`), the Go side of the kit for apps on
+Wails v3, released with the web package in `suite/web` under 1 tag
+([ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
+[design](docs/design/suite.md), [spec](docs/specs/suite.md),
+[plan](docs/plans/suite.md)). The modules share no code. In this file "the
+kit" is the MyGo kit at the root, and a rule is the root module's unless it
+names `workspaceui` or `suite`.
 
 This file (`AGENTS.md`) is the CANONICAL agent instructions — `CLAUDE.md`,
 `GEMINI.md`, `.cursorrules`, and `.github/copilot-instructions.md` are symlinks
@@ -28,9 +33,12 @@ the canonical paths; keep content tool-agnostic.
 ## Build, test, lint
 
 The Makefile's `MODULES` lists the root, `workspaceui` and
-`workspaceui/gallery`, and every `go` and lint step below runs in each. A
-`go` command you run yourself at the root stops at a nested go.mod: run it
-again in that module's directory.
+`workspaceui/gallery`, and every `go` and lint step below runs in each.
+`suite` is deliberately not in it: it has its own targets (`make
+suite-check`, `make suite-cross`, `make suite-ci`), so the root's
+`CGO_ENABLED=0`, js/wasm and cross-build loops keep the older kits' scope.
+A `go` command you run yourself at the root stops at a nested go.mod: run
+it again in that module's directory.
 
 - `make gallery` opens the NSGo kit's gallery in a window; `make
   gallery-live` runs its picture tours in a real GTK 4 window under Xvfb,
@@ -56,10 +64,21 @@ again in that module's directory.
   windows, darwin and js/wasm), the template gate (`scripts/check-template.mjs`
   and `test/*.test.mjs`, Node 22 or later), then `make test`.
 - `make check` — `make fmt`, then `make verify`.
-- `make ci` — what CI's `verify` job runs: `make verify`, the corrections
-  check against `BASE` (`make ci BASE=origin/main`), `make test-wasm` (the
-  tests as js/wasm under Node), `make race` and `make cross` (build and vet
-  every `CROSS_TARGETS` pair). Run it before you push.
+- `make ci` — the whole gate, 2 halves, as prerequisites only. The `verify`
+  job runs `make ci-legacy`: `make verify`, the corrections check against
+  `BASE` (`make ci BASE=origin/main`), `make test-wasm` (the tests as js/wasm
+  under Node), `make race` and `make cross` (build and vet every
+  `CROSS_TARGETS` pair). The `suite` job runs `make suite-ci`: `make
+  suite-check` (the web package, then tidy, vet, the pinned lint and `go
+  test -race` in the suite) and `make suite-cross` (vet for windows/amd64 and
+  windows/arm64). Run `make ci BASE=origin/main` before you push.
+- The suite's Windows and macOS vet and tests run only in CI's
+  `suite-windows` and `suite-macos` jobs: they need that operating system,
+  so no local target runs them. They are the only checks outside `make ci`,
+  the exception of
+  [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+  decision 6. A Linux host still vets the suite for Windows with `make
+  suite-cross`.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.
@@ -93,6 +112,17 @@ its skills there (core ADR-0026); start a repo-local one from
   (`TestKitImportsOnlyNSGo`, `TestModuleRequiresOnlyNSGo`). The root's
   guards skip a directory with its own go.mod, and `api.txt` does not pin
   `workspaceui`'s API ([spec](docs/specs/workspaceui.md)).
+- **`suite`'s imports.** Every file of `suite/`, tests included, imports
+  only the standard library, Wails v3
+  (`github.com/wailsapp/wails/v3/...`), godbus
+  (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
+  suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
+  and none of them imports the suite. go.mod requires nothing today; the
+  first part to move in adds Wails v3 and godbus, and no other. Guards:
+  `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
+  `TestModuleRequiresNothingYet`). The root's guards skip the suite's
+  go.mod, and the suite's API is pinned in `suite/api.txt`
+  ([spec](docs/specs/suite.md)).
 - **`workspaceui`'s tests** run headless on NSGo's `nsgotest`, by test id,
   label and frame. A measure in its spec changes with the test that holds
   it.
@@ -112,7 +142,9 @@ its skills there (core ADR-0026); start a repo-local one from
   `TestCrossTargetsAreListedEverywhere` (the test's, the Makefile's and
   CI's targets agree).
 - **API stability and semver.** `internal/repocheck/testdata/api.txt` pins
-  every exported declaration (`TestExportedAPIIsUnchanged`). Adding is a
+  every exported declaration (`TestExportedAPIIsUnchanged`); the suite's
+  exports are pinned the same way in `suite/api.txt`
+  (`TestSuiteExportedAPIIsUnchanged`). Adding is a
   minor change (`feat:`). Removing or changing a line breaks every app: it
   needs a major version, or a minor one while the module is v0, a `feat!:`
   commit or `BREAKING CHANGE:` footer, and an entry under "API changes" in
@@ -183,9 +215,10 @@ every glob carries a level, and a PR that touches one gets that level label from
 `.github/workflows/risk-paths.yml` (`level:L1` read every line, `level:L2` read
 the diff, `level:L3` skim, `level:L4` title and CI), plus `risk:high` at L1 and
 L2, which declares tier 3. Here go.mod, go.sum, `workspaceui`'s go.mod,
-go.sum and `imports_test.go`, the guards
-(`internal/repocheck/**`, with `api.txt`), `.golangci.yml`,
-`appid_linux.go`, `launch_linux.go` and `tray_linux.go` are L2, and `.svu.yml` and the tool pins are L1. Add a path
+go.sum and `imports_test.go`, `suite`'s go.mod, go.sum, `imports_test.go`
+and `api.txt`, the guards (`internal/repocheck/**`, with `api.txt`),
+`.golangci.yml`, `appid_linux.go`, `launch_linux.go` and `tray_linux.go` are
+L2, and `.svu.yml`, `scripts/bump-suite.sh` and the tool pins are L1. Add a path
 when you add a file of that kind (signing, auth, publish, secrets,
 destructive operations, CI, native code). The `why` of an L1 or L2 entry
 starts with 1 category of core's
@@ -204,9 +237,13 @@ by hand (`make verify` checks their hashes).
   the Conventional Commits since the last tag (`.svu.yml`: prefix `v`, `v0:
   true`). The maintainer (Brian) runs `make bump`. `workspaceui` has tags of
   its own, `workspaceui/vMAJOR.MINOR.PATCH`, and the maintainer runs `make
-  bump-workspaceui`. Agents never run either, create or push a tag, or cut
-  a release; an agent that finds a release due proposes `svu next` and
-  asks.
+  bump-workspaceui`. The suite, the Go module in `suite/` and the web
+  package in `suite/web` together, has 1 series, `suite/vMAJOR.MINOR.PATCH`;
+  the maintainer runs `make bump-suite`, naming the first tag with
+  `VERSION=suite/v0.8.0`, and svu derives later ones from the `suite/v*`
+  tags and the commits under `suite/`. Agents never run any of the 3,
+  create or push a tag, or cut a release; an agent that finds a release due
+  proposes `svu next` and asks.
 - **A library, not a product.** No binaries are published: no GoReleaser,
   no packages, no `dev` prerelease. `examples/` holds programs that show
   the kit, never an app.
@@ -229,26 +266,36 @@ The facts that recurring repository checks read. The release rules are the
 **Releases** bullet of [Repository boundary](#repository-boundary); they are
 not repeated here.
 
-- Tag format: 2 series. `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) is the
+- Tag format: 3 series. `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) is the
   root module's. `workspaceui/vMAJOR.MINOR.PATCH` (for example
   `workspaceui/v0.2.0`) is the `workspaceui` module's (ADR-0014).
+  `suite/vMAJOR.MINOR.PATCH` (for example `suite/v0.8.0`) is the suite's, 1
+  tag for the Go module in `suite/` and the web package in `suite/web`
+  (ADR-0015, [spec](docs/specs/suite.md)).
 - How a release starts: `make bump` tags the root's next version and pushes
   the tag; `make bump-workspaceui` does the same for `workspaceui`
   (`VERSION=workspaceui/vX.Y.Z` names a version; without it, svu derives
-  the next one). No release workflow runs and no
-  GitHub release is made: each module is a library, and the Go module proxy
-  serves the tag.
+  the next one). `make bump-suite` tags the suite: it refuses a tree that is
+  not clean and equal to `origin/main`, a version that differs from
+  `suite/web/package.json`'s and `suite/web/CHANGELOG.md`'s first release
+  heading, and a failing `make suite-check`; `VERSION=suite/vX.Y.Z` names
+  the first tag. No release workflow runs and no GitHub release is made:
+  each module is a library, and the Go module proxy serves the tag.
 - Who tags: the maintainer. Agents never tag, push a tag or release.
 - Version rule: `svu next` from the Conventional Commits since the last tag
   (`.svu.yml`). `make bump` passes `--pattern 'v*'`, since svu stops on a
-  `workspaceui/v*` tag otherwise; `make bump-workspaceui` counts only the
-  commits that touched `workspaceui/`. A commit under `workspaceui/` also
-  counts toward the root's next version.
+  `workspaceui/v*` or `suite/v*` tag otherwise; `make bump-workspaceui`
+  counts only the commits that touched `workspaceui/`, and `make
+  bump-suite` counts only the commits under `suite/` over the `suite/v*`
+  tags. A commit under `workspaceui/` or `suite/` also counts toward the
+  root's next version.
 - Internal dependencies: none. go.mod directly requires only MyGo
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
+  `suite/go.mod` requires nothing today; the first part to move in adds
+  Wails v3 and godbus, which frostyard does not own.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
   frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's

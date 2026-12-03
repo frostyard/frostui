@@ -93,6 +93,31 @@
       "why": "governance: the guard of the NSGo kit's imports and its one direct requirement"
     },
     {
+      "glob": "suite/go.mod",
+      "level": "L2",
+      "why": "supply chain: the suite module's requirements, which every app that imports it inherits"
+    },
+    {
+      "glob": "suite/go.sum",
+      "level": "L2",
+      "why": "supply chain: the checksums of the suite module's requirements"
+    },
+    {
+      "glob": "suite/imports_test.go",
+      "level": "L2",
+      "why": "governance: the guard of the suite module's imports and its direct requirements"
+    },
+    {
+      "glob": "suite/api.txt",
+      "level": "L2",
+      "why": "governance: the suite module's pinned exported API"
+    },
+    {
+      "glob": "scripts/bump-suite.sh",
+      "level": "L1",
+      "why": "publication: the suite's version checks and its annotated tag push"
+    },
+    {
       "glob": "suite/web/pnpm-lock.yaml",
       "level": "L2",
       "why": "supply chain: the web package's dependency pins, used by the frozen lockfile install"
