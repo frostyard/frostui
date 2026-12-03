@@ -81,27 +81,92 @@ points to it.
 
 ### Controls
 
-`./react` holds the controls: shadcn/ui components on Base UI, copied into
-`suite/web/src/react/` and restyled onto the suite's tokens
-([ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)).
-Apps import them and never copy them.
+**2 subpaths, so that nothing old changes.**
+- **`./react`:** lodge-ui 0.7.0's React API, exactly. That is every
+  export, prop, type and helper (`IconButton`, `iconButtonClass`, `Menu`,
+  `MenuEntry`, `MenuProps`, `Prompt` and its types, `highlight`, `Sheet`,
+  `Splitter`, `WindowControls`, `windowPlatform`, `WindowPlatform`,
+  `useNarrow`, `cx`). It is frozen.
+  - Every export but `WindowControls`, `windowPlatform` and their types is
+    deprecated.
+  - A deprecated export is removed only by a breaking tag, after the
+    maintainer has found no import of it in any app's `main`.
+  - `WindowControls` and its platform helpers are permanent, and
+    `./controls` re-exports them.
+- **`./controls`:** the new controls and the shells. They are shadcn/ui
+  components on Base UI, copied into `suite/web/src/controls/` and
+  restyled onto the suite's tokens
+  ([ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)).
+  Apps import them and never copy them. A name may repeat one in `./react`
+  (`Sheet`); the 2 never share a module.
 
-**The theme bridge** is a file of the look. It sets each shadcn variable
-from a suite token:
+**Taking the controls.** An app that adopts `./controls` does 2 things:
+- it imports `controls.css` after `theme.css`;
+- it adds the kit's `src/controls/` to Tailwind's `@source`, since Tailwind
+  scans no `node_modules`.
 
-| shadcn | Suite token |
-| --- | --- |
-| `--background`, `--foreground` | `--bg-window`, `--text-primary` |
-| `--muted`, `--muted-foreground` | `--bg-sidebar`, `--text-secondary` |
-| `--primary`, `--primary-foreground`, `--ring` | `--accent`, `--accent-contrast`, `--focus-ring` |
-| `--border`, `--input` | `--separator` |
-| `--popover`, `--card` | `--bg-window` |
-| `--sidebar` and its family | `--bg-sidebar`, `--selection-sidebar` |
+An app that has not adopted them keeps its `@source` on the files it uses
+today, so it gets no new CSS. Each version bump checks that its built CSS
+is unchanged.
 
-The builder fills in the rest of the table from the tokens. It also sets
-the radius and the heights from `--control-h`, `--row-h` and `--pad-x`.
-Danger, warning and success need tokens of their own, which the look gains
-as a change of its own.
+**The theme bridge** is `controls.css`:
+- **Its own namespace.** The copies' class names are rewritten from
+  shadcn's to the bridge's own: for example `bg-primary` becomes
+  `bg-ui-primary`, with `--ui-primary`. Existing utilities keep their
+  meaning: `--color-primary` stays the primary text, and `--accent` stays
+  the suite's accent. No bridge variable refers to itself.
+- **Values from the suite's tokens.** Each `--ui-*` variable is set from a
+  suite token, for example:
+  - `--ui-background` from `--bg-window`;
+  - `--ui-primary` and `--ui-primary-foreground` from `--accent` and
+    `--accent-contrast`;
+  - `--ui-ring` from `--focus-ring`;
+  - `--ui-border` from `--separator`.
+
+  shadcn's `accent` (a hover surface) becomes `--ui-hover` from
+  `--selection-inactive`.
+- **The full map** covers every variable and utility the pinned copies
+  use: state and foreground pairs, overlays, shadows, radius, spacing,
+  type, icons and animation. It is pinned in the spec with the first
+  control.
+- **A gate fails** on an unmapped `--ui-*` variable, a raw color or size in
+  a copy, or a text pair below 4.5:1.
+- **Radius** becomes a token, `--radius-control`, set to the value the
+  suite's controls draw today, so no pixel changes.
+- **Heights** come from `--control-h` and `--row-h`: 28 and 32 under a fine
+  pointer, the existing larger values under a coarse one.
+- **Portals** (dialogs, menus, popovers, toasts) mount in the app's own
+  document, inside a kit container that carries `data-theme` and the
+  desktop's accent. They never mount in a reader frame or a sandboxed part.
+- **Before the controls that need them:** danger, warning and success
+  gain tokens, and `--text-tertiary` on the accent is fixed. Both are look
+  changes, each in a release of its own.
+
+**Provenance.**
+- `suite/web/src/controls/UPSTREAM.md` records:
+  - shadcn's style and revision;
+  - each component's ID and its upstream file;
+  - each local change.
+- The copies are frostui's source, under Biome, tsc and the tests, with
+  shadcn's `@/` aliases resolved to package paths.
+- No app runs shadcn's CLI or reaches a registry.
+- `suite/web/LICENSES/` holds shadcn's MIT text and Base UI's, cmdk's and
+  every bundled library's notices, verified from the versions installed.
+  The package's file list keeps them.
+
+**Dependencies.**
+- **The set:** Base UI, shadcn's class-name helper and its animation CSS,
+  cmdk, and react-resizable-panels. Each joins the package with the first
+  control that needs it.
+- **cmdk:** it brings Radix's dialog in as its own dependency. The kit
+  uses cmdk's input and list inside its own Base UI dialog, never cmdk's
+  dialog, so 1 focus trap is tested.
+- **Code Block** is text and Copy, with no syntax highlighter.
+- **Installed, not bundled.** One manifest installs these for every app,
+  but an app's bundle holds only what it imports. A fixture app that takes
+  only the look builds a bundle with no React, Base UI or Wails code, and
+  a test checks it.
+- **Axe** is a development dependency only.
 
 **The controls, by where they come from** (S is under a day, M 1 to 3
 days, L about a week, for 1 implementer, including the gallery and tests):
@@ -127,17 +192,19 @@ days, L about a week, for 1 implementer, including the gallery and tests):
 | Code block with copy | Code Block | ChairLift, Firn | S |
 | Split panes | Resizable | Frostmail, frostnotes | S |
 | Cards and rows: card, page and section headers, key-values, switch row, command row, disclosure | Card, Item, Collapsible, Separator | ChairLift, Firn | M |
-| Source list: sections, items, counts | Sidebar | Frostmail, ChairLift, lodge's shell (look) | S–M |
+| Source list: sections, items, counts | Sidebar | Frostmail, ChairLift (lodge's shell draws its own, in the look) | S–M |
 | Settings layout with search | the kit's own, of the above | Frostmail, ChairLift, frostnotes | S–M |
 | Toolbar that fits its width | the kit's own | Frostmail | S |
 | Step list: steps with states and timers | the kit's own | ChairLift, Firn | M |
-| Connection status and the connecting screen | the kit's own | Frostmail, frostnotes, Porter (look) | S–M |
+| Connection status and the connecting screen | the kit's own | Frostmail, frostnotes (Porter draws its own, in the look) | S–M |
 | Status bar, in either shell | the kit's own | frostnotes, ChairLift | S |
 | Key map and shortcut help | Kbd, Dialog; the rest is the kit's own | every app | M |
 | Window controls | the kit's own (`WindowControls`) | every desktop app | — (exists) |
 
-lodge-ui's 6 primitives stay exported and deprecated until no app imports
-them. The table's shadcn controls replace them.
+| Wizard frame (a shell) | the kit's own, of the above | Firn, ChairLift's first run | L |
+
+Each row is 1 unit of acceptance, built in this order: the bridge and the
+test harness, the token releases, the controls, then the shells.
 
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
@@ -145,18 +212,48 @@ them. The table's shadcn controls replace them.
   a find bar and a chat view.
 - **Controlled:** an app passes a control's items and state, and receives
   its events. The kit holds no app's state store.
-- **The palette:** it ranks as the MyGo kit's `Match` ranks. Its commands
-  come from sources the app supplies; a source may answer later.
+- **The palette:** it ranks as the MyGo kit's `Match` ranks, in the kit's
+  code, and cmdk does not filter or sort a second time. The spec pins the
+  source contract:
+  - each item has a stable ID;
+  - a source answers now or later, and a query's ID drops stale answers;
+  - loading, error and empty states;
+  - groups and duplicates;
+  - golden ranking fixtures shared with the MyGo kit.
 - **The key map:** the kit parses and formats chords and holds editor
   scopes, as the MyGo kit's command table does
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
-  It shows Cmd for Ctrl on macOS, and draws the shortcut help. An app
-  keeps its own bindings.
-- **Tests:** each control has axe-core, keyboard and focus-return tests in
-  Vitest, in a harness the kit adds. No app has one today.
-- **Look:** each control is drawn in the gallery in both schemes. Where it
-  replaces a control an app draws today, its picture is compared with
-  that control's.
+  It shows Cmd for Ctrl on macOS, and draws the shortcut help.
+  - It is a pure API. It parses, normalizes and formats chords, matches an
+    event, and orders scopes.
+  - `Mod` means Cmd on macOS and Ctrl elsewhere.
+  - It never fires inside an editor scope or an input method's
+    composition.
+  - An app keeps its own bindings and installs its own handlers.
+  - The command center's Ctrl+K and Ctrl+J are its defaults, which an app
+    can change.
+- **Tests:** a harness the kit adds, which no app has today.
+  - Vitest on happy-dom, with fake timers and reduced motion.
+  - Axe's rules include portal content, with a fixture that must fail.
+  - Keyboard cases: opening, moving, choosing, dismissing, and the focus's
+    return, also when the trigger is gone.
+  - Real-window cases in `make suite-live` on WebKitGTK: layout, contrast,
+    focus traps, inertness, and native menus and dialogs.
+  - The composites' state contracts are in the spec: the confirm queue
+    while busy, a toast's countdown and pause, the wizard's validation,
+    its steps and timers, and Back, Cancel and close.
+- **Look:**
+  - **Gallery:** each control is drawn in the gallery, in both schemes and
+    in its states (hover, focus, disabled, selected, error, busy, open,
+    narrow). Its pictures are the kit's reference.
+  - **Adoption:** when an app replaces its own control with the kit's, the
+    adoption PR shows the same fixture before and after, at the same size,
+    font, scheme and accent. It names each difference, and the
+    maintainer's merge accepts them.
+  - **Re-pin only:** a re-pin with no adoption must leave the built CSS
+    the same.
+  - **Pictures and behaviour:** pictures do not prove behaviour, so tests
+    go with them.
 - **Motion** follows `prefers-reduced-motion`.
 
 ### Shells
@@ -208,23 +305,44 @@ neither shell, and would need one only if frostnotes gets a desktop window.
 - the tray with its close-to-tray choice;
 - the kept size of the main window;
 - the quit and close rules:
-  - any window can refuse to close, giving a reason the page shows.
+  - **Who may refuse.** A window may refuse to close only if its role says
+    it may. Its page decides, and shows the reason in its own words.
     ChairLift refuses while a job that cannot stop runs, and the Firn GUI
-    while it installs;
-  - a quit asks every window that may refuse, and waits for them up to the
-    app's timeout;
-  - a quit that the system sends is refused the same way.
+    while it installs.
+  - **Each request** carries an ID and its kind: the title bar, the
+    compositor, a dependent window closing with its owner, a quit from
+    the app, or a quit from the system. A page's answer to an old ID is
+    ignored.
+  - **Hiding to the tray** is not a close, and asks nothing.
+  - **A quit asks every window that may refuse, and closes none until all
+    have agreed**, so a later refusal leaves no window half-closed. A
+    window that does not answer within the app's timeout has refused. A
+    window that is gone has agreed.
+  - **Frostmail keeps its own rules** for unsaved drafts: a compose window
+    agrees only after its draft is durably saved, or the user has chosen
+    to close without saving.
 
 It binds 1 service, `Desktop`, whose methods a page calls by name:
 - the window's commands;
 - `chrome`, the title bar's facts;
 - a popover menu at a point, which answers with the chosen item;
-- the open and save dialogs, and the question and warning dialogs;
-- files dropped on a window, as an event;
+- the open and save dialogs;
+- **the question and warning dialogs**: a typed answer, affirm or cancel,
+  with cancel the default and Escape. Outside a Wails window, the call
+  goes to the app's own confirm dialog. It never answers affirm on its
+  own;
+- **files dropped on a window**: only in window roles that opt in, and as
+  a typed event to that window alone. The app decides whether it uses a
+  file's path or its bytes; Frostmail uses bytes when its daemon cannot
+  read the path. A drag inside the page is not a file drop;
 - a link opened after the opener's check;
-- another desktop app, launched by its ID;
+- **another desktop app, launched by its ID**: on Linux, a desktop entry's
+  ID from the app's own allow-list. A missing app is an error the page
+  shows. Windows and macOS have none until their phase;
 - a notification;
-- the scheme: the desktop's, or light or dark when the app sets it.
+- **the scheme**: the desktop's, unless the app sets light or dark. The app
+  keeps the setting and can reset it to the desktop's. A change reaches
+  every window at once. In lodge's frame, lodge's setting wins.
 
 An app binds its own service beside it for its own methods. A test holds
 the names in the Go service and in `./desktop` together, as Frostmail's
@@ -388,8 +506,9 @@ The console view and the status bar draw them.
   fetches lodge-ui today.
 - **Who uses it:**
   - Frostmail's Wails client: both halves;
-  - lodge's shell, frostnotes, frostmarks and Porter: the look and the
-    controls.
+  - frostnotes and frostmarks: the look, and `./controls` when each
+    adopts them;
+  - lodge's shell and Porter: the look only.
 
 ## References
 
