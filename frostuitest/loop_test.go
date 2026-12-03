@@ -3,6 +3,7 @@ package frostuitest
 import (
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -33,27 +34,60 @@ func TestFlushRunsWhatPostsPost(t *testing.T) {
 	}
 }
 
+// TestRunUntilSeesAWorkerThatDoesNotPost holds the worker for a moment of
+// the bubble's clock without posting: the first cond check fails, so
+// RunUntil must poll until the worker sets the flag.
 func TestRunUntilSeesAWorkerThatDoesNotPost(t *testing.T) {
-	var l Loop
-	var flag atomic.Bool
-	go func() {
-		time.Sleep(5 * time.Millisecond)
-		flag.Store(true)
-	}()
-	l.RunUntil(t, flag.Load)
+	synctest.Test(t, func(t *testing.T) {
+		var l Loop
+		var flag atomic.Bool
+		checks := 0
+		start := time.Now()
+		go func() {
+			time.Sleep(5 * time.Millisecond)
+			flag.Store(true)
+		}()
+		l.RunUntil(t, func() bool {
+			checks++
+			return flag.Load()
+		})
+		if !flag.Load() || checks < 2 {
+			t.Fatalf("cond checks = %d: RunUntil returned without polling past a failed check", checks)
+		}
+		if d := time.Since(start); d < 5*time.Millisecond {
+			t.Errorf("RunUntil returned after %v, before the worker's 5ms", d)
+		}
+	})
 }
 
-func TestSettleWaitsForAQuietSpell(t *testing.T) {
-	var l Loop
-	var got atomic.Int32
-	go func() {
-		for range 3 {
-			time.Sleep(2 * time.Millisecond)
-			l.Post(func() { got.Add(1) })
+// TestSettleWaitsForTheFullQuietInterval posts every 20ms, inside a 50ms
+// quiet window: Settle must let each post restart the window, and return
+// only after the whole window passes with nothing posted.
+func TestSettleWaitsForTheFullQuietInterval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const quiet = 50 * time.Millisecond
+		const gap = 20 * time.Millisecond
+		const posts = 4
+		var l Loop
+		var got atomic.Int32
+		start := time.Now()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for range posts {
+				time.Sleep(gap)
+				l.Post(func() { got.Add(1) })
+			}
+		}()
+		l.Settle(quiet)
+		elapsed := time.Since(start)
+		<-done // let the worker finish, so a failing run leaves no blocked goroutine
+		if n := got.Load(); n != posts {
+			t.Errorf("settled after %d posts, want %d", n, posts)
 		}
-	}()
-	l.Settle(50 * time.Millisecond)
-	if got.Load() != 3 {
-		t.Errorf("settled after %d posts, want 3", got.Load())
-	}
+		want := posts*gap + quiet
+		if elapsed < want {
+			t.Errorf("Settle returned after %v, want %v: a post must restart the quiet window, and the full window must pass after the last one", elapsed, want)
+		}
+	})
 }
