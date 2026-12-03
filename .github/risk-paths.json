@@ -98,6 +98,11 @@
       "why": "supply chain: the web package's dependency pins, used by the frozen lockfile install"
     },
     {
+      "glob": "suite/web/package.json",
+      "level": "L2",
+      "why": "supply chain: the web package's dependencies and exports, used by the frozen lockfile install"
+    },
+    {
       "glob": "appid_linux.go",
       "level": "L2",
       "why": "auth: the program identity (app ID) that the desktop sees; native code that loads GLib with purego and calls it by symbol"

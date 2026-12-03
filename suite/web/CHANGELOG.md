@@ -1,15 +1,24 @@
 # Changelog
 
-Every release of `@frostyard/lodge-ui`, newest first. Before 1.0, a token
+Every release of `@frostyard/frostui`, newest first. Before 1.0, a token
 value change is a minor and is named here; a new token is a minor; a removed
-or renamed token is a major ([the spec](../docs/specs/ui-package.md#rules)).
-Dates are the commits' dates. A release is a lodge tag `ui/vX.Y.Z`.
+or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/main/docs/specs/ui-package.md#rules)).
+Dates are the commits' dates. From 0.8.0 a release is a suite tag
+`suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
+
+## 0.8.0 (2026-12-03)
+
+- Moved from lodge: the package is `@frostyard/frostui` in frostui's
+  `suite/web`, released with the suite as `suite/v0.8.0`. The look, every
+  export path, the React API and the token values are 0.7.0's, unchanged;
+  an app changes only the dependency's name and source. Lodge's MIT
+  `LICENSE` and the Inter OFL-1.1 `NOTICE` now ship with the package.
 
 ## 0.7.0 (2026-11-10)
 
 - The text tokens reach a contrast of 4.5:1 on each of the four surfaces,
   in the light and in the dark, as WCAG 2.x asks of body text
-  ([ADR-0021](../docs/adr/0021-the-text-tokens-reach-4-5-to-1-on-every-surface.md)).
+  ([ADR-0021](https://github.com/frostyard/lodge/blob/main/docs/adr/0021-the-text-tokens-reach-4-5-to-1-on-every-surface.md)).
   `--text-secondary` is `#5b5b60` in the light (was `#6e6e73`) and
   `#aaaaaf` in the dark (was `#a1a1a6`); `--text-tertiary` is `#6c6c71` in
   the light (was `#a1a1a6`) and `#95959a` in the dark (was `#6e6e73`). The
@@ -52,7 +61,7 @@ Dates are the commits' dates. A release is a lodge tag `ui/vX.Y.Z`.
 ## 0.5.0 (2026-10-21)
 
 - The accent is frostyard's cold blue
-  ([ADR-0019](../docs/adr/0019-the-accent-is-frostyards-cold-blue.md)): a
+  ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-accent-is-frostyards-cold-blue.md)): a
   value change of `--accent`, `--accent-contrast` and `--focus-ring`, light
   and dark. `--flag-5` keeps its own value. Tokens only; no class or
   component changed.

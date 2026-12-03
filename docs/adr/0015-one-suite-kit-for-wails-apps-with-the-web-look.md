@@ -1,6 +1,6 @@
 # 0015 — One suite kit for apps on Wails, with the web look, held here
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 
 ## Context

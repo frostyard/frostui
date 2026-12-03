@@ -52,8 +52,7 @@ TypeScript and take the look only.
 `tokens.css`, `accents.css`, `theme.css`, `base.css`, `fonts.css` and the
 framework-free `./theme`. Its export paths are the same under the new
 name, so an app changes only its import's package name. Its rules stay as
-[lodge's ui-package spec](https://github.com/frostyard/lodge/blob/main/docs/specs/ui-package.md)
-pins them. The tests move with the files, among them the contrast test
+[the suite web spec](../specs/suite-web.md) pins them. The tests move with the files, among them the contrast test
 that holds every text token to 4.5:1.
 
 The scheme comes from 3 places:

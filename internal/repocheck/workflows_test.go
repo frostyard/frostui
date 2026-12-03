@@ -1,6 +1,7 @@
 package repocheck
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -79,5 +80,300 @@ func TestPinnedUsesFixtures(t *testing.T) {
 		if got := pinnedUses.MatchString(value); got != want {
 			t.Errorf("pinnedUses(%q) = %v, want %v", value, got, want)
 		}
+	}
+}
+
+// makeCIParts returns the targets make ci runs: the prerequisites on its
+// rule, which are the two halves of the gate.
+func makeCIParts(makefile string) []string {
+	for _, line := range strings.Split(makefile, "\n") {
+		if rest, ok := strings.CutPrefix(line, "ci:"); ok {
+			return strings.Fields(rest)
+		}
+	}
+	return nil
+}
+
+// workflowJob matches a job id in ci.yml: 2 spaces, the name, a colon.
+var workflowJob = regexp.MustCompile(`^  ([A-Za-z0-9_-]+):\s*$`)
+
+// runKey matches a step's run: key, with or without the list marker.
+var runKey = regexp.MustCompile(`^\s*(?:-\s+)?run:\s*(.*)$`)
+
+// makeTargetName is a target the guard accepts: a plain make target word.
+var makeTargetName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// workflowJobs returns the body of every job in ci.yml by job id.
+func workflowJobs(workflow string) map[string]string {
+	jobs := map[string]string{}
+	inJobs, name := false, ""
+	var body strings.Builder
+	flush := func() {
+		if name != "" {
+			jobs[name] = body.String()
+		}
+		body.Reset()
+	}
+	for _, line := range strings.Split(workflow, "\n") {
+		if line == "jobs:" {
+			inJobs = true
+			continue
+		}
+		if !inJobs {
+			continue
+		}
+		if m := workflowJob.FindStringSubmatch(line); m != nil {
+			flush()
+			name = m[1]
+			continue
+		}
+		if name != "" {
+			body.WriteString(line)
+			body.WriteString("\n")
+		}
+	}
+	flush()
+	return jobs
+}
+
+// runScripts returns the shell text of every run: step in a job body. A
+// block scalar (run: |) is returned as its lines, without the block's
+// indentation.
+func runScripts(body string) []string {
+	lines := strings.Split(body, "\n")
+	var scripts []string
+	for i := 0; i < len(lines); i++ {
+		m := runKey.FindStringSubmatch(lines[i])
+		if m == nil {
+			continue
+		}
+		indent := len(lines[i]) - len(strings.TrimLeft(lines[i], " "))
+		value := strings.TrimSpace(m[1])
+		switch value {
+		case "", "|", ">", "|-", ">-", "|+", ">+":
+			if value == "" {
+				continue
+			}
+		default:
+			scripts = append(scripts, value)
+			continue
+		}
+		var block []string
+		for j := i + 1; j < len(lines); j++ {
+			line := lines[j]
+			if strings.TrimSpace(line) == "" {
+				block = append(block, "")
+				i = j
+				continue
+			}
+			if len(line)-len(strings.TrimLeft(line, " ")) <= indent {
+				break
+			}
+			block = append(block, line)
+			i = j
+		}
+		scripts = append(scripts, strings.Join(block, "\n"))
+	}
+	return scripts
+}
+
+// shellWords splits one simple shell command into words, keeping quoted
+// text together. It fails on shell syntax the guard does not parse: a
+// metacharacter outside quotes, or an unclosed quote.
+func shellWords(line string) ([]string, bool) {
+	var words []string
+	var current strings.Builder
+	var quote byte
+	inWord := false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			} else {
+				current.WriteByte(c)
+			}
+			inWord = true
+			continue
+		}
+		switch c {
+		case '\'', '"':
+			quote = c
+			inWord = true
+		case ' ', '\t':
+			if inWord {
+				words = append(words, current.String())
+				current.Reset()
+				inWord = false
+			}
+		case ';', '|', '&', '<', '>', '`', '(', ')':
+			return nil, false
+		default:
+			current.WriteByte(c)
+			inWord = true
+		}
+	}
+	if quote != 0 {
+		return nil, false
+	}
+	if inWord {
+		words = append(words, current.String())
+	}
+	return words, true
+}
+
+// jobMakeTargets returns the targets a job actually runs with make. Only a
+// simple command whose first word is make counts; echo and comments do not.
+// A make flag, an odd target word, or another way to start make is an error,
+// so the guard fails closed instead of missing a check.
+func jobMakeTargets(body string) ([]string, error) {
+	var targets []string
+	for _, script := range runScripts(body) {
+		for _, line := range strings.Split(script, "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			words, ok := shellWords(line)
+			if !ok {
+				if strings.Contains(line, "make") {
+					return nil, fmt.Errorf("unsupported shell syntax in run command %q", line)
+				}
+				continue
+			}
+			if len(words) == 0 {
+				continue
+			}
+			switch words[0] {
+			case "make":
+				for _, arg := range words[1:] {
+					switch {
+					case strings.HasPrefix(arg, "-"):
+						return nil, fmt.Errorf("unsupported make flag %q in %q", arg, line)
+					case strings.Contains(arg, "="):
+						continue
+					case !makeTargetName.MatchString(arg):
+						return nil, fmt.Errorf("unsupported make target %q in %q", arg, line)
+					}
+					targets = append(targets, arg)
+				}
+			case "echo", "printf", "true", ":":
+				// Reporters and no-ops do not run make.
+			default:
+				for _, word := range words[1:] {
+					if word == "make" || strings.Contains(word, "make ") {
+						return nil, fmt.Errorf("unsupported way to run make in %q", line)
+					}
+				}
+			}
+		}
+	}
+	return targets, nil
+}
+
+// workflowMakeTargets returns, per job id, the targets that job executes
+// with make.
+func workflowMakeTargets(workflow string) (map[string][]string, error) {
+	running := map[string][]string{}
+	for job, body := range workflowJobs(workflow) {
+		targets, err := jobMakeTargets(body)
+		if err != nil {
+			return nil, fmt.Errorf("job %s: %w", job, err)
+		}
+		running[job] = targets
+	}
+	return running, nil
+}
+
+// checkMakeCIParts is the rule the guard and its fixtures share: every
+// target make ci runs must be run by exactly 1 ci.yml job, and no job may
+// contain a run command the parser does not support.
+func checkMakeCIParts(makefile, workflow string) error {
+	parts := makeCIParts(makefile)
+	if len(parts) < 2 {
+		return fmt.Errorf("make ci has %d parts %q, want at least 2", len(parts), parts)
+	}
+	running, err := workflowMakeTargets(workflow)
+	if err != nil {
+		return err
+	}
+	for _, part := range parts {
+		var jobs []string
+		for job, targets := range running {
+			for _, target := range targets {
+				if target == part {
+					jobs = append(jobs, job)
+				}
+			}
+		}
+		if len(jobs) != 1 {
+			return fmt.Errorf("make ci runs %s, but %d ci.yml jobs run it: %q", part, len(jobs), jobs)
+		}
+	}
+	return nil
+}
+
+// TestCIJobsRunEveryMakeCIPart keeps each half of make ci in exactly 1 job
+// of ci.yml, so no job runs a check it has not prepared (core baseline B12,
+// docs/design/suite.md, Versions and gates). Only an executable make
+// command counts; an echo, a comment or a longer target name does not.
+func TestCIJobsRunEveryMakeCIPart(t *testing.T) {
+	if err := checkMakeCIParts(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestCIJobsRunEveryMakeCIPartFixture checks the same rule on fixtures: an
+// echoed, commented or longer target leaves a part unrun, a missing part
+// and a duplicate part fail, and an indirect make is rejected.
+func TestCIJobsRunEveryMakeCIPartFixture(t *testing.T) {
+	const makefile = "ci: ci-legacy suite-ci\n\t@echo done\n"
+	for _, tc := range []struct {
+		name, workflow, want string
+	}{
+		{
+			name: "echo",
+			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+				"  suite:\n    steps:\n      - run: echo 'make suite-ci'\n",
+			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
+		},
+		{
+			name: "comment",
+			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+				"  suite:\n    steps:\n      - run: |\n          # make suite-ci\n",
+			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
+		},
+		{
+			name: "target prefix",
+			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+				"  suite:\n    steps:\n      - run: make suite-ci-extra\n",
+			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
+		},
+		{
+			name:     "missing job",
+			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n",
+			want:     "make ci runs suite-ci, but 0 ci.yml jobs run it",
+		},
+		{
+			name: "duplicate job",
+			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+				"  suite:\n    steps:\n      - run: make ci-legacy\n      - run: make suite-ci\n",
+			want: "make ci runs ci-legacy, but 2 ci.yml jobs run it",
+		},
+		{
+			name:     "indirect make",
+			workflow: "jobs:\n  suite:\n    steps:\n      - run: bash -c 'make suite-ci'\n",
+			want:     "unsupported way to run make",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkMakeCIParts(makefile, tc.workflow)
+			if err == nil {
+				t.Fatalf("checkMakeCIParts passed; want an error containing %q", tc.want)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkMakeCIParts error %q does not contain %q", err, tc.want)
+			}
+		})
 	}
 }
