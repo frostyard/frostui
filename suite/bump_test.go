@@ -239,7 +239,7 @@ func TestBumpSuiteTagsAndPushesAfterChecks(t *testing.T) {
 	}
 	f.assertInOrder(t,
 		"make --no-print-directory suite-check",
-		"git tag -a suite/v0.8.0",
+		"git tag -a suite/v0.8.0 abc -m Version suite/v0.8.0",
 		"git push origin suite/v0.8.0",
 	)
 }
@@ -259,7 +259,7 @@ func TestBumpSuiteDerivesTheNextVersion(t *testing.T) {
 	f.assertInOrder(t,
 		"svu next --prefix suite/v --pattern suite/v* --directory suite",
 		"make --no-print-directory suite-check",
-		"git tag -a suite/v0.9.0",
+		"git tag -a suite/v0.9.0 abc -m Version suite/v0.9.0",
 		"git push origin suite/v0.9.0",
 	)
 }

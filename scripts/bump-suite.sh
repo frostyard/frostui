@@ -98,7 +98,7 @@ now=$("$GIT" rev-parse HEAD) || fail "cannot read HEAD after suite-check"
 now_origin=$("$GIT" rev-parse origin/main 2>/dev/null) || fail "origin/main does not resolve after suite-check"
 [ "$now_origin" = "$release_commit" ] || fail "origin/main moved during suite-check, $release_commit -> $now_origin; no tag was made"
 
-"$GIT" tag -a "$VERSION" -m "Version $VERSION" || fail "git tag failed"
+"$GIT" tag -a "$VERSION" "$release_commit" -m "Version $VERSION" || fail "git tag failed"
 echo "Tagged $VERSION"
 echo "Pushing tag $VERSION to origin..."
 "$GIT" push origin "$VERSION" || fail "git push failed; the tag is local"
