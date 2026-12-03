@@ -1,6 +1,6 @@
 # 0017 — Build the suite's controls on shadcn/ui and Base UI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 
 ## Context

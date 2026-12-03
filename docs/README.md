@@ -51,6 +51,7 @@ Docs are split by the question they answer:
 - [API stability and versions](specs/api-stability.md)
 - [The Frostyard themes](specs/frostyard-theme.md)
 - [The workspaceui module](specs/workspaceui.md)
+- [The suite web package](specs/suite-web.md)
 
 ### Plans
 

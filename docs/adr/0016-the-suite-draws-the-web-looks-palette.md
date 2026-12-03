@@ -1,6 +1,6 @@
 # 0016 — The suite draws the web look's palette
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 
 ## Context

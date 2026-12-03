@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -155,14 +155,34 @@ check: fmt verify
 # What CI's verify job runs, in fail-fast order: verify, the corrections
 # check against BASE when it is set (make ci BASE=origin/main), the js/wasm
 # tests, the race detector and the cross-build of every target.
-ci: verify
+ci-legacy: verify
 	$(MAKE) --no-print-directory corrections-base
-	@echo "==> ci: js/wasm tests"
+	@echo "==> ci-legacy: js/wasm tests"
 	$(MAKE) --no-print-directory test-wasm
-	@echo "==> ci: race detector"
+	@echo "==> ci-legacy: race detector"
 	$(MAKE) --no-print-directory race
-	@echo "==> ci: cross-build"
+	@echo "==> ci-legacy: cross-build"
 	$(MAKE) --no-print-directory cross
+	@echo "==> ci-legacy passed"
+
+# The suite's checks (docs/design/suite.md, the gate map): the web package
+# now; the Go module's checks join in P1-S2.
+suite-ci: suite-web-check
+	@echo "==> suite-ci passed"
+
+# The web package: a frozen install with mise's Node and the packageManager's
+# pnpm, then Biome, tsc and Vitest, the contrast test included.
+suite-web-check:
+	@if ! command -v node >/dev/null 2>&1; then echo "FAIL: suite-web-check requires Node.js (run: mise install)"; exit 1; fi
+	@if ! command -v corepack >/dev/null 2>&1; then echo "FAIL: suite-web-check requires corepack (comes with mise's Node)"; exit 1; fi
+	@echo "==> suite-web-check: frozen install"
+	cd suite/web && corepack pnpm install --frozen-lockfile
+	@echo "==> suite-web-check: Biome, tsc and Vitest"
+	cd suite/web && corepack pnpm run check
+
+# Both halves. The verify job runs ci-legacy and the suite job runs
+# suite-ci, so no job runs a check it has not prepared (TestCIJobsRunEveryMakeCIPart).
+ci: ci-legacy suite-ci
 	@echo "==> ci passed"
 
 # The records in .memory/corrections/ against BASE: no record removed or

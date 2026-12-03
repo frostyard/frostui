@@ -81,3 +81,86 @@ func TestPinnedUsesFixtures(t *testing.T) {
 		}
 	}
 }
+
+// makeCIParts returns the targets make ci runs: the prerequisites on its
+// rule, which are the two halves of the gate.
+func makeCIParts(makefile string) []string {
+	for _, line := range strings.Split(makefile, "\n") {
+		if rest, ok := strings.CutPrefix(line, "ci:"); ok {
+			return strings.Fields(rest)
+		}
+	}
+	return nil
+}
+
+// workflowJob matches a job id in ci.yml: 2 spaces, the name, a colon.
+var workflowJob = regexp.MustCompile(`^  ([A-Za-z0-9_-]+):\s*$`)
+
+// workflowJobsRunning returns, for each part of make ci, the ids of the
+// ci.yml jobs whose body runs it.
+func workflowJobsRunning(workflow string, parts []string) map[string][]string {
+	running := map[string][]string{}
+	inJobs, name := false, ""
+	var body strings.Builder
+	flush := func() {
+		if name == "" {
+			return
+		}
+		for _, part := range parts {
+			if regexp.MustCompile(`(?m)\bmake\s+` + regexp.QuoteMeta(part) + `\b`).MatchString(body.String()) {
+				running[part] = append(running[part], name)
+			}
+		}
+		body.Reset()
+	}
+	for _, line := range strings.Split(workflow, "\n") {
+		if line == "jobs:" {
+			inJobs = true
+			continue
+		}
+		if !inJobs {
+			continue
+		}
+		if m := workflowJob.FindStringSubmatch(line); m != nil {
+			flush()
+			name = m[1]
+			continue
+		}
+		if name != "" {
+			body.WriteString(line)
+			body.WriteString("\n")
+		}
+	}
+	flush()
+	return running
+}
+
+// TestCIJobsRunEveryMakeCIPart keeps each half of make ci in exactly 1 job
+// of ci.yml, so no job runs a check it has not prepared (core baseline B12,
+// docs/design/suite.md, Versions and gates). A target with no job fails it.
+func TestCIJobsRunEveryMakeCIPart(t *testing.T) {
+	parts := makeCIParts(readRepoFile(t, "Makefile"))
+	if len(parts) < 2 {
+		t.Fatalf("make ci has %d parts %q, want at least 2", len(parts), parts)
+	}
+	running := workflowJobsRunning(readRepoFile(t, ".github/workflows/ci.yml"), parts)
+	for _, part := range parts {
+		if got := running[part]; len(got) != 1 {
+			t.Errorf("make ci runs %s, but %d ci.yml jobs run it: %q", part, len(got), got)
+		}
+	}
+}
+
+func TestCIJobsRunEveryMakeCIPartFixture(t *testing.T) {
+	parts := makeCIParts("ci: ci-legacy suite-ci\n\t@echo done\n")
+	if strings.Join(parts, ",") != "ci-legacy,suite-ci" {
+		t.Fatalf("makeCIParts = %q", parts)
+	}
+	running := workflowJobsRunning("jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n", parts)
+	if got := running["ci-legacy"]; len(got) != 1 || got[0] != "verify" {
+		t.Errorf("jobs running ci-legacy = %q, want [verify]", got)
+	}
+	if got := running["suite-ci"]; len(got) != 0 {
+		t.Errorf("jobs running suite-ci = %q, want none: a part no job runs must fail the check", got)
+	}
+}

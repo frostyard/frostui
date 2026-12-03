@@ -8,3 +8,6 @@
 /workspaceui/gallery/gallery.exe
 # The gallery's web pictures: taken to be looked at, too large to keep
 /workspaceui/gallery/comparison/web/
+
+# The web package's installed dependencies
+node_modules/
