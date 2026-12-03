@@ -93,6 +93,11 @@
       "why": "governance: the guard of the NSGo kit's imports and its one direct requirement"
     },
     {
+      "glob": "suite/web/pnpm-lock.yaml",
+      "level": "L2",
+      "why": "supply chain: the web package's dependency pins, used by the frozen lockfile install"
+    },
+    {
       "glob": "appid_linux.go",
       "level": "L2",
       "why": "auth: the program identity (app ID) that the desktop sees; native code that loads GLib with purego and calls it by symbol"
