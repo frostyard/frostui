@@ -180,10 +180,11 @@ suite-web-check:
 	@echo "==> suite-web-check: Biome, tsc and Vitest"
 	cd suite/web && corepack pnpm run check
 
-# Both halves. The verify job runs ci-legacy and the suite job runs
-# suite-ci, so no job runs a check it has not prepared (TestCIJobsRunEveryMakeCIPart).
+# Both halves, as prerequisites only: a recipe command here would be an
+# unrepresented command in the workflows (core ciCoverageGaps, B12).
+# The verify job runs ci-legacy and the suite job runs suite-ci
+# (TestCIJobsRunEveryMakeCIPart, TestMakeCIRuleHasNoRecipe).
 ci: ci-legacy suite-ci
-	@echo "==> ci passed"
 
 # The records in .memory/corrections/ against BASE: no record removed or
 # renamed, only an empty promoted_to filled, and the old single corrections

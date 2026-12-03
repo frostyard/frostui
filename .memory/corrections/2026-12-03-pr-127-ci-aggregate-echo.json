@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "ci",
+  "correction": "Keep the aggregate `ci` rule to its prerequisites. A recipe command there, even an echo, is a CI coverage gap: core's ciCoverageGaps reports it as a B12 failure because no workflow step runs it.",
+  "evidence": "frostyard/frostui PR #127, cross-review of head 8f86192; core ciCoverageGaps at cb0a3a03 reported [\"echo \\\"==> ci passed\\\"\"] against the pinned base/head",
+  "promoted_to": "internal/repocheck/makefile_test.go"
+}
