@@ -163,11 +163,11 @@ controls to the kit's, are plans and work of their own.
   ([design: desktop integration](../design/suite.md#desktop-integration),
   [the bridge](../design/suite.md#the-bridge)). Then Frostmail's client
   imports them.
-- This phase starts when Frostmail's Flatpak holds its Wails client: the
-  Done when of
-  [frostmail plan 0020](https://github.com/frostyard/frostmail/blob/main/docs/plans/0020-the-wails-client.md)
-  Phase 4 has been observed and recorded in that plan. On 2026-12-03 it is
-  in progress.
+- This phase needed Frostmail's Flatpak to hold its Wails client
+  ([frostmail plan 0020](https://github.com/frostyard/frostmail/blob/main/docs/plans/0020-the-wails-client.md),
+  Phase 4). That phase closed on 2026-12-03, on the maintainer's word:
+  Frostmail `v0.13.0`'s Flatpak starts the Wails client. So Phase 5 waits
+  only on Phase 4 of this plan.
 - **Done when:** Frostmail's Wails client, built on the phase's tag, shows
   plan 0020 Phase 1's observations again in the development machine under
   Xvfb:
@@ -182,7 +182,7 @@ controls to the kit's, are plans and work of their own.
 
 | Step | Repo | Work | Stop condition | Size | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| P5-S1 | frostyard/frostui | **`suite/desktop` core.**<br>`desktop.New(Options)`. The options are the ID, labels, CSD on or off, the development URL, WebKit workarounds, the window-state path, roles, quit participants and timeout, and tray and notification callbacks. The kit reads no environment.<br>**Windows by role:** URL, size, one or many, and `closesWith`.<br>**Single instance**, with a second launch's arguments handed to the first.<br>**Kept size:** `windowState{width, height, maximized}`, as Frostmail's `window.json`.<br>Ported from Frostmail's `main.go`, `windows.go` and `windowstate.go`, with their tests. | `TestRoleWindowsOpenOnceOrMany`, `TestClosesWith`, `TestSecondLaunchArgs`, `TestWindowStateReadsFrostmailsFile` and `TestKitReadsNoEnvironment`. `make ci` green. | M | P4-S9, and frostmail plan 0020 Phase 4's Done when observed |
+| P5-S1 | frostyard/frostui | **`suite/desktop` core.**<br>`desktop.New(Options)`. The options are the ID, labels, CSD on or off, the development URL, WebKit workarounds, the window-state path, roles, quit participants and timeout, and tray and notification callbacks. The kit reads no environment.<br>**Windows by role:** URL, size, one or many, and `closesWith`.<br>**Single instance**, with a second launch's arguments handed to the first.<br>**Kept size:** `windowState{width, height, maximised}`, with the JSON field `maximised`, as Frostmail's `window.json` spells it.<br>Ported from Frostmail's `main.go`, `windows.go` and `windowstate.go`, with their tests. | `TestRoleWindowsOpenOnceOrMany`, `TestClosesWith`, `TestSecondLaunchArgs`, `TestWindowStateReadsFrostmailsFile` and `TestKitReadsNoEnvironment`. `make ci` green. | M | P4-S9 |
 | P5-S2 | frostyard/frostui | **Page policy and the opener.**<br>**Policy:**<br>- the CSP from app sources;<br>- navigation on the app's origin, and on the development URL only in a development build;<br>- a new window refused;<br>- app routes mounted with their own policy.<br>**Opener:** `http`, `https` and `mailto`, plus the app's list, only after a press.<br>**Fail closed:** `desktop.New` refuses app routes for untrusted content on a platform whose policy has not been proven. Only Linux is proven, by this step and P5-S3.<br>Ported from Frostmail's `assets.go` and its policy tests.<br>**Risk paths:** the policy and opener files are L2 (`auth:`), in this PR. | `TestPolicyAddsNeverRemoves`, `TestAppRouteKeepsItsPolicy`, `TestNavigationStaysOnAppOrigin`, `TestNewWindowRefused`, `TestOpenerRefusesUnlistedSchemes`, and `TestUntrustedRoutesRefusedWithoutPolicy`, with a fixture platform marked unproven that must refuse. | M | P5-S1 |
 | P5-S3 | frostyard/frostui | **Linux's native side**, cgo in `*_linux.go`:<br>- the client-side frame, and the decoration layout and double-click setting;<br>- the compositor's window menu, and GTK popover menus with their choice and their close;<br>- the settings portal's accent and scheme (godbus);<br>- WebKitGTK's spelling languages and its navigation-policy hook, which P5-S2's policy drives.<br>It comes from Frostmail's `native_linux.go` and `chrome.go`, with a `native_other.go` fallback. A platform file exports nothing.<br>**Risk paths:** the cgo files are L2, as the root's `*_linux.go` entries are.<br>**Live tests:** in the gallery's Go side, with no page binding yet. | **Unit:** `TestButtonsFromLayout`, `TestDoubleClickSetting` and `TestAccentHex`.<br>**`make suite-live`, under openbox:**<br>- `TestNativePopoverReturnsChoice`: the Go side opens a popover, xdotool picks an item, and the Go callback receives it;<br>- `TestDoubleClickMaximizes`: `xprop` shows both `_NET_WM_STATE_MAXIMIZED` atoms;<br>- `TestNavigationPolicyHookRefuses`: an off-origin navigation in the web view is refused;<br>- `TestCSPIsEnforced`: an inline script and a remote load that the CSP forbids are blocked in the web view. | M | P5-S2 |
 | P5-S4 | frostyard/frostui | **The `Desktop` service and `./desktop`'s Wails adapter.**<br>Methods called by name, with `TestDesktopMethodNames` holding the Go and TS lists together. The calls:<br>- window commands, `chrome` and its changes, `popupMenu`;<br>- open and save dialogs;<br>- `ask` and `warn`, typed affirm or cancel, cancel by default.<br>The adapter loads `@wailsio/runtime` only in a Wails window, and `DesktopProvider` picks it there. | `TestDesktopMethodNames`, `ask: cancel is the default and Escape cancels`, `./desktop does not load @wailsio/runtime in a browser` (bundle check), and `accent: picks the contrast color at 4.5:1 or keeps the kit's accent`. `make suite-live`: in the gallery, a GTK popover menu's choice reaches the page. | M | P5-S3 |
@@ -239,7 +239,8 @@ controls to the kit's, are plans and work of their own.
 - **One-app controls join with their app's plan:** a data table, charts,
   a tree, a date picker, a diff view, a find bar, a chat view.
 - **A high-contrast block**, `prefers-contrast: more`, as a look change.
-- **Retiring `workspaceui`** after Frostmail's NSGo client is removed, and
+- **Retiring `workspaceui`** after both Frostmail's and frostnotes' NSGo
+  clients are removed, and
   the MyGo kit after ChairLift and Firn move. Each is an ADR.
 
 ## Open questions
