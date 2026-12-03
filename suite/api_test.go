@@ -19,23 +19,20 @@ import (
 
 var update = flag.Bool("update", false, "rewrite api.txt from the module's source")
 
-// apiFile pins the module's exported API, one declaration per line, sorted,
-// as the root module's internal/repocheck/testdata/api.txt does. It is empty
-// while the module exports nothing; the first part to move in writes its
-// lines here in the same change. Each line is qualified by its package's
-// path from the module root, so a declaration in "suite/desktop" cannot
-// collide with one of the same name in "suite/jobs".
+// apiFile pins the module's exported API as the root's
+// internal/repocheck/testdata/api.txt does: one declaration per line, sorted,
+// each qualified by its package path from the module root. It is empty until
+// the module exports something.
 const apiFile = "api.txt"
 
-// moduleFile is one Go file of the suite module: rel is its slash path from
-// the module root.
+// moduleFile is one Go file of the suite module.
 type moduleFile struct {
 	rel, path string
 }
 
 // moduleGoFiles walks the whole module, so a guard covers its subpackages
-// too. It skips what the go tool skips and the guards must not read: dot and
-// underscore directories, testdata, vendor, a nested module and node_modules.
+// too. It skips dot and underscore directories, testdata, vendor, a nested
+// module and node_modules.
 func moduleGoFiles(root string) ([]moduleFile, error) {
 	var files []moduleFile
 	err := filepath.WalkDir(root, func(filePath string, d fs.DirEntry, err error) error {
@@ -78,11 +75,10 @@ func packagePath(rel string) string {
 	return "suite"
 }
 
-// exportedAPI lists what the module's packages export: every exported
-// function, method, type, struct field, interface method, constant and
-// variable, with its type and without parameter names, one per line,
-// sorted, each qualified by its package's path. It reads the non-test files
-// only, whatever their build tags.
+// exportedAPI lists every exported function, method, type, field, interface
+// method, constant and variable of the module's packages: with its type,
+// without parameter names, one per line, sorted, qualified by package path.
+// It reads the non-test files only, whatever their build tags.
 func exportedAPI(root string) ([]string, error) {
 	files, err := moduleGoFiles(root)
 	if err != nil {
@@ -316,29 +312,27 @@ func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
 	}
 }
 
-// writeFixtureTree writes files, keyed by slash path, under root.
-func writeFixtureTree(t *testing.T, root string, files map[string]string) {
+// writeFixtureSource writes a fixture file, making its directories.
+func writeFixtureSource(t *testing.T, path, body string) {
 	t.Helper()
-	for rel, body := range files {
-		filePath := filepath.Join(root, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filePath, []byte(body), 0o644); err != nil { //nolint:gosec // a temporary fixture
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil { //nolint:gosec // a temporary fixture
+		t.Fatal(err)
 	}
 }
 
-// TestSuiteExportedAPIFixture proves the pin reports a new export in a root
-// file and in a subpackage's, qualified by their package, on the same
-// comparison path the real test uses.
+// TestSuiteExportedAPIFixture proves the pin reports a root export and a
+// subpackage's, qualified by package, on the real comparison path.
 func TestSuiteExportedAPIFixture(t *testing.T) {
 	dir := t.TempDir()
-	writeFixtureTree(t, dir, map[string]string{
+	for rel, body := range map[string]string{
 		"fixture.go":           "package suite\n\nfunc Exported() {}\n\nfunc unexported() {}\n",
 		"newpkg/unexpected.go": "//go:build ignore\n\npackage newpkg\n\nfunc UnexpectedExport() {}\n",
-	})
+	} {
+		writeFixtureSource(t, filepath.Join(dir, filepath.FromSlash(rel)), body)
+	}
 	got, err := exportedAPI(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -358,12 +352,10 @@ func TestSuiteExportedAPIFixture(t *testing.T) {
 // underscore directories are not read, and a subpackage's file is.
 func TestModuleGoFilesSkipsWhatTheGoToolSkips(t *testing.T) {
 	root := t.TempDir()
-	files := map[string]string{}
 	for _, rel := range []string{"go.mod", "doc.go", "doc_test.go", "newpkg/unexpected.go", "testdata/t.go",
 		"vendor/v.go", "nested/go.mod", "nested/n.go", "web/node_modules/m/m.go", "web/index.ts", ".git/g.go", "_skip/s.go"} {
-		files[rel] = "package x\n"
+		writeFixtureSource(t, filepath.Join(root, filepath.FromSlash(rel)), "package x\n")
 	}
-	writeFixtureTree(t, root, files)
 	found, err := moduleGoFiles(root)
 	if err != nil {
 		t.Fatal(err)

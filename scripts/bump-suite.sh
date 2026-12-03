@@ -3,20 +3,15 @@
 #
 # The suite is both halves, the Go module in suite/ and the web package in
 # suite/web, released under 1 tag (ADR-0015 decision 5). This script refuses
-# unless every one of these holds:
-#   - the working tree is clean and HEAD is origin/main;
-#   - the version is suite/vMAJOR.MINOR.PATCH and equals
-#     suite/web/package.json's version and the version of
-#     suite/web/CHANGELOG.md's first release heading;
-#   - no tag of that name exists;
-#   - make suite-check passes.
-# VERSION is required for the first tag. After it, the version is svu's next
-# one over the suite/v* tags, counting only the commits under suite/. Only a
-# passed check reaches the annotated tag and its push.
+# unless the tree is clean and HEAD is origin/main, the version is canonical
+# suite/vMAJOR.MINOR.PATCH and equals package.json's top-level version and
+# the first CHANGELOG release heading, no such tag exists, and make
+# suite-check passes. VERSION is required for the first tag; after it svu
+# names the next one over the suite/v* tags and suite/ commits.
 #
-# Freshness: this checks the local origin/main ref as last fetched and never
-# fetches, so the maintainer refreshes it first. The tag names the commit
-# validated: HEAD, the tree and origin/main are read again after suite-check.
+# Freshness: the local origin/main ref as last fetched; the script never
+# fetches. The tag names the commit validated: HEAD, the tree and origin/main
+# are read again after suite-check.
 #
 # The maintainer runs it; agents never tag or push a tag, not even in a
 # fixture. GIT, SVU, MAKE and NODE name the commands, so a fixture can mock

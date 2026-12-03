@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-tidy suite-vet suite-lint suite-test suite-cross fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-cross fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -176,33 +176,6 @@ SUITE_MODULES := suite
 # jobs, the 2 jobs outside make ci under ADR-0015 decision 6.
 SUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64
 
-# The suite's Go modules: tidy, vet, the pinned lint and the tests with the
-# race detector, on Linux with cgo (ADR-0015 decision 6).
-suite-tidy:
-	@for module in $(SUITE_MODULES); do \
-		echo "==> suite-tidy: $$module"; \
-		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
-	done
-
-suite-vet:
-	@for module in $(SUITE_MODULES); do \
-		echo "==> suite-vet: $$module"; \
-		(cd $$module && $(GOCMD) vet ./...) || exit 1; \
-	done
-
-suite-lint:
-	$(MAKE) --no-print-directory lint-version-check
-	@for module in $(SUITE_MODULES); do \
-		echo "==> suite-lint: $$module"; \
-		(cd $$module && golangci-lint run) || exit 1; \
-	done
-
-suite-test:
-	@for module in $(SUITE_MODULES); do \
-		echo "==> suite-test: $$module"; \
-		(cd $$module && $(HEADLESS) $(GOCMD) test -race ./...) || exit 1; \
-	done
-
 # The suite's Windows and macOS vet and tests run in CI only (ADR-0015
 # decision 6): these 2 jobs are the local gate's one exception. A Linux host
 # still vets the suite for Windows here.
@@ -226,9 +199,18 @@ suite-web-check:
 	cd suite/web && corepack pnpm run check
 
 # suite-check is the suite's credential-free Go and web gate: the web
-# package first, then tidy, vet, the pinned lint and the tests in each module
-# of SUITE_MODULES. It is what make bump-suite runs before a tag.
-suite-check: suite-web-check suite-tidy suite-vet suite-lint suite-test
+# package, then tidy, vet, the pinned lint and the race tests in each module
+# of SUITE_MODULES, on Linux with cgo (ADR-0015 decision 6). It is what make
+# bump-suite runs before a tag.
+suite-check: suite-web-check
+	$(MAKE) --no-print-directory lint-version-check
+	@for module in $(SUITE_MODULES); do \
+		echo "==> suite-check: $$module"; \
+		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
+		(cd $$module && $(GOCMD) vet ./...) || exit 1; \
+		(cd $$module && golangci-lint run) || exit 1; \
+		(cd $$module && $(HEADLESS) $(GOCMD) test -race ./...) || exit 1; \
+	done
 	@echo "==> suite-check passed"
 
 # The suite's checks (docs/design/suite.md, the gate map): suite-check and

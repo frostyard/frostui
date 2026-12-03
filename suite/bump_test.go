@@ -23,46 +23,26 @@ const (
 printf 'git %s\n' "$*" >> "$MOCK_LOG"
 phase="$MOCK_DIR/checked"
 case "$1" in
-status)
-	[ "${MOCK_STATUS_EXIT:-0}" = 0 ] || exit "${MOCK_STATUS_EXIT}"
+status) [ "${MOCK_STATUS_EXIT:-0}" = 0 ] || exit "${MOCK_STATUS_EXIT}"
 	status=${MOCK_STATUS:-}
 	[ -f "$phase" ] && status=${MOCK_STATUS_AFTER:-$status}
-	printf '%s' "$status"
-	;;
+	printf '%s' "$status" ;;
 rev-parse)
 	case "$2" in
-	HEAD)
-		head=${MOCK_HEAD:-abc}
-		[ -f "$phase" ] && head=${MOCK_HEAD_AFTER:-$head}
-		printf '%s\n' "$head"
-		;;
-	origin/main)
-		origin=${MOCK_ORIGIN:-abc}
-		[ -f "$phase" ] && origin=${MOCK_ORIGIN_AFTER:-$origin}
-		printf '%s\n' "$origin"
-		;;
+	HEAD) head=${MOCK_HEAD:-abc}; [ -f "$phase" ] && head=${MOCK_HEAD_AFTER:-$head}; echo "$head" ;;
+	origin/main) origin=${MOCK_ORIGIN:-abc}; [ -f "$phase" ] && origin=${MOCK_ORIGIN_AFTER:-$origin}; echo "$origin" ;;
 	*) exit 1 ;;
-	esac
-	;;
-tag)
-	case "$2" in
-	--list) printf '%s' "${MOCK_TAGS:-}" ;;
-	*) : ;;
-	esac
-	;;
-push)
-	exit "${MOCK_PUSH_STATUS:-0}"
-	;;
+	esac ;;
+tag) [ "$2" = --list ] && printf '%s' "${MOCK_TAGS:-}" ;;
+push) exit "${MOCK_PUSH_STATUS:-0}" ;;
 esac
 exit 0
 `
-
 	mockMake = `#!/bin/sh
 printf 'make %s\n' "$*" >> "$MOCK_LOG"
 [ "${MOCK_MAKE_STATUS:-0}" = 0 ] && : > "$MOCK_PHASE"
 exit "${MOCK_MAKE_STATUS:-0}"
 `
-
 	mockSVU = `#!/bin/sh
 printf 'svu %s\n' "$*" >> "$MOCK_LOG"
 printf '%s\n' "${MOCK_SVU_NEXT:-}"
@@ -74,8 +54,8 @@ printf '%s' "${MOCK_PACKAGE_VERSION:-}"
 `
 )
 
-// bumpFixture is an isolated repository with a copy of the bump script, a
-// manifest, a changelog and the mock commands.
+// bumpFixture is an isolated repository with the script, manifest, changelog
+// and mock commands.
 type bumpFixture struct {
 	root           string
 	log            string
@@ -155,8 +135,7 @@ func (f *bumpFixture) calls(t *testing.T) string {
 	return string(data)
 }
 
-// assertNoTagOrPush fails when a mock saw git tag or git push: no check
-// that failed may reach publication.
+// assertNoTagOrPush fails when a mock saw git tag or git push.
 func (f *bumpFixture) assertNoTagOrPush(t *testing.T) {
 	t.Helper()
 	calls := f.calls(t)
@@ -244,8 +223,8 @@ func TestBumpSuiteTagsAndPushesAfterChecks(t *testing.T) {
 	)
 }
 
-// TestBumpSuiteDerivesTheNextVersion proves that after the first tag the
-// version is svu's next one over the suite/v* tags and suite/ commits.
+// TestBumpSuiteDerivesTheNextVersion proves the later version is svu's next
+// one over the suite/v* tags and suite/ commits.
 func TestBumpSuiteDerivesTheNextVersion(t *testing.T) {
 	next := "# Changelog\n\n## 0.9.0 (2026-12-10)\n"
 	f := newBumpFixture(t, "0.9.0", next)

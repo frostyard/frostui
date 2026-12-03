@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -63,15 +64,11 @@ func importProblems(rel string, src []byte) ([]string, error) {
 	return problems, nil
 }
 
-// TestKitImportsOnlyWailsAndGodbus keeps every file of the module, tests
-// included, to ADR-0015 decision 7's imports: the standard library, Wails v3,
-// godbus and the suite's own packages. An app that imports the suite takes no
-// other requirement from it, and never MyGo, NSGo, the root module or
-// workspaceui. It walks the whole module, so a subpackage is covered too.
-//
-// The root's guard already skips a directory with its own go.mod, and
-// workspaceui's guard reads only its own directory, so the 2 older kits need
-// no change for the separation; this test holds the suite's side of it.
+// TestKitImportsOnlyWailsAndGodbus keeps every file of the module, tests and
+// subpackages included, to ADR-0015 decision 7: the standard library, Wails
+// v3, godbus and the suite's own packages, never MyGo, NSGo, the root module
+// or workspaceui. The root's guard skips a nested go.mod and workspaceui's
+// reads only its own directory, so this holds the suite's side.
 func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
 	files, err := moduleGoFiles(".")
 	if err != nil {
@@ -96,8 +93,7 @@ func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
 }
 
 // TestAllowedImport proves the rule accepts what it should and refuses the
-// other kits, a module that only shares a prefix, and the repository's
-// guards.
+// other kits and a module that only shares a prefix.
 func TestAllowedImport(t *testing.T) {
 	for path, want := range map[string]bool{
 		"strings":                                   true,
@@ -120,9 +116,8 @@ func TestAllowedImport(t *testing.T) {
 	}
 }
 
-// TestNestedPackageImportsAreGuarded proves the live guard's walk reaches a
-// subpackage: a fixture file in a new package, kept out of the build by a
-// build tag, still fails the import rule when it imports another kit.
+// TestNestedPackageImportsAreGuarded proves the walk reaches a subpackage: a
+// build-tagged fixture there still fails when it imports another kit.
 func TestNestedPackageImportsAreGuarded(t *testing.T) {
 	dir := t.TempDir()
 	rel := "newpkg/unexpected.go"
@@ -134,7 +129,7 @@ import "github.com/frostyard/frostui/workspaceui"
 
 func UnexpectedExport() {}
 `
-	writeFixtureTree(t, dir, map[string]string{rel: src})
+	writeFixtureSource(t, filepath.Join(dir, filepath.FromSlash(rel)), src)
 	files, err := moduleGoFiles(dir)
 	if err != nil {
 		t.Fatal(err)

@@ -79,9 +79,8 @@ func TestSuiteVersionParity(t *testing.T) {
 	}
 }
 
-// TestSuiteVersionParityFixture proves the parity check reads the top-level
-// JSON version, refuses a mismatched or prerelease version, and passes a
-// matching fixture.
+// TestSuiteVersionParityFixture proves the check reads the top-level JSON
+// version and refuses a mismatched or prerelease one.
 func TestSuiteVersionParityFixture(t *testing.T) {
 	for _, tc := range []struct{ name, packageJSON, changelog, want string }{
 		{"mismatch", `{"version":"0.8.0"}`, "# Changelog\n\n## 0.9.0 (2026-12-03)\n", "0.8.0 and"},
@@ -98,39 +97,34 @@ func TestSuiteVersionParityFixture(t *testing.T) {
 				}
 			}
 			err := suiteVersionParity(dir)
-			switch {
-			case tc.want == "" && err != nil:
+			if tc.want == "" && err != nil {
 				t.Fatalf("suiteVersionParity reported %v, want none", err)
-			case tc.want != "" && err == nil:
-				t.Fatalf("suiteVersionParity passed, want an error containing %q", tc.want)
-			case tc.want != "" && !strings.Contains(err.Error(), tc.want):
-				t.Fatalf("suiteVersionParity error %q does not contain %q", err, tc.want)
+			}
+			if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("suiteVersionParity reported %v, want an error containing %q", err, tc.want)
 			}
 		})
 	}
 }
 
 // TestFirstReleaseHeadingRequiresACanonicalVersion keeps the parser to the
-// first heading's whole version token: a prerelease or a plain "##" heading
-// is an error, never a fall-through to an older release.
+// first heading's whole token: a prerelease or a plain heading is an error.
 func TestFirstReleaseHeadingRequiresACanonicalVersion(t *testing.T) {
 	for changelog, want := range map[string]string{
-		"# Changelog\n\n## 0.8.0 (2026-12-03)\n": "0.8.0",
-		"## 1.2.3\n":                             "1.2.3",
-		"# Changelog\n\n## 0.8.0-rc.1 (2026-12-03)\n\n## 0.7.0 (x)\n": "first release heading \"0.8.0-rc.1\" is not MAJOR.MINOR.PATCH",
-		"# Changelog\n\n## 0.8 (2026-12-03)\n":                        "first release heading \"0.8\" is not MAJOR.MINOR.PATCH",
-		"# Changelog\n\n## Rules\n\n## 0.8.0 (2026-12-03)\n":          "first release heading \"Rules\" is not MAJOR.MINOR.PATCH",
-		"# Changelog\n\nNo release yet.\n":                            "has no release heading",
+		"## 0.8.0 (2026-12-03)\n":             "0.8.0",
+		"## 0.8.0-rc.1 (x)\n\n## 0.7.0 (x)\n": "!first release heading \"0.8.0-rc.1\" is not MAJOR.MINOR.PATCH",
+		"## 0.8 (x)\n":                        "!first release heading \"0.8\" is not MAJOR.MINOR.PATCH",
+		"## Rules\n\n## 0.8.0 (x)\n":          "!first release heading \"Rules\" is not MAJOR.MINOR.PATCH",
+		"# Changelog\n":                       "!has no release heading",
 	} {
 		got, err := firstReleaseHeading(changelog)
-		if want == "0.8.0" || want == "1.2.3" {
-			if err != nil || got != want {
-				t.Errorf("firstReleaseHeading(%q) = %q, %v; want %q", changelog, got, err, want)
+		switch {
+		case strings.HasPrefix(want, "!"):
+			if err == nil || !strings.Contains(err.Error(), want[1:]) {
+				t.Errorf("firstReleaseHeading(%q) = %q, %v; want an error containing %q", changelog, got, err, want[1:])
 			}
-			continue
-		}
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("firstReleaseHeading(%q) = %q, %v; want an error containing %q", changelog, got, err, want)
+		case err != nil || got != want:
+			t.Errorf("firstReleaseHeading(%q) = %q, %v; want %q", changelog, got, err, want)
 		}
 	}
 }

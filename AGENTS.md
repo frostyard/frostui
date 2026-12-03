@@ -66,11 +66,10 @@ it again in that module's directory.
 - `make check` — `make fmt`, then `make verify`.
 - `make ci` — the whole gate, 2 halves, as prerequisites only. The `verify`
   job runs `make ci-legacy`: `make verify`, the corrections check against
-  `BASE` (`make ci BASE=origin/main`), `make test-wasm` (the tests as js/wasm
-  under Node), `make race` and `make cross` (build and vet every
+  `BASE`, `make test-wasm`, `make race` and `make cross` (build and vet every
   `CROSS_TARGETS` pair). The `suite` job runs `make suite-ci`: `make
-  suite-check` (the web package, then tidy, vet, the pinned lint and `go
-  test -race` in the suite) and `make suite-cross` (vet for windows/amd64 and
+  suite-check` (the web package, then tidy, vet, lint and `go test -race` in
+  the suite) and `make suite-cross` (vet for windows/amd64 and
   windows/arm64). Run `make ci BASE=origin/main` before you push.
 - The suite's Windows and macOS vet and tests run only in CI's
   `suite-windows` and `suite-macos` jobs: they need that operating system,
