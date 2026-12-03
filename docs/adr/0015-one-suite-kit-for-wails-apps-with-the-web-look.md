@@ -123,8 +123,10 @@
    - Windows' and macOS' integration comes after it. It starts by finding
      out whether Wails can hold the page policy on WebView2 and WKWebView:
      app-origin navigation, refused new windows, and the opener's check.
-   - Until that is shown, an app does not ship untrusted content on
-     Windows or macOS on the kit.
+   - Until that is shown in a real web view, the kit refuses app routes
+     for untrusted content on that platform, so an app cannot ship them
+     there. If a rule has no Wails API that holds it, the plan stops and
+     is revised.
    - A platform's integration is done when the gallery has been seen
      working in a real window of that platform. Hosted CI runners build
      and test, and show no window.
@@ -133,7 +135,7 @@
    imports MyGo, NSGo, the root module or `workspaceui`, and they never
    import it. The web package's runtime dependencies are:
    - the Inter font;
-   - for `./react`, the controls' libraries
+   - for `./controls`, the controls' libraries
      ([ADR-0017](0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md));
    - React, react-dom, lucide-react and `@wailsio/runtime`, as optional
      peers.

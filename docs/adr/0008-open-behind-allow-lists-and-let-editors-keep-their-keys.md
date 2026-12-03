@@ -67,5 +67,6 @@ every scope.
 
 ## References
 
-- Shapes: [design: frostui](../design/frostui.md#opener), [command table](../design/frostui.md#command-table)
+- Shapes: [design: frostui](../design/frostui.md#opener), [command table](../design/frostui.md#command-table),
+  [the suite kit's page policy and key map](../design/suite.md#desktop-integration)
 - Builds on: [ADR-0004](0004-extract-the-ui-kit-into-its-own-module.md)

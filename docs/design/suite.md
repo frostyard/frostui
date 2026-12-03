@@ -3,7 +3,9 @@
 Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md).
-Contracts: the suite's spec is written with its first code (`specs/suite.md`).
+Contracts: the web package's spec moves here from lodge as `specs/suite-web.md`,
+and the Go module's, `specs/suite.md`, is written with its first code. Each
+grows with the exports it pins.
 Built in: [plan: the suite kit](../plans/suite.md).
 
 ## Overview
@@ -40,8 +42,9 @@ TypeScript and take the look only.
 | `suite/desktop/` | The windows and their frame, title bar facts, menus, dialogs, tray, single instance, kept size, quit, page policy and opener. |
 | `suite/bridge/` | The line bridge from a window to a daemon. |
 | `suite/jobs/` | The serial job queue and the console log, for the command center. |
-| `suite/gallery/` | A Wails app, a module of its own, that shows every control and shell. |
-| `suite/web/` | The npm package: `package.json`, `src/`, `test/`, `CHANGELOG.md`. |
+| `suite/api.txt` | The Go module's exported API, pinned. |
+| `suite/gallery/` | A Wails app, a module of its own, that shows every control and shell. Its Go and web manifests have Dependabot entries and are risk paths, as the kit's are. |
+| `suite/web/` | The npm package: `package.json`, `src/`, `test/`, `CHANGELOG.md`, `LICENSE` (MIT) and `NOTICE`. |
 
 ### The look
 
@@ -72,8 +75,11 @@ palette is the same in every app
 ([ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md)).
 
 Frostmail's tests record that `--text-tertiary` reaches only 1.26:1 on the
-accent (`MessageRow.contrast.test.tsx`). The kit fixes that as a look change
-of its own, in a release of its own.
+accent (`MessageRow.contrast.test.tsx`). No one color can reach 4.5:1 both
+on the window and on the accent, in either scheme. So `--text-tertiary`
+keeps its value, and a new token, `--accent-contrast-muted`, is the
+secondary and tertiary text on the accent. Frostmail's row takes it when
+Frostmail adopts the kit's controls.
 
 The look's contract moves with it: lodge's `specs/ui-package.md` becomes
 this repository's `specs/suite-web.md`. lodge keeps an indexed page that
@@ -133,14 +139,20 @@ is unchanged.
   a copy, or a text pair below 4.5:1.
 - **Radius** becomes a token, `--radius-control`, set to the value the
   suite's controls draw today, so no pixel changes.
+- **The bridge starts with today's tokens.** Variables that need a new
+  token, such as `--ui-destructive` from `--danger`, join it with the
+  control that first uses them, after the token exists.
 - **Heights** come from `--control-h` and `--row-h`: 28 and 32 under a fine
   pointer, the existing larger values under a coarse one.
 - **Portals** (dialogs, menus, popovers, toasts) mount in the app's own
   document, inside a kit container that carries `data-theme` and the
   desktop's accent. They never mount in a reader frame or a sandboxed part.
 - **Before the controls that need them:** danger, warning and success
-  gain tokens, and `--text-tertiary` on the accent is fixed. Both are look
-  changes, each in a release of its own.
+  gain tokens, with `-contrast` pairs, and the accent gains
+  `--accent-contrast-muted`. They are new tokens and change no existing
+  value, so no app's look changes until it draws with them. A change of
+  an existing token's value stays a look change in a release of its own
+  ([ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md)).
 
 **Provenance.**
 - `suite/web/src/controls/UPSTREAM.md` records:
@@ -205,7 +217,6 @@ days, L about a week, for 1 implementer, including the gallery and tests):
 | Status bar, in either shell | the kit's own | frostnotes, ChairLift | S |
 | Key map and shortcut help | Kbd, Dialog; the rest is the kit's own | every app | M |
 | Window controls | the kit's own (`WindowControls`) | every desktop app | — (exists) |
-
 | Wizard frame (a shell) | the kit's own, of the above | Firn, ChairLift's first run | L |
 
 Each row is 1 unit of acceptance, built in this order: the bridge and the
@@ -223,8 +234,14 @@ test harness, the token releases, the controls, then the shells.
   - each item has a stable ID;
   - a source answers now or later, and a query's ID drops stale answers;
   - loading, error and empty states;
-  - groups and duplicates;
-  - golden ranking fixtures shared with the MyGo kit.
+  - an empty query lists every command grouped, with groups in the order
+    of their first command, as the MyGo kit's `Filter` does;
+  - a query gives 1 ranked list, best first, and ties keep source order,
+    then item order, as the MyGo kit's ranking does;
+  - a second item with the same ID is dropped: the first source's wins;
+  - golden ranking fixtures shared with the MyGo kit, in
+    `testdata/palette-rank.json`, which the root's Go test and the kit's
+    TypeScript test both read.
 - **The key map:** the kit parses and formats chords and holds editor
   scopes, as the MyGo kit's command table does
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
@@ -256,7 +273,8 @@ test harness, the token releases, the controls, then the shells.
     font, scheme and accent. It names each difference, and the
     maintainer's merge accepts them.
   - **Re-pin only:** a re-pin with no adoption must leave the built CSS
-    the same.
+    the same, apart from the tokens that the releases in between add, as
+    their changelogs name them.
   - **Pictures and behaviour:** pictures do not prove behaviour, so tests
     go with them.
 - **Motion** follows `prefers-reduced-motion`.
@@ -293,6 +311,8 @@ In a browser or lodge's frame, the title bar draws no window buttons.
 - **The wizard frame**: a step rail, a page header, a footer with Back
   and Next, step dots and a hero. The app validates each page. A window
   can refuse to close while a step runs (see the quit and close rules).
+  The app owns the values, Cancel asks the app, and a running step
+  disables Back, Next and Cancel.
   The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
   in Firn: no close, power off, full screen.
 
@@ -367,16 +387,25 @@ variables. An app passes its options:
   click, each as a callback.
 
 **Page.** `./desktop` is framework-free TypeScript, with `@wailsio/runtime`
-as an optional peer. It loads the runtime only inside a Wails window, so a
-page that takes only the look or the controls never loads it. It uses no
-state library. `./react` holds the `useChrome` hook over it.
+as an optional peer. It exports the `Desktop` type and 2 adapters:
+- **the browser adapter**, used in a browser or lodge's frame: no window
+  buttons, nothing for a window command, null for a popup menu so that the
+  caller shows `DropdownMenu`, and the app's `ConfirmDialog` for `ask`;
+- **the Wails adapter**, which loads the runtime only inside a Wails
+  window, so a page that takes only the look or the controls never loads
+  it.
+
+`Desktop` holds:
 - `isDesktop()`;
 - the calls by name;
 - `chrome` and its changes;
-- `popupMenu`, the dialogs, the window's commands and events.
+- `popupMenu`, the dialogs, the window's commands and events;
+- close requests, each with its ID and kind, and the page's answer.
 
-In a browser or lodge's frame, every call has a fallback: `Menu` for a
-popup, nothing for a window command.
+It uses no state library. `./controls` holds `DesktopProvider`, which picks
+the adapter, and the `useDesktop` and `useChrome` hooks over it. The
+shells draw from the provider, so the gallery can give them fixture
+chromes. `./react` stays frozen.
 
 **What each platform does:**
 
@@ -398,6 +427,10 @@ file exports nothing.
   hold the page policy below on WebView2 and WKWebView.
 - **Until then**, the module builds and passes its tests there, with
   plain fallbacks.
+- **Fail closed:** until a platform's page policy has been shown in a
+  real web view of that platform, `desktop.New` refuses app routes for
+  untrusted content there. If a rule has no Wails API that holds it, the
+  plan stops and is revised.
 - **Allowed fallbacks:**
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
@@ -475,28 +508,48 @@ The console view and the status bar draw them.
     only the commits under `suite/`.
   - The PR before a tag sets `suite/web/package.json`'s version and the
     top heading of `suite/web/CHANGELOG.md`, and a test holds the 2 equal.
+  - `make bump-suite` refuses unless the tree is clean and equals
+    `origin/main`, the version equals `package.json`'s and the
+    changelog's, and `make suite-check` passes. It pushes an annotated
+    tag.
+  - After a tag, an empty directory outside any checkout resolves it
+    through Go (with `GOPROXY=direct`, `Origin.Hash` is the tag's commit)
+    and pnpm (the lock's resolution names that commit).
   - The changelog carries lodge-ui's entries and both halves' changes
     from then on.
   - The root's `v*` and `workspaceui/v*` series are unchanged.
-  - The Go API is pinned in a file like the root's `api.txt`, and the web
-    package's exports in `specs/suite-web.md`.
+  - The Go API is pinned in `suite/api.txt`, as the root's `api.txt` is,
+    and the web package's exports in `specs/suite-web.md`. `./react`'s
+    API is held to lodge-ui 0.7.0's by a test, and every 0.7.0 export path
+    stays.
 - **An app that takes both halves** (Frostmail's Wails client) has a test
   that its `go.mod` and its `package.json` name the same `suite/` tag. A
   bump that fails in either half is reverted whole.
 - **The gallery** is a module of its own, never tagged. It builds on the
   source under review: Go's `replace ../`, and the web package linked
   from `../web`. Apps' own gates are the check against released tags.
-- **`make suite-check`**: the Go module's and the gallery's vet, lint and
-  tests on Linux with cgo, and the web package's Biome, tsc and Vitest,
-  with the contrast tests. Its module list is its own: the root's
-  `CGO_ENABLED=0`, js/wasm and cross-build loops keep their modules, and
-  their guards keep their scope.
-- **`make suite-live`**: the gallery in a real GTK 4 window under Xvfb,
-  with a D-Bus session and its pictures. A change of the look commits the
-  changed pictures (Linux only).
-- **CI** runs both on Linux. Hosted Windows and macOS runners build the
-  module and the gallery and run their tests. A real window on Windows
-  or macOS is seen on a real machine.
+- **The gate map.** Each check has 1 local target and 1 CI job. The
+  root's `CGO_ENABLED=0`, js/wasm and cross-build loops keep their
+  modules, and their guards keep their scope. The existing `verify` and
+  `cross-build` jobs stay as they are.
+
+  | Local target | What it runs | In `make ci` | CI job |
+  | --- | --- | --- | --- |
+  | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
+  | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
+  | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures | no: it needs a display stack | `suite-live` |
+  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build | no | `suite-windows`, `suite-macos` |
+
+  The jobs pin actions by SHA, set `permissions: {}`, and check out with
+  `persist-credentials: false`. The `suite` and `suite-live` jobs install
+  GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
+  names. A change of the look commits the changed pictures (Linux only).
+- **Required checks:** `suite` and `suite-live` join `main`'s required
+  checks when they exist, together with the baseline's required-check fix
+  (frostui #108).
+- **Real windows:** hosted Windows and macOS runners build and test. A
+  policy rule on Windows or macOS counts only when it is seen in a real
+  web view, on a runner that opens one or on a real machine.
 - **Each lodge web app's re-pin** shows that its built CSS is the same
   before and after.
 
