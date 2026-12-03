@@ -533,10 +533,17 @@ The console view and the status bar draw them.
   from `../web`. Apps' own gates are the check against released tags.
 - **The gate map.** Each check has 1 local target and 1 CI job. The
   root's `CGO_ENABLED=0`, js/wasm and cross-build loops keep their
-  modules, and their guards keep their scope. The existing `verify` and
-  `cross-build` jobs stay as they are.
+  modules, and their guards keep their scope.
+- **`make ci` is 2 halves.** `make ci-legacy` is what `make ci` runs
+  today. `make suite-ci` runs the suite's targets below. `make ci` runs
+  both.
+  - The `verify` job keeps its name and setup, and runs `make ci-legacy`.
+  - The `cross-build` jobs stay as they are.
+  - Each suite target runs in exactly 1 job with its own setup, so no job
+    runs a check it has not prepared (baseline B12).
+  - `TestCIJobsRunEveryMakeCIPart` holds this.
 
-  | Local target | What it runs | In `make ci` | CI job |
+  | Local target | What it runs | In `make suite-ci` | CI job |
   | --- | --- | --- | --- |
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
