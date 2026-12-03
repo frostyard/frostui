@@ -57,9 +57,19 @@ The scheme comes from 3 places:
 - in a Wails window, from the desktop, through `./desktop`.
 
 In a Wails window, `./desktop` sets `data-theme` from the desktop's scheme.
-It sets `--accent` from the desktop's accent when the desktop names one.
-The palette is the same in every app
+When the desktop names an accent, `./desktop` sets:
+- `--accent` from it;
+- `--accent-contrast` to `#ffffff` or `#02131f`, whichever reaches 4.5:1
+  on it;
+- the focus ring from it.
+
+When neither text color reaches 4.5:1, the kit keeps its own accent. The
+palette is the same in every app
 ([ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md)).
+
+The look's contract moves with it: lodge's `specs/ui-package.md` becomes
+this repository's `specs/suite-web.md`. lodge keeps an indexed page that
+points to it.
 
 ### Controls
 
@@ -81,6 +91,16 @@ optional peers, as lodge-ui's are.
 
 A control joins the kit when 2 apps need it or a shell does. It is drawn
 in the gallery, in both schemes, before an app takes it.
+- The first cut is what the 2 shells use: the title bar, the window
+  controls, the context menu, the palette, the source list, the splitter,
+  the sheet, the toolbar's fit and the settings layout.
+- Search fields, banners and toasts join when a second app needs them.
+- A control is controlled: the app passes its items and state, and
+  receives its events. The kit holds no app's state store.
+- A control's accessibility tests (axe-core, keyboard, focus return)
+  move with it.
+- On macOS, the shortcuts that use Ctrl elsewhere use Cmd.
+- Motion follows `prefers-reduced-motion`.
 
 ### Shells
 
@@ -136,8 +156,23 @@ An app binds its own service beside it for its own methods. A test holds
 the names in the Go service and in `./desktop` together, as Frostmail's
 `shell_test.go` does today.
 
+**Options, not environment.** The kit reads no app's environment
+variables. An app passes its options:
+- its ID and labels;
+- whether the client-side frame is on;
+- a development URL;
+- WebKitGTK's workarounds;
+- the window-state file's path. The schema of Frostmail's `window.json` is
+  kept: width, height, maximized;
+- the windows that take part in a quit, and how long a quit waits for
+  them;
+- the tray's menu, its count and its click, and a notification's IDs and
+  click, each as a callback.
+
 **Page.** `./desktop` is framework-free TypeScript, with `@wailsio/runtime`
-as an optional peer:
+as an optional peer. It loads the runtime only inside a Wails window, so a
+page that takes only the look or the controls never loads it. It uses no
+state library. `./react` holds the `useChrome` hook over it.
 - `isDesktop()`;
 - the calls by name;
 - `chrome` and its changes;
@@ -161,21 +196,62 @@ Linux's cgo is in `*_linux.go` files. Windows' and macOS' rows use Wails'
 options first, and their own files only where Wails has none. A platform
 file exports nothing.
 
-**Page policy.**
-- Every page gets the app's content security policy, which loads nothing
-  from the network unless the app adds a source.
-- The web view's navigation policy keeps a window on the app's own
-  origin.
-- A link asks for a new window and gets none. It opens in the system's
-  handler after the opener's allow-list check
+- **Linux is built first.** The Windows and macOS columns come in a later
+  part of the kit's plan, which starts by finding out which Wails APIs
+  hold the page policy below on WebView2 and WKWebView.
+- **Until then**, the module builds and passes its tests there, with
+  plain fallbacks.
+- **Allowed fallbacks:**
+  - no compositor window menu;
+  - no settings portal: the kit's accent and `prefers-color-scheme`;
+  - no tray host: no tray, and closing the main window quits;
+  - no spelling languages.
+
+**Page policy.** The kit holds it, and an app adds to it, never removes
+from it:
+- **CSP:** every page gets the app's content security policy. It loads
+  nothing from the network unless the app adds a source.
+- **Navigation:** the web view's navigation policy keeps a window on the
+  app's own origin, and on the development URL only in a development
+  build.
+- **Links:** a link asks for a new window and gets none. It opens in the
+  system's handler only after a press, and only after the opener's
+  allow-list check: `http`, `https` and `mailto` by default, plus the
+  schemes the app names
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
+- **App routes:** an app mounts its own routes on the kit's asset server
+  with their own policy, such as Frostmail's sandboxed mail parts. The
+  kit's policy still wraps every other page.
 
 ### The bridge
 
 `bridge` gives each window its own connection to the app's daemon. It is
-a Wails stream that the page opens, copied line by line to a Unix socket,
-or to a lodge URL with the app's credentials. The bridge parses no line.
-JSON-RPC stays in the page, so the bridge cannot drift from an app's API.
+a Wails stream that the page opens, copied line by line to a connection
+that the app's dialer returns.
+- **The app supplies the dialer.** It gets the window's context and
+  returns a connection. Where the connection goes (a Unix socket, a named
+  pipe, lodge), with which credentials and after which greeting, is the
+  app's.
+- **The kit owns:**
+  - the framing, with a maximum line length the app sets;
+  - the copy in both directions;
+  - each window's isolation;
+  - closing the connection when the window or its stream closes.
+- **It does not reconnect.** A page that loses its stream opens a new one.
+- **It parses no line.** JSON-RPC stays in the page, so the bridge cannot
+  drift from an app's API.
+
+### What stays in an app
+
+- its ID, name, icons, flags and configuration;
+- its window roles, their URLs and payloads;
+- which daemon it reaches and how, credentials, greetings and switching;
+- its own routes and their policy;
+- its notifications' routing and counts, and its hotkeys;
+- its own bound service for its own methods;
+- its end-to-end and hostile-content tests. Frostmail keeps
+  `wails-ui-check`, `wails-test`, `wails-live` and its canary tests. The
+  unit tests of the code that moves go with it.
 
 ### Jobs
 
@@ -187,25 +263,45 @@ JSON-RPC stays in the page, so the bridge cannot drift from an app's API.
 - a panic is recovered as the job's error;
 - a console ring buffer holds lines with levels.
 
-It sends its state and lines to the page as events. The console view and
-the status bar draw them.
+It sends its state and lines to the page as events:
+- a page that opens gets a snapshot first;
+- each event after it carries a sequence number;
+- a page that sees a gap asks for a snapshot again.
+
+The console view and the status bar draw them.
 
 ### Versions and gates
 
 - **1 tag, `suite/vX.Y.Z`, for both halves.**
-  - The maintainer runs `make bump-suite`, which counts only commits
-    under `suite/`. `suite/web/package.json`'s version is set in the PR
-    before the tag.
-  - `suite/web/CHANGELOG.md` carries lodge-ui's entries and both halves'
-    changes from then on.
+  - The first, `suite/v0.8.0`, is cut with an explicit version.
+  - After it, `make bump-suite` takes `svu next` over `suite/v*` tags and
+    only the commits under `suite/`.
+  - The PR before a tag sets `suite/web/package.json`'s version and the
+    top heading of `suite/web/CHANGELOG.md`, and a test holds the 2 equal.
+  - The changelog carries lodge-ui's entries and both halves' changes
+    from then on.
+  - The root's `v*` and `workspaceui/v*` series are unchanged.
   - The Go API is pinned in a file like the root's `api.txt`, and the web
-    package's exports are pinned in its spec.
-- **`make suite-check`**: the Go module's vet, lint and tests on Linux with
-  cgo, and the web package's Biome, tsc and Vitest, with the contrast tests.
+    package's exports in `specs/suite-web.md`.
+- **An app that takes both halves** (Frostmail's Wails client) has a test
+  that its `go.mod` and its `package.json` name the same `suite/` tag. A
+  bump that fails in either half is reverted whole.
+- **The gallery** is a module of its own, never tagged. It builds on the
+  source under review: Go's `replace ../`, and the web package linked
+  from `../web`. Apps' own gates are the check against released tags.
+- **`make suite-check`**: the Go module's and the gallery's vet, lint and
+  tests on Linux with cgo, and the web package's Biome, tsc and Vitest,
+  with the contrast tests. Its module list is its own: the root's
+  `CGO_ENABLED=0`, js/wasm and cross-build loops keep their modules, and
+  their guards keep their scope.
 - **`make suite-live`**: the gallery in a real GTK 4 window under Xvfb,
-  with its pictures. A change of the look commits the changed pictures.
-- **CI** runs both on Linux, and builds the module and runs its tests on
-  Windows and macOS runners.
+  with a D-Bus session and its pictures. A change of the look commits the
+  changed pictures (Linux only).
+- **CI** runs both on Linux. Hosted Windows and macOS runners build the
+  module and the gallery and run their tests. A real window on Windows
+  or macOS is seen on a real machine.
+- **Each lodge web app's re-pin** shows that its built CSS is the same
+  before and after.
 
 ## Operational notes
 

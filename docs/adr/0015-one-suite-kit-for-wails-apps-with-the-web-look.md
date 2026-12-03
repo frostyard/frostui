@@ -70,8 +70,15 @@
 3. **The look moves here from lodge.** `@frostyard/lodge-ui` moves into
    `suite/web/` with its history, its tests and its changelog. It keeps
    every export path and token name under the package's new name. Its
-   version series goes on from 0.7.0. Each app re-pins to the new package,
-   and lodge's `ui/` ends with a last release that names its new home
+   version series goes on from 0.7.0.
+   - "With its history" means that `ui/`'s commits from lodge's `main` at
+     the move are rewritten onto `suite/web/` and merged here. lodge's
+     history and its `ui/v*` tags stay as they are.
+   - From the move on, lodge's `ui/` takes no change but its last release.
+   - Each app re-pins to the new package. lodge's `ui/` and its gate stay
+     until the last app has re-pinned. Until then, an app goes back by
+     pinning `ui/v0.7.0` again.
+   - lodge's `ui/` ends with a last release that names its new home
    ([lodge ADR-0027](https://github.com/frostyard/lodge/blob/main/docs/adr/0027-the-ui-package-moves-to-frostui.md)).
    lodge ADR-0018's rules for the package stay its rules here: no
    preflight, no import of `tailwindcss`, React and lucide-react as
@@ -81,15 +88,27 @@
    What it holds that names no mail moves into the kit, and Frostmail's
    client then imports it. Nothing in the kit names one app. That is this
    repository's rule for the MyGo kit, and it holds here too.
+   - The kit reads no app's environment: an app passes its options.
+   - The kit holds no app's credentials, connection choice or API: an app
+     supplies its own dialer to the bridge.
+   - The extraction starts after Frostmail's Flatpak holds its Wails
+     client ([frostmail plan 0020](https://github.com/frostyard/frostmail/blob/main/docs/plans/0020-the-wails-client.md),
+     Phase 4), so that it does not move code under that release's gate.
 5. **1 tag series for both halves: `suite/vX.Y.Z`.** Go reads it as the
    module's version, and an app pins the web package with
    `github:frostyard/frostui#suite/vX.Y.Z&path:suite/web`. A page and the
    Go program of one app therefore always come from one release. The
    maintainer tags; `make bump-suite` counts only the commits under
    `suite/`. The first tag is `suite/v0.8.0`, so that the web package's
-   version goes on from lodge-ui's.
+   version goes on from lodge-ui's. It holds the moved look and a Go
+   module with its guards and no API yet; each later part ships in a tag
+   of its own. The web package is released only as this git tag: no
+   registry. While the kit is v0, a breaking change in either half, or a
+   change of a token's value, is a minor version. An app that takes both
+   halves holds them to 1 tag with a test of its own.
 6. **Linux, Windows and macOS.** The Go module builds and runs its tests on
-   all 3. Each platform's windows follow that platform:
+   all 3 from its first release. Each platform's windows follow that
+   platform:
    - the title bar's buttons sit where its users expect them;
    - menus and dialogs are its own;
    - the accent is the system's where it names one.
@@ -98,6 +117,15 @@
    A platform file exports nothing, as
    [ADR-0005](0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)
    holds for the MyGo kit.
+   - Linux's integration comes first.
+   - Windows' and macOS' integration comes after it. It starts by finding
+     out whether Wails can hold the page policy on WebView2 and WKWebView:
+     app-origin navigation, refused new windows, and the opener's check.
+   - Until that is shown, an app does not ship untrusted content on
+     Windows or macOS on the kit.
+   - A platform's integration is done when the gallery has been seen
+     working in a real window of that platform. Hosted CI runners build
+     and test, and show no window.
 7. **Its imports.** The Go module imports the standard library, Wails v3,
    godbus (for the portals on Linux) and its own packages. It never
    imports MyGo, NSGo, the root module or `workspaceui`, and they never
