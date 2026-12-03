@@ -6,8 +6,6 @@
 //
 // The module imports only the standard library, Wails v3, godbus and its
 // own packages. It never imports the MyGo kit at the repository root,
-// workspaceui or NSGo, and none of them imports it.
-//
-// It exports nothing yet: the first part moves in with its own change, and
-// api.txt pins every export from then on.
+// workspaceui or NSGo, and none imports it. It exports nothing yet: the
+// first part moves in with its own change, and api.txt pins what follows.
 package suite

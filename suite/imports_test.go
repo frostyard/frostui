@@ -1,11 +1,10 @@
 package suite
 
 import (
+	"fmt"
 	"go/parser"
 	"go/token"
 	"os"
-	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,36 +43,54 @@ func allowedImport(path string) bool {
 	return false
 }
 
+// importProblems checks one file against ADR-0015 decision 7's import rule
+// and returns 1 line per import outside it.
+func importProblems(rel string, src []byte) ([]string, error) {
+	file, err := parser.ParseFile(token.NewFileSet(), rel, src, parser.ImportsOnly)
+	if err != nil {
+		return nil, err
+	}
+	var problems []string
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, err
+		}
+		if !allowedImport(path) {
+			problems = append(problems, fmt.Sprintf("%s imports %s; the suite may import only the standard library, Wails v3, godbus and its own packages", rel, path))
+		}
+	}
+	return problems, nil
+}
+
 // TestKitImportsOnlyWailsAndGodbus keeps every file of the module, tests
 // included, to ADR-0015 decision 7's imports: the standard library, Wails v3,
 // godbus and the suite's own packages. An app that imports the suite takes no
 // other requirement from it, and never MyGo, NSGo, the root module or
-// workspaceui.
+// workspaceui. It walks the whole module, so a subpackage is covered too.
 //
 // The root's guard already skips a directory with its own go.mod, and
 // workspaceui's guard reads only its own directory, so the 2 older kits need
 // no change for the separation; this test holds the suite's side of it.
 func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := moduleGoFiles(".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) < 2 {
-		t.Fatalf("found %d Go files in the module's directory: %q", len(files), files)
+	if len(files) < 3 {
+		t.Fatalf("found %d Go files in the module: %q", len(files), files)
 	}
 	for _, file := range files {
-		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		src, err := os.ReadFile(file.path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, spec := range parsed.Imports {
-			path, err := strconv.Unquote(spec.Path.Value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !allowedImport(path) {
-				t.Errorf("%s imports %q, want only the standard library, Wails v3, godbus and the suite's own packages", file, path)
-			}
+		problems, err := importProblems(file.rel, src)
+		if err != nil {
+			t.Fatalf("parse %s: %v", file.rel, err)
+		}
+		for _, problem := range problems {
+			t.Error(problem)
 		}
 	}
 }
@@ -83,24 +100,19 @@ func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
 // guards.
 func TestAllowedImport(t *testing.T) {
 	for path, want := range map[string]bool{
-		"strings":                                         true,
-		"go/ast":                                          true,
-		suiteModule:                                       true,
-		suiteModule + "/desktop":                          true,
-		suiteModule + "/bridge":                           true,
-		wailsModule:                                       true,
-		wailsModule + "/pkg/application":                  true,
-		godbusModule:                                      true,
-		godbusModule + "/pkg/prop":                        true,
-		wailsModule + "-extras":                           false,
-		godbusModule + "-extras":                          false,
-		"github.com/egoist/mygo/ui":                       false,
-		"github.com/nsgo-dev/nsgo/ui":                     false,
-		"github.com/frostyard/frostui":                    false,
-		"github.com/frostyard/frostui/workspaceui":        false,
-		"github.com/frostyard/frostui/suite-extras":       false,
-		"github.com/frostyard/frostui/internal/repocheck": false,
-		"golang.org/x/sys/unix":                           false,
+		"strings":                                   true,
+		suiteModule:                                 true,
+		suiteModule + "/desktop":                    true,
+		wailsModule:                                 true,
+		wailsModule + "/pkg/application":            true,
+		godbusModule:                                true,
+		wailsModule + "-extras":                     false,
+		"github.com/egoist/mygo/ui":                 false,
+		"github.com/nsgo-dev/nsgo/ui":               false,
+		"github.com/frostyard/frostui":              false,
+		"github.com/frostyard/frostui/workspaceui":  false,
+		"github.com/frostyard/frostui/suite-extras": false,
+		"golang.org/x/sys/unix":                     false,
 	} {
 		if got := allowedImport(path); got != want {
 			t.Errorf("allowedImport(%q) = %v, want %v", path, got, want)
@@ -108,39 +120,49 @@ func TestAllowedImport(t *testing.T) {
 	}
 }
 
+// TestNestedPackageImportsAreGuarded proves the live guard's walk reaches a
+// subpackage: a fixture file in a new package, kept out of the build by a
+// build tag, still fails the import rule when it imports another kit.
+func TestNestedPackageImportsAreGuarded(t *testing.T) {
+	dir := t.TempDir()
+	rel := "newpkg/unexpected.go"
+	src := `//go:build ignore
+
+package newpkg
+
+import "github.com/frostyard/frostui/workspaceui"
+
+func UnexpectedExport() {}
+`
+	writeFixtureTree(t, dir, map[string]string{rel: src})
+	files, err := moduleGoFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].rel != rel {
+		t.Fatalf("moduleGoFiles found %q, want %q", files, rel)
+	}
+	problems, err := importProblems(files[0].rel, []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "workspaceui") {
+		t.Fatalf("importProblems reported %q, want the workspaceui import", problems)
+	}
+}
+
 // TestModuleRequiresNothingYet keeps go.mod dependency-free until the first
-// part moves in: the module takes Wails v3 and godbus with that part, and no
-// app that imports the suite downloads a module before it does.
+// part moves in: that part adds Wails v3 and godbus, and no other.
 func TestModuleRequiresNothingYet(t *testing.T) {
 	data, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var direct []string
-	inBlock := false
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		switch {
-		case line == "require (":
-			inBlock = true
-			continue
-		case line == ")":
-			inBlock = false
-			continue
-		case strings.HasPrefix(line, "require "):
-			line = strings.TrimPrefix(line, "require ")
-		case !inBlock:
-			continue
-		}
-		if line == "" || strings.HasPrefix(line, "//") || strings.HasSuffix(line, "// indirect") {
-			continue
-		}
-		direct = append(direct, strings.Fields(line)[0])
+	text := string(data)
+	if !strings.HasPrefix(text, "module "+suiteModule+"\n") {
+		t.Errorf("go.mod does not declare module %s:\n%s", suiteModule, text)
 	}
-	if len(direct) != 0 {
-		t.Errorf("go.mod requires %q directly, want none until the first part moves in", direct)
-	}
-	if !slices.Contains(strings.Split(string(data), "\n"), "module "+suiteModule) {
-		t.Errorf("go.mod does not declare module %s", suiteModule)
+	if strings.Contains(text, "\nrequire ") || strings.Contains(text, "require (") {
+		t.Errorf("go.mod requires a module directly, want none until the first part moves in:\n%s", text)
 	}
 }

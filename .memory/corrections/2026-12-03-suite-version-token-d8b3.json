@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "release version parity",
+  "correction": "Hold a changelog's version to the whole first token of its first release heading and refuse a prerelease, a partial version or a plain heading rather than reading an older release below it; read a package manifest's top-level version with a JSON parser, not a text pattern.",
+  "evidence": "frostyard/frostui, owner check of head 3ef287a on d1203-34: ## 0.8.0-rc.1 left TestSuiteVersionParity green against package 0.8.0, and the bump script's sed patterns shared the prefix fault",
+  "promoted_to": "suite/version_test.go"
+}

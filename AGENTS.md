@@ -112,8 +112,8 @@ its skills there (core ADR-0026); start a repo-local one from
   (`TestKitImportsOnlyNSGo`, `TestModuleRequiresOnlyNSGo`). The root's
   guards skip a directory with its own go.mod, and `api.txt` does not pin
   `workspaceui`'s API ([spec](docs/specs/workspaceui.md)).
-- **`suite`'s imports.** Every file of `suite/`, tests included, imports
-  only the standard library, Wails v3
+- **`suite`'s imports.** Every file of `suite/`, in its subpackages and
+  tests included, imports only the standard library, Wails v3
   (`github.com/wailsapp/wails/v3/...`), godbus
   (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
   suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,

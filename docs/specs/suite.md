@@ -18,7 +18,7 @@ web half of the same release is `suite/web`, pinned by
 | Package | `suite` |
 | Direct requirements | none yet, while the module is empty; the first part to move in adds Wails v3 and godbus, and no other |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
-| Targets | linux, windows and darwin on amd64 and arm64, and js/wasm, with `CGO_ENABLED=0` where the parts allow it; Linux with cgo for the desktop integration |
+| Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
 | API pin | `suite/api.txt`, empty until the module exports something |
 | Spec of the web half | [the suite web package](suite-web.md) |
 
@@ -65,26 +65,36 @@ Only then does it create the annotated tag and push it.
 
 ## Rules
 
-1. Every file of the module imports only the standard library, Wails v3,
-   godbus and the suite's own packages
-   (`TestKitImportsOnlyWailsAndGodbus`).
+1. Every file of the module, in the module's packages and subpackages and
+   tests included, imports only the standard library, Wails v3, godbus and
+   the suite's own packages (`TestKitImportsOnlyWailsAndGodbus`). The walk
+   skips `testdata`, `vendor`, a nested module and `node_modules`, and still
+   reads a file that a build tag leaves out of the build.
 2. go.mod requires no module until the first part moves in; that part adds
    Wails v3 and godbus as the only direct requirements
    (`TestModuleRequiresNothingYet`).
-3. `suite/api.txt` pins every export, one declaration per line, sorted, in
-   the root module's format (`TestSuiteExportedAPIIsUnchanged`). An added
-   line is a minor version; a removed or changed line needs a major version,
-   or a minor one while the module is v0, with this spec updated in the same
-   change. The file is rewritten only with
+3. `suite/api.txt` pins every export in every package of the module, one
+   declaration per line, sorted, each qualified by its package's path from
+   the module root (`suite`, `suite/desktop`), so 2 packages cannot collide
+   (`TestSuiteExportedAPIIsUnchanged`). Test declarations are not pinned. An
+   added line is a minor version; a removed or changed line needs a major
+   version, or a minor one while the module is v0, with this spec updated in
+   the same change. The file is rewritten only with
    `go test ./suite -run TestSuiteExportedAPIIsUnchanged -update`.
-4. `suite/web/package.json`'s version and `suite/web/CHANGELOG.md`'s first
-   release heading are equal (`TestSuiteVersionParity`).
-5. `make bump-suite` refuses a dirty tree, a `HEAD` that is not
-   `origin/main`, a version that differs from `package.json` or the
-   changelog, a missing first `VERSION` while no `suite/v*` tag exists, and a
-   failing `make suite-check`; a failed check reaches neither `git tag -a`
-   nor `git push` (`TestBumpSuiteRefusesToTag`,
-   `TestBumpSuiteTagsAndPushesAfterChecks`,
+4. `suite/web/package.json`'s top-level version and the whole first word of
+   `suite/web/CHANGELOG.md`'s first `##` heading are equal, and both are
+   canonical `MAJOR.MINOR.PATCH` (`TestSuiteVersionParity`). A prerelease
+   such as `0.8.0-rc.1`, a partial version or a plain heading is refused; an
+   older release below it is never taken in its place. The bump script reads
+   the manifest with Node.js's JSON parser, not a text pattern.
+5. `make bump-suite` refuses a tree that is dirty or whose `git status`
+   failed, a `HEAD` that is not `origin/main`, a version that differs from
+   `package.json` or the changelog or is not canonical, a missing first
+   `VERSION` while no `suite/v*` tag exists, and a failing `make
+   suite-check`. After the checks it reads the tree, `HEAD` and
+   `origin/main` again and refuses if any moved, so the tag names the commit
+   that was validated. A failed check reaches neither `git tag -a` nor `git
+   push` (`TestBumpSuiteRefusesToTag`, `TestBumpSuiteTagsAndPushesAfterChecks`,
    `TestBumpSuiteDerivesTheNextVersion`).
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
    golangci-lint and `go test -race ./...` in each module of
@@ -110,7 +120,7 @@ Only then does it create the annotated tag and push it.
 
 | Artifact | Derivation |
 | --- | --- |
-| `suite/api.txt` | the module's non-test Go files, parsed for exported declarations |
+| `suite/api.txt` | the module's non-test Go files, in every package, parsed for exported declarations |
 | `suite/v*` tag | `scripts/bump-suite.sh`, after `make suite-check` and the version parity checks |
 
 ## References

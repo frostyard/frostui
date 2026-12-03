@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "suite release script",
+  "correction": "Check a release script's git status command succeeded before reading its output, since a failed status with no output looks clean. After the long checks, read the tree, HEAD and origin/main again and tag only the commit that was validated.",
+  "evidence": "frostyard/frostui, owner check of head 3ef287a on d1203-34: a mock git exiting 42 on status with equal HEAD/origin reached the tag command",
+  "promoted_to": "suite/bump_test.go"
+}

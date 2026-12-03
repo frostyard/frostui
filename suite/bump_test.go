@@ -15,27 +15,39 @@ import (
 // repository is never read for its status, tagged or pushed.
 const bumpScript = "../scripts/bump-suite.sh"
 
-// The fixture's mock commands. Each appends its call to $MOCK_LOG, and the
-// MOCK_* variables decide what it answers, so a test can prove that no
-// failed check reaches git tag or git push.
+// The fixture's mock commands record each call in $MOCK_LOG and answer from
+// the MOCK_* variables. Mock git reads the phase file mock make writes when
+// suite-check passes, so MOCK_*_AFTER models the state after the long gate.
 const (
 	mockGit = `#!/bin/sh
 printf 'git %s\n' "$*" >> "$MOCK_LOG"
+phase="$MOCK_DIR/checked"
 case "$1" in
 status)
-	printf '%s' "${MOCK_STATUS:-}"
+	[ "${MOCK_STATUS_EXIT:-0}" = 0 ] || exit "${MOCK_STATUS_EXIT}"
+	status=${MOCK_STATUS:-}
+	[ -f "$phase" ] && status=${MOCK_STATUS_AFTER:-$status}
+	printf '%s' "$status"
 	;;
 rev-parse)
 	case "$2" in
-	HEAD) printf '%s\n' "${MOCK_HEAD:-abc}" ;;
-	origin/main) printf '%s\n' "${MOCK_ORIGIN:-abc}" ;;
+	HEAD)
+		head=${MOCK_HEAD:-abc}
+		[ -f "$phase" ] && head=${MOCK_HEAD_AFTER:-$head}
+		printf '%s\n' "$head"
+		;;
+	origin/main)
+		origin=${MOCK_ORIGIN:-abc}
+		[ -f "$phase" ] && origin=${MOCK_ORIGIN_AFTER:-$origin}
+		printf '%s\n' "$origin"
+		;;
 	*) exit 1 ;;
 	esac
 	;;
 tag)
 	case "$2" in
 	--list) printf '%s' "${MOCK_TAGS:-}" ;;
-	*) exit 0 ;;
+	*) : ;;
 	esac
 	;;
 push)
@@ -47,6 +59,7 @@ exit 0
 
 	mockMake = `#!/bin/sh
 printf 'make %s\n' "$*" >> "$MOCK_LOG"
+[ "${MOCK_MAKE_STATUS:-0}" = 0 ] && : > "$MOCK_PHASE"
 exit "${MOCK_MAKE_STATUS:-0}"
 `
 
@@ -54,21 +67,27 @@ exit "${MOCK_MAKE_STATUS:-0}"
 printf 'svu %s\n' "$*" >> "$MOCK_LOG"
 printf '%s\n' "${MOCK_SVU_NEXT:-}"
 `
+	mockNode = `#!/bin/sh
+printf 'node %s\n' "$*" >> "$MOCK_LOG"
+[ "${MOCK_NODE_EXIT:-0}" = 0 ] || exit "${MOCK_NODE_EXIT}"
+printf '%s' "${MOCK_PACKAGE_VERSION:-}"
+`
 )
 
-// bumpFixture is an isolated repository holding a copy of the bump script,
-// a web package manifest and changelog, and the mock commands.
+// bumpFixture is an isolated repository with a copy of the bump script, a
+// manifest, a changelog and the mock commands.
 type bumpFixture struct {
-	root string
-	log  string
+	root           string
+	log            string
+	packageVersion string
 }
 
-// newBumpFixture writes the fixture with the given package.json version and
+// newBumpFixture writes the fixture with the given package version and
 // changelog text.
 func newBumpFixture(t *testing.T, packageVersion, changelog string) *bumpFixture {
 	t.Helper()
 	root := t.TempDir()
-	f := &bumpFixture{root: root, log: filepath.Join(root, "calls.log")}
+	f := &bumpFixture{root: root, log: filepath.Join(root, "calls.log"), packageVersion: packageVersion}
 	for _, dir := range []string{"scripts", "suite/web", "mock"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
@@ -82,7 +101,7 @@ func newBumpFixture(t *testing.T, packageVersion, changelog string) *bumpFixture
 	writeFixtureFile(t, filepath.Join(root, "suite", "web", "package.json"),
 		`{"name":"@frostyard/frostui","version":"`+packageVersion+`"}`+"\n")
 	writeFixtureFile(t, filepath.Join(root, "suite", "web", "CHANGELOG.md"), changelog)
-	for name, body := range map[string]string{"git": mockGit, "make": mockMake, "svu": mockSVU} {
+	for name, body := range map[string]string{"git": mockGit, "make": mockMake, "svu": mockSVU, "node": mockNode} {
 		writeFixtureFile(t, filepath.Join(f.root, "mock", name), body)
 	}
 	return f
@@ -96,16 +115,26 @@ func writeFixtureFile(t *testing.T, path, body string) {
 	}
 }
 
-// run executes the copied bump script with the mocks first on PATH. The
-// script's own GIT, MAKE and SVU then resolve to them.
+// run executes the script with absolute mock commands and every VERSION and
+// MOCK_* value set here: no inherited variable selects a real command.
 func (f *bumpFixture) run(t *testing.T, env map[string]string) (string, error) {
 	t.Helper()
+	mock := filepath.Join(f.root, "mock")
 	cmd := exec.Command("sh", filepath.Join(f.root, "scripts", "bump-suite.sh"))
 	cmd.Dir = f.root
-	cmd.Env = append(os.Environ(),
-		"PATH="+filepath.Join(f.root, "mock")+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"MOCK_LOG="+f.log,
-	)
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + os.Getenv("HOME"),
+		"MOCK_DIR=" + f.root,
+		"MOCK_PHASE=" + filepath.Join(f.root, "checked"),
+		"MOCK_LOG=" + f.log,
+		"MOCK_PACKAGE_VERSION=" + f.packageVersion,
+		"GIT=" + filepath.Join(mock, "git"),
+		"MAKE=" + filepath.Join(mock, "make"),
+		"SVU=" + filepath.Join(mock, "svu"),
+		"NODE=" + filepath.Join(mock, "node"),
+		"VERSION=",
+	}
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
@@ -155,63 +184,39 @@ func (f *bumpFixture) assertInOrder(t *testing.T, calls ...string) {
 	}
 }
 
-// The fixture's changelog, at the version most refusals use.
 const fixtureChangelog = "# Changelog\n\n## 0.8.0 (2026-12-03)\n\n- Moved.\n"
 
-// TestBumpSuiteRefusesToTag holds VERSION, the tree, main, the version
-// parity and the checks' result, and proves that no failed one reaches a
-// tag or a push.
+// TestBumpSuiteRefusesToTag proves no failed check reaches a tag or a push.
+// An empty pkg or changelog takes the fixture's defaults.
 func TestBumpSuiteRefusesToTag(t *testing.T) {
 	for _, tc := range []struct {
-		name, packageVersion, changelog string
-		env                             map[string]string
-		want                            string
+		name, pkg, changelog string
+		env                  map[string]string
+		want                 string
 	}{
-		{
-			name:           "a dirty tree",
-			packageVersion: "0.8.0",
-			changelog:      fixtureChangelog,
-			env:            map[string]string{"MOCK_STATUS": "M Makefile", "VERSION": "suite/v0.8.0"},
-			want:           "not clean",
-		},
-		{
-			name:           "a HEAD that is not origin/main",
-			packageVersion: "0.8.0",
-			changelog:      fixtureChangelog,
-			env:            map[string]string{"MOCK_HEAD": "aaa", "MOCK_ORIGIN": "bbb", "VERSION": "suite/v0.8.0"},
-			want:           "is not origin/main",
-		},
-		{
-			name:           "a version that differs from package.json",
-			packageVersion: "0.8.0",
-			changelog:      fixtureChangelog,
-			env:            map[string]string{"VERSION": "suite/v0.8.1"},
-			want:           "does not match suite/web/package.json",
-		},
-		{
-			name:           "a version that differs from the changelog",
-			packageVersion: "0.8.0",
-			changelog:      "# Changelog\n\n## 0.7.0 (2026-11-10)\n",
-			env:            map[string]string{"VERSION": "suite/v0.8.0"},
-			want:           "does not match suite/web/CHANGELOG.md",
-		},
-		{
-			name:           "no first VERSION and no suite tag",
-			packageVersion: "0.8.0",
-			changelog:      fixtureChangelog,
-			env:            map[string]string{},
-			want:           "name the first one",
-		},
-		{
-			name:           "a failing suite-check",
-			packageVersion: "0.8.0",
-			changelog:      fixtureChangelog,
-			env:            map[string]string{"VERSION": "suite/v0.8.0", "MOCK_MAKE_STATUS": "1"},
-			want:           "suite-check failed",
-		},
+		{"a dirty tree", "", "", map[string]string{"MOCK_STATUS": "M Makefile", "VERSION": "suite/v0.8.0"}, "not clean"},
+		{"a status command that fails", "", "", map[string]string{"MOCK_STATUS_EXIT": "42", "VERSION": "suite/v0.8.0"}, "git status failed"},
+		{"a HEAD that is not origin/main", "", "", map[string]string{"MOCK_HEAD": "aaa", "MOCK_ORIGIN": "bbb", "VERSION": "suite/v0.8.0"}, "is not origin/main"},
+		{"a prerelease package.json version", "", "", map[string]string{"MOCK_PACKAGE_VERSION": "0.8.0-rc.1", "VERSION": "suite/v0.8.0"}, "is not MAJOR.MINOR.PATCH"},
+		{"a package.json that is not valid JSON", "", "", map[string]string{"MOCK_NODE_EXIT": "1", "VERSION": "suite/v0.8.0"}, "cannot read suite/web/package.json"},
+		{"a version that differs from package.json", "", "", map[string]string{"VERSION": "suite/v0.8.1"}, "does not match suite/web/package.json"},
+		{"a prerelease changelog heading", "", "# Changelog\n\n## 0.8.0-rc.1 (2026-12-03)\n\n## 0.7.0 (2026-11-10)\n", map[string]string{"VERSION": "suite/v0.8.0"}, "first release heading '0.8.0-rc.1' is not MAJOR.MINOR.PATCH"},
+		{"a version that differs from the changelog", "", "# Changelog\n\n## 0.7.0 (2026-11-10)\n", map[string]string{"VERSION": "suite/v0.8.0"}, "does not match suite/web/CHANGELOG.md"},
+		{"no first VERSION and no suite tag", "", "", map[string]string{}, "name the first one"},
+		{"a failing suite-check", "", "", map[string]string{"VERSION": "suite/v0.8.0", "MOCK_MAKE_STATUS": "1"}, "suite-check failed"},
+		{"a tree that changed during suite-check", "", "", map[string]string{"VERSION": "suite/v0.8.0", "MOCK_STATUS_AFTER": "M Makefile"}, "working tree changed during suite-check"},
+		{"a HEAD that moved during suite-check", "", "", map[string]string{"VERSION": "suite/v0.8.0", "MOCK_HEAD_AFTER": "def"}, "HEAD moved during suite-check"},
+		{"an origin/main that moved during suite-check", "", "", map[string]string{"VERSION": "suite/v0.8.0", "MOCK_ORIGIN_AFTER": "def"}, "origin/main moved during suite-check"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newBumpFixture(t, tc.packageVersion, tc.changelog)
+			pkg, changelog := tc.pkg, tc.changelog
+			if pkg == "" {
+				pkg = "0.8.0"
+			}
+			if changelog == "" {
+				changelog = fixtureChangelog
+			}
+			f := newBumpFixture(t, pkg, changelog)
 			out, err := f.run(t, tc.env)
 			if err == nil {
 				t.Fatalf("the bump passed, want a refusal containing %q: %s", tc.want, out)
@@ -240,8 +245,7 @@ func TestBumpSuiteTagsAndPushesAfterChecks(t *testing.T) {
 }
 
 // TestBumpSuiteDerivesTheNextVersion proves that after the first tag the
-// version is svu's next one over the suite/v* tags and the suite/ commits,
-// with the root's v* series left alone.
+// version is svu's next one over the suite/v* tags and suite/ commits.
 func TestBumpSuiteDerivesTheNextVersion(t *testing.T) {
 	next := "# Changelog\n\n## 0.9.0 (2026-12-10)\n"
 	f := newBumpFixture(t, "0.9.0", next)

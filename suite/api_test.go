@@ -8,7 +8,9 @@ import (
 	"go/parser"
 	"go/printer"
 	"go/token"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,29 +22,83 @@ var update = flag.Bool("update", false, "rewrite api.txt from the module's sourc
 // apiFile pins the module's exported API, one declaration per line, sorted,
 // as the root module's internal/repocheck/testdata/api.txt does. It is empty
 // while the module exports nothing; the first part to move in writes its
-// lines here in the same change.
+// lines here in the same change. Each line is qualified by its package's
+// path from the module root, so a declaration in "suite/desktop" cannot
+// collide with one of the same name in "suite/jobs".
 const apiFile = "api.txt"
 
-// exportedAPI lists what the packages in dir export: every exported
+// moduleFile is one Go file of the suite module: rel is its slash path from
+// the module root.
+type moduleFile struct {
+	rel, path string
+}
+
+// moduleGoFiles walks the whole module, so a guard covers its subpackages
+// too. It skips what the go tool skips and the guards must not read: dot and
+// underscore directories, testdata, vendor, a nested module and node_modules.
+func moduleGoFiles(root string) ([]moduleFile, error) {
+	var files []moduleFile
+	err := filepath.WalkDir(root, func(filePath string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, filePath)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if filePath == root {
+				return nil
+			}
+			name := d.Name()
+			if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") ||
+				name == "testdata" || name == "vendor" || name == "node_modules" {
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(filePath, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(rel, ".go") {
+			files = append(files, moduleFile{rel: rel, path: filePath})
+		}
+		return nil
+	})
+	return files, err
+}
+
+// packagePath is a file's package as api.txt names it: the suite module's
+// own package for a root file, else the package's path from the module root.
+func packagePath(rel string) string {
+	if dir := path.Dir(rel); dir != "." {
+		return "suite/" + dir
+	}
+	return "suite"
+}
+
+// exportedAPI lists what the module's packages export: every exported
 // function, method, type, struct field, interface method, constant and
 // variable, with its type and without parameter names, one per line,
-// sorted. It reads the non-test files only, whatever their build tags.
-func exportedAPI(dir string) ([]string, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+// sorted, each qualified by its package's path. It reads the non-test files
+// only, whatever their build tags.
+func exportedAPI(root string) ([]string, error) {
+	files, err := moduleGoFiles(root)
 	if err != nil {
 		return nil, err
 	}
 	var lines []string
 	fset := token.NewFileSet()
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
+	for _, f := range files {
+		if strings.HasSuffix(f.rel, "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		file, err := parser.ParseFile(fset, f.path, nil, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
-		lines = append(lines, fileAPI(fset, file.Name.Name, file)...)
+		lines = append(lines, fileAPI(fset, packagePath(f.rel), file)...)
 	}
 	slices.Sort(lines)
 	return lines, nil
@@ -260,21 +316,29 @@ func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
 	}
 }
 
-// TestSuiteExportedAPIFixture proves the pin reports a new export on the
-// same path the real test uses: a fixture with one exported function,
-// compared with an empty pin, must report exactly that line as added.
+// writeFixtureTree writes files, keyed by slash path, under root.
+func writeFixtureTree(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, body := range files {
+		filePath := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filePath, []byte(body), 0o644); err != nil { //nolint:gosec // a temporary fixture
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestSuiteExportedAPIFixture proves the pin reports a new export in a root
+// file and in a subpackage's, qualified by their package, on the same
+// comparison path the real test uses.
 func TestSuiteExportedAPIFixture(t *testing.T) {
 	dir := t.TempDir()
-	src := `package suite
-
-// Exported is the fixture's export: the API pin must report it.
-func Exported() {}
-
-func unexported() {}
-`
-	if err := os.WriteFile(filepath.Join(dir, "fixture.go"), []byte(src), 0o644); err != nil { //nolint:gosec // a temporary fixture
-		t.Fatal(err)
-	}
+	writeFixtureTree(t, dir, map[string]string{
+		"fixture.go":           "package suite\n\nfunc Exported() {}\n\nfunc unexported() {}\n",
+		"newpkg/unexpected.go": "//go:build ignore\n\npackage newpkg\n\nfunc UnexpectedExport() {}\n",
+	})
 	got, err := exportedAPI(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -283,17 +347,32 @@ func unexported() {}
 	if len(removed) != 0 {
 		t.Fatalf("compareAPI reported removed %q, want none", removed)
 	}
-	if len(added) != 1 || !strings.HasPrefix(added[0], "func suite.Exported(") {
-		t.Fatalf("compareAPI reported added %q, want the fixture's func suite.Exported", added)
+	want := []string{"func suite.Exported()", "func suite/newpkg.UnexpectedExport()"}
+	if !slices.Equal(added, want) {
+		t.Fatalf("compareAPI reported added %q, want %q", added, want)
 	}
 }
 
-// TestAPILinesOfAnEmptyPin keeps an empty api.txt at no lines, not one
-// empty declaration.
-func TestAPILinesOfAnEmptyPin(t *testing.T) {
-	for data, want := range map[string]int{"": 0, "\n": 0, "func suite.F()\n": 1} {
-		if got := len(apiLines(data)); got != want {
-			t.Errorf("apiLines(%q) returned %d lines, want %d", data, got, want)
-		}
+// TestModuleGoFilesSkipsWhatTheGoToolSkips keeps the walk to the module's
+// Go files: testdata, vendor, a nested module, node_modules and dot or
+// underscore directories are not read, and a subpackage's file is.
+func TestModuleGoFilesSkipsWhatTheGoToolSkips(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{}
+	for _, rel := range []string{"go.mod", "doc.go", "doc_test.go", "newpkg/unexpected.go", "testdata/t.go",
+		"vendor/v.go", "nested/go.mod", "nested/n.go", "web/node_modules/m/m.go", "web/index.ts", ".git/g.go", "_skip/s.go"} {
+		files[rel] = "package x\n"
+	}
+	writeFixtureTree(t, root, files)
+	found, err := moduleGoFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range found {
+		got = append(got, f.rel)
+	}
+	if want := "doc.go,doc_test.go,newpkg/unexpected.go"; strings.Join(got, ",") != want {
+		t.Errorf("moduleGoFiles = %q, want %q", got, want)
 	}
 }

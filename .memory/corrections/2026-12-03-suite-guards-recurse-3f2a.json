@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "suite guards",
+  "correction": "An import or API guard for a Go module walks the whole module, not only its root directory: a subpackage or a build-tagged file is still part of the module's boundary. Skip testdata, vendor, nested modules and node_modules, and qualify API entries by package path.",
+  "evidence": "frostyard/frostui, owner check of head 3ef287a on d1203-34: a tracked suite/newpkg/unexpected.go with //go:build ignore, an import of workspaceui and an exported function passed both live guards",
+  "promoted_to": "suite/api_test.go"
+}
