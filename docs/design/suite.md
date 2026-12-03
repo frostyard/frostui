@@ -380,7 +380,7 @@ variables. An app passes its options:
 - a development URL;
 - WebKitGTK's workarounds;
 - the window-state file's path. The schema of Frostmail's `window.json` is
-  kept: width, height, maximized;
+  kept: `width`, `height`, `maximised`;
 - the windows that take part in a quit, and how long a quit waits for
   them;
 - the tray's menu, its count and its click, and a notification's IDs and
@@ -584,6 +584,9 @@ The console view and the status bar draw them.
   sources.
 - **Who uses it:**
   - Frostmail's Wails client: both halves;
+  - Frostmail's React UI as lodge's web app again, which Frostmail plans
+    on 2026-12-03 in place of its NSGo web build: the look, and
+    `./desktop`'s browser adapter when it moves to the kit;
   - frostnotes and frostmarks: the look, and `./controls` when each
     adopts them;
   - lodge's shell and Porter: the look only.
