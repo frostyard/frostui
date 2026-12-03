@@ -151,9 +151,9 @@
      peers.
    The look and `./theme` need none of them.
 8. **The older kits retire with their last app.** `workspaceui` retires
-   when both of its apps' NSGo clients are removed: Frostmail's
-   (`cmd/frostmail-nsgo`) and frostnotes' (`cmd/frostnotes-nsgo`). The
-   MyGo kit at the root
+   when Frostmail's NSGo client (`cmd/frostmail-nsgo`) is removed, its
+   last user: frostnotes removed its own NSGo client on 2026-11-26
+   (frostnotes ADR-0050). The MyGo kit at the root
    retires when ChairLift and the Firn GUI have moved. Each retirement is
    an ADR of its own.
 

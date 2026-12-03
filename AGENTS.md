@@ -249,11 +249,11 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-- Who uses this repository: frostyard/chairlift, frostyard/frostmail,
-  frostyard/frostnotes and frostyard/firn (`gui/`), each through its
-  `go.mod`. `workspaceui`: frostyard/frostmail (`cmd/frostmail-nsgo`) and
-  frostyard/frostnotes (`cmd/frostnotes-nsgo`), each through its NSGo
-  client's `go.mod`.
+- Who uses this repository: frostyard/chairlift, frostyard/frostmail and
+  frostyard/firn (`gui/`), each through its `go.mod`. `workspaceui`:
+  frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's
+  `go.mod`. frostnotes removed its NSGo client on 2026-11-26 (frostnotes
+  ADR-0050) and requires no frostui module.
 
 ## Documentation rules (enforced)
 
