@@ -368,6 +368,22 @@ tooltip-hovered
 tooltip-unhovered
 tooltip-refocused
 tooltip-fallback-focused
+notifications-ready
+toast-open 40 50 A1B2C3
+toast-viewport-focused
+toast-card-focused
+toast-action-focused
+toast-action-ran
+toast-timer-focused
+toast-timer-open 40 50
+toast-hover-retained
+toast-timer-viewport
+toast-timer-card
+toast-focus-retained
+toast-dismiss-focused
+toast-expired
+alert-retry-focused
+alert-retried
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -442,6 +458,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcontext-menu\tfrostmail-light-context-menu.png",
     "capture\tfrostmail\tlight\ttooltip-closed\tfrostmail-light-tooltip-closed.png",
     "capture\tfrostmail\tlight\ttooltip-open\tfrostmail-light-tooltip-open.png",
+    "capture\tfrostmail\tlight\tnotifications-alerts\tfrostmail-light-notifications-alerts.png",
+    "capture\tfrostmail\tlight\ttoast-open\tfrostmail-light-toast-open.png",
+    "capture\tfrostmail\tlight\tnotifications-retried\tfrostmail-light-notifications-retried.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -459,6 +478,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcontext-menu\tfrostmail-dark-context-menu.png",
     "capture\tfrostmail\tdark\ttooltip-closed\tfrostmail-dark-tooltip-closed.png",
     "capture\tfrostmail\tdark\ttooltip-open\tfrostmail-dark-tooltip-open.png",
+    "capture\tfrostmail\tdark\tnotifications-alerts\tfrostmail-dark-notifications-alerts.png",
+    "capture\tfrostmail\tdark\ttoast-open\tfrostmail-dark-toast-open.png",
+    "capture\tfrostmail\tdark\tnotifications-retried\tfrostmail-dark-notifications-retried.png",
   ]);
   const check = spawnSync(
     "node",

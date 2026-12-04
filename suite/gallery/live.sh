@@ -375,7 +375,31 @@ if [[ ${1:-} == --session ]]; then
 			[[ $event == tooltip-unhovered ]] || trace_fail "expected tooltip-unhovered, got $event"
 			gallery_key shift+Tab tooltip-refocused
 			gallery_key Delete tooltip-fallback-focused
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal (800x380)\n' "$policy" "$scheme" "$base"
+			gallery_key u notifications-ready
+			gallery_capture notifications-alerts
+			edge_capture Return toast-open toast-open
+			gallery_key F6 toast-viewport-focused
+			gallery_key Tab toast-card-focused
+			gallery_key Tab toast-action-focused
+			gallery_key Return toast-action-ran
+			gallery_key Tab toast-timer-focused
+			xdotool key Return || trace_fail 'could not show the timed toast'
+			read_event 'toast-timer-open'
+			[[ $event =~ ^toast-timer-open\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected toast coordinates, got $event"
+			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" || trace_fail 'could not hover over the toast'
+			read_event 'toast-hover-retained'
+			[[ $event == toast-hover-retained ]] || trace_fail "expected toast-hover-retained, got $event"
+			gallery_key F6 toast-timer-viewport
+			gallery_key Tab toast-timer-card
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not leave the toast'
+			read_event 'toast-focus-retained'
+			[[ $event == toast-focus-retained ]] || trace_fail "expected toast-focus-retained, got $event"
+			gallery_key Tab toast-dismiss-focused
+			gallery_key Tab toast-expired
+			gallery_key Tab alert-retry-focused
+			gallery_key Return alert-retried
+			gallery_capture notifications-retried
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

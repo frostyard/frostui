@@ -136,3 +136,24 @@ Registry ID `tooltip`, style `base-nova`, at
   The wrapper supplies the tooltip role and description ID because the
   pinned primitive manages interaction without adding those attributes.
   Focus stays on the trigger unless it is removed.
+
+## Toast and Alert
+
+Both registry IDs use style `base-nova` at the pinned revision above.
+
+| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui`                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `toast`     | [`toast.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/toast.tsx) |
+| `alert`     | [`alert.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/alert.tsx) |
+
+- Toast retains the Base UI provider, viewport, portal, root, content,
+  title, description, action and close. The kit scopes the host and uses
+  the viewport's polite announcements and keyboard path. The kit makes
+  Dismiss accessible outside the expanded viewport, replaces the animated
+  stack with bridge surfaces, and keeps swiping and stock icons outside
+  the wrapper. The kit owns the once-only action and expiration so focus
+  can pause the countdown even when it is not focus-visible.
+- Alert keeps the native alert role and the separate title, description
+  and action structure. The kit supplies banner and inline styles, keeps
+  the live text region mounted for updates, and uses a named kit Button
+  for Retry alongside the live region.

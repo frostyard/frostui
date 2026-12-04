@@ -45,6 +45,9 @@ right-click placement, Shift+F10 and focus return after selection or
 Escape, including Escape after a programmatic ContextMenu reopen.
 The tooltip view checks its anchor and description,
 Escape with retained focus, hover, and focus transfer when its trigger is removed.
+The notifications view checks the polite toast region, F6 focus, action
+and focus return, and verifies that hover and then focus keep a timed toast
+open past its original duration. It tabs to Retry and activates the inline alert.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -81,6 +84,8 @@ The confirmation sequence keeps `-confirm-open.png`, `-confirm-busy.png`
 and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
 `-dropdown-menu.png` and `-context-menu.png`. The tooltip uses
 `-tooltip-closed.png` and `-tooltip-open.png`.
+The notifications view keeps `-notifications-alerts.png`, `-toast-open.png`
+and `-notifications-retried.png`.
 Every policy and scheme pass must capture the Button, forms and Select
 scenes; a pass that produces no evidence fails the run. A scene added later
 records itself and needs no change to the check.
