@@ -184,6 +184,8 @@ if [[ ${1:-} == --session ]]; then
 			form_key F7 form-capture
 			form_capture forms
 			form_key F6 form-verified
+			# Leave the pointer off the buttons before switching gallery scenes.
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear dialog hover'
 			form_key d dialog-ready
 			form_capture dialog-closed
 			xdotool key Return || trace_fail 'could not open the dialog'
