@@ -137,7 +137,8 @@ is unchanged.
 - **A gate fails** on an unmapped `--ui-*` variable, a raw color or size in
   a copy, or a text pair below 4.5:1.
 - **Radius** becomes a token, `--radius-control`, set to the value the
-  suite's controls draw today, so no pixel changes.
+  suite's controls draw today. The [semantic token spec](../specs/suite-web.md#semantic-tokens)
+  pins the radius and contrast pairs.
 - **The bridge starts with today's tokens.** Variables that need a new
   token, such as `--ui-destructive` from `--danger`, join it with the
   control that first uses them, after the token exists.
