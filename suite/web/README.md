@@ -11,7 +11,8 @@ moves to it looks the same. A change to a value is a look change, and ships
 as a release of its own. [CHANGELOG.md](CHANGELOG.md) lists every version.
 
 It is ESM source with no build step, and each app's bundler compiles it. The
-CSS and `./theme` need neither React nor an icon set; `./react` needs both.
+CSS and `./theme` import no React, icon library or Base UI code.
+`./react` uses React and Lucide.
 
 ## How an app takes it
 
@@ -31,10 +32,11 @@ Between releases an app may pin a pushed frostui commit instead
 (`#<commit>&path:suite/web`). Lodge's shell takes the package from its
 checkout, with `link:../ui`, as it does for `client/`.
 
-**The dependencies React, lucide-react and react-dom are optional peers**,
-so an app that takes only the CSS or `./theme` installs none of them. The
-`Menu` and the `Prompt` need react-dom: they portal onto the body (so does a
-`Sheet` that takes `portal`).
+React, Lucide and React DOM are optional peers of this package. Package
+managers may still install React and React DOM to satisfy Base UI's peers.
+An app that imports only CSS or `./theme` bundles no React or Base UI code
+through those imports. `Menu`, `Prompt` and `Sheet` with `portal` use React DOM
+to render into the document body.
 
 ### CSS
 
@@ -209,8 +211,9 @@ applyScheme(document.documentElement, null); // back to the system's scheme
    `#2c6380` in the light and `#47b8ef` in the dark, with
    `--accent-contrast` and `--focus-ring` moving with it. A change of an
    accent value is a minor release before 1.0 and says so in the changelog.
-6. **No runtime dependency but the font.** React, lucide-react and
-   react-dom are optional peers.
+6. **Runtime dependencies are Inter and Base UI.** Only `./controls`
+   imports Base UI. React, lucide-react and react-dom are optional peers
+   of this package.
 7. **Every app bundles its own copy.** lodge serves each app's web build
    from disk, and no daemon serves a shared stylesheet
    ([ADR-0007](https://github.com/frostyard/lodge/blob/main/docs/adr/0007-lodge-serves-every-apps-web-build-from-disk.md)).

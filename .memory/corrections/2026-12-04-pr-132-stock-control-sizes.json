@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite controls bridge",
+  "correction": "Check copied controls for stock Tailwind radius, width, leading, tracking, shadow, negative spacing and translate utilities. Use the same guard on a fixture with concrete stock values and on code using semantic aliases.",
+  "evidence": "frostyard/frostui PR #132, independent review round 1 on head 2f183acf91bf7e82a6b0995ee43e112c29df239e; the extended bridge fixture exposes all seven missed stock utilities.",
+  "promoted_to": "suite/web/test/bridge.test.ts"
+}
