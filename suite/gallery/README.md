@@ -77,6 +77,7 @@ and `-confirm-error.png`.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.
+The kept pictures come from the `base.css` pass.
 ## Native builds and tests
 
 The Windows and macOS CI jobs run `bash suite/gallery/native.sh "$RUNNER_TEMP"`
