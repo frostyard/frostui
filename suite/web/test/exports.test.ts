@@ -105,6 +105,7 @@ describe("the exports", () => {
         "src/controls/UPSTREAM.md",
         "src/controls/Button.tsx",
         "src/controls/Choices.tsx",
+        "src/controls/ConfirmDialog.tsx",
         "src/controls/Dialog.tsx",
         "src/controls/Drawer.tsx",
         "src/controls/Sheet.tsx",

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite ConfirmDialog",
+  "correction": "Preserve the outgoing request's original opener when a continuation queues another request before the outgoing popup unmounts, and suppress focus restoration during the handoff.",
+  "evidence": "frostyard/frostui PR #154 cross-review round 1 addendum at 708340b60a7a1d20fb21a99938729ba55335de26. Cancel and Escape both caused a background focus event when a caller awaited cancellation and immediately requested another confirmation. Round 2 at 1cc5e3cf2628c80050e7fd08f26abe3edebcd7d3 found that one more microtask after Cancel, Escape, or Confirm could capture the still-mounted popup as the opener and restore focus to the fallback.",
+  "promoted_to": "suite/web/test/confirm-dialog.test.tsx"
+}
