@@ -30,6 +30,8 @@ Docs are split by the question they answer:
 - [0015 — One suite kit for apps on Wails, with the web look, held here](adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
 - [0016 — The suite draws the web look's palette](adr/0016-the-suite-draws-the-web-looks-palette.md)
 - [0017 — Build the suite's controls on shadcn/ui and Base UI](adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
+- [0018 — Give every web view a proxy that sends nothing on](adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md)
+- [0019 — Take Windows from Frostmail's Wails client, before Frostmail moves onto the kit](adr/0019-take-windows-from-frostmails-wails-client.md)
 
 ### Org-wide decisions
 

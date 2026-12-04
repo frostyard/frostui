@@ -2,7 +2,9 @@
 
 Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
-[ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md).
+[ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md),
+[ADR-0018](../adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md),
+[ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md).
 Contracts: the web package's [spec](../specs/suite-web.md) moves here from
 lodge, and the Go module's [spec](../specs/suite.md) pins its imports, its
 API and its tag. Each grows with the exports it pins.
@@ -364,6 +366,9 @@ It binds 1 service, `Desktop`, whose methods a page calls by name:
   file's path or its bytes; Frostmail uses bytes when its daemon cannot
   read the path. A drag inside the page is not a file drop;
 - a link opened after the opener's check;
+- **print:** the system's print dialog for the calling window's page,
+  where the platform has one. It answers whether it showed one, and the
+  page prints with `window.print` when it did not;
 - **another desktop app, launched by its ID**: on Linux, a desktop entry's
   ID from the app's own allow-list. A missing app is an error the page
   shows. Windows and macOS have none until their phase;
@@ -380,10 +385,12 @@ the names in the Go service and in `./desktop` together, as Frostmail's
 variables. An app passes its options:
 - its ID and labels;
 - whether the client-side frame is on;
-- a development URL;
+- a development URL. With it set, the app runs with no sink (see the page
+  policy);
 - WebKitGTK's workarounds;
 - the window-state file's path. The schema of Frostmail's `window.json` is
-  kept: `width`, `height`, `maximised`;
+  kept: `width`, `height`, `maximised`. It keeps a size and no place, on
+  every platform;
 - the windows that take part in a quit, and how long a quit waits for
   them;
 - the tray's menu, its count and its click, and a notification's IDs and
@@ -402,7 +409,7 @@ as an optional peer. It exports the `Desktop` type and 2 adapters:
 - `isDesktop()`;
 - the calls by name;
 - `chrome` and its changes;
-- `popupMenu`, the dialogs, the window's commands and events;
+- `popupMenu`, `print`, the dialogs, the window's commands and events;
 - close requests, each with its ID and kind, and the page's answer.
 
 It uses no state library. `./controls` holds `DesktopProvider`, which picks
@@ -414,28 +421,39 @@ chromes. `./react` stays frozen.
 
 | | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| Frame | GTK's client-side frame, no system title bar (cgo) | Wails' frameless window with the system's resize border | Wails' hidden title bar, inset |
+| Frame | GTK's client-side frame, no system title bar (cgo) | Wails' frameless window with the system's resize border, and its system menu on a right click of the title bar | Wails' hidden title bar, inset |
 | Window buttons | The page's, by the decoration layout | The page's caption buttons | The system's traffic lights |
-| Popup menu | GTK popover menu (cgo) | Wails' context menu | Wails' context menu |
+| Popup menu | GTK popover menu (cgo) | The page's own: `popupMenu` answers none, and the caller shows `DropdownMenu` | Wails' context menu |
+| A text field's menu | WebKitGTK's | WebView2's, cut to editing and spelling | WKWebView's |
+| Print | The page's `window.print` | The system's print dialog | The page's `window.print` |
 | Accent, scheme | The settings portal (godbus) | The system's, through Wails | The system's, through Wails |
 | Spelling | WebKitGTK's, in the system's languages (cgo) | WebView2's | WKWebView's |
 | Tray, notifications | StatusNotifierItem and D-Bus, through Wails | Wails' | Wails' |
 
-Linux's cgo is in `*_linux.go` files. Windows' and macOS' rows use Wails'
-options first, and their own files only where Wails has none. A platform
-file exports nothing.
+Linux's cgo is in `*_linux.go` files. macOS' row uses Wails' options
+first, and its own files only where Wails has none. A platform file
+exports nothing.
 
-- **Linux is built first.** The Windows and macOS columns come in a later
-  part of the kit's plan, which starts by finding out which Wails APIs
-  hold the page policy below on WebView2 and WKWebView.
+- **Linux is built first.**
+- **Windows' column is Frostmail's Wails client's**, with its tests
+  ([ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md)).
+  Wails has no API for WebView2's policy, so the kit reads a window's web
+  view out of Wails' window by reflection, 3 field names and only a read,
+  and sets the policy with WebView2's COM calls from pure Go, in
+  `*_windows.go` files. A Wails that keeps the web view elsewhere is an
+  error that names the field. A Wails bump, or a change of that code,
+  merges only with the Windows live job green. It comes before
+  Frostmail's client moves onto the kit.
+- **macOS comes last.** Its part of the plan starts by finding out which
+  Wails APIs hold the page policy below on WKWebView.
 - **Until then**, the module builds and passes its tests there, with
   plain fallbacks.
 - **Fail closed:** until a platform's page policy has been shown in a
   real web view of that platform, `desktop.New` refuses app routes for
   untrusted content there. The refusal lands with the page policy itself,
   before any tag ships the desktop module. It lifts on a platform only
-  when all 4 rules (navigation, new windows, the opener and the CSP) are
-  shown there with the shipped code. If a rule has no Wails API that
+  when all 5 rules (the CSP, navigation, new windows, the opener and the
+  sink) are shown there with the shipped code. If a rule has no Wails API that
   holds it, the plan stops and is revised.
 - **Allowed fallbacks:**
   - no compositor window menu;
@@ -458,6 +476,20 @@ from it:
 - **App routes:** an app mounts its own routes on the kit's asset server
   with their own policy, such as Frostmail's sandboxed mail parts. The
   kit's policy still wraps every other page.
+- **The sink:** every web view has a proxy for every address, loopback
+  included, and the proxy is the sink, a listener of the app's own that
+  closes each connection and sends nothing on
+  ([ADR-0018](../adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md)).
+  A web view connects to a link's host on the press, and on a page's
+  `preconnect` hint, before any rule above is asked; the sink ends those
+  connections on the machine. `desktop.New` opens it before any window
+  and returns an error when it cannot, except with a development URL. No
+  option takes a web view off it. A test gives it an observer, which
+  records what each connection asked.
+- **On WebView2,** a request of a web view that is not the app's own is
+  answered in the app, with a 403 and no body, since WebView2 sends a
+  refused navigation's request. The app's origin, the empty pages a frame
+  starts as, and `data:` and `blob:` addresses pass.
 
 ### The bridge
 
@@ -556,6 +588,7 @@ The console view and the status bar draw them.
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
   | Same native gate | the same checks on macOS with cgo | no: the same exception | `suite-macos` |
+  | The Windows live tests (from P6-S2) | the gallery in a real WebView2 window on a hosted Windows runner: the web view's read and the page policy's 5 rules, with the shipped code | no: the same exception | `suite-windows-live` |
 
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
   The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
@@ -563,8 +596,8 @@ The console view and the status bar draw them.
   The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
   names. The [gallery recipe](../../suite/gallery/README.md) describes the capture and policy checks. A change of the look commits the changed pictures (Linux only).
-- **Required checks:** `suite`, `suite-live`, `suite-windows` and
-  `suite-macos` join `main`'s required checks when they exist, together with the baseline's required-check fix
+- **Required checks:** `suite`, `suite-live`, `suite-windows`,
+  `suite-windows-live` and `suite-macos` join `main`'s required checks when they exist, together with the baseline's required-check fix
   (frostui #108).
 - **Real windows:** hosted Windows and macOS runners build and test. A
   policy rule on Windows or macOS counts only when it is seen in a real
