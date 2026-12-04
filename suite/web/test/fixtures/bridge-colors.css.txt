@@ -1,0 +1,7 @@
+.example {
+  color: tomato;
+  border: solid rebeccapurple;
+  background: Canvas;
+  outline-color: Highlight;
+  @apply bg-[linear-gradient(tomato,var(--ui-primary))] shadow-[0_0_rebeccapurple];
+}
