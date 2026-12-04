@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url));
 
-function runSession(t, mode, activation = "success") {
+function runSession(t, mode, activation = "ready") {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-wm-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -47,17 +47,43 @@ case "$1" in
   *) exit 2 ;;
 esac
 `);
+  // Skip elapsed waits in the fixture. Exit 124 models a command that
+  // consumed the remaining activation budget.
+  writeCommand(join(bin, "sleep"), 'printf "%s\\n" "$*" >> "$BACKOFF_CALLS"');
   writeCommand(join(bin, "xdotool"), `
 printf '%s\\n' "$*" >> "$INPUT_CALLS"
-if [[ $1 == search ]]; then
-  printf '42\\n'
-elif [[ $ACTIVATION == failure ]]; then
-  exit 23
-fi
+case "$1" in
+  search) printf '42\\n' ;;
+  getactivewindow)
+    reads=$(grep -c '^getactivewindow$' "$INPUT_CALLS")
+    case "$ACTIVATION:$reads" in
+      delayed:1) printf 'XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)\\n' >&2; exit 1 ;;
+      delayed:2) printf '420\\n' ;;
+      stuck:3)
+        printf 'XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)\\n' >&2
+        exit 124
+        ;;
+      stuck:*) printf '420\\n' ;;
+      *) printf '42\\n' ;;
+    esac
+    ;;
+  windowactivate)
+    if [[ $ACTIVATION == delayed && $(grep -c '^windowactivate' "$INPUT_CALLS") == 1 ]]; then
+      printf 'window activation request failed\\n' >&2
+      exit 23
+    fi
+    ;;
+  key)
+    if [[ $ACTIVATION == input-failure ]]; then exit 23; fi
+    ;;
+  *) exit 2 ;;
+esac
 `);
 
   const calls = join(dir, "input-calls");
+  const backoff = join(dir, "backoff");
   writeFileSync(calls, "");
+  writeFileSync(backoff, "");
   const result = spawnSync("bash", [script, "--session", dir], {
     encoding: "utf8",
     env: {
@@ -66,6 +92,7 @@ fi
       WM_MODE: mode,
       WM_CALLS: join(dir, "wm-calls"),
       INPUT_CALLS: calls,
+      BACKOFF_CALLS: backoff,
       ACTIVATION: activation,
       SUITE_LIVE_POLICY: "frostmail",
       SUITE_LIVE_PROBE: "",
@@ -73,7 +100,8 @@ fi
     },
   });
   assert.ifError(result.error);
-  return { ...result, calls: readFileSync(calls, "utf8").trim().split("\n").filter(Boolean) };
+  const lines = (file) => readFileSync(file, "utf8").trim().split("\n").filter(Boolean);
+  return { ...result, calls: lines(calls), backoff: lines(backoff) };
 }
 
 test("gallery rejects a similarly named activation atom and a stale supporting window", (t) => {
@@ -85,17 +113,39 @@ test("gallery rejects a similarly named activation atom and a stale supporting w
   }
 });
 
-test("gallery waits for Openbox, then activates and sends exactly one Tab", (t) => {
-  const result = runSession(t, "delayed");
+test("gallery retries a late active-window property and failed activation before sending one Tab", (t) => {
+  const result = runSession(t, "delayed", "delayed");
   assert.match(result.stderr, /invalid fixture reached capture verification/);
-  assert.equal(result.calls.length, 2);
-  assert.equal(result.calls[1], "windowactivate --sync 42 key Tab mousemove --window 42 40 50");
+  assert.deepEqual(result.calls, [
+    result.calls[0],
+    "getactivewindow",
+    "windowactivate 42",
+    "getactivewindow",
+    "windowactivate 42",
+    "getactivewindow",
+    "key Tab mousemove --window 42 40 50",
+  ]);
+  assert.match(result.calls[0], /^search --sync --onlyvisible --pid [0-9]+$/);
+  assert.deepEqual(result.backoff, ["0.05", "0.1"]);
 });
 
-test("gallery still reports activation failure after a ready WM", (t) => {
-  const result = runSession(t, "ready", "failure");
-  assert.notEqual(result.status, 0);
+test("gallery reports the last active-window error with context and sends no input on expiry", (t) => {
+  const result = runSession(t, "ready", "stuck");
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /suite-live: frostmail\/light: gallery window 42 did not become active within 3s.*getactivewindow exited 124: XGetWindowProperty\[_NET_ACTIVE_WINDOW\] failed \(code=1\)/,
+  );
+  assert.deepEqual(result.calls.slice(1), [
+    "getactivewindow", "windowactivate 42", "getactivewindow", "windowactivate 42", "getactivewindow",
+  ]);
+  assert.deepEqual(result.backoff, ["0.05", "0.1"]);
+});
+
+test("gallery does not resend input after activation succeeds", (t) => {
+  const result = runSession(t, "ready", "input-failure");
+  assert.equal(result.status, 1);
   assert.match(result.stderr, /could not send focus and hover input/);
-  assert.equal(result.calls.length, 2);
-  assert.equal(result.calls[1], "windowactivate --sync 42 key Tab mousemove --window 42 40 50");
+  assert.deepEqual(result.calls.slice(1), ["getactivewindow", "key Tab mousemove --window 42 40 50"]);
+  assert.deepEqual(result.backoff, []);
 });
