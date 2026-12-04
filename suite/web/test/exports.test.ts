@@ -104,6 +104,12 @@ describe("the exports", () => {
         "src/controls.css",
         "src/controls/UPSTREAM.md",
         "src/controls/Button.tsx",
+        "src/controls/Choices.tsx",
+        "src/controls/Field.tsx",
+        "src/controls/Select.tsx",
+        "src/controls/TextEntry.tsx",
+        "src/controls/form-classes.ts",
+        "src/controls/portal.tsx",
         "src/controls/index.tsx",
       ].sort(),
     );

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite forms",
+  "correction": "Derive the radio group tab stop from the controlled selection while preserving Base UI arrow focus and the option nodes.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 1 at e6af960c5569b9fcb0ba60e97db2c634fc535dc9. A caller update left the old radio in the tab order. The regression exercises an external value change, arrow selection, caller reset and form submission.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}

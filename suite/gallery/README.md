@@ -22,7 +22,10 @@ to wait for Openbox to publish a valid supporting window and advertise
 other live steps. It verifies both states in the captured
 X11 pixels before keeping a PNG. After the capture it asks the page to
 confirm that the state is still settled and that no policy violations have
-arrived. Timeouts name the missing event and print the native logs.
+arrived. In the form view (F10), the gate opens the Select, highlights and
+chooses the next option, dismisses with Escape, then removes the open
+Select and checks focus on the fallback button. It restores the trigger
+and captures the form examples with visible keyboard focus. Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
 ## Policy runs
@@ -49,7 +52,9 @@ to withhold readiness. Use `frostmail` for the other policy.
 
 ## Pictures
 
-The kept files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
+The kept Button files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
+The same runs keep the form view with a `-forms.png` suffix and its
+open Select with a `-select-open.png` suffix.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.

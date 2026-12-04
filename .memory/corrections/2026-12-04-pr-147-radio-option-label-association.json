@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite web RadioGroup",
+  "correction": "Give each radio option its own Base UI Field.Item and Field.Label so that a surrounding Field group keeps its accessible name and each option label targets its own form input.",
+  "evidence": "frostyard/frostui PR #147 P3-S1 review round 1 of e6af960c5569b9fcb0ba60e97db2c634fc535dc9 found that grouped options shared one input ID and later option labels could not select their option. The regression test checks three unique and correctly associated IDs, clicks every option label and verifies the accessible names and selected form value.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}

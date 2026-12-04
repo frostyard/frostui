@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite web Select",
+  "correction": "Track a keyboard option activation through Base UI's item-press close so focus returns to the connected trigger even when the close interaction has no keyboard label.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 2 at 54f0ca7f5b678ec8291d12b60d3a5f6a57487839. When the app opened Select while an outside button was focused, choosing with ArrowDown and Enter returned focus to that button. The guard checks the chosen value and the trigger focus.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}
