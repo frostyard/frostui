@@ -81,6 +81,13 @@ Import `controls.css` after `theme.css` to opt in. The inline Tailwind
 theme reads these aliases where its utilities are used, including
 `bg-ui-primary`, `h-ui-control-h` and `px-ui-pad-x`. Apps using controls
 include `src/controls` in their Tailwind source paths.
+Relative width and placement fractions such as `w-1/2` and
+`-translate-x-1/2`, and relative percentages, are allowed. The bridge
+guard checks named colors in copied CSS and arbitrary Tailwind composites.
+CSS Color's current system colors are semantic, including `Canvas`,
+`CanvasText`, `Field`, `FieldText`, `Highlight`, and `HighlightText`.
+The full allowlist in `test/bridge.test.ts` excludes deprecated system
+names. `currentColor`, transparent and CSS-wide keywords are also allowed.
 
 `./controls` exports `Button`, its `ButtonProps` type, `ControlsProvider`
 and `useControlsPortalContainer`.
@@ -293,7 +300,9 @@ including portals outside the React render container. It cleans up React
 renders and resets fake timers after each test. The Vitest DOM has reduced
 motion enabled. Timed tests can opt in to a fake clock starting at zero
 and advance it explicitly. Run axe with real timers so its asynchronous
-checks can finish. The harness proof requires the unchanged `button-name`
+checks can finish. By default it runs the common control name, ARIA
+attribute/value and nested-interaction rules. Cases with a known violation
+can supply their own rule scope. The harness proof requires the unchanged `button-name`
 rule to fail for both unnamed buttons and pass for both named buttons.
 
 Happy DOM supplies DOM semantics without a browser layout engine. Text
@@ -305,8 +314,10 @@ as with focus traps and native interaction.
 `fixtures/look-only` imports the package's look CSS and `./theme` through
 their public subpaths. `make suite-check` builds it in production mode with
 the package's pinned Vite and checks the emitted CSS and JavaScript. The
-test reads the module IDs and imports for every output chunk to reject
-React, Base UI and the Wails runtime or generated bindings. Build output
+test allowlists the fixture, the look sources, Inter assets, and Vite's
+preload helpers. It inspects parsed modules and imports from the main
+and worker builds and checks all emitted files. TypeScript and Biome
+check the fixture with the suite sources. Build output
 stays in memory. Vite and axe-core are development dependencies.
 
 ## How an app consumes it

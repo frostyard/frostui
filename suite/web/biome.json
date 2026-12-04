@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["src/**", "test/**", "vitest.config.ts"] },
+  "files": { "includes": ["src/**", "test/**", "fixtures/look-only/main.ts", "vitest.config.ts"] },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" } },
   "css": { "parser": { "tailwindDirectives": true } },

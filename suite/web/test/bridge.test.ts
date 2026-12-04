@@ -29,14 +29,32 @@ function unmapped(source: string, theme = utilities): string[] {
   return [...new Set([...variables.filter((name) => !aliases.has(name)), ...missingClasses])];
 }
 
-const semanticColors = new Set(["transparent", "currentcolor", "current", "inherit", "initial", "unset", "none"]);
+const semanticColors = new Set(
+  (
+    "transparent currentcolor current inherit initial unset revert revert-layer none " +
+    "accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext " +
+    "field fieldtext graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext"
+  ).split(" "),
+);
 
-function namedColors(source: string): string[] {
-  const arbitrary = new RegExp(`(?<![\\w-])${colorUtility.source}-\\[(?:color:)?([a-z]+)\\]`, "gi");
+function namedColors(source: string, css: boolean): string[] {
+  // Tailwind encodes spaces as underscores. Inspect each word in composites
+  // such as a gradient or a shadow, skipping CSS custom-property names.
+  const arbitrary = /(?<![\w-])(?:[\w-]+-)?\[([^\]\n]+)\]/g;
   const inline = /(?<![\w-])(?:color|[a-z]+Color|fill|stroke)["']?\s*:\s*(["'])([a-z]+)\1/gi;
+  const declaration =
+    /(?:^|[;{])\s*(?:--[\w-]+|color|[\w-]*color|background(?:-image)?|(?:box|text)-shadow|border(?:-[\w-]+)?|outline|fill|stroke)\s*:\s*([^;}]+)/gi;
+  const words = (value: string) => value.match(/(?:--|[a-z])[a-z\d-]*/gi) ?? [];
   const candidates = [
-    ...[...source.matchAll(arbitrary)].map(([match, value]) => ({ match, value })),
+    ...[...source.matchAll(arbitrary)].flatMap(([match, value]) =>
+      words((value ?? "").replaceAll("_", " ")).map((word) => ({ match, value: word })),
+    ),
     ...[...source.matchAll(inline)].map(([match, , value]) => ({ match, value })),
+    ...(css
+      ? [...source.matchAll(declaration)].flatMap(([, value]) =>
+          words(value ?? "").map((word) => ({ match: word, value: word })),
+        )
+      : []),
   ];
   // Use the test DOM's CSS parser to distinguish color names from other single-word values.
   const style = document.createElement("span").style;
@@ -48,7 +66,7 @@ function namedColors(source: string): string[] {
   });
 }
 
-function rawValues(source: string): string[] {
+function rawValues(source: string, css = false): string[] {
   // Detect literal CSS values and stock Tailwind palette/size utilities.
   const cssLiterals =
     /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|r?em|r?(?:lh|ch|ex)|pt|cm|mm|v[wh]|vmin|vmax|[dls]v[wh])\b/gi;
@@ -64,12 +82,18 @@ function rawValues(source: string): string[] {
     "leading-(?:none|tight|snug|normal|relaxed|loose)",
     "tracking-(?:tighter|tight|normal|wide|wider|widest)",
   ];
+  // Slash fractions are relative for these namespaces. Keep screening a
+  // numeric width with a non-fraction suffix and sizes outside these classes.
+  source = source.replace(
+    /(?<![\w-])-?(?:[wh]|(?:min|max)-[wh]|size|basis|inset(?:-[xy])?|top|right|bottom|left|translate-[xy])-\d+\/[1-9]\d*(?![\w.%-])/g,
+    "",
+  );
   const stockSizes = new RegExp(`(?<![\\w-])(?:${sizeClasses.join("|")})(?![\\w.-])`, "g");
   const numericStyle =
     /\b(?:width|height|(?:min|max)(?:Width|Height)|padding\w*|margin\w*|(?:row|column)Gap|gap|fontSize|lineHeight|borderRadius|borderWidth)\s*:\s*-?(?:[1-9]\d*|0?\.\d+)(?![\w.])/g;
   return [
     ...[cssLiterals, stockColors, stockSizes, numericStyle].flatMap((pattern) => source.match(pattern) ?? []),
-    ...namedColors(source),
+    ...namedColors(source, css),
   ];
 }
 
@@ -86,7 +110,7 @@ describe("controls bridge", () => {
   });
 
   it("bridge: copies hold no raw color or size", () => {
-    for (const copy of copies) expect(rawValues(copy.source), copy.name).toEqual([]);
+    for (const copy of copies) expect(rawValues(copy.source, copy.name.endsWith(".css")), copy.name).toEqual([]);
     expect(rawValues(readRoot("test/fixtures/bridge-raw.txt")).sort()).toEqual(
       [
         "#aabbcc",
@@ -131,6 +155,19 @@ describe("controls bridge", () => {
     const withRadius = new Map([...utilities, ["--radius-ui-example", "var(--ui-example)"]]);
     expect(unmapped("rounded-ui-example rounded-t-ui-example -mt-ui-pad-x", withRadius)).toEqual([]);
     expect(unmapped("rounded-ui-control-h")).toEqual(["rounded-ui-control-h"]);
+  });
+
+  it("checks copied CSS and composite arbitrary colors", () => {
+    expect(rawValues(readRoot("test/fixtures/bridge-colors.css.txt"), true)).toEqual([
+      "bg-[linear-gradient(tomato,var(--ui-primary))]",
+      "shadow-[0_0_rebeccapurple]",
+      "[background-image:linear-gradient(orange,var(--ui-primary))]",
+      "tomato",
+      "rebeccapurple",
+      "orchid",
+    ]);
+    expect(rawValues("w-1/2 -translate-x-1/2 top-[50%] bg-[Canvas] text-[CanvasText]")).toEqual([]);
+    expect(rawValues("w-1/2 w-6 -translate-x-4")).toEqual(["w-6", "-translate-x-4"]);
   });
 
   it("bridge: existing utilities keep their meaning", () => {

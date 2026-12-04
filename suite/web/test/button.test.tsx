@@ -99,9 +99,7 @@ describe("Button", () => {
     expect(button.classList).toContain(variant === "icon" ? "size-ui-control-h" : "h-ui-control-h");
 
     // Control-level semantics in Happy DOM. Layout, contrast and target size need the rendered CSS.
-    const results = await scanAccessibility({
-      runOnly: ["button-name", "aria-allowed-attr", "aria-valid-attr-value", "nested-interactive"],
-    });
+    const results = await scanAccessibility();
     expect(results.violations).toEqual([]);
     expect(results.incomplete).toEqual([]);
     expect(results.passes).toContainEqual(expect.objectContaining({ id: "button-name" }));
