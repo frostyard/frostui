@@ -53,7 +53,8 @@
    kit that refuses its mail on a platform it ships on.
 4. **A Wails bump, or a change of the kit's Windows web view code, merges
    only with the Windows live job green.**
-5. **macOS keeps the spike,** in a phase after Frostmail's move.
+5. **macOS keeps the spike,** in a phase that starts after the Windows
+   tag and runs beside Frostmail's move, which it does not wait for.
 6. **Frostmail's choices hold in the kit:** the window state is size only
    on Windows, a menu at a point is the page's (`DropdownMenu`), and a
    text field's menu holds editing and spelling alone.
@@ -64,7 +65,7 @@ Wails' own options first and began with finding out.
 ## Consequences
 
 - Frostmail's client moves onto the kit later, after the Windows tag, by
-  about 5 steps of the kit's.
+  6 steps of the kit's.
 - The kit depends on a field layout that Wails does not promise. A Wails
   bump can break it, and the live job catches that before the merge.
 - The kit carries Frostmail's Windows tests. Frostmail keeps its own live
