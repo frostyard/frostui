@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite drawer",
+  "correction": "Render a kit backdrop for each open nested Drawer so an outside press dismisses only the inner drawer without activating the outer surface.",
+  "evidence": "frostyard/frostui PR #152 multi-angle review round 1 addendum at cf5f63ce5ad2f2cd2ac0ab5b61f64f3ab27fde63. Base UI suppressed the nested kit backdrop, and a trusted WebKitGTK click reached an exposed outer action while the inner drawer was open.",
+  "promoted_to": "suite/web/test/edge-surfaces.test.tsx"
+}

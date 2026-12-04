@@ -3,6 +3,7 @@ import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
+import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
 
@@ -36,11 +37,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -80,6 +81,13 @@ checkDialogKeys({
   frames,
   monitor,
 });
+const showEdges = (mode = true) => flushSync(() => root.render(<Gallery edges={mode} />));
+checkEdgeKeys({
+  showEdges,
+  frames,
+  monitor,
+});
+checkNestedDrawerKeys({ showEdges, frames, monitor });
 const stateReady = () => keyboard.matches(":focus-visible") && pointer.matches(":hover");
 function hexColor(color) {
   return color.match(/\d+/g).slice(0, 3).map((value) => Number(value).toString(16).padStart(2, "0")).join("").toUpperCase();

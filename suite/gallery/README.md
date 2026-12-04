@@ -29,6 +29,9 @@ and captures the form examples with visible keyboard focus. The dialog
 view checks that empty portal targets claim no flex or grid space, then
 uses trusted keys to open the modal and wrap focus. The backdrop blocks
 a real click on the underlying action and Escape restores the trigger.
+The edge examples check the Sheet and Drawer at their settled edges.
+Trusted keys move into each panel and restore its trigger. A real
+outside press dismisses the Sheet and a downward drag dismisses the Drawer.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -59,7 +62,8 @@ to withhold readiness. Use `frostmail` for the other policy.
 The kept Button files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
 The same runs keep the form view with a `-forms.png` suffix and its
 open Select with a `-select-open.png` suffix. The modal scene has
-`-dialog-closed.png` and `-dialog-open.png` captures.
+`-dialog-closed.png` and `-dialog-open.png` captures. The edge examples
+keep `-edge-surfaces.png`, `-sheet-open.png` and `-drawer-open.png`.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.
