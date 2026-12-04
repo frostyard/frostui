@@ -25,7 +25,11 @@ confirm that the state is still settled and that no policy violations have
 arrived. In the form view (F10), the gate opens the Select, highlights and
 chooses the next option, dismisses with Escape, then removes the open
 Select and checks focus on the fallback button. It restores the trigger
-and captures the form examples with visible keyboard focus. Timeouts name the missing event and print the native logs.
+and captures the form examples with visible keyboard focus. The dialog
+view checks that empty portal targets claim no flex or grid space, then
+uses trusted keys to open the modal and wrap focus. The backdrop blocks
+a real click on the underlying action and Escape restores the trigger.
+Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
 ## Policy runs
@@ -54,7 +58,8 @@ to withhold readiness. Use `frostmail` for the other policy.
 
 The kept Button files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
 The same runs keep the form view with a `-forms.png` suffix and its
-open Select with a `-select-open.png` suffix.
+open Select with a `-select-open.png` suffix. The modal scene has
+`-dialog-closed.png` and `-dialog-open.png` captures.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.

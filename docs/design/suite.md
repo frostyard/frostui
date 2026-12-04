@@ -154,6 +154,9 @@ is unchanged.
 - **Portals** (dialogs, menus, popovers, toasts) mount in the app's own
   document, inside a kit container that carries `data-theme` and the
   desktop's accent. They never mount in a reader frame or a sandboxed part.
+  See the [provider](../specs/suite-web.md#controls-bridge) and
+  [Dialog](../specs/suite-web.md#dialog) contracts for local theme updates,
+  nested providers and focus return.
 - **Before the controls that need them:** danger, warning and success
   gain tokens, with `-contrast` pairs, and the accent gains
   `--accent-contrast-muted`. They are new tokens and change no existing
