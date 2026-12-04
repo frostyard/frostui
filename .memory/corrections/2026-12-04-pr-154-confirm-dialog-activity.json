@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite ConfirmDialog",
+  "correction": "Keep the confirmation queue through React Activity hide and reveal. Settle pending requests as canceled only when React removes the host.",
+  "evidence": "frostyard/frostui PR #154 cross-review round 1 at 708340b60a7a1d20fb21a99938729ba55335de26. Hiding the host wrongly resolved the open request as false and left a dialog that could no longer close after reveal. Moving settlement to passive cleanup still resolved the request on hide.",
+  "promoted_to": "suite/web/test/confirm-dialog.test.tsx"
+}
