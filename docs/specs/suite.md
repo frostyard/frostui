@@ -102,12 +102,17 @@ with a JSON parser, not a text pattern.
 8. The root's `CGO_ENABLED=0`, js/wasm and cross-build loops and
    `TestCrossTargetsAreListedEverywhere` keep their modules: `suite` is not
    in `MODULES` or `CROSS_TARGETS`.
-9. CI's `suite-windows` and `suite-macos` jobs vet and test the suite on
-   their platforms, SHA-pinned, with `permissions: {}` and
-   `persist-credentials: false`; they are the only checks outside `make ci`
+9. CI's `suite-windows` and `suite-macos` jobs run the
+   [native gallery gate](../../suite/gallery/README.md#native-builds-and-tests).
+   It reads `SUITE_MODULES` from the Makefile, vets and tests each module,
+   and checks for a production Wails executable and Vite bundle built with
+   frozen installs. Windows uses `CGO_ENABLED=0`. macOS uses
+   `CGO_ENABLED=1`. The jobs use SHA-pinned actions, `permissions: {}`
+   and `persist-credentials: false`. They are the platform exception
+   outside `make ci`
    ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-   decision 6). The root's guards skip a nested go.mod and `workspaceui`'s
-   reads only its own directory, so the suite's guard holds its own side.
+   decision 6). Only Linux's real-window gate exercises page policy in a
+   web view.
 
 ## References
 

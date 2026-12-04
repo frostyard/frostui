@@ -175,9 +175,8 @@ SUITE_MODULES := suite suite/gallery
 # jobs, the 2 jobs outside make ci under ADR-0015 decision 6.
 SUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64
 
-# The suite's Windows and macOS vet and tests run in CI only (ADR-0015
-# decision 6): these 2 jobs are the local gate's one exception. A Linux host
-# still vets the suite for Windows here.
+# Native Windows and macOS jobs vet, test and build on their hosts
+# (ADR-0015 decision 6). A Linux host still vets both modules for Windows.
 suite-cross:
 	@for target in $(SUITE_CROSS_TARGETS); do \
 		goos=$${target%/*}; goarch=$${target#*/}; \

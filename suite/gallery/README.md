@@ -1,6 +1,6 @@
 # Suite Controls Gallery
 
-This is the Linux Wails gallery from the [suite plan](../../docs/plans/suite.md#phase-2--the-ground-for-the-controls-medium)
+This is the Wails gallery from the [suite plan](../../docs/plans/suite.md#phase-2--the-ground-for-the-controls-medium)
 and [gate map](../../docs/design/suite.md#versions-and-gates).
 It is a separate Go module without releases. The Go replacement points to
 the suite checkout, and the web package links to `../../web`. Wails is pinned
@@ -50,4 +50,21 @@ The kept files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.
-Native gallery builds on Windows and macOS belong to the next phase.
+## Native builds and tests
+
+The Windows and macOS CI jobs run `bash suite/gallery/native.sh "$RUNNER_TEMP"`
+from the repository root with the repository's Go and Node pins plus
+Corepack. Windows runs the script in Git Bash with `CGO_ENABLED=0`. macOS
+uses `CGO_ENABLED=1` and the Xcode Command Line Tools. For a local run on
+either platform, set the same cgo value and pass a writable output directory.
+
+The script vets and tests every module in `SUITE_MODULES`. It runs both
+frozen pnpm installs and Vite's production build, then compiles the gallery
+with `go build -tags production`. It checks the executable (`gallery.exe`
+on Windows, `gallery` on macOS) and the Vite HTML, JavaScript and CSS in a
+fresh directory under the requested output directory. The executable reads
+the built frontend from that directory's `dist` subdirectory when passed
+`-dist <path-to-dist>`. CI leaves these outputs in job temp.
+
+These native jobs compile the application and run Go tests. Real-window
+captures and page-policy checks still run on Linux via `make suite-live`.

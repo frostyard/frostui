@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -361,5 +362,110 @@ func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
 				t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+const suiteNativeCommand = `bash suite/gallery/native.sh "$RUNNER_TEMP"`
+
+func checkSuiteNativeJobs(makefile, workflow string) error {
+	var modules []string
+	for _, line := range strings.Split(makefile, "\n") {
+		if value, ok := strings.CutPrefix(line, "SUITE_MODULES := "); ok {
+			modules = strings.Fields(value)
+			break
+		}
+	}
+	if !slices.Contains(modules, "suite") || !slices.Contains(modules, "suite/gallery") {
+		return fmt.Errorf("SUITE_MODULES must include suite and suite/gallery, got %q", modules)
+	}
+	jobs := workflowJobs(workflow)
+	for _, job := range []string{"suite-windows", "suite-macos"} {
+		count := 0
+		for _, script := range runScripts(jobs[job]) {
+			if strings.TrimSpace(script) == suiteNativeCommand {
+				count++
+			}
+		}
+		if count != 1 {
+			return fmt.Errorf("%s must run the native suite gate once, got %d", job, count)
+		}
+	}
+	return nil
+}
+
+func TestSuiteNativeJobs(t *testing.T) {
+	if err := checkSuiteNativeJobs(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSuiteNativeJobsFixtures(t *testing.T) {
+	const modules = "SUITE_MODULES := suite suite/gallery\n"
+	const valid = "jobs:\n  suite-windows:\n    steps:\n      - run: " + suiteNativeCommand + "\n" +
+		"  suite-macos:\n    steps:\n      - run: " + suiteNativeCommand + "\n"
+	if err := checkSuiteNativeJobs(modules, valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, makefile, workflow, want string }{
+		{"missing gallery module", "SUITE_MODULES := suite\n", valid, "SUITE_MODULES"},
+		{"no-op Windows", modules, strings.Replace(valid, "- run: "+suiteNativeCommand, "- run: echo "+suiteNativeCommand, 1), "suite-windows"},
+		{"missing macOS build", modules, strings.Replace(valid, "  suite-macos:", "  other:", 1), "suite-macos"},
+		{"duplicate macOS build", modules, valid + "      - run: " + suiteNativeCommand + "\n", "suite-macos"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkSuiteNativeJobs(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkSuiteNativeJobs gave %v, want an error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// suiteJobPermissions matches the job-level workflow key and any literal
+// permission entries beneath it.
+var suiteJobPermissions = regexp.MustCompile(`(?m)^    (permissions: \{\}|permissions:(?:\n      [^\n]+)+)$`)
+
+// Check only the suite gate map and its four job-level permission blocks.
+func checkSuiteGatePermissions(design, workflow string) error {
+	_, gateMap, ok := strings.Cut(design, "**The gate map.**")
+	if !ok {
+		return fmt.Errorf("suite design has no gate map")
+	}
+	gateMap, _, _ = strings.Cut(gateMap, "- **Required checks:**")
+	const native = "The `suite-windows` and `suite-macos` jobs use `permissions: {}`."
+	const linux = "The `suite` and `suite-live` jobs grant only `contents: read`."
+	paragraph := strings.Join(strings.Fields(gateMap), " ")
+	for _, statement := range []string{native, linux} {
+		if !strings.Contains(paragraph, statement) {
+			return fmt.Errorf("suite gate map must state %q", statement)
+		}
+	}
+	jobs := workflowJobs(workflow)
+	for _, tc := range []struct{ job, permissions string }{
+		{"suite-windows", "permissions: {}"},
+		{"suite-macos", "permissions: {}"},
+		{"suite", "permissions:\n      contents: read"},
+		{"suite-live", "permissions:\n      contents: read"},
+	} {
+		match := suiteJobPermissions.FindStringSubmatch(jobs[tc.job])
+		if len(match) != 2 || match[1] != tc.permissions {
+			return fmt.Errorf("%s job permissions = %q, want %q", tc.job, match, tc.permissions)
+		}
+	}
+	return nil
+}
+
+func TestSuiteGatePermissions(t *testing.T) {
+	design := readRepoFile(t, "docs/design/suite.md")
+	workflow := readRepoFile(t, ".github/workflows/ci.yml")
+	if err := checkSuiteGatePermissions(design, workflow); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ design, workflow, want string }{
+		{strings.Replace(design, "jobs grant only `contents: read`", "jobs use `permissions: {}`", 1), workflow, "suite gate map must state"},
+		{design, strings.Replace(workflow, "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: read", "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: write", 1), "suite-live job permissions"},
+	} {
+		if err := checkSuiteGatePermissions(tc.design, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("checkSuiteGatePermissions gave %v, want %q", err, tc.want)
+		}
 	}
 }
