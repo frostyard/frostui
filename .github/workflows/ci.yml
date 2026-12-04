@@ -113,17 +113,12 @@ jobs:
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
-  # The suite's tests on the platforms a Linux host cannot run them on
-  # (ADR-0015 decision 6): the 2 jobs outside make ci, and the only 2. The
-  # gallery joins them in P2. They run go vet and go test in the suite module
-  # and never tag, push or release.
+  # Native module checks and a production gallery build on each host
+  # (ADR-0015 decision 6). Runtime gallery checks stay in suite-live.
   suite-windows:
     runs-on: windows-latest
     timeout-minutes: 10
     permissions: {}
-    defaults:
-      run:
-        working-directory: suite
     env:
       CGO_ENABLED: "0"
     steps:
@@ -133,16 +128,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: suite/go.mod
-      - run: go vet ./...
-      - run: go test ./...
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: true
+          install_args: node
+          cache: true
+      - name: Check suite modules and build the gallery
+        shell: bash
+        run: bash suite/gallery/native.sh "$RUNNER_TEMP"
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
   suite-macos:
     runs-on: macos-latest
     timeout-minutes: 10
     permissions: {}
-    defaults:
-      run:
-        working-directory: suite
     env:
       CGO_ENABLED: "1"
     steps:
@@ -152,8 +152,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: suite/go.mod
-      - run: go vet ./...
-      - run: go test ./...
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: true
+          install_args: node
+          cache: true
+      - name: Check suite modules and build the gallery
+        shell: bash
+        run: bash suite/gallery/native.sh "$RUNNER_TEMP"
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
   # Each target on a runner of its own, so a failure names its platform.
   # internal/repocheck's TestKitCrossCompiles and the Makefile's CROSS_TARGETS

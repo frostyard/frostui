@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -359,6 +360,61 @@ func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkMakeCIParts(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+const suiteNativeCommand = `bash suite/gallery/native.sh "$RUNNER_TEMP"`
+
+func checkSuiteNativeJobs(makefile, workflow string) error {
+	var modules []string
+	for _, line := range strings.Split(makefile, "\n") {
+		if value, ok := strings.CutPrefix(line, "SUITE_MODULES := "); ok {
+			modules = strings.Fields(value)
+			break
+		}
+	}
+	if !slices.Contains(modules, "suite") || !slices.Contains(modules, "suite/gallery") {
+		return fmt.Errorf("SUITE_MODULES must include suite and suite/gallery, got %q", modules)
+	}
+	jobs := workflowJobs(workflow)
+	for _, job := range []string{"suite-windows", "suite-macos"} {
+		count := 0
+		for _, script := range runScripts(jobs[job]) {
+			if strings.TrimSpace(script) == suiteNativeCommand {
+				count++
+			}
+		}
+		if count != 1 {
+			return fmt.Errorf("%s must run the native suite gate once, got %d", job, count)
+		}
+	}
+	return nil
+}
+
+func TestSuiteNativeJobs(t *testing.T) {
+	if err := checkSuiteNativeJobs(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSuiteNativeJobsFixtures(t *testing.T) {
+	const modules = "SUITE_MODULES := suite suite/gallery\n"
+	const valid = "jobs:\n  suite-windows:\n    steps:\n      - run: " + suiteNativeCommand + "\n" +
+		"  suite-macos:\n    steps:\n      - run: " + suiteNativeCommand + "\n"
+	if err := checkSuiteNativeJobs(modules, valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, makefile, workflow, want string }{
+		{"missing gallery module", "SUITE_MODULES := suite\n", valid, "SUITE_MODULES"},
+		{"no-op Windows", modules, strings.Replace(valid, "- run: "+suiteNativeCommand, "- run: echo "+suiteNativeCommand, 1), "suite-windows"},
+		{"missing macOS build", modules, strings.Replace(valid, "  suite-macos:", "  other:", 1), "suite-macos"},
+		{"duplicate macOS build", modules, valid + "      - run: " + suiteNativeCommand + "\n", "suite-macos"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkSuiteNativeJobs(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkSuiteNativeJobs gave %v, want an error containing %q", err, tc.want)
 			}
 		})
 	}

@@ -78,13 +78,14 @@ it again in that module's directory.
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
   `imagemagick` and `fonts-dejavu-core`. See the
   [gallery recipe](suite/gallery/README.md) for local runs and captures.
-- The suite's Windows and macOS vet and tests run only in CI's
-  `suite-windows` and `suite-macos` jobs: they need that operating system,
-  so no local target runs them. They are the only checks outside `make ci`,
-  the exception of
+- The `suite-windows` and `suite-macos` jobs use the
+  [native gallery gate](suite/gallery/README.md#native-builds-and-tests).
+  It vets and tests every `SUITE_MODULES` module and checks the production
+  gallery executable and frozen Vite bundle. These jobs are the platform
+  exception to `make ci` in
   [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-  decision 6. A Linux host still vets the suite for Windows with `make
-  suite-cross`.
+  decision 6. `make suite-cross` vets both modules for Windows on Linux.
+  Real-window and CSP checks run in `suite-live` on Linux.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.

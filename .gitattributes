@@ -1,0 +1,3 @@
+# Git Bash runs the hosted native gate and reads its module list from Makefile.
+/Makefile text eol=lf
+/suite/gallery/native.sh text eol=lf

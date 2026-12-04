@@ -133,7 +133,7 @@
       "why": "auth: the gallery's asset routing and enforced content policy headers"
     },
     {
-      "glob": "suite/gallery/main_linux.go",
+      "glob": "suite/gallery/main.go",
       "level": "L2",
       "why": "auth: the gallery's local webview origin and loopback listener"
     },
@@ -141,6 +141,11 @@
       "glob": "suite/gallery/live.sh",
       "level": "L2",
       "why": "governance: the native gallery verification and capture gate"
+    },
+    {
+      "glob": "suite/gallery/native.sh",
+      "level": "L2",
+      "why": "governance: the suite's Windows and macOS verification and build gate"
     },
     {
       "glob": "suite/gallery/web/public/assets/monitor.js",
