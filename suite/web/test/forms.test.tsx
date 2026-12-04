@@ -33,13 +33,26 @@ const namedOptions = [
   { value: "gamma", label: "Gamma" },
 ];
 
-function GroupedRadioForm() {
+function NamedRadioForm({ grouped }: { grouped: boolean }) {
   const [value, setValue] = useState("gamma");
+  const radio = (
+    <RadioGroup
+      aria-label={grouped ? undefined : "Digest frequency"}
+      name="frequency"
+      options={namedOptions}
+      value={value}
+      onValueChange={setValue}
+    />
+  );
   return (
     <form aria-label="Preferences">
-      <Field label="Digest frequency" group>
-        <RadioGroup name="frequency" options={namedOptions} value={value} onValueChange={setValue} />
-      </Field>
+      {grouped ? (
+        <Field label="Digest frequency" group>
+          {radio}
+        </Field>
+      ) : (
+        radio
+      )}
     </form>
   );
 }
@@ -187,8 +200,8 @@ describe("form controls", () => {
     expect(daily.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("RadioGroup inside Field associates each option label with its own form input", () => {
-    render(<GroupedRadioForm />);
+  it.each([true, false])("RadioGroup associates every option with its form input (Field: %s)", (grouped) => {
+    render(<NamedRadioForm grouped={grouped} />);
     const form = screen.getByRole<HTMLFormElement>("form", { name: "Preferences" });
     const group = within(form).getByRole("radiogroup", { name: "Digest frequency" });
     const inputs = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
@@ -203,6 +216,11 @@ describe("form controls", () => {
       expect(caption.control).toBe(input);
       act(() => caption.click());
       expect(option.getAttribute("aria-checked")).toBe("true");
+      expect(
+        within(group)
+          .getAllByRole("radio")
+          .filter((item) => item.tabIndex === 0),
+      ).toEqual([option]);
       expect(new FormData(form).getAll("frequency")).toEqual([value]);
     }
   });
@@ -266,6 +284,39 @@ describe("form controls", () => {
     expect(changes).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "escape-key" }));
     await act(async () => rerender(example(false)));
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Frequency" }));
+  });
+
+  it("Select ArrowDown and Enter return focus to the trigger after an app opens it", async () => {
+    const choose = vi.fn();
+    const changeOpen = vi.fn();
+    const example = (open: boolean, value = "daily") => (
+      <ControlsProvider>
+        <button type="button">Outside</button>
+        <Select
+          aria-label="Frequency"
+          value={value}
+          options={options}
+          open={open}
+          onOpenChange={changeOpen}
+          onValueChange={choose}
+        />
+      </ControlsProvider>
+    );
+    const { rerender } = render(example(false));
+    const trigger = screen.getByRole("combobox", { name: "Frequency" });
+    screen.getByRole("button", { name: "Outside" }).focus();
+    rerender(example(true));
+    const daily = screen.getByRole("option", { name: "Daily" });
+    await act(async () => daily.focus());
+    await act(async () => fireEvent.keyDown(daily, { key: "ArrowDown" }));
+    const weekly = screen.getByRole("option", { name: "Weekly" });
+    expect(document.activeElement).toBe(weekly);
+    await act(async () => fireEvent.keyDown(weekly, { key: "Enter" }));
+    expect(choose).toHaveBeenCalledExactlyOnceWith("weekly", expect.anything());
+    expect(changeOpen).toHaveBeenCalledExactlyOnceWith(false, expect.objectContaining({ reason: "item-press" }));
+    await act(async () => rerender(example(false, "weekly")));
+    expect(trigger.textContent).toContain("Weekly");
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("Select gives the trigger and listbox the caller's external name", () => {

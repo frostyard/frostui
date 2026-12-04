@@ -1,5 +1,7 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
+
+export const FieldContext = createContext(false);
 
 export interface FieldProps {
   label: ReactNode;
@@ -31,7 +33,7 @@ export function Field({
       >
         {label}
       </FieldPrimitive.Label>
-      {children}
+      <FieldContext.Provider value={true}>{children}</FieldContext.Provider>
       {description != null && (
         <FieldPrimitive.Description data-slot="field-description" className="text-list-preview text-ui-muted">
           {description}
