@@ -31,6 +31,103 @@ export function EdgeSurfaces() {
   );
 }
 
+export function NestedDrawerExample() {
+  const innerTrigger = useRef(null);
+  const innerAction = useRef(null);
+  const [reason, setReason] = useState("");
+  return (
+    <section id="nested-drawer-example" data-close-reason={reason}>
+      <Drawer
+        title="Report options"
+        trigger={<Button id="nested-drawer-trigger">Report options</Button>}
+        initialFocus={innerTrigger}
+      >
+        <Button id="nested-drawer-outer-action" className="self-start" onClick={() => window.galleryMonitor.report("invalid nested drawer click reached outer action")}>
+          Reset options
+        </Button>
+        <ul>
+          <li>Choose an export format</li>
+          <li>Set the date range</li>
+          <li>Review the selected fields</li>
+          <li>Confirm the filename</li>
+          <li>Review the output location</li>
+          <li>Check the file permissions</li>
+        </ul>
+        <Drawer
+          title="Confirm export"
+          trigger={<Button id="nested-drawer-inner-trigger" ref={innerTrigger}>Review export</Button>}
+          initialFocus={innerAction}
+          onOpenChange={(open, details) => setReason(open ? "" : details.reason)}
+        >
+          <Button id="nested-drawer-inner-action" ref={innerAction} className="self-start">Export</Button>
+        </Drawer>
+      </Drawer>
+    </section>
+  );
+}
+
+export function checkNestedDrawerKeys({ showEdges, frames, monitor }) {
+  const byId = (id) => document.getElementById(`nested-drawer-${id}`);
+  const popups = () => [...document.querySelectorAll('[data-frostui-portals] [role="dialog"]')];
+  const focused = (id) => document.activeElement === byId(id);
+  const settled = (count, focus) => {
+    const panels = popups();
+    return panels.length === count && focused(focus) &&
+      panels.every((panel) => panel.getBoundingClientRect().bottom === innerHeight);
+  };
+  const waitUntil = async (ready) => {
+    do { await frames(); } while (!ready() && monitor.violations.length === 0);
+    return monitor.violations.length === 0;
+  };
+  const steps = [
+    ["g", "nested-drawer-ready", () => focused("trigger")],
+    ["Enter", "nested-drawer-outer-open", () => settled(1, "inner-trigger")],
+    ["Enter", "nested-drawer-open", () => settled(2, "inner-action")],
+    ["Escape", "nested-drawer-closed", () => settled(0, "trigger")],
+  ];
+  let next = 0;
+  document.addEventListener("keydown", async (event) => {
+    const step = steps[next];
+    if (!event.isTrusted || event.key !== step?.[0]) return;
+    const [key, label, ready] = step;
+    next += 1;
+    if (key === "g") {
+      event.preventDefault();
+      event.stopPropagation();
+      showEdges("nested");
+      byId("trigger")?.focus();
+    }
+    if (!await waitUntil(ready)) return;
+    if (label !== "nested-drawer-open") {
+      monitor.report(label);
+      return;
+    }
+    const action = byId("outer-action").getBoundingClientRect();
+    const inner = popups()[1].getBoundingClientRect();
+    const x = Math.round(action.x + action.width / 2);
+    const y = Math.round(action.y + action.height / 2);
+    if (x >= inner.left && x < inner.right && y >= inner.top && y < inner.bottom) {
+      monitor.report("invalid nested drawer geometry: outer action is covered by the inner popup");
+      return;
+    }
+    monitor.report(`${label} ${x} ${y}`);
+  }, true);
+  document.addEventListener("click", async (event) => {
+    if (!event.isTrusted || event.detail === 0 || next !== steps.length - 1 || popups().length !== 2) return;
+    const inner = popups()[1];
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    if (!hit?.classList.contains("bg-ui-backdrop") || hit.parentElement !== inner.closest("[data-base-ui-portal]")) {
+      await frames();
+      monitor.report(`invalid nested drawer hit: expected the inner kit backdrop, got ${hit?.closest("button")?.id || hit?.tagName}`);
+      return;
+    }
+    if (!await waitUntil(() => !inner.isConnected)) return;
+    monitor.report(settled(1, "inner-trigger") && byId("example").dataset.closeReason === "outside-press"
+      ? "nested-drawer-dismissed"
+      : "invalid nested drawer dismissal or focus return");
+  }, true);
+}
+
 export function checkEdgeKeys({ showEdges, frames, monitor }) {
   const element = (id) => document.getElementById(id);
   const trigger = (kind) => element(`gallery-${kind}-trigger`);
@@ -98,7 +195,7 @@ export function checkEdgeKeys({ showEdges, frames, monitor }) {
     if (next === 5 && dialog() && !dialog().contains(event.target)) {
       void waitFor(() => closed("sheet") && reason() === "outside-press", "sheet-outside-restored");
     }
-    if (next === steps.length && dialog()) {
+    if (next === steps.length && element("edge-examples") && dialog()) {
       if (!event.target.closest('[data-slot="drawer-grip"]')) {
         monitor.report("invalid drawer grip hit test");
         return;

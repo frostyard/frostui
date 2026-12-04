@@ -24,7 +24,12 @@ export function Drawer({
       {trigger && <DrawerPrimitive.Trigger ref={triggerRef} render={trigger} />}
       {container && (
         <DrawerPrimitive.Portal container={container}>
-          <DrawerPrimitive.Backdrop className={modalBackdrop} onMouseDown={(event) => event.preventDefault()} />
+          <DrawerPrimitive.Backdrop
+            // Nested drawers need their own backdrop above the parent popup.
+            forceRender
+            className={modalBackdrop}
+            onMouseDown={(event) => event.preventDefault()}
+          />
           <DrawerPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50">
             <DrawerPrimitive.Popup
               aria-modal="true"

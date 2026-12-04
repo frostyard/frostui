@@ -245,7 +245,17 @@ if [[ ${1:-} == --session ]]; then
 			xdotool mouseup 1 || trace_fail 'could not release the drawer grip'
 			read_event 'drawer swipe dismissal'
 			[[ $event == drawer-swipe-restored ]] || trace_fail "expected drawer swipe dismissal, got $event"
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, and edge dismissal (800x380)\n' "$policy" "$scheme"
+			gallery_key g nested-drawer-ready
+			gallery_key Return nested-drawer-outer-open
+			xdotool key Return || trace_fail 'could not open the nested drawer'
+			read_event 'nested-drawer-open'
+			[[ $event =~ ^nested-drawer-open\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected nested drawer click coordinates, got $event"
+			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" click 1 ||
+				trace_fail 'could not click over the exposed outer drawer action'
+			read_event 'nested-drawer-dismissed'
+			[[ $event == nested-drawer-dismissed ]] || trace_fail "expected only inner drawer dismissal, got $event"
+			gallery_key Escape nested-drawer-closed
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, and nested Drawer dismissal (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
