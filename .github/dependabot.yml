@@ -11,6 +11,7 @@ updates:
       - "/"
       - "/workspaceui"
       - "/workspaceui/gallery"
+      - "/suite"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5

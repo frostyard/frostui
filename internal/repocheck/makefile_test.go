@@ -114,3 +114,18 @@ func TestMakeCIRuleHasNoRecipeFixture(t *testing.T) {
 		t.Fatalf("recipe = %q, want the echo command the guard must reject", recipe)
 	}
 }
+
+// TestSuiteRaceTestForcesCGO keeps make suite-check's -race test from
+// inheriting the file-wide CGO_ENABLED=0: go test -race then exits with
+// "-race requires cgo" before a test runs.
+func TestSuiteRaceTestForcesCGO(t *testing.T) {
+	line, ok := "", false
+	for _, l := range strings.Split(readRepoFile(t, "Makefile"), "\n") {
+		if strings.Contains(l, "test -race ./...") {
+			line, ok = l, true
+		}
+	}
+	if !ok || !strings.Contains(line, "CGO_ENABLED=1") {
+		t.Errorf("the suite's -race command does not set CGO_ENABLED=1: %q", line)
+	}
+}

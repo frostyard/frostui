@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "suite gate",
+  "correction": "Set CGO_ENABLED=1 on the go test -race command itself when the Makefile sets CGO_ENABLED=0 file-wide: the inherited 0 makes -race exit with \"-race requires cgo\" before any test runs, while vet still passes.",
+  "evidence": "frostyard/frostui PR #130, round-1 lens addendum on head c9869b59968fe1e5a536de41970fb3181bf38264; CGO_ENABLED=0 make suite-check reproduces \"-race requires cgo\"",
+  "promoted_to": "internal/repocheck/makefile_test.go"
+}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "suite guard",
+  "correction": "A guard that reads a tracked text file accepts both LF and CRLF line endings before matching its lines: a Windows checkout may write CRLF, and a literal LF after a go.mod module line then reports a module the file does declare.",
+  "evidence": "frostyard/frostui PR #130, hosted suite-windows go test failed at head 2346f708 while go vet passed and suite and suite-macos passed (https://github.com/frostyard/frostui/actions/runs/47232236835/job/144702060156); the client withheld the raw log, so it is not claimed as proof of this cause. Local reproduction in a scratch copy: LF-to-CRLF suite/go.mod makes TestModuleRequiresNothingYet report a missing module before the fix.",
+  "promoted_to": "suite/imports_test.go"
+}

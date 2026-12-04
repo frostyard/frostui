@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-cross fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -165,10 +165,28 @@ ci-legacy: verify
 	$(MAKE) --no-print-directory cross
 	@echo "==> ci-legacy passed"
 
-# The suite's checks (docs/design/suite.md, the gate map): the web package
-# now; the Go module's checks join in P1-S2.
-suite-ci: suite-web-check
-	@echo "==> suite-ci passed"
+# The suite's Go modules (ADR-0015): the Go module in suite/, and the
+# gallery when P2 adds it. They are not in MODULES: the root's CGO_ENABLED=0,
+# js/wasm and cross-build loops keep the older kits' scope, and
+# TestCrossTargetsAreListedEverywhere keeps the root's cross matrix as it is.
+SUITE_MODULES := suite
+
+# The suite's local cross-build targets: the 2 Windows pairs, since Windows
+# and macOS run their own vet and test in CI's suite-windows and suite-macos
+# jobs, the 2 jobs outside make ci under ADR-0015 decision 6.
+SUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64
+
+# The suite's Windows and macOS vet and tests run in CI only (ADR-0015
+# decision 6): these 2 jobs are the local gate's one exception. A Linux host
+# still vets the suite for Windows here.
+suite-cross:
+	@for target in $(SUITE_CROSS_TARGETS); do \
+		goos=$${target%/*}; goarch=$${target#*/}; \
+		for module in $(SUITE_MODULES); do \
+			echo "==> suite-cross: $$goos/$$goarch $$module"; \
+			(cd $$module && GOOS=$$goos GOARCH=$$goarch CGO_ENABLED=0 $(GOCMD) vet ./...) || exit 1; \
+		done; \
+	done
 
 # The web package: a frozen install with mise's Node and the packageManager's
 # pnpm, then Biome, tsc and Vitest, the contrast test included.
@@ -179,6 +197,26 @@ suite-web-check:
 	cd suite/web && corepack pnpm install --frozen-lockfile
 	@echo "==> suite-web-check: Biome, tsc and Vitest"
 	cd suite/web && corepack pnpm run check
+
+# suite-check is the suite's credential-free Go and web gate: the web
+# package, then tidy, vet, the pinned lint and the race tests in each module
+# of SUITE_MODULES, on Linux with cgo (ADR-0015 decision 6). It is what make
+# bump-suite runs before a tag.
+suite-check: suite-web-check
+	$(MAKE) --no-print-directory lint-version-check
+	@for module in $(SUITE_MODULES); do \
+		echo "==> suite-check: $$module"; \
+		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
+		(cd $$module && $(GOCMD) vet ./...) || exit 1; \
+		(cd $$module && golangci-lint run) || exit 1; \
+		(cd $$module && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race ./...) || exit 1; \
+	done
+	@echo "==> suite-check passed"
+
+# The suite's checks (docs/design/suite.md, the gate map): suite-check and
+# the local cross-target vet. The suite job runs it.
+suite-ci: suite-check suite-cross
+	@echo "==> suite-ci passed"
 
 # Both halves, as prerequisites only: a recipe command here would be an
 # unrepresented command in the workflows (core ciCoverageGaps, B12).
@@ -270,3 +308,14 @@ bump-workspaceui:
 		echo "Tagged version $$version"; \
 		echo "Pushing tag $$version to origin..."; \
 		git push origin $$version
+
+# Tag the next version of the suite and push it. The suite is the Go module
+# in suite/ and the web package in suite/web, released under 1 tag,
+# suite/vX.Y.Z (ADR-0015 decision 5). The script refuses unless the tree is
+# clean and equals origin/main, the version equals suite/web/package.json's
+# and suite/web/CHANGELOG.md's first release, and make suite-check passes.
+# VERSION is required for the first tag; after it, svu's next version over
+# the suite/v* tags and the suite/ commits. The maintainer runs it; agents
+# never run it, create or push a tag, not even in a fixture.
+bump-suite:
+	@VERSION="$(VERSION)" scripts/bump-suite.sh

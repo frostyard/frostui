@@ -2,8 +2,15 @@
 
 ## Supported versions
 
-Only the latest release tag (`vX.Y.Z`) and the `main` branch get fixes. While
-the module is v0, a fix ships in a new patch or minor release, never as a
+Only the latest release tag of each series and the `main` branch get fixes.
+The series are:
+
+- `vX.Y.Z` for the MyGo kit at the repository root;
+- `workspaceui/vX.Y.Z` for the NSGo kit;
+- `suite/vX.Y.Z` for the suite kit, the Go module in `suite/` and the web
+  package in `suite/web` together.
+
+While a module is v0, a fix ships in a new patch or minor release, never as a
 change to an old tag.
 
 ## Reporting a vulnerability
