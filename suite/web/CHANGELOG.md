@@ -6,6 +6,16 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
+### Unreleased
+
+#### Added
+
+- `--danger`, `--warning` and `--success`, each with a `-contrast`
+  foreground for text on that color.
+- `--accent-contrast-muted` for secondary and tertiary text on the
+  suite accent, and `--radius-control` for the existing default control
+  radius. Existing controls and released token values stay the same.
+
 ## 0.8.0 (2026-12-03)
 
 - Moved from lodge: the package is `@frostyard/frostui` in frostui's

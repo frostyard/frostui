@@ -27,6 +27,13 @@
   --separator: #e3e3e6;
   --accent: #2c6380;
   --accent-contrast: #ffffff;
+  --accent-contrast-muted: #d9e3e8;
+  --danger: #a52a35;
+  --danger-contrast: #ffffff;
+  --warning: #ffd180;
+  --warning-contrast: #392400;
+  --success: #1b6748;
+  --success-contrast: #ffffff;
   --selection-inactive: #e4e4e7;
   --selection-sidebar: #dcdce0;
   --badge-bg: #e5e5ea;
@@ -45,6 +52,9 @@
   --control-h: 28px;
   --row-h: 32px;
   --pad-x: 10px;
+
+  /* The default rounded-md radius of buttons and selectable control rows. */
+  --radius-control: 0.375rem;
 }
 
 /* Dark: the system's scheme, unless lodge's shell names one (data-theme).
@@ -62,6 +72,13 @@
     --separator: #3a3a3c;
     --accent: #47b8ef;
     --accent-contrast: #02131f;
+    --accent-contrast-muted: #14384b;
+    --danger: #ef8d92;
+    --danger-contrast: #2a0b10;
+    --warning: #f3c46f;
+    --warning-contrast: #392400;
+    --success: #79cf9f;
+    --success-contrast: #08281b;
     --selection-inactive: #3a3a3c;
     --selection-sidebar: #3a3a3c;
     --badge-bg: #3a3a3c;
@@ -85,6 +102,13 @@
   --separator: #3a3a3c;
   --accent: #47b8ef;
   --accent-contrast: #02131f;
+  --accent-contrast-muted: #14384b;
+  --danger: #ef8d92;
+  --danger-contrast: #2a0b10;
+  --warning: #f3c46f;
+  --warning-contrast: #392400;
+  --success: #79cf9f;
+  --success-contrast: #08281b;
   --selection-inactive: #3a3a3c;
   --selection-sidebar: #3a3a3c;
   --badge-bg: #3a3a3c;

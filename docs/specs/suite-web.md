@@ -146,6 +146,29 @@ The three text tokens reach 4.5:1 on every surface
 - **Density** is 28px, 32px and 10px, and 44px, 44px and 12px under
   `@media (pointer: coarse)`. The dark blocks do not set it.
 
+#### Semantic tokens
+
+[Phase 2, P2-S3](../plans/suite.md#phase-2--the-ground-for-the-controls-medium)
+adds the semantic colors and default radius described in the
+[controls design](../design/suite.md#controls).
+
+| Surface | Foreground | Use |
+| --- | --- | --- |
+| `--danger` | `--danger-contrast` | Destructive actions or errors |
+| `--warning` | `--warning-contrast` | Warnings |
+| `--success` | `--success-contrast` | Successful outcomes |
+| `--accent` | `--accent-contrast-muted` | Secondary and tertiary text on the suite accent |
+
+Every pair reaches at least 4.5:1 in the light scheme and both dark paths.
+The muted accent foreground is quieter than `--accent-contrast`. The test
+fixture pins every custom property at the `suite/v0.8.0` release in its
+defining block, including both dark paths and coarse-pointer density.
+
+`--radius-control` is `0.375rem`, matching Tailwind's `rounded-md` on
+`IconButton` and the `Prompt` rows. It is shared across schemes and
+pointer modes. These tokens are available as custom properties.
+Bridge aliases are added with the controls that use them.
+
 ### The Tailwind theme
 
 `theme.css` maps the tokens and the shared type roles to Tailwind v4 names:

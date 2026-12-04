@@ -1,4 +1,4 @@
-// The text tokens' contrast (docs/specs/ui-package.md, Tokens; ADR-0021):
+// The text tokens' contrast (docs/specs/suite-web.md, Tokens; ADR-0021):
 // each one reaches 4.5:1 on each of the four surfaces, in the light and in
 // both dark blocks, and the three keep their order on every surface.
 import { describe, expect, it } from "vitest";
@@ -101,5 +101,29 @@ describe("the text tokens", () => {
         }
       });
     }
+  }
+});
+
+describe("semantic token contrast", () => {
+  const pairs = [
+    ["--danger-contrast", "--danger"],
+    ["--warning-contrast", "--warning"],
+    ["--success-contrast", "--success"],
+    ["--accent-contrast-muted", "--accent"],
+  ] as const;
+
+  for (const { where, tokens } of schemes) {
+    for (const [text, surface] of pairs) {
+      it(`puts ${text} at ${MIN}:1 or more on ${surface} in ${where}`, () => {
+        const got = contrast(tokens, text, surface, where);
+        expect(got, found(where, text, surface, got)).toBeGreaterThanOrEqual(MIN);
+      });
+    }
+
+    it(`keeps muted accent text below the primary contrast in ${where}`, () => {
+      const muted = contrast(tokens, "--accent-contrast-muted", "--accent", where);
+      const primary = contrast(tokens, "--accent-contrast", "--accent", where);
+      expect(muted).toBeLessThan(primary);
+    });
   }
 });
