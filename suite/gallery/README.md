@@ -9,14 +9,17 @@ to v3.0.0, the version used by the Frostmail reference below.
 Run `make suite-live` from the repository root. Use the repository's mise
 toolchain, a C compiler and pkg-config. On Ubuntu 26.04, install
 `libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev xvfb xauth dbus openbox
-xdotool imagemagick fonts-dejavu-core`. Both web installs are frozen.
+xdotool x11-utils imagemagick fonts-dejavu-core`. Both web installs are frozen.
 The gate builds with Wails' `production` tag, local Inter fonts, software
 rendering, X11, and a fixed 800 × 380 viewport at scale 1. The real Tab and
 pointer input are sent in the isolated display.
 
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and
-settled keyboard focus and hover. It verifies both states in the captured
+settled keyboard focus and hover. Before sending input, it uses `xprop`
+to wait for Openbox to publish a valid supporting window and advertise
+`_NET_ACTIVE_WINDOW`. The wait uses the same `SUITE_LIVE_TIMEOUT` as the
+other live steps. It verifies both states in the captured
 X11 pixels before keeping a PNG. After the capture it asks the page to
 confirm that the state is still settled and that no policy violations have
 arrived. Timeouts name the missing event and print the native logs.

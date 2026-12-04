@@ -4,6 +4,37 @@ set -euo pipefail
 
 fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
 
+wm_ready() {
+	local root child line supporting='' atoms=''
+	local check='^_NET_SUPPORTING_WM_CHECK\(WINDOW\): window id # (0x[[:xdigit:]]+)$'
+	root=$(LC_ALL=C xprop -root _NET_SUPPORTING_WM_CHECK _NET_SUPPORTED) || return
+	printf '%s\n' "$root"
+	while IFS= read -r line; do
+		if [[ $line =~ $check ]]; then
+			supporting=${BASH_REMATCH[1]}
+		elif [[ $line == '_NET_SUPPORTED(ATOM) = '* ]]; then
+			atoms=${line#*= }
+		fi
+	done <<< "$root"
+	[[ -n $supporting && ! $supporting =~ ^0x0+$ ]] || return 1
+	[[ " ${atoms//,/ } " =~ [[:space:]]_NET_ACTIVE_WINDOW[[:space:]] ]] || return 1
+	child=$(LC_ALL=C xprop -id "$supporting" _NET_SUPPORTING_WM_CHECK) || return
+	printf '%s\n' "$child"
+	[[ $child =~ $check && ${BASH_REMATCH[1]} == "$supporting" ]]
+}
+
+if [[ ${1:-} == --wait-wm ]]; then
+	# Watch root property changes. The short read timeout also covers a
+	# change on the supporting window or during watcher registration.
+	exec {events}< <(exec stdbuf -oL xprop -spy -root)
+	watcher=$!
+	trap 'kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true' EXIT
+	while ! wm_ready >"$2" 2>&1; do
+		IFS= read -r -t 0.1 -u "$events" || [[ $? -gt 128 ]] || exit 1
+	done
+	exit
+fi
+
 if [[ ${1:-} == --session ]]; then
 	work=$2
 	limit=${SUITE_LIVE_TIMEOUT:-15}
@@ -49,6 +80,10 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'ready layout'
 			[[ $event =~ ^layout\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected ready layout, got $event"
 			x=${BASH_REMATCH[1]} y=${BASH_REMATCH[2]}
+			if ! timeout "$limit" bash "$0" --wait-wm "$work/wm.log"; then
+				cat "$work/wm.log" >&2 || true
+				trace_fail 'Openbox not ready: expected a valid _NET_SUPPORTING_WM_CHECK and _NET_ACTIVE_WINDOW in _NET_SUPPORTED'
+			fi
 			window=$(timeout "$limit" xdotool search --sync --onlyvisible --pid "$app_pid") || {
 				xdotool search --onlyvisible --name '.*' getwindowname %@ >&2 || true
 				trace_fail 'window not found'
@@ -96,7 +131,7 @@ if [[ ${1:-} == --session ]]; then
 fi
 
 cd -- "$(dirname -- "$0")"
-for tool in node corepack pkg-config "${GOCMD:-go}" gcc Xvfb xvfb-run xauth dbus-run-session openbox xdotool timeout; do
+for tool in node corepack pkg-config "${GOCMD:-go}" gcc Xvfb xvfb-run xauth dbus-run-session openbox xdotool xprop stdbuf timeout; do
 	command -v "$tool" >/dev/null || fail "missing $tool"
 done
 if ! command -v magick >/dev/null && { ! command -v import >/dev/null || ! command -v identify >/dev/null; }; then

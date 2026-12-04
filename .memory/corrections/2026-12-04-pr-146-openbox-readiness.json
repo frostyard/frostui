@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "Linux suite gallery activation",
+  "correction": "Within the existing live timeout, wait for a valid supporting window and the exact activation atom before sending gallery input. Preserve activation failures and the focus and hover checks.",
+  "evidence": "frostyard/frostui PR #146, owner verification at reviewed head a3175b357bd6f734ba8a42199f8b4fa7c437892d. In run 47337082713 job 145055106564, Frostmail light reached layout and xdotool aborted activation because the window manager did not advertise _NET_ACTIVE_WINDOW. This addresses the Openbox startup item in #141.",
+  "promoted_to": "test/suite-gallery-wm.test.mjs"
+}
