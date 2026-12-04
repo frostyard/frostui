@@ -57,7 +57,7 @@ React and React DOM ^19. The CSS and `./theme` require no React.
 
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
 sets the [controls design](../design/suite.md#controls).
-[Phase 2, P2-S1](../plans/suite.md#phase-2--the-ground-for-the-controls)
+[Phase 2, P2-S1](../plans/suite.md#phase-2--the-ground-for-the-controls-medium)
 starts the bridge with released look tokens under
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md).
 

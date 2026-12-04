@@ -3,12 +3,13 @@ import { ScrollArea } from "@base-ui/react/scroll-area";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ControlsProvider, useControlsPortalContainer } from "../src/controls/index.js";
-import { blocks, read } from "./css.js";
+import { read } from "./css.js";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   delete document.documentElement.dataset.theme;
+  document.head.querySelector("[data-bridge-probe]")?.remove();
 });
 
 function PortalProbe() {
@@ -23,6 +24,18 @@ function PortalProbe() {
   );
 }
 
+function installBridgeStyles() {
+  const style = document.createElement("style");
+  style.dataset.bridgeProbe = "";
+  // The DOM runner reads the real CSS aliases without compiling Tailwind utilities.
+  const [aliases] = read("controls.css").split("@theme inline");
+  style.textContent = `${read("tokens.css")}
+    ${aliases}
+    .app-theme { --accent: #84502c; --bg-window: #ffffff; }
+    [data-testid="portal-content"] { color: var(--ui-primary); background-color: var(--ui-background); }`;
+  document.head.append(style);
+}
+
 it("controls: Base UI injects no style elements", () => {
   const scrollArea = <ScrollArea.Root />;
   const view = render(<ControlsProvider>{scrollArea}</ControlsProvider>);
@@ -35,6 +48,7 @@ it("controls: Base UI injects no style elements", () => {
 });
 
 it("controls: open portals track the document theme and keep their container", async () => {
+  installBridgeStyles();
   const root = document.documentElement;
   root.dataset.theme = "light";
   render(
@@ -46,11 +60,15 @@ it("controls: open portals track the document theme and keep their container", a
   const portal = content.closest("[data-frostui-portals]");
   expect(portal?.ownerDocument).toBe(document);
   expect(portal?.getAttribute("data-theme")).toBe("light");
+  expect(getComputedStyle(content).color).toBe("#2c6380");
+  expect(getComputedStyle(content).backgroundColor).toBe("#ffffff");
 
   root.dataset.theme = "dark";
   await waitFor(() => expect(portal?.getAttribute("data-theme")).toBe("dark"));
   expect(screen.getByTestId("portal-content")).toBe(content);
   expect(content.closest("[data-frostui-portals]")).toBe(portal);
+  expect(getComputedStyle(content).color).toBe("#47b8ef");
+  expect(getComputedStyle(content).backgroundColor).toBe("#1e1e1e");
 });
 
 it("controls: an auto-themed portal follows its window preference", () => {
@@ -74,31 +92,17 @@ it("controls: an auto-themed portal follows its window preference", () => {
 
 it("controls: portal aliases resolve the local theme tokens", () => {
   document.documentElement.dataset.theme = "dark";
-  const style = document.createElement("style");
-  // happy-dom does not implement Tailwind at-rules. Use the bridge's actual
-  // selector and declarations and a variable-consuming rule as the probe.
-  const bridge = blocks(read("controls.css"), /:where\(:root, \[data-theme\]\)\s*\{/);
-  style.textContent = `${read("tokens.css")}
-    :where(:root, [data-theme]) {${bridge.join("")}}
-    .app-theme { --accent: #84502c; --bg-window: #ffffff; }
-    [data-testid="portal-content"] { color: var(--ui-primary); background-color: var(--ui-background); }`;
-  document.head.append(style);
-
-  try {
-    const view = render(
-      <section className="app-theme" data-theme="light">
-        <ControlsProvider>
-          <PortalProbe />
-        </ControlsProvider>
-      </section>,
-    );
-    const content = screen.getByTestId("portal-content");
-    const scope = view.container.querySelector("section");
-    expect(scope?.contains(content)).toBe(true);
-    expect(content.closest("[data-frostui-portals]")?.getAttribute("data-theme")).toBe("light");
-    expect(getComputedStyle(content).color).toBe("#84502c");
-    expect(getComputedStyle(content).backgroundColor).toBe("#ffffff");
-  } finally {
-    style.remove();
-  }
+  installBridgeStyles();
+  const view = render(
+    <section className="app-theme" data-theme="light">
+      <ControlsProvider>
+        <PortalProbe />
+      </ControlsProvider>
+    </section>,
+  );
+  const content = screen.getByTestId("portal-content");
+  expect(view.container.querySelector("section")?.contains(content)).toBe(true);
+  expect(content.closest("[data-frostui-portals]")?.getAttribute("data-theme")).toBe("light");
+  expect(getComputedStyle(content).color).toBe("#84502c");
+  expect(getComputedStyle(content).backgroundColor).toBe("#ffffff");
 });
