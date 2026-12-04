@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanAccessibility, setupControlsHarness } from "./controls-harness.js";
 
 function Buttons({ named }: { named: boolean }) {
@@ -64,11 +64,22 @@ function TimedAction() {
 }
 
 describe("timed controls", () => {
+  afterEach(() => {
+    expect(vi.isFakeTimers()).toBe(false);
+    expect(document.body.childElementCount).toBe(0);
+  });
   setupControlsHarness({ fakeTimers: true });
 
   it("harness: advances the control clock with reduced motion", async () => {
     expect(window.matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
-    render(<TimedAction />);
+    expect(Date.now()).toBe(0);
+    expect(() => scanAccessibility()).toThrow("Switch to real timers");
+    render(
+      <>
+        <TimedAction />
+        <Buttons named />
+      </>,
+    );
     const action = screen.getByRole<HTMLButtonElement>("button", { name: "Timed action" });
     await act(() => vi.advanceTimersByTimeAsync(99));
     expect(action.disabled).toBe(true);

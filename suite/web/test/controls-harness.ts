@@ -21,8 +21,21 @@ export function setupControlsHarness({ fakeTimers = false } = {}): void {
   });
 }
 
+/** Control-level rules that Happy DOM can evaluate without browser layout. */
+export const controlRules = [
+  "button-name",
+  "label",
+  "aria-input-field-name",
+  "aria-toggle-field-name",
+  "aria-allowed-attr",
+  "aria-valid-attr-value",
+  "aria-required-children",
+  "aria-required-parent",
+  "nested-interactive",
+];
+
 /** Scan the app document, including portals mounted outside the render container. */
-export function scanAccessibility(options: RunOptions = {}) {
+export function scanAccessibility(options: RunOptions = { runOnly: controlRules }) {
   if (vi.isFakeTimers()) {
     throw new Error("Switch to real timers before the axe scan so its asynchronous checks can finish.");
   }

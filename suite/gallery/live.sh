@@ -23,6 +23,42 @@ wm_ready() {
 	[[ $child =~ $check && ${BASH_REMATCH[1]} == "$supporting" ]]
 }
 
+activate_gallery() {
+	local window=$1 limit=$2 deadline=$3 remaining status output
+	local backoff=0.05
+	local observation='no active-window read' request='no activation request'
+
+	# Openbox can advertise activation support before publishing the active
+	# window. Confirm the target independently of the activation request.
+	while (( (remaining = deadline - SECONDS) > 0 )); do
+		if output=$(timeout "$remaining" xdotool getactivewindow 2>&1); then
+			[[ $output == "$window" ]] && return 0
+			observation="active window was ${output:-<empty>}"
+		else
+			status=$?
+			observation="getactivewindow exited $status${output:+: $output}"
+			((status != 124)) || break
+		fi
+		(( (remaining = deadline - SECONDS) > 0 )) || break
+		if output=$(timeout "$remaining" xdotool windowactivate "$window" 2>&1); then
+			request='last activation request accepted'
+		else
+			status=$?
+			request="windowactivate exited $status${output:+: $output}"
+			((status != 124)) || break
+		fi
+		((SECONDS < deadline)) || break
+		sleep "$backoff"
+		case "$backoff" in
+			0.05) backoff=0.1 ;;
+			0.1) backoff=0.2 ;;
+		esac
+	done
+	printf 'gallery window %s did not become active within %ss: %s (%s)\n' \
+		"$window" "$limit" "$observation" "$request"
+	return 1
+}
+
 if [[ ${1:-} == --wait-wm ]]; then
 	# Watch root property changes. The short read timeout also covers a
 	# change on the supporting window or during watcher registration.
@@ -89,7 +125,11 @@ if [[ ${1:-} == --session ]]; then
 				trace_fail 'window not found'
 			}
 			[[ $window =~ ^[0-9]+$ ]] || trace_fail "expected one native gallery window, got $window"
-			timeout "$limit" xdotool windowactivate --sync "$window" key Tab mousemove --window "$window" "$x" "$y" ||
+			deadline=$((SECONDS + limit))
+			activation=$(activate_gallery "$window" "$limit" "$deadline") || trace_fail "$activation"
+			(( (remaining = deadline - SECONDS) > 0 )) ||
+				trace_fail "gallery window $window activation exhausted the input deadline"
+			timeout "$remaining" xdotool key Tab mousemove --window "$window" "$x" "$y" ||
 				trace_fail 'could not send focus and hover input'
 			read_event 'settled focus and hover'
 			[[ $event =~ ^settled\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] ||

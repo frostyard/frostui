@@ -5,9 +5,45 @@ import { expect, it, vi } from "vitest";
 
 const root = join(import.meta.dirname, "../fixtures/look-only");
 const entry = normalizePath(join(root, "main.ts"));
+const kit = normalizePath(join(root, "../../src"));
+const allowedSources = new Set([
+  entry,
+  normalizePath(join(root, "index.html")),
+  ...["theme.ts", "tokens.css", "theme.css", "accents.css", "base.css", "fonts.css"].map((file) => `${kit}/${file}`),
+  "\0vite/modulepreload-polyfill.js",
+  "\0vite/preload-helper.js",
+]);
+
+function allowedSource(id: string): boolean {
+  return (
+    allowedSources.has(normalizePath(id)) ||
+    /\/node_modules\/@fontsource-variable\/inter\/(?:index\.css|files\/inter-[\w-]+\.woff2?)$/.test(normalizePath(id))
+  );
+}
 
 async function buildLook(plugins: Plugin[] = []) {
-  // Vitest sets NODE_ENV=test. Pin it for Vite's dependency resolution, too.
+  const unexpected = new Set<string>();
+  const workerFiles = new Set<string>();
+  const audit = (worker: boolean): Plugin => ({
+    name: "audit-look-only",
+    moduleParsed(module) {
+      if (!allowedSource(module.id)) unexpected.add(module.id);
+    },
+    generateBundle(_options, output) {
+      const chunks = Object.values(output).filter((file) => file.type === "chunk");
+      const names = new Set(chunks.map((chunk) => chunk.fileName));
+      for (const chunk of chunks) {
+        if (worker) workerFiles.add(chunk.fileName);
+        for (const id of Object.keys(chunk.modules)) {
+          if (!allowedSource(id)) unexpected.add(id);
+        }
+        for (const id of [...chunk.imports, ...chunk.dynamicImports]) {
+          if (!names.has(id)) unexpected.add(id);
+        }
+      }
+    },
+  });
+
   vi.stubEnv("NODE_ENV", "production");
   try {
     const result = await build({
@@ -17,36 +53,30 @@ async function buildLook(plugins: Plugin[] = []) {
       publicDir: false,
       mode: "production",
       logLevel: "silent",
-      plugins,
+      plugins: [...plugins, audit(false)],
+      worker: { plugins: () => [audit(true)] },
       build: { write: false, minify: true },
     });
-    return (Array.isArray(result) ? result : [result]).flatMap((output) => ("output" in output ? output.output : []));
+    const output = (Array.isArray(result) ? result : [result]).flatMap((report) =>
+      "output" in report ? report.output : [],
+    );
+    for (const file of output) {
+      if (file.type === "asset" && !/\.(?:html|css|woff2?)$/.test(file.fileName) && !workerFiles.has(file.fileName)) {
+        unexpected.add(file.fileName);
+      }
+    }
+    return { output, unexpected: [...unexpected], workerFiles };
   } finally {
     vi.unstubAllEnvs();
   }
 }
 
-type LookOutput = Awaited<ReturnType<typeof buildLook>>;
-
-function forbiddenModules(output: LookOutput): string[] {
-  const ids = output.flatMap((file) =>
-    file.type === "chunk" ? [...Object.keys(file.modules), ...file.imports, ...file.dynamicImports] : [],
-  );
-  return [...new Set(ids)].filter((id) => {
-    const path = normalizePath(id).replace(/^\0/, "").split("?")[0] ?? "";
-    const forbiddenPackage =
-      /(?:^|\/node_modules\/)(?:react(?:-dom|-is|-refresh)?|@base-ui|@base-ui-components|@wailsio|@wailsapp|wails(?:-runtime)?)(?:\/|$)/;
-    const wailsBindings = /(?:^|\/)(?:wailsjs|bindings\/github\.com\/wailsapp)(?:\/|$)/;
-    return forbiddenPackage.test(path) || wailsBindings.test(path);
-  });
-}
-
 it("look-only bundle has no react, base-ui or wails code", async () => {
-  const output = await buildLook();
+  const { output, unexpected } = await buildLook();
   const chunks = output.filter((file) => file.type === "chunk");
   expect(chunks.some((chunk) => chunk.isEntry && chunk.code.length > 0)).toBe(true);
   const moduleIds = chunks.flatMap((chunk) => Object.keys(chunk.modules));
-  expect(moduleIds).toEqual(expect.arrayContaining([entry, normalizePath(join(root, "../../src/theme.ts"))]));
+  expect(moduleIds).toEqual(expect.arrayContaining([entry, `${kit}/theme.ts`]));
   expect(
     output.some(
       (file) =>
@@ -56,23 +86,57 @@ it("look-only bundle has no react, base-ui or wails code", async () => {
         file.source.includes("--bg-window"),
     ),
   ).toBe(true);
-  expect(forbiddenModules(output)).toEqual([]);
+  expect(unexpected).toEqual([]);
 });
 
-it("look-only module check detects React in minified production output", async () => {
-  const output = await buildLook([
+it.each([
+  ["local generated bindings", "./bindings/app.js", /\/bindings\/app\.js$/],
+  ["vendored runtime", "./vendor/desktop.js", /\/vendor\/desktop\.js$/],
+  ["external Wails runtime", "/wails/runtime.js", /^\/wails\/runtime\.js$/],
+  ["Base UI", "@base-ui/react/csp-provider", /\/node_modules\/@base-ui\/react\//],
+  ["React", "react", /\/node_modules\/react\//],
+] as const)("rejects %s in real production output", async (_name, source, expected) => {
+  const localPath = normalizePath(join(root, source));
+  const { unexpected } = await buildLook([
     {
-      name: "test-include-react",
-      transform(source, id) {
-        if (id !== entry) return null;
-        return `${source}
-import { version } from "react";
-document.documentElement.dataset.reactProbe = version;`;
+      name: "contaminate-look",
+      resolveId(id) {
+        if (id === "/wails/runtime.js") return { id, external: true };
+        if (source.startsWith("./") && id === source) return localPath;
+        return null;
+      },
+      load(id) {
+        if (id === localPath) return 'export const probe = "fixture";';
+        return null;
+      },
+      transform(contents, id) {
+        if (id !== entry) return;
+        return `${contents}\nimport * as probe from ${JSON.stringify(source)}; console.log(probe);`;
       },
     },
   ]);
-  const contaminated = forbiddenModules(output);
-  expect(contaminated).toEqual(
-    expect.arrayContaining([expect.stringMatching(/\/node_modules\/react\/cjs\/react\.production\.js$/)]),
-  );
+  expect(unexpected).toEqual(expect.arrayContaining([expect.stringMatching(expected)]));
+});
+
+it("rejects React in emitted worker JavaScript", async () => {
+  const worker = normalizePath(join(import.meta.dirname, "fixtures/look-react-worker.ts"));
+  const { output, unexpected, workerFiles } = await buildLook([
+    {
+      name: "include-worker",
+      transform(contents, id) {
+        if (id === entry) return `${contents}\nimport Worker from "${worker}?worker"; new Worker();`;
+        return null;
+      },
+    },
+  ]);
+  expect(
+    output.some(
+      (file) =>
+        file.type === "asset" &&
+        workerFiles.has(file.fileName) &&
+        file.fileName.endsWith(".js") &&
+        file.source.length > 0,
+    ),
+  ).toBe(true);
+  expect(unexpected).toEqual(expect.arrayContaining([expect.stringMatching(/\/node_modules\/react\//)]));
 });
