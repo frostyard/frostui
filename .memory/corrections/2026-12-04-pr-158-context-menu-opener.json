@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite ContextMenu",
+  "correction": "Capture the focus target for each controlled ContextMenu open and clear that session's target after its popup closes.",
+  "evidence": "frostyard/frostui PR #158 cross-review round 1 at 60a3c6facdcf117071f4e9d9e28713f72e44ecb7. After a pointer session closed with Escape, a controlled reopen returned focus to the previous session's opener.",
+  "promoted_to": "suite/web/test/browser-menus.test.tsx"
+}
