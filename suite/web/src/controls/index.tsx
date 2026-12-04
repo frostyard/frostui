@@ -9,6 +9,7 @@ export {
 export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
+export { ContextMenu, type ContextMenuProps, DropdownMenu, type DropdownMenuProps, type MenuAction } from "./Menus.js";
 export { ControlsProvider, useControlsPortalContainer } from "./portal.js";
 export { Select, type SelectProps } from "./Select.js";
 export { Sheet, type SheetProps } from "./Sheet.js";

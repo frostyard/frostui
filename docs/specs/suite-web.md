@@ -80,6 +80,7 @@ starts the bridge with released look tokens under
 | `--ui-row-h` | `--row-h` | `--spacing-ui-row-h` |
 | `--ui-pad-x` | `--pad-x` | `--spacing-ui-pad-x` |
 | `--ui-control` | `--radius-control` | `--radius-ui-control` |
+| `--ui-menu-row` | `--radius-menu-row` | `--radius-ui-menu-row` |
 
 Import `controls.css` after `theme.css` to opt in. The inline Tailwind
 theme reads these aliases where its utilities are used, including
@@ -175,6 +176,27 @@ When the queue drains, focus returns to the element focused before its
 first request. A connected `fallbackFocus` ref takes over when that
 element is gone. Unmounting the host resolves pending requests as
 canceled. It does not abort an action already in progress.
+
+### Browser menus
+
+`DropdownMenu` anchors to its button `trigger`. `ContextMenu` wraps a
+focusable region and anchors to the pointer on right click. Shift+F10
+and the Context Menu key open it at the region's lower edge. Both use
+the nearest kit portal and label the menu with `label`.
+
+Pass `items` with unique `id`, `label` and optional `disabled`; selection
+calls `onSelect(id)` and closes the menu. Pass `open` and `onOpenChange`
+to control its visibility. Arrow keys and typeahead navigate, Enter
+chooses and Escape dismisses. Focus returns to the trigger or prior
+focused element on keyboard dismissal. Supply a connected
+`fallbackFocus` when the original focus target may be removed.
+These menus render in the web view. Desktop-native menus are separate.
+
+Menu rows use `--radius-menu-row` (0.25rem) to retain the compact
+corners of the existing menu rows. `--radius-control` stays at
+0.375rem, matching IconButton and Prompt rows, and rounds the menu
+surface. This records the radius adoption in [#136](https://github.com/frostyard/frostui/issues/136);
+its released-token guard and custom-accent work are separate.
 
 ### Button
 

@@ -30,3 +30,11 @@ section { margin-top: 17px; }
 .portal-layout-flex { display: flex; }
 .portal-layout-flex > span { flex: 1; }
 .portal-layout-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+
+.menu-region {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  background: var(--bg-window);
+}

@@ -111,6 +111,7 @@ describe("the exports", () => {
         "src/controls/Sheet.tsx",
         "src/controls/modal.ts",
         "src/controls/Field.tsx",
+        "src/controls/Menus.tsx",
         "src/controls/Select.tsx",
         "src/controls/TextEntry.tsx",
         "src/controls/form-classes.ts",

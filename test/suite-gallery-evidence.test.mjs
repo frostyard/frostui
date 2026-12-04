@@ -345,6 +345,19 @@ confirm-chain-ready
 confirm-first-open
 confirm-escape-chain-focused
 confirm-escape-chain-drained
+menus-ready
+dropdown-open 40 50 A1B2C3
+dropdown-arrow
+dropdown-typeahead
+dropdown-selected
+context-ready 40 50
+context-open 40 50 A1B2C3
+context-restored
+context-keyboard-open
+context-arrow
+context-selected
+context-controlled-open
+context-controlled-restored
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -414,6 +427,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tconfirm-open\tfrostmail-light-confirm-open.png",
     "capture\tfrostmail\tlight\tconfirm-busy\tfrostmail-light-confirm-busy.png",
     "capture\tfrostmail\tlight\tconfirm-error\tfrostmail-light-confirm-error.png",
+    "capture\tfrostmail\tlight\tmenus-closed\tfrostmail-light-menus-closed.png",
+    "capture\tfrostmail\tlight\tdropdown-menu\tfrostmail-light-dropdown-menu.png",
+    "capture\tfrostmail\tlight\tcontext-menu\tfrostmail-light-context-menu.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -426,6 +442,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tconfirm-open\tfrostmail-dark-confirm-open.png",
     "capture\tfrostmail\tdark\tconfirm-busy\tfrostmail-dark-confirm-busy.png",
     "capture\tfrostmail\tdark\tconfirm-error\tfrostmail-dark-confirm-error.png",
+    "capture\tfrostmail\tdark\tmenus-closed\tfrostmail-dark-menus-closed.png",
+    "capture\tfrostmail\tdark\tdropdown-menu\tfrostmail-dark-dropdown-menu.png",
+    "capture\tfrostmail\tdark\tcontext-menu\tfrostmail-dark-context-menu.png",
   ]);
   const check = spawnSync(
     "node",
