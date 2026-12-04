@@ -64,9 +64,84 @@ The same runs keep the form view with a `-forms.png` suffix and its
 open Select with a `-select-open.png` suffix. The modal scene has
 `-dialog-closed.png` and `-dialog-open.png` captures. The edge examples
 keep `-edge-surfaces.png`, `-sheet-open.png` and `-drawer-open.png`.
-Refresh them deliberately with
+Every policy and scheme pass must capture the Button, forms and Select
+scenes; a pass that produces no evidence fails the run. A scene added later
+records itself and needs no change to the check.
+
+Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
+That writes PNGs only, so the manifest stays out of the tracked directory.
 Capture twice to separate a style change from a display-stack change.
+
+## Capture evidence and the hosted artifact
+
+The `suite-live` job sets `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE`
+to one directory under the runner's temp, then uploads it as
+`suite-live-evidence-<head sha>-<run id>-<run attempt>`. The artifact holds
+`pictures/` with every captured PNG of both policies and schemes and
+`manifest.json`, which records:
+
+- the identity: `checkout_sha` (the captured commit), `checkout_ref`,
+  `github_sha` (for a pull request, the merge commit), the run id and
+  attempt, the workflow and job, and the runner image;
+- the display stack: the OS id and version, `runner_image`, the versions of
+  the GTK 4, WebKitGTK 6, Xvfb, Openbox and ImageMagick packages and
+  `fonts-dejavu-core`, and the scene's `800x380` size at scale 1;
+- one entry per PNG with its scene, policy, scheme, size and SHA-256.
+
+The job then runs `node suite/gallery/evidence.mjs verify --artifact …`, so
+an artifact with no manifest (one from before this change), a metadata field
+the comparison needs, a required scene or a picture that no longer matches
+its digest fails CI instead of reaching a review. Nothing is dumped from the
+ambient environment: the manifest records only the fields listed above.
+
+**Get the artifact.** In the pull request, open *Checks* → *suite-live* →
+*Summary* → *Artifacts*, or download it with the GitHub CLI, naming the run:
+
+```bash
+run=$(gh run list --repo frostyard/frostui --branch <branch> --workflow CI --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run download "$run" --repo frostyard/frostui --name "suite-live-evidence-<head sha>-<run id>-<run attempt>" --dir /tmp/hosted
+node suite/gallery/evidence.mjs verify --artifact /tmp/hosted
+```
+
+**Reproduce locally to an explicit path.** Do not write into the tracked
+pictures to compare: point both variables at a scratch directory, which also
+writes a manifest of your stack.
+
+```bash
+out=$(mktemp -d)
+SUITE_LIVE_PICTURES="$out/pictures" SUITE_LIVE_EVIDENCE="$out" make suite-live
+node suite/gallery/evidence.mjs verify --artifact "$out"
+```
+
+**Compare two outputs.** Compare the stacks first, then the pixels:
+
+```bash
+node -e 'for (const dir of process.argv.slice(1)) { const m = JSON.parse(require("node:fs").readFileSync(dir + "/manifest.json", "utf8")); console.log(dir, JSON.stringify(m.identity), JSON.stringify(m.display)); }' /tmp/hosted "$out"
+for f in /tmp/hosted/pictures/*.png; do printf '%s ' "$(basename "$f")"; magick compare -metric AE "$f" "$out/pictures/$(basename "$f")" null: 2>&1; echo; done
+```
+
+`AE` counts the pixels that differ. Read the result in this order:
+
+1. A different `scene_size` or `scene_scale` means the capture setup differs,
+   not the kit: fix the run before reading any pixel count.
+2. Different GTK 4, WebKitGTK 6, ImageMagick or `fonts-dejavu-core`
+   versions, or a different `runner_image`, mean the two renders come from
+   different stacks. Glyph edges and antialiasing differ first; treat those
+   pixels as a stack difference, not a regression.
+3. The same stack and a non-zero `AE` is a real difference in what was
+   painted or in the input timing. Compare the same scene of both policies
+   and both schemes before calling it a style change, and capture twice:
+   a difference that repeats is a change to the kit. A one-off handful of
+   antialiased pixels with the same stack is frame timing in the capture;
+   recapture instead of reading it as a style change.
+
+A comparison never overwrites the kept pictures: only the explicit
+`SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux"` run writes there,
+and those PNGs are committed as a deliberate, reviewed change.
+`test/suite-gallery-evidence.test.mjs` pins the contract: a missing scene,
+an old artifact without a manifest, a missing metadata field and a changed
+picture each fail.
 ## Native builds and tests
 
 The Windows and macOS CI jobs run `bash suite/gallery/native.sh "$RUNNER_TEMP"`

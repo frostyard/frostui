@@ -143,6 +143,11 @@
       "why": "governance: the native gallery verification and capture gate"
     },
     {
+      "glob": "suite/gallery/evidence.mjs",
+      "level": "L2",
+      "why": "governance: the hosted capture evidence contract and artifact identity"
+    },
+    {
       "glob": "suite/gallery/native.sh",
       "level": "L2",
       "why": "governance: the suite's Windows and macOS verification and build gate"
