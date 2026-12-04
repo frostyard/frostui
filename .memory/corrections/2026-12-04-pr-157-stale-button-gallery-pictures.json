@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite gallery pictures",
+  "correction": "Refresh every gallery capture whose settled focus ring changed from flush to offset, including the post-main menu and Tooltip scenes, and keep the captures that already match.",
+  "evidence": "frostyard/frostui PR #157 review round 2 at d8f43b3d44142db8e30172336e33cbfd557f8000: 28 captures across 4 policy/scheme pairs changed only in bounded focus-ring regions; round 3 at 19ddea2f9eb835416c4fd66e2a1e50490d097767 refreshed the 12 post-main menu/Tooltip scenes from hosted run 47435748333; the Frostmail light sheet run2 one-off was rejected.",
+  "promoted_to": "suite/gallery/pictures/linux"
+}

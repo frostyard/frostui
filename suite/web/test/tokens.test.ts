@@ -27,7 +27,13 @@ const coarse = merge(blocks(tokensCSS, /^ {2}:root \{/m));
 // The density tokens are sizes, not colours: the dark blocks do not set
 // them, and must not.
 const density = ["--control-h", "--row-h", "--pad-x"];
-const schemeIndependent = [...density, "--radius-control", "--radius-menu-row"];
+const schemeIndependent = [
+  ...density,
+  "--focus-ring-width",
+  "--focus-ring-offset",
+  "--radius-control",
+  "--radius-menu-row",
+];
 
 const rootScopes = {
   light: /^:root \{/m,

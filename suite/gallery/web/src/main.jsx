@@ -10,7 +10,10 @@ import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
-const scheme = new URLSearchParams(location.search).get("scheme") === "dark" ? "dark" : "light";
+const params = new URLSearchParams(location.search);
+const scheme = params.get("scheme") === "dark" ? "dark" : "light";
+// The live gate runs the same page with and without the optional base layer.
+if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
 document.documentElement.dataset.theme = scheme;
 
 const buttonExamples = [
@@ -50,6 +53,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
             <h2 id="states">Interaction states</h2>
             <div className="states">
               <Button id="keyboard" variant="primary">Keyboard focus</Button>
+              <Button id="keyboard-danger" variant="danger">Keyboard focus danger</Button>
               <Button id="pointer" variant="quiet">Pointer hover</Button>
             </div>
           </section>
@@ -72,7 +76,12 @@ flushSync(() => root.render(<Gallery />));
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");
+const keyboardDanger = document.getElementById("keyboard-danger");
 const pointer = document.getElementById("pointer");
+const focusCases = [
+  { element: keyboard, variant: "primary" },
+  { element: keyboardDanger, variant: "danger" },
+];
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 checkFormKeys({
   showForms: (hideSelect) => flushSync(() => root.render(<Gallery forms hideSelect={hideSelect} />)),
@@ -106,37 +115,98 @@ checkTooltipKeys({
   frames,
   monitor,
 });
-const stateReady = () => keyboard.matches(":focus-visible") && pointer.matches(":hover");
-function hexColor(color) {
-  return color.match(/\d+/g).slice(0, 3).map((value) => Number(value).toString(16).padStart(2, "0")).join("").toUpperCase();
+
+function parseColor(value) {
+  const parts = value?.match(/[\d.]+/g)?.map(Number) ?? [];
+  return parts.length < 3 ? null : { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
 }
+function composite(foreground, background) {
+  const alpha = foreground.a;
+  return {
+    r: foreground.r * alpha + background.r * (1 - alpha),
+    g: foreground.g * alpha + background.g * (1 - alpha),
+    b: foreground.b * alpha + background.b * (1 - alpha),
+  };
+}
+function luminance({ r, g, b }) {
+  const channel = (value) => {
+    const scaled = value / 255;
+    return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+function contrast(first, second) {
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+function hexColor({ r, g, b }) {
+  return [r, g, b].map((value) => Math.round(value).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+function focusEvidence({ element, variant }) {
+  if (!element.matches(":focus-visible")) return `focus ${variant} not-focus-visible`;
+  const style = getComputedStyle(element);
+  const outline = parseColor(style.outlineColor);
+  const backdrop = parseColor(getComputedStyle(document.body).backgroundColor);
+  if (!outline || !backdrop) return `focus ${variant} unreadable colors`;
+  // The outline sits on the page surface because the offset keeps it clear of
+  // the filled button; report its contrast against the surface and the fill.
+  const ring = composite(outline, backdrop);
+  const fill = parseColor(style.backgroundColor);
+  const width = Number.parseFloat(style.outlineWidth) || 0;
+  const offset = Number.parseFloat(style.outlineOffset) || 0;
+  return [
+    "focus",
+    variant,
+    style.outlineStyle,
+    width,
+    offset,
+    hexColor(ring),
+    contrast(ring, backdrop).toFixed(2),
+    fill ? contrast(ring, fill).toFixed(2) : "0.00",
+  ].join(" ");
+}
+
+const reportedFocus = new Set();
+document.addEventListener("focusin", () => {
+  for (const focusCase of focusCases) {
+    if (focusCase.element !== document.activeElement || reportedFocus.has(focusCase.variant)) continue;
+    reportedFocus.add(focusCase.variant);
+    monitor.report(focusEvidence(focusCase));
+  }
+});
+
+const activeFocus = () => focusCases.find(({ element }) => element === document.activeElement && element.matches(":focus-visible"));
+const stateReady = () => Boolean(activeFocus()) && pointer.matches(":hover");
 let settled = false;
 let announced = false;
 
 async function settle() {
-  if (!announced || settled || !stateReady()) return;
+  const focusCase = activeFocus();
+  if (!announced || settled || !stateReady() || !focusCase) return;
   await frames();
   if (settled || !stateReady()) return;
-  const focus = getComputedStyle(keyboard);
-  if (focus.outlineStyle !== "solid" || parseFloat(focus.outlineWidth) <= 0) {
+  const focus = getComputedStyle(focusCase.element);
+  if (focus.outlineStyle !== "solid" || parseFloat(focus.outlineWidth) < 2 || parseFloat(focus.outlineOffset) < 1) {
     monitor.report("invalid keyboard focus outline");
     return;
   }
   settled = true;
   const hover = pointer.getBoundingClientRect();
-  const focused = keyboard.getBoundingClientRect();
-  const hoverColor = hexColor(getComputedStyle(pointer).backgroundColor);
-  const backdrop = hexColor(getComputedStyle(document.body).backgroundColor);
+  const focused = focusCase.element.getBoundingClientRect();
+  const hoverColor = hexColor(parseColor(getComputedStyle(pointer).backgroundColor));
+  const backdrop = hexColor(parseColor(getComputedStyle(document.body).backgroundColor));
   if (hoverColor === backdrop) {
     monitor.report("invalid hover fill");
     return;
   }
+  const offset = parseFloat(focus.outlineOffset) || 0;
+  const width = parseFloat(focus.outlineWidth) || 0;
   monitor.report([
     "settled",
     Math.floor(hover.left + 4),
     Math.floor(hover.top + hover.height / 2),
     hoverColor,
-    Math.floor(focused.left - 1),
+    Math.floor(focused.left - offset - width / 2),
     Math.floor(focused.top + focused.height / 2),
     backdrop,
   ].join(" "));

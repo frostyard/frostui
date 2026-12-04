@@ -19,7 +19,7 @@ function runSession(t, mode, activation = "ready") {
   writeCommand(join(bin, "openbox"), "exit 0");
   writeCommand(join(dir, "gallery"), `
 while [[ $1 != -events ]]; do shift; done
-printf 'armed\\nlayout 40 50\\ninvalid fixture reached capture verification\\n' > "$2"
+printf 'armed\\nlayout 40 50\\nfocus primary solid 2 2 618AA0 3.72 1.76\\nfocus danger solid 2 2 618AA0 3.72 1.89\\ninvalid fixture reached capture verification\\n' > "$2"
 `);
   writeCommand(join(bin, "xprop"), `
 case "$1" in
@@ -76,6 +76,7 @@ case "$1" in
   key)
     if [[ $ACTIVATION == input-failure ]]; then exit 23; fi
     ;;
+  mousemove) ;;
   *) exit 2 ;;
 esac
 `);
@@ -113,7 +114,7 @@ test("gallery rejects a similarly named activation atom and a stale supporting w
   }
 });
 
-test("gallery retries a late active-window property and failed activation before sending one Tab", (t) => {
+test("gallery retries a late active-window property and failed activation before sending keyboard input", (t) => {
   const result = runSession(t, "delayed", "delayed");
   assert.match(result.stderr, /invalid fixture reached capture verification/);
   assert.deepEqual(result.calls, [
@@ -123,7 +124,9 @@ test("gallery retries a late active-window property and failed activation before
     "getactivewindow",
     "windowactivate 42",
     "getactivewindow",
-    "key Tab mousemove --window 42 40 50",
+    "key Tab",
+    "key Tab",
+    "mousemove --window 42 40 50",
   ]);
   assert.match(result.calls[0], /^search --sync --onlyvisible --pid [0-9]+$/);
   assert.deepEqual(result.backoff, ["0.05", "0.1"]);
@@ -145,7 +148,7 @@ test("gallery reports the last active-window error with context and sends no inp
 test("gallery does not resend input after activation succeeds", (t) => {
   const result = runSession(t, "ready", "input-failure");
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /could not send focus and hover input/);
-  assert.deepEqual(result.calls.slice(1), ["getactivewindow", "key Tab mousemove --window 42 40 50"]);
+  assert.match(result.stderr, /could not send primary keyboard focus/);
+  assert.deepEqual(result.calls.slice(1), ["getactivewindow", "key Tab"]);
   assert.deepEqual(result.backoff, []);
 });

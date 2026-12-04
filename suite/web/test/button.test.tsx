@@ -28,9 +28,10 @@ describe("Button", () => {
 
     button.focus();
     expect(document.activeElement).toBe(button);
+    expect(button.classList).toContain("focus-visible:[outline-width:var(--focus-ring-width)]");
     expect(button.classList).toContain("focus-visible:outline-solid");
     expect(button.classList).toContain("focus-visible:outline-ui-ring");
-    expect(button.classList).toContain("focus-visible:outline-offset-0");
+    expect(button.classList).toContain("focus-visible:[outline-offset:var(--focus-ring-offset)]");
 
     // Happy DOM sends the event handlers, but not the browser's native keyboard click.
     // Standalone buttons must leave Enter and Space to the browser.
@@ -81,6 +82,28 @@ describe("Button", () => {
     { variant: "danger", name: "Delete", surface: "bg-ui-destructive", foreground: "text-ui-destructive-foreground" },
     { variant: "icon", name: "Refresh", surface: "bg-transparent", foreground: "text-ui-foreground" },
   ] as const;
+
+  it.each([
+    { variant: "default", hover: "enabled:hover:bg-ui-hover" },
+    { variant: "primary", hover: "enabled:hover:bg-ui-primary/90" },
+    { variant: "quiet", hover: "enabled:hover:bg-ui-hover" },
+    { variant: "danger", hover: "enabled:hover:bg-ui-destructive/90" },
+    { variant: "icon", hover: "enabled:hover:bg-ui-hover" },
+  ] as const)("pins the $variant hover fill and disabled treatment", ({ variant, hover }) => {
+    render(
+      variant === "icon" ? (
+        <Button variant="icon" aria-label="Refresh">
+          Refresh
+        </Button>
+      ) : (
+        <Button variant={variant}>{variant}</Button>
+      ),
+    );
+    const button = screen.getByRole("button", { name: variant === "icon" ? "Refresh" : variant });
+    expect(button.classList).toContain(hover);
+    expect(button.classList).toContain("disabled:pointer-events-none");
+    expect(button.classList).toContain("disabled:opacity-50");
+  });
 
   it.each(variants)("axe checks a named $variant button", async ({ variant, name, surface, foreground }) => {
     render(
