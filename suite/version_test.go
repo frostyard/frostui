@@ -125,3 +125,28 @@ func TestFirstReleaseHeadingRequiresACanonicalVersion(t *testing.T) {
 		}
 	}
 }
+
+// This disclosure belongs to the release that introduced Base UI.
+// Read 0.9.0 by version so the check still works when a new release is added.
+func TestSuite090ChangelogDisclosesBaseUI(t *testing.T) {
+	changelog, err := os.ReadFile("web/CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, release, found := strings.Cut(string(changelog), "\n## 0.9.0 ")
+	if !found {
+		t.Fatal("changelog has no 0.9.0 release")
+	}
+	release, _, _ = strings.Cut(release, "\n## ")
+	summary := strings.Join(strings.Fields(release), " ")
+	for _, disclosure := range []string{
+		"`@base-ui/react` 1.9.0",
+		"required React and React DOM peers even for look-only use",
+		"`LICENSES/base-ui.txt`",
+		"`LICENSES/shadcn-ui.txt`",
+	} {
+		if !strings.Contains(summary, disclosure) {
+			t.Errorf("0.9.0 changelog is missing %q", disclosure)
+		}
+	}
+}

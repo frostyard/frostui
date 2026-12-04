@@ -76,7 +76,7 @@ it again in that module's directory.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
-  `imagemagick` and `fonts-dejavu-core`. See the
+  `x11-utils`, `imagemagick` and `fonts-dejavu-core`. See the
   [gallery recipe](suite/gallery/README.md) for local runs and captures.
 - The `suite-windows` and `suite-macos` jobs use the
   [native gallery gate](suite/gallery/README.md#native-builds-and-tests).

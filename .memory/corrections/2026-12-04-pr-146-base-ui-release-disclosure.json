@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite 0.9.0 changelog",
+  "correction": "Disclose that package installation adds the pinned Base UI runtime and may resolve its required React and React DOM peers even for look-only use. Identify the shipped Base UI and shadcn MIT notices.",
+  "evidence": "frostyard/frostui PR #146, independent review round 1 on a3175b357bd6f734ba8a42199f8b4fa7c437892d. The 0.9.0 notes described opt-in imports but omitted the install dependency, its peers and the shipped notices.",
+  "promoted_to": "suite/version_test.go:TestSuite090ChangelogDisclosesBaseUI"
+}

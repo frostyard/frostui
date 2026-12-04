@@ -12,7 +12,11 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
 
 - Opt-in `./controls.css` bridge and `./controls` entry point for Base UI.
   The bridge maps control styles to suite tokens, and the provider keeps
-  portals in the app theme.
+  portals in the app theme. Base UI stays outside the CSS and `./theme`
+  import graph. Installing the package adds `@base-ui/react` 1.9.0. The
+  package manager may resolve Base UI's required React and React DOM
+  peers even for look-only use. The package ships the Base UI and shadcn
+  MIT notices in `LICENSES/base-ui.txt` and `LICENSES/shadcn-ui.txt`.
   ([#132](https://github.com/frostyard/frostui/pull/132))
 - Accessibility tests run axe-core over rendered controls and their
   portals. A production bundle test checks that look-only imports exclude
@@ -22,7 +26,7 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
   foreground for text on that color.
 - `--accent-contrast-muted` for secondary and tertiary text on the
   suite accent, and `--radius-control` for the existing default control
-  radius.
+  radius. Released token values are unchanged.
   ([#137](https://github.com/frostyard/frostui/pull/137))
 - Shared Base UI `Button` with default, primary, quiet, danger and icon
   variants, native form semantics and visible keyboard focus.
