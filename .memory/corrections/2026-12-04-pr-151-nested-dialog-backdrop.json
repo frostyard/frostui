@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite dialog",
+  "correction": "Render a kit backdrop for each open nested Dialog so an outside press dismisses only the inner modal without activating the outer surface.",
+  "evidence": "frostyard/frostui PR #151 cross-review round 2 at e0ed3c32f94e8528ac9decfb5a3a5c38cc00fbe0. A trusted WebKitGTK click at an exposed outer action reached its handler while the nested modal was open.",
+  "promoted_to": "suite/web/test/dialog.test.tsx"
+}

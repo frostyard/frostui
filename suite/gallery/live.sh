@@ -201,7 +201,17 @@ if [[ ${1:-} == --session ]]; then
 			form_key Tab dialog-wrap
 			form_key shift+Tab dialog-reverse
 			form_key Escape dialog-closed
-			printf 'suite-live: %s / %s passed, including Select focus recovery and modal focus trap (800x380)\n'  "$policy" "$scheme"
+			form_key n nested-ready
+			form_key Return nested-outer-open
+			xdotool key Return || trace_fail 'could not open the nested dialog'
+			read_event 'nested-open'
+			[[ $event =~ ^nested-open\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected nested dialog click coordinates, got $event"
+			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" click 1 ||
+				trace_fail 'could not click over the exposed outer action'
+			read_event 'nested-dismissed'
+			[[ $event == nested-dismissed ]] || trace_fail "expected only inner dismissal, got $event"
+			form_key Escape nested-closed
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, and nested outside dismissal (800x380)\n'  "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
