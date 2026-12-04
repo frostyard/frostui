@@ -1,0 +1,1 @@
+export const Example = () => <div className="bg-ui-missing" style={{ color: "var(--ui-absent)" }} />;

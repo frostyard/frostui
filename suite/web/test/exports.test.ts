@@ -76,12 +76,16 @@ function packedFiles(): string[] {
 }
 
 describe("the exports", () => {
-  it("keep ./react's API equal to lodge-ui 0.7.0's", () => {
+  it("exports: ./react's API equals lodge-ui 0.7.0's", () => {
     expect(reactDeclarations()).toEqual(snapshot.reactApi);
   });
 
   it("keep every 0.7.0 export path", () => {
-    expect(pkg.exports).toEqual(snapshot.exports);
+    expect(pkg.exports).toEqual({
+      ...snapshot.exports,
+      "./controls.css": "./src/controls.css",
+      "./controls": { types: "./src/controls/index.tsx", default: "./src/controls/index.tsx" },
+    });
     for (const target of Object.values(pkg.exports)) {
       for (const file of typeof target === "string" ? [target] : [target.types, target.default]) {
         expect(existsSync(join(root, file)), `${file} is missing`).toBe(true);
@@ -89,12 +93,18 @@ describe("the exports", () => {
     }
   });
 
-  it("ship 0.7.0's files, apart from LICENSE and NOTICE", () => {
-    const extra = ["LICENSE", "NOTICE"];
-    const shipped = packedFiles();
-    expect(shipped.filter((file) => !extra.includes(file))).toEqual(snapshot.packedFiles);
-    for (const file of extra) {
-      expect(shipped, `the pack has no ${file}`).toContain(file);
-    }
+  it("ship the suite's 0.7.0 paths and the controls bridge files", () => {
+    expect(packedFiles()).toEqual(
+      [
+        ...snapshot.packedFiles,
+        "LICENSE",
+        "NOTICE",
+        "LICENSES/base-ui.txt",
+        "LICENSES/shadcn-ui.txt",
+        "src/controls.css",
+        "src/controls/UPSTREAM.md",
+        "src/controls/index.tsx",
+      ].sort(),
+    );
   });
 });

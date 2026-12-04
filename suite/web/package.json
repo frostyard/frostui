@@ -16,6 +16,7 @@
     "./tokens.css": "./src/tokens.css",
     "./accents.css": "./src/accents.css",
     "./theme.css": "./src/theme.css",
+    "./controls.css": "./src/controls.css",
     "./base.css": "./src/base.css",
     "./fonts.css": "./src/fonts.css",
     "./theme": {
@@ -25,11 +26,16 @@
     "./react": {
       "types": "./src/react/index.ts",
       "default": "./src/react/index.ts"
+    },
+    "./controls": {
+      "types": "./src/controls/index.tsx",
+      "default": "./src/controls/index.tsx"
     }
   },
   "files": [
     "src",
     "LICENSE",
+    "LICENSES",
     "NOTICE"
   ],
   "packageManager": "pnpm@12.10.1+sha512.ba40a37eb1a370d60fea8c4cf1d364c13bcccef518e98ad2bcee954f539d38da37458e58261a3fa55e06523450ea0ffff9f497b135be41f2c15c1642bacace6c",
@@ -40,6 +46,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@fontsource-variable/inter": "5.3.0"
   },
   "peerDependencies": {
