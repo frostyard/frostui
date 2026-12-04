@@ -6,7 +6,7 @@ import {
   ControlsProvider,
 } from "@frostyard/frostui/controls";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createRef } from "react";
+import { Activity, createRef, StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { controlRules, scanAccessibility, setupControlsHarness } from "./controls-harness.js";
 
@@ -159,6 +159,36 @@ describe("ConfirmDialog", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it.each(["Cancel", "Escape"])("keeps focus in an immediate request after %s", async (dismissal) => {
+    const { request, opener, fallback } = fixture();
+    const action = vi.fn();
+    const result = (async () => {
+      if (!(await request({ title: "Remove first", onConfirm: action }))) {
+        return request({ title: "Remove second", onConfirm: action });
+      }
+      return true;
+    })();
+    const first = await screen.findByRole("alertdialog", { name: "Remove first" });
+    const cancel = within(first).getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    const backgroundFocus = vi.fn();
+    opener.addEventListener("focus", backgroundFocus, { once: true });
+    fallback.current?.addEventListener("focus", backgroundFocus, { once: true });
+
+    if (dismissal === "Escape") fireEvent.keyDown(cancel, { key: dismissal });
+    else fireEvent.click(cancel);
+
+    const second = await screen.findByRole("alertdialog", { name: "Remove second" });
+    const secondCancel = within(second).getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(document.activeElement).toBe(secondCancel));
+    expect(backgroundFocus).not.toHaveBeenCalled();
+    fireEvent.click(secondCancel);
+    await expect(result).resolves.toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(backgroundFocus).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
+  });
+
   it("returns focus to a mounted alternative when the opener is gone", async () => {
     const { request, removeOpener, fallback } = fixture();
     const pending = request({ title: "Remove item", onConfirm: vi.fn() });
@@ -167,6 +197,95 @@ describe("ConfirmDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await expect(pending).resolves.toBe(false);
     await waitFor(() => expect(document.activeElement).toBe(fallback.current));
+  });
+
+  function activityFixture() {
+    const host = createRef<ConfirmDialogHandle>();
+    const scene = (visible: boolean) => (
+      <StrictMode>
+        <ControlsProvider>
+          <Button>Browse items</Button>
+          <Activity mode={visible ? "visible" : "hidden"}>
+            <ConfirmDialog ref={host} />
+          </Activity>
+        </ControlsProvider>
+      </StrictMode>
+    );
+    const view = render(scene(true));
+    const opener = screen.getByRole("button", { name: "Browse items" });
+    opener.focus();
+    return {
+      opener,
+      setVisible: (visible: boolean) => view.rerender(scene(visible)),
+      request(options: ConfirmRequest) {
+        const dialog = host.current;
+        if (!dialog) throw new Error("expected visible confirmation host");
+        let result = Promise.resolve(false);
+        act(() => {
+          result = dialog.request(options);
+        });
+        return result;
+      },
+      unmount: view.unmount,
+    };
+  }
+
+  it("keeps open requests pending across Activity hide and reveal", async () => {
+    const { request, setVisible, opener } = activityFixture();
+    const action = vi.fn();
+    for (const dismissal of ["Escape", "Cancel"]) {
+      const result = request({ title: "Remove item", onConfirm: action });
+      const settled = vi.fn();
+      void result.then(settled);
+      const panel = await screen.findByRole("alertdialog");
+      await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Cancel" })));
+
+      await act(async () => setVisible(false));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(settled).not.toHaveBeenCalled();
+
+      setVisible(true);
+      const revealed = await screen.findByRole("alertdialog", { name: "Remove item" });
+      const cancel = within(revealed).getByRole("button", { name: "Cancel" });
+      await waitFor(() => expect(document.activeElement).toBe(cancel));
+      if (dismissal === "Escape") fireEvent.keyDown(cancel, { key: dismissal });
+      else fireEvent.click(cancel);
+      await expect(result).resolves.toBe(false);
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(document.activeElement).toBe(opener);
+      });
+    }
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("advances a busy queue while hidden and cancels it on real unmount", async () => {
+    const { request, setVisible, unmount } = activityFixture();
+    const work = deferredAction();
+    const nextAction = vi.fn();
+    const first = request({ title: "Remove first", onConfirm: () => work.promise });
+    const second = request({ title: "Remove second", onConfirm: nextAction });
+    const panel = await screen.findByRole("alertdialog", { name: "Remove first" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Confirm" }));
+
+    setVisible(false);
+    await act(async () => work.resolve());
+    await expect(first).resolves.toBe(true);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    setVisible(true);
+    const next = await screen.findByRole("alertdialog", { name: "Remove second" });
+    const cancel = within(next).getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+
+    setVisible(false);
+    const settled = vi.fn();
+    await act(async () => {
+      void second.then(settled);
+    });
+    expect(settled).not.toHaveBeenCalled();
+    unmount();
+    await expect(second).resolves.toBe(false);
+    expect(nextAction).not.toHaveBeenCalled();
   });
 
   it("clears pending requests on unmount without reviving the queue on late settlement", async () => {

@@ -1,5 +1,13 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { type Ref, type RefObject, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import {
+  type Ref,
+  type RefObject,
+  useImperativeHandle,
+  useInsertionEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "./Button.js";
 import { modalBackdrop, modalSurface } from "./modal.js";
 import { useControlsPortalContainer } from "./portal.js";
@@ -36,7 +44,7 @@ export function ConfirmDialog({ ref, fallbackFocus }: ConfirmDialogProps) {
   const queue = useRef<QueuedRequest[]>([]);
   const nextId = useRef(0);
   const popup = useRef<HTMLDivElement>(null);
-  const lastOpener = useRef<HTMLElement | null>(null);
+  const draining = useRef<QueuedRequest | undefined>(undefined);
   const mounted = useRef(false);
   const [active, setActive] = useState<QueuedRequest>();
 
@@ -44,6 +52,14 @@ export function ConfirmDialog({ ref, fallbackFocus }: ConfirmDialogProps) {
     mounted.current = true;
     return () => {
       mounted.current = false;
+    };
+  }, []);
+
+  // Activity disconnects layout and passive effects while keeping the host alive.
+  // This cleanup only settles promises and never schedules a React update itself.
+  useInsertionEffect(() => {
+    return () => {
+      draining.current = undefined;
       for (const entry of queue.current.splice(0)) entry.resolve(false);
     };
   }, []);
@@ -58,13 +74,9 @@ export function ConfirmDialog({ ref, fallbackFocus }: ConfirmDialogProps) {
         const focused = doc?.activeElement;
         const win = doc?.defaultView;
         const focusedOpener = win && focused instanceof win.HTMLElement && focused !== doc?.body ? focused : null;
-        // A promise continuation can enqueue again before React removes the old popup.
-        const opener = first
-          ? first.opener
-          : popup.current?.contains(focusedOpener)
-            ? lastOpener.current
-            : focusedOpener;
-        lastOpener.current = opener;
+        const previous = first ?? draining.current;
+        const opener = previous ? previous.opener : focusedOpener;
+        draining.current = undefined;
         return new Promise((resolve) => {
           const entry = { id: nextId.current++, request, opener, resolve };
           queue.current.push(entry);
@@ -86,8 +98,21 @@ export function ConfirmDialog({ ref, fallbackFocus }: ConfirmDialogProps) {
       finish={(confirmed) => {
         if (queue.current[0] !== active) return;
         queue.current.shift();
-        setActive(queue.current[0]);
+        const next = queue.current[0];
+        if (next) {
+          setActive(next);
+          active.resolve(confirmed);
+          return;
+        }
+        // Let a direct await continuation enqueue before the outgoing popup
+        // unmounts and Base UI schedules focus restoration.
+        draining.current = active;
         active.resolve(confirmed);
+        queueMicrotask(() => {
+          if (draining.current !== active) return;
+          draining.current = undefined;
+          setActive(undefined);
+        });
       }}
       finalFocus={() => {
         if (queue.current.length) return false;

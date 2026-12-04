@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite ConfirmDialog",
+  "correction": "Let an immediate request inherit the outgoing request's opener and take focus before the outgoing popup can restore background focus.",
+  "evidence": "frostyard/frostui PR #154 cross-review round 1 addendum at 708340b60a7a1d20fb21a99938729ba55335de26. Cancel and Escape both caused a background focus event when a caller awaited cancellation and immediately requested another confirmation.",
+  "promoted_to": "suite/web/test/confirm-dialog.test.tsx"
+}

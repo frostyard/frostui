@@ -278,6 +278,14 @@ if [[ ${1:-} == --session ]]; then
 			edge_capture j confirm-error confirm-error
 			gallery_key Escape confirm-queue-advanced
 			gallery_key Return confirm-queue-canceled
+			gallery_key k confirm-chain-ready
+			gallery_key Return confirm-first-open
+			gallery_key Return confirm-cancel-chain-focused
+			gallery_key Return confirm-cancel-chain-drained
+			gallery_key k confirm-chain-ready
+			gallery_key Return confirm-first-open
+			gallery_key Escape confirm-escape-chain-focused
+			gallery_key Escape confirm-escape-chain-drained
 			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, and confirmation keyboard, queue and error (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true

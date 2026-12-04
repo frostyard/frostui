@@ -4,13 +4,16 @@ import { useEffect, useRef, useState } from "react";
 export function ConfirmExample() {
   const host = useRef(null);
   const rejectWork = useRef(null);
+  const chainNext = useRef(false);
   const [starts, setStarts] = useState(0);
   const [result, setResult] = useState("");
   const [queuedResult, setQueuedResult] = useState("");
 
   useEffect(() => {
     function fail(event) {
-      if (event.isTrusted && event.key === "j" && rejectWork.current) {
+      if (!event.isTrusted) return;
+      if (event.key === "k" && document.activeElement?.id === "confirm-opener") chainNext.current = true;
+      if (event.key === "j" && rejectWork.current) {
         event.preventDefault();
         rejectWork.current(new Error("The export is in use. Try again."));
         rejectWork.current = null;
@@ -23,6 +26,8 @@ export function ConfirmExample() {
   async function removeExport() {
     setResult("");
     const dialog = host.current;
+    const chain = chainNext.current;
+    chainNext.current = false;
     const confirmed = await dialog.request({
       title: "Remove export?",
       description: "This removes the local export.",
@@ -38,6 +43,14 @@ export function ConfirmExample() {
         return new Promise((_, reject) => { rejectWork.current = reject; });
       },
     });
+    if (chain && !confirmed) {
+      const followup = await dialog.request({
+        title: "Remove another export?",
+        onConfirm: () => window.galleryMonitor.report("invalid followup confirmation ran"),
+      });
+      setResult(followup ? "followup-confirmed" : "followup-canceled");
+      return;
+    }
     setResult(confirmed ? "confirmed" : "canceled");
   }
 
@@ -73,6 +86,9 @@ export function checkConfirmKeys({ showConfirm, frames, monitor }) {
     const y = error ? Math.floor(box.top + box.height / 2) : Math.ceil(box.top + 3);
     return `${name} ${x} ${y} ${color}`;
   };
+  const chainReady = () => label() === "Remove another export?" && focused() === "Cancel";
+  const chainCanceled = () => !panel() && document.activeElement === opener() &&
+    state()?.result === "followup-canceled" && state()?.starts === "1";
   const steps = [
     ["c", "confirm-ready", () => document.activeElement === opener(), () => { showConfirm(); opener()?.focus(); }],
     ["Enter", () => paint("confirm-open"), ready],
@@ -86,13 +102,26 @@ export function checkConfirmKeys({ showConfirm, frames, monitor }) {
     ["j", () => paint("confirm-error"), failed],
     ["Escape", "confirm-queue-advanced", () => label() === "Remove draft?" && focused() === "Cancel"],
     ["Enter", "confirm-queue-canceled", () => canceled() && state()?.queued === "canceled" && state()?.starts === "1"],
+    ["k", "confirm-chain-ready", () => document.activeElement === opener()],
+    ["Enter", "confirm-first-open", ready],
+    ["Enter", "confirm-cancel-chain-focused", chainReady],
+    ["Enter", "confirm-cancel-chain-drained", chainCanceled],
+    ["k", "confirm-chain-ready", () => document.activeElement === opener()],
+    ["Enter", "confirm-first-open", ready],
+    ["Escape", "confirm-escape-chain-focused", chainReady],
+    ["Escape", "confirm-escape-chain-drained", chainCanceled],
   ];
   let next = 0;
+  let checkingHandoff = false;
+  document.addEventListener("focusin", (event) => {
+    if (checkingHandoff && event.target === opener()) monitor.report("confirm-chain-background-focus");
+  });
   document.addEventListener("keydown", async (event) => {
     const step = steps[next];
     if (!event.isTrusted || event.key !== step?.[0]) return;
     const [key, name, settled, prepare] = step;
     next += 1;
+    if (typeof name === "string") checkingHandoff = name.endsWith("-chain-focused");
     if (key === "c") {
       event.preventDefault();
       event.stopPropagation();
