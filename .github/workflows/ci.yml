@@ -109,9 +109,25 @@ jobs:
           sudo apt-get install --yes --no-install-recommends \
             libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
             xvfb xauth dbus openbox xdotool x11-utils imagemagick fonts-dejavu-core
-      - run: make suite-live
+      - name: Capture the gallery pictures with display evidence
+        run: make suite-live
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+          # One artifact: every PNG of both policies and schemes, plus the
+          # manifest tying them to this checkout, run and display stack.
+          SUITE_LIVE_PICTURES: ${{ runner.temp }}/suite-live/pictures
+          SUITE_LIVE_EVIDENCE: ${{ runner.temp }}/suite-live
+      # An old or incomplete artifact must fail here, not in review: the
+      # manifest, the display stack and every picture's digest are checked.
+      - name: Verify the capture evidence contract
+        run: node suite/gallery/evidence.mjs verify --artifact "$RUNNER_TEMP/suite-live"
+      - name: Upload the gallery capture evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-live-evidence-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/suite-live
+          if-no-files-found: error
+          retention-days: 14
 
   # Native module checks and a production gallery build on each host
   # (ADR-0015 decision 6). Runtime gallery checks stay in suite-live.

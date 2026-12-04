@@ -1,0 +1,444 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  SCHEMA_VERSION,
+  collectIdentity,
+  collectMetadata,
+  createManifest,
+  parseCaptures,
+  validateEvidence,
+  verifyArtifact,
+} from "../suite/gallery/evidence.mjs";
+
+const evidence = fileURLToPath(new URL("../suite/gallery/evidence.mjs", import.meta.url));
+const live = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url));
+
+const policies = ["frostmail", "lodge"];
+const schemes = ["light", "dark"];
+const scenes = ["main", "forms", "select-open"];
+
+function sha256(text) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function fixture(t, { record = scenes, extraPng = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "suite-gallery-evidence-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, "work");
+  mkdirSync(source);
+  const lines = [];
+  for (const policy of policies) {
+    for (const scheme of schemes) {
+      lines.push(`run\t${policy}\t${scheme}`);
+      for (const scene of scenes) {
+        if (!record.includes(scene)) continue;
+        const file = scene === "main" ? `${policy}-${scheme}.png` : `${policy}-${scheme}-${scene}.png`;
+        writeFileSync(join(source, file), `PNG ${file}\n`);
+        lines.push(`capture\t${policy}\t${scheme}\t${scene}\t${file}`);
+      }
+    }
+  }
+  if (extraPng) writeFileSync(join(source, "extra.png"), "PNG extra\n");
+  const captures = join(root, "captures.txt");
+  writeFileSync(captures, `${lines.join("\n")}\n`);
+  return { root, source, captures };
+}
+
+const display = {
+  os_id: "ubuntu",
+  os_version_id: "26.04",
+  os_pretty_name: "Ubuntu 26.04 LTS",
+  runner_image: "ubuntu26-20261201",
+  gtk: "4.22.4",
+  webkitgtk: "2.52.6",
+  xvfb: "21.1.22",
+  openbox: "3.6.1",
+  imagemagick: "7.1.2",
+  fonts_dejavu_core: "2.37",
+  scene_scale: "1",
+  scene_size: "800x380",
+};
+const identity = {
+  checkout_sha: "cafebabecafebabecafebabecafebabecafebabe",
+  checkout_ref: "ci/suite-live-capture-evidence",
+  github_sha: "0123456789012345678901234567890123456789",
+  github_actions: true,
+  run_id: "1234",
+  run_attempt: "1",
+  workflow: "CI",
+  job: "suite-live",
+  runner_image: display.runner_image,
+  generated_utc: "2026-12-04T18:00:00Z",
+};
+
+function manifest(t, options = {}) {
+  const { root, source, captures } = fixture(t, options);
+  const artifact = join(root, "artifact");
+  const pictures = join(artifact, "pictures");
+  const built = createManifest({
+    capturesText: readFileSync(captures, "utf8"),
+    source,
+    pictures,
+    artifact,
+    identity,
+    display,
+    imageSize: () => "800x380",
+  });
+  return { root, source, captures, artifact, pictures, built };
+}
+
+test("a capture of every scene for both policies and schemes makes a complete manifest", (t) => {
+  const { artifact, pictures, built } = manifest(t);
+  assert.equal(built.schema_version, SCHEMA_VERSION);
+  assert.equal(built.captures.length, policies.length * schemes.length * scenes.length);
+  for (const capture of built.captures) {
+    assert.match(capture.file, /^pictures\/[a-z-]+\.png$/);
+    assert.equal(capture.sha256, sha256(readFileSync(join(artifact, capture.file), "utf8")));
+    assert.equal(capture.size, "800x380");
+  }
+  assert.equal(built.display.scene_size, "800x380");
+  assert.deepEqual(verifyArtifact(artifact, { imageSize: () => "800x380" }), built);
+  assert.ok(pictures.endsWith(join("artifact", "pictures")));
+});
+
+test("a successful run that missed a required scene fails", (t) => {
+  assert.throws(
+    () => manifest(t, { record: ["main", "forms"] }),
+    /missing evidence: frostmail\/light did not capture scene\(s\) select-open/,
+  );
+});
+
+test("a PNG no record claims fails instead of silently missing the artifact", (t) => {
+  assert.throws(
+    () => manifest(t, { extraPng: true }),
+    /unrecorded capture: extra\.png/,
+  );
+});
+
+test("the captures record rejects an unknown policy, scheme or duplicate", () => {
+  assert.throws(() => parseCaptures("run\tsafari\tlight"), /unknown policy "safari"/);
+  assert.throws(() => parseCaptures("run\tfrostmail\tsepia"), /unknown scheme "sepia"/);
+  assert.throws(() => parseCaptures("run\tfrostmail\tlight\nrun\tfrostmail\tlight"), /recorded twice/);
+  assert.throws(
+    () => parseCaptures("capture\tfrostmail\tlight\tmain\tfrostmail-light.png"),
+    /which has no completed run/,
+  );
+  assert.throws(
+    () => parseCaptures("run\tfrostmail\tlight\ncapture\tfrostmail\tlight\tmain\t../escape.png"),
+    /must be a PNG in the capture directory/,
+  );
+});
+
+test("an old artifact of pictures only is rejected", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "suite-gallery-evidence-old-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "pictures"));
+  writeFileSync(join(root, "pictures", "frostmail-light.png"), "PNG\n");
+  assert.throws(() => verifyArtifact(root), /old artifact: .* has no manifest\.json/);
+});
+
+test("a manifest missing a display field or a hosted identity is rejected", (t) => {
+  const { artifact } = manifest(t);
+  const path = join(artifact, "manifest.json");
+  const valid = JSON.parse(readFileSync(path, "utf8"));
+
+  const noGtk = structuredClone(valid);
+  delete noGtk.display.gtk;
+  writeFileSync(path, JSON.stringify(noGtk));
+  assert.throws(() => verifyArtifact(artifact), /manifest display is missing gtk/);
+
+  const localRun = structuredClone(valid);
+  localRun.identity.run_id = "local";
+  writeFileSync(path, JSON.stringify(localRun));
+  assert.throws(() => verifyArtifact(artifact), /identity\.run_id is "local"/);
+
+  const unavailableStack = structuredClone(valid);
+  unavailableStack.display.openbox = "unavailable";
+  writeFileSync(path, JSON.stringify(unavailableStack));
+  assert.throws(() => verifyArtifact(artifact), /no hosted value for openbox/);
+
+  const noSha = structuredClone(valid);
+  noSha.identity.checkout_sha = "cacfaa5";
+  writeFileSync(path, JSON.stringify(noSha));
+  assert.throws(() => verifyArtifact(artifact), /is not a full commit SHA/);
+});
+
+test("a missing scene or a changed picture in an existing artifact is rejected", (t) => {
+  const { artifact, pictures, built } = manifest(t);
+  const path = join(artifact, "manifest.json");
+  const valid = JSON.parse(readFileSync(path, "utf8"));
+
+  const dropped = structuredClone(valid);
+  dropped.captures = dropped.captures.filter(
+    (capture) => !(capture.policy === "lodge" && capture.scheme === "dark" && capture.scene === "forms"),
+  );
+  writeFileSync(path, JSON.stringify(dropped));
+  assert.throws(
+    () => verifyArtifact(artifact, { imageSize: () => "800x380" }),
+    /missing evidence: lodge\/dark did not capture scene\(s\) forms/,
+  );
+
+  writeFileSync(path, JSON.stringify(valid));
+  const picture = join(pictures, built.captures[0].file.split("/")[1]);
+  writeFileSync(picture, "PNG changed\n");
+  assert.throws(
+    () => verifyArtifact(artifact, { imageSize: () => "800x380" }),
+    /does not match its manifest sha256/,
+  );
+});
+
+test("the metadata records only the comparison fields", () => {
+  const values = {
+    "libgtk-4-1": "4.22.4",
+    "libwebkitgtk-6.0-4": "2.52.6",
+    xvfb: "21.1.22",
+    openbox: "3.6.1",
+    imagemagick: "7.1.2",
+    "fonts-dejavu-core": "2.37",
+  };
+  const run = (command, args) => {
+    assert.equal(command, "dpkg-query");
+    return values[args[2]] ?? "";
+  };
+  const metadata = collectMetadata({
+    env: { GITHUB_ACTIONS: "true", ImageOS: "ubuntu26", ImageVersion: "20261201", GDK_SCALE: "1" },
+    run,
+    readFile: () => 'ID=ubuntu\nVERSION_ID="26.04"\nPRETTY_NAME="Ubuntu 26.04 LTS"\n',
+  });
+  assert.deepEqual(Object.keys(metadata).sort(), [
+    "fonts_dejavu_core",
+    "gtk",
+    "imagemagick",
+    "openbox",
+    "os_id",
+    "os_pretty_name",
+    "os_version_id",
+    "runner_image",
+    "scene_scale",
+    "scene_size",
+    "webkitgtk",
+    "xvfb",
+  ]);
+  assert.equal(metadata.runner_image, "ubuntu26-20261201");
+  assert.equal(metadata.scene_scale, "1");
+  assert.equal(metadata.gtk, "4.22.4");
+});
+
+test("identity is local without GitHub and carries the run identity with it", () => {
+  const local = collectIdentity({ env: {}, checkoutRev: identity.checkout_sha });
+  assert.equal(local.github_actions, false);
+  assert.equal(local.run_id, "local");
+  assert.equal(local.checkout_sha, identity.checkout_sha);
+
+  const hosted = collectIdentity({
+    env: {
+      GITHUB_ACTIONS: "true",
+      GITHUB_SHA: identity.github_sha,
+      GITHUB_RUN_ID: "1234",
+      GITHUB_RUN_ATTEMPT: "2",
+      GITHUB_WORKFLOW: "CI",
+      GITHUB_JOB: "suite-live",
+      GITHUB_HEAD_REF: "ci/suite-live-capture-evidence",
+      ImageOS: "ubuntu26",
+      ImageVersion: "20261201",
+    },
+    checkoutRev: identity.checkout_sha,
+    now: new Date("2026-12-04T18:00:00.123Z"),
+  });
+  assert.equal(hosted.github_actions, true);
+  assert.equal(hosted.run_attempt, "2");
+  assert.equal(hosted.generated_utc, "2026-12-04T18:00:00Z");
+});
+
+function runSession(t) {
+  const dir = mkdtempSync(join(tmpdir(), "suite-gallery-live-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const writeCommand = (file, body) =>
+    writeFileSync(join(bin, file), `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
+
+  writeCommand("openbox", "while :; do sleep 1; done");
+  const gallery = join(dir, "gallery");
+  writeFileSync(gallery, `#!/usr/bin/env bash
+set -eu
+
+while [[ $1 != -events ]]; do shift; done
+cat > "$2" <<'EVENTS'
+armed
+layout 40 50
+settled 40 50 A1B2C3 41 51 000000
+verified
+form-ready
+form-open
+form-move
+form-options-verified
+form-chosen
+form-reopen
+form-dismissed
+form-open-for-removal
+form-recovered
+form-capture
+form-verified
+dialog-ready
+dialog-open 40 50
+dialog-outside-blocked
+dialog-advance
+dialog-wrap
+dialog-reverse
+dialog-closed
+nested-ready
+nested-outer-open
+nested-open 40 50
+nested-dismissed
+nested-closed
+edge-ready 40 50 A1B2C3
+sheet-open 40 50 A1B2C3
+sheet-tab
+sheet-restored
+sheet-for-outside
+sheet-outside-restored
+edge-drawer-focus
+drawer-open 40 50 A1B2C3
+drawer-tab
+drawer-restored
+drawer-for-swipe 40 300
+drawer-grip-pressed
+drawer-drag-start
+drawer-grip-moved
+drawer-drag-end
+drawer-swipe-restored
+nested-drawer-ready
+nested-drawer-outer-open
+nested-drawer-open 40 50
+nested-drawer-dismissed
+nested-drawer-closed
+confirm-ready
+confirm-open 40 50 A1B2C3
+confirm-enter-canceled
+confirm-reopened
+confirm-escape-canceled
+confirm-for-action
+confirm-action-focused
+confirm-busy 40 50 A1B2C3
+confirm-busy-retained
+confirm-error 40 50 A1B2C3
+confirm-queue-advanced
+confirm-queue-canceled
+confirm-chain-ready
+confirm-first-open
+confirm-cancel-chain-focused
+confirm-cancel-chain-drained
+confirm-chain-ready
+confirm-first-open
+confirm-escape-chain-focused
+confirm-escape-chain-drained
+EVENTS
+`, { mode: 0o755 });
+  writeCommand("xprop", `
+case "$1" in
+  -spy) while :; do sleep 1; done ;;
+  -root)
+    printf '_NET_SUPPORTING_WM_CHECK(WINDOW): window id # 0x123\\n'
+    printf '_NET_SUPPORTED(ATOM) = _NET_ACTIVE_WINDOW, _NET_WM_NAME\\n'
+    ;;
+  -id) printf '_NET_SUPPORTING_WM_CHECK(WINDOW): window id # 0x123\\n' ;;
+  *) exit 2 ;;
+esac
+`, { mode: 0o755 });
+  writeCommand("xdotool", `
+case "$1" in
+  search) printf '42\\n' ;;
+  getactivewindow) printf '42\\n' ;;
+  windowactivate|key|mousemove|mousedown|mouseup) : ;;
+  *) exit 2 ;;
+esac
+`);
+  writeCommand("sleep", ":");
+  writeCommand("magick", `
+case "$1" in
+  import) out="${'$'}{!#}"; printf 'PNG %s\\n' "$out" > "$out" ;;
+  identify)
+    format=${'$'}3
+    case "$format" in
+      *%wx%h*hex:p*) printf '800x380 A1B2C3 D4E5F6\\n' ;;
+      *hex:p*) printf 'A1B2C3\\n' ;;
+      *) printf '800x380\\n' ;;
+    esac
+    ;;
+  *) exit 2 ;;
+esac
+`);
+  writeFileSync(join(dir, "xprop-calls"), "");
+
+  const result = spawnSync("bash", [live, "--session", dir], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: bin + delimiter + process.env.PATH,
+      SUITE_LIVE_POLICY: "frostmail",
+      SUITE_LIVE_PROBE: "",
+      SUITE_LIVE_TIMEOUT: "3",
+    },
+  });
+  assert.ifError(result.error);
+  return { ...result, dir, captures: join(dir, "captures.txt") };
+}
+
+test("a passing gallery run records every captured scene for the evidence check", (t) => {
+  const result = runSession(t);
+  assert.equal(result.status, 0, result.stderr);
+  const lines = readFileSync(result.captures, "utf8").trim().split("\n");
+  assert.deepEqual(lines, [
+    "run\tfrostmail\tlight",
+    "capture\tfrostmail\tlight\tmain\tfrostmail-light.png",
+    "capture\tfrostmail\tlight\tselect-open\tfrostmail-light-select-open.png",
+    "capture\tfrostmail\tlight\tforms\tfrostmail-light-forms.png",
+    "capture\tfrostmail\tlight\tdialog-closed\tfrostmail-light-dialog-closed.png",
+    "capture\tfrostmail\tlight\tdialog-open\tfrostmail-light-dialog-open.png",
+    "capture\tfrostmail\tlight\tedge-surfaces\tfrostmail-light-edge-surfaces.png",
+    "capture\tfrostmail\tlight\tsheet-open\tfrostmail-light-sheet-open.png",
+    "capture\tfrostmail\tlight\tdrawer-open\tfrostmail-light-drawer-open.png",
+    "capture\tfrostmail\tlight\tconfirm-open\tfrostmail-light-confirm-open.png",
+    "capture\tfrostmail\tlight\tconfirm-busy\tfrostmail-light-confirm-busy.png",
+    "capture\tfrostmail\tlight\tconfirm-error\tfrostmail-light-confirm-error.png",
+    "run\tfrostmail\tdark",
+    "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
+    "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
+    "capture\tfrostmail\tdark\tforms\tfrostmail-dark-forms.png",
+    "capture\tfrostmail\tdark\tdialog-closed\tfrostmail-dark-dialog-closed.png",
+    "capture\tfrostmail\tdark\tdialog-open\tfrostmail-dark-dialog-open.png",
+    "capture\tfrostmail\tdark\tedge-surfaces\tfrostmail-dark-edge-surfaces.png",
+    "capture\tfrostmail\tdark\tsheet-open\tfrostmail-dark-sheet-open.png",
+    "capture\tfrostmail\tdark\tdrawer-open\tfrostmail-dark-drawer-open.png",
+    "capture\tfrostmail\tdark\tconfirm-open\tfrostmail-dark-confirm-open.png",
+    "capture\tfrostmail\tdark\tconfirm-busy\tfrostmail-dark-confirm-busy.png",
+    "capture\tfrostmail\tdark\tconfirm-error\tfrostmail-dark-confirm-error.png",
+  ]);
+  const check = spawnSync(
+    "node",
+    [evidence, "check", "--captures", result.captures, "--source", result.dir],
+    { encoding: "utf8" },
+  );
+  assert.equal(check.status, 0, check.stderr);
+
+  const missing = join(result.dir, "captures-missing.txt");
+  writeFileSync(missing, `${lines.filter((line) => !line.endsWith("frostmail-dark-forms.png")).join("\n")}\n`);
+  const failed = spawnSync("node", [evidence, "check", "--captures", missing, "--source", result.dir], {
+    encoding: "utf8",
+  });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /missing evidence: frostmail\/dark did not capture scene\(s\) forms/);
+});

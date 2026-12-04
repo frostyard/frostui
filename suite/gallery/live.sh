@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Run from make suite-live. Only an explicit SUITE_LIVE_PICTURES copies PNGs out.
+# Run from make suite-live. Only an explicit SUITE_LIVE_PICTURES copies PNGs
+# out, and an explicit SUITE_LIVE_EVIDENCE writes the capture manifest beside
+# the hosted stack's metadata (see evidence.mjs).
 set -euo pipefail
 
 fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 
 wm_ready() {
 	local root child line supporting='' atoms=''
@@ -75,6 +78,11 @@ if [[ ${1:-} == --session ]]; then
 	work=$2
 	limit=${SUITE_LIVE_TIMEOUT:-15}
 	app_pid=
+	# One record per completed run and per kept PNG: evidence.mjs checks that
+	# every run captured the required scenes and that no PNG is left out.
+	captures=$work/captures.txt
+	: >"$captures"
+	record() { local IFS=$'\t'; printf '%s\n' "$*" >>"$captures"; }
 	openbox >"$work/openbox.log" 2>&1 &
 	wm_pid=$!
 	# Invoked by the EXIT trap.
@@ -105,6 +113,7 @@ if [[ ${1:-} == --session ]]; then
 	fi
 	for policy in "${policies[@]}"; do
 		for scheme in light dark; do
+			record run "$policy" "$scheme"
 			fifo="$work/$policy-$scheme.events"
 			mkfifo "$fifo"
 			exec 3<>"$fifo"
@@ -157,6 +166,7 @@ if [[ ${1:-} == --session ]]; then
 					break
 				fi
 			done
+			record capture "$policy" "$scheme" main "$(basename -- "$png")"
 			xdotool key F9 || trace_fail 'could not request post-capture verification'
 			read_event 'post-capture verification'
 			[[ $event == verified ]] || trace_fail "expected verified, got $event"
@@ -172,7 +182,10 @@ if [[ ${1:-} == --session ]]; then
 					timeout "$((paint_deadline - SECONDS))" "${capture[@]}" -silent -window "$window" -strip "$image" ||
 						trace_fail "$1 capture failed"
 					[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
-					[[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]] && return
+					if [[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]]; then
+						record capture "$policy" "$scheme" "$1" "$(basename -- "$image")"
+						return
+					fi
 				done
 				trace_fail "timed out waiting for painted $1"
 			}
@@ -293,6 +306,7 @@ if [[ ${1:-} == --session ]]; then
 			exec 3>&-
 		done
 	done
+	node "$script_dir/evidence.mjs" check --captures "$captures" --source "$work"
 	exit
 fi
 
@@ -321,4 +335,12 @@ xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96' dbus-run-session -- bash "$PWD/li
 if [[ -n ${SUITE_LIVE_PICTURES:-} ]]; then
 	mkdir -p "$SUITE_LIVE_PICTURES"
 	cp -- "$work"/*.png "$SUITE_LIVE_PICTURES/"
+fi
+if [[ -n ${SUITE_LIVE_EVIDENCE:-} ]]; then
+	# The manifest ties the kept PNGs to the checkout and run that made them
+	# and to the display stack, so a hosted and a local capture compare.
+	node "$script_dir/evidence.mjs" manifest \
+		--captures "$work/captures.txt" --source "$work" \
+		--pictures "${SUITE_LIVE_PICTURES:-$SUITE_LIVE_EVIDENCE/pictures}" \
+		--out "$SUITE_LIVE_EVIDENCE/manifest.json"
 fi
