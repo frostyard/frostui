@@ -83,11 +83,10 @@ func TestPinnedUsesFixtures(t *testing.T) {
 	}
 }
 
-// makeCIParts returns the targets make ci runs: the prerequisites on its
-// rule, which are the two halves of the gate.
-func makeCIParts(makefile string) []string {
+// makeRuleParts returns the literal prerequisites of a gate rule.
+func makeRuleParts(makefile, target string) []string {
 	for _, line := range strings.Split(makefile, "\n") {
-		if rest, ok := strings.CutPrefix(line, "ci:"); ok {
+		if rest, ok := strings.CutPrefix(line, target+":"); ok {
 			return strings.Fields(rest)
 		}
 	}
@@ -285,35 +284,46 @@ func workflowMakeTargets(workflow string) (map[string][]string, error) {
 	return running, nil
 }
 
-// checkMakeCIParts is the rule the guard and its fixtures share: every
-// target make ci runs must be run by exactly 1 ci.yml job, and no job may
-// contain a run command the parser does not support.
+const ciPrerequisites = "ci-legacy suite-check suite-cross suite-live"
+const suiteCIPrerequisites = "suite-check suite-cross suite-live"
+
+// checkMakeCIParts maps each literal make ci prerequisite to its one hosted
+// job. The suite-ci aggregate remains available for local runs.
 func checkMakeCIParts(makefile, workflow string) error {
-	parts := makeCIParts(makefile)
-	if len(parts) < 2 {
-		return fmt.Errorf("make ci has %d parts %q, want at least 2", len(parts), parts)
+	parts, _ := makeCIRule(makefile)
+	if strings.Join(parts, " ") != ciPrerequisites {
+		return fmt.Errorf("make ci must directly list %s, got %q", ciPrerequisites, parts)
+	}
+	if suiteParts := makeRuleParts(makefile, "suite-ci"); strings.Join(suiteParts, " ") != suiteCIPrerequisites {
+		return fmt.Errorf("make suite-ci must list %s, got %q", suiteCIPrerequisites, suiteParts)
 	}
 	running, err := workflowMakeTargets(workflow)
 	if err != nil {
 		return err
 	}
-	for _, part := range parts {
-		var jobs []string
-		for job, targets := range running {
-			for _, target := range targets {
-				if target == part {
-					jobs = append(jobs, job)
-				}
+	owners := map[string]string{"ci-legacy": "verify", "suite-check": "suite", "suite-cross": "suite", "suite-live": "suite-live"}
+	executions := make(map[string][]string)
+	for job, targets := range running {
+		for _, target := range targets {
+			if target == "ci" || target == "suite-ci" {
+				return fmt.Errorf("job %s runs aggregate %s; use individually owned targets", job, target)
 			}
+			executions[target] = append(executions[target], job)
 		}
+	}
+	for _, part := range parts {
+		jobs := executions[part]
 		if len(jobs) != 1 {
-			return fmt.Errorf("make ci runs %s, but %d ci.yml jobs run it: %q", part, len(jobs), jobs)
+			return fmt.Errorf("make ci runs %s, but ci.yml runs it %d times: %q", part, len(jobs), jobs)
+		}
+		if jobs[0] != owners[part] {
+			return fmt.Errorf("make %s belongs to ci.yml job %s, got %s", part, owners[part], jobs[0])
 		}
 	}
 	return nil
 }
 
-// TestCIJobsRunEveryMakeCIPart keeps each half of make ci in exactly 1 job
+// TestCIJobsRunEveryMakeCIPart keeps each prerequisite of make ci in exactly 1 job
 // of ci.yml, so no job runs a check it has not prepared (core baseline B12,
 // docs/design/suite.md, Versions and gates). Only an executable make
 // command counts; an echo, a comment or a longer target name does not.
@@ -323,56 +333,32 @@ func TestCIJobsRunEveryMakeCIPart(t *testing.T) {
 	}
 }
 
-// TestCIJobsRunEveryMakeCIPartFixture checks the same rule on fixtures: an
-// echoed, commented or longer target leaves a part unrun, a missing part
-// and a duplicate part fail, and an indirect make is rejected.
-func TestCIJobsRunEveryMakeCIPartFixture(t *testing.T) {
-	const makefile = "ci: ci-legacy suite-ci\n\t@echo done\n"
-	for _, tc := range []struct {
-		name, workflow, want string
-	}{
-		{
-			name: "echo",
-			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
-				"  suite:\n    steps:\n      - run: echo 'make suite-ci'\n",
-			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
-		},
-		{
-			name: "comment",
-			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
-				"  suite:\n    steps:\n      - run: |\n          # make suite-ci\n",
-			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
-		},
-		{
-			name: "target prefix",
-			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
-				"  suite:\n    steps:\n      - run: make suite-ci-extra\n",
-			want: "make ci runs suite-ci, but 0 ci.yml jobs run it",
-		},
-		{
-			name:     "missing job",
-			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n",
-			want:     "make ci runs suite-ci, but 0 ci.yml jobs run it",
-		},
-		{
-			name: "duplicate job",
-			workflow: "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
-				"  suite:\n    steps:\n      - run: make ci-legacy\n      - run: make suite-ci\n",
-			want: "make ci runs ci-legacy, but 2 ci.yml jobs run it",
-		},
-		{
-			name:     "indirect make",
-			workflow: "jobs:\n  suite:\n    steps:\n      - run: bash -c 'make suite-ci'\n",
-			want:     "unsupported way to run make",
-		},
+func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
+	const makefile = "ci: " + ciPrerequisites + "\nsuite-ci: " + suiteCIPrerequisites + "\n"
+	const valid = "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+		"  suite:\n    steps:\n      - run: make suite-check\n      - run: make suite-cross\n" +
+		"  suite-live:\n    steps:\n      - run: make suite-live\n"
+	if err := checkMakeCIParts(makefile, valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, makefile, workflow, want string }{
+		{"old aggregate", "ci: ci-legacy suite-ci\nsuite-ci: " + suiteCIPrerequisites + "\n", valid, "must directly list"},
+		{"omitted prerequisite", strings.Replace(makefile, " suite-live", "", 1), valid, "must directly list"},
+		{"duplicate prerequisite", strings.Replace(makefile, " suite-live", " suite-live suite-live", 1), valid, "must directly list"},
+		{"incomplete local aggregate", strings.ReplaceAll(makefile, "suite-ci: "+suiteCIPrerequisites, "suite-ci: suite-check suite-cross"), valid, "make suite-ci must list"},
+		{"missing job", makefile, strings.Split(valid, "  suite-live:")[0], "runs suite-live, but ci.yml runs it 0 times"},
+		{"echo", makefile, strings.Replace(valid, "run: make suite-live", "run: echo 'make suite-live'", 1), "runs it 0 times"},
+		{"comment", makefile, strings.Replace(valid, "run: make suite-live", "run: |\n          # make suite-live", 1), "runs it 0 times"},
+		{"target prefix", makefile, strings.Replace(valid, "run: make suite-live", "run: make suite-live-extra", 1), "runs it 0 times"},
+		{"duplicate job", makefile, valid + "  other:\n    steps:\n      - run: make suite-live\n", "runs it 2 times"},
+		{"duplicate step", makefile, valid + "      - run: make suite-live\n", "runs it 2 times"},
+		{"wrong owner", makefile, strings.Replace(valid, "  suite-live:", "  other:", 1), "belongs to ci.yml job suite-live"},
+		{"hosted aggregate", makefile, strings.Replace(valid, "make suite-check", "make suite-ci", 1), "runs aggregate suite-ci"},
+		{"indirect command", makefile, strings.Replace(valid, "run: make suite-live", "run: bash -c 'make suite-live'", 1), "unsupported way to run make"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := checkMakeCIParts(makefile, tc.workflow)
-			if err == nil {
-				t.Fatalf("checkMakeCIParts passed; want an error containing %q", tc.want)
-			}
-			if !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("checkMakeCIParts error %q does not contain %q", err, tc.want)
+			if err := checkMakeCIParts(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
 			}
 		})
 	}

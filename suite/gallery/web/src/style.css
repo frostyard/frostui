@@ -1,0 +1,23 @@
+@import "tailwindcss" source(none);
+@import "@frostyard/frostui/tokens.css";
+@import "@frostyard/frostui/theme.css";
+@import "@frostyard/frostui/controls.css";
+@import "@frostyard/frostui/fonts.css";
+@source "./main.jsx";
+@source "../../../web/src/controls";
+
+body {
+  margin: 0;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  font: 14px/20px var(--font-sans);
+}
+main { padding: 24px 32px; }
+header { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--separator); }
+h1 { font-size: 23px; line-height: 28px; font-weight: 650; }
+h2 { margin: 0 0 9px; font-size: 15px; font-weight: 600; }
+section { margin-top: 17px; }
+.states { display: flex; gap: 18px; }
+.grid-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.example { display: grid; justify-items: start; gap: 5px; }
+.caption { color: var(--text-secondary); font-size: 12px; }

@@ -537,9 +537,10 @@ The console view and the status bar draw them.
 - **The gate map.** Each check has 1 local target and 1 CI job. The
   root's `CGO_ENABLED=0`, js/wasm and cross-build loops keep their
   modules, and their guards keep their scope.
-- **`make ci` is 2 halves.** `make ci-legacy` is what `make ci` runs
-  today. `make suite-ci` runs the suite's targets below. `make ci` runs
-  both.
+- **`make ci` lists the hosted targets directly.** Its prerequisites are
+  `ci-legacy`, `suite-check`, `suite-cross` and `suite-live`. The local
+  `make suite-ci` aggregate runs the three suite targets. Both aggregates
+  serialize their prerequisites to protect the shared frozen web install.
   - The `verify` job keeps its name and setup, and runs `make ci-legacy`.
   - The `cross-build` jobs stay as they are.
   - Each suite target runs in exactly 1 job with its own setup, so no job
@@ -552,13 +553,13 @@ The console view and the status bar draw them.
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
-  | — | `go vet` and `go test` in `SUITE_MODULES`, and the gallery's build, on Windows | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
+  | — | `go vet` and `go test` in `suite` on Windows (P2-S6 adds the gallery) | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
   | — | the same on a Mac, with cgo | no: the same exception | `suite-macos` |
 
   The jobs pin actions by SHA, set `permissions: {}`, and check out with
   `persist-credentials: false`. The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
-  names. A change of the look commits the changed pictures (Linux only).
+  names. The [gallery recipe](../../suite/gallery/README.md) describes the capture and policy checks. A change of the look commits the changed pictures (Linux only).
 - **From the first tag:** the `suite-windows` and `suite-macos` jobs run
   the Go module's tests before `suite/v0.8.0`, and take the gallery when
   it exists.

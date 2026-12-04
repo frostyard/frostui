@@ -1,0 +1,53 @@
+# Suite Controls Gallery
+
+This is the Linux Wails gallery from the [suite plan](../../docs/plans/suite.md#phase-2--the-ground-for-the-controls-medium)
+and [gate map](../../docs/design/suite.md#versions-and-gates).
+It is a separate Go module without releases. The Go replacement points to
+the suite checkout, and the web package links to `../../web`. Wails is pinned
+to v3.0.0, the version used by the Frostmail reference below.
+
+Run `make suite-live` from the repository root. Use the repository's mise
+toolchain, a C compiler and pkg-config. On Ubuntu 26.04, install
+`libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev xvfb xauth dbus openbox
+xdotool imagemagick fonts-dejavu-core`. Both web installs are frozen.
+The gate builds with Wails' `production` tag, local Inter fonts, software
+rendering, X11, and a fixed 800 × 380 viewport at scale 1. The real Tab and
+pointer input are sent in the isolated display.
+
+The first page script arms a `securitypolicyviolation` listener. The verifier
+requires that acknowledgement, a ready layout after fonts and paint, and
+settled keyboard focus and hover. It verifies both states in the captured
+X11 pixels before keeping a PNG. After the capture it asks the page to
+confirm that the state is still settled and that no policy violations have
+arrived. Timeouts name the missing event and print the native logs.
+On a regular run the temporary build, display and captures are cleaned up.
+
+## Policy runs
+
+Each run captures the gallery with an explicit `data-theme` of light or dark.
+All gallery resources are local.
+
+- **Frostmail** uses the [pinned Wails app CSP](https://github.com/frostyard/frostmail/blob/b879f28d02e993ff0e543dbfe915e10cfe128c06/cmd/frostmail-wails/assets.go).
+  It is enforced over Wails' `wails://localhost/` asset server. There are no
+  mail parts. The Xvfb, D-Bus and software-rendering settings follow
+  [Frostmail's live gate](https://github.com/frostyard/frostmail/blob/b879f28d02e993ff0e543dbfe915e10cfe128c06/scripts/wails-live.sh).
+- **Lodge** uses the [pinned AppPolicy](https://github.com/frostyard/lodge/blob/3b14dd0cf2a1303ac91988cb51908ad375d8a69e/internal/gateway/headers.go)
+  in a same-origin iframe from a listener bound to `127.0.0.1`. The
+  gallery ID is `gallery`, so the app is under `/app/gallery/` and
+  scripts and styles are served under its `assets/` directory. Both
+  `content` and `remoteImages` are false. The policy includes Lodge's
+  local WebSocket source, but the gallery makes no socket connection.
+
+To reproduce the failure proofs, run
+`SUITE_LIVE_POLICY=lodge SUITE_LIVE_PROBE=csp make suite-live` to try a
+benign prohibited inline script, or
+`SUITE_LIVE_POLICY=lodge SUITE_LIVE_PROBE=not-ready SUITE_LIVE_TIMEOUT=3 make suite-live`
+to withhold readiness. Use `frostmail` for the other policy.
+
+## Pictures
+
+The kept files are `pictures/linux/{frostmail,lodge}-{light,dark}.png`.
+Refresh them deliberately with
+`SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
+Capture twice to separate a style change from a display-stack change.
+Native gallery builds on Windows and macOS belong to the next phase.

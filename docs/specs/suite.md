@@ -85,13 +85,20 @@ with a JSON parser, not a text pattern.
    `TestBumpSuiteTagsAndPushesAfterChecks`,
    `TestBumpSuiteDerivesTheNextVersion`).
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
-   lint and `CGO_ENABLED=1 go test -race ./...` in each `SUITE_MODULES`
-   module (`suite` today); `make suite-cross` vets them for windows/amd64
-   and windows/arm64; `make suite-ci` runs both, and CI's `suite` job runs
-   it. The explicit `CGO_ENABLED=1` beats the Makefile's file-wide 0, which
-   makes `-race` exit before testing (`TestSuiteRaceTestForcesCGO`).
-7. `make ci` lists only `ci-legacy` and `suite-ci` (`TestMakeCIRuleHasNoRecipe`),
-   and each half runs in exactly 1 CI job (`TestCIJobsRunEveryMakeCIPart`).
+   lint and `CGO_ENABLED=1 go test -race ./...` in both `SUITE_MODULES`
+   modules (`suite` and `suite/gallery`). `make suite-cross` vets them for
+   windows/amd64 and windows/arm64. The `suite` job runs both. The
+   `suite-live` job runs `make suite-live` for the real-window gallery.
+   `make suite-ci` runs all three suite targets locally. The explicit
+   `CGO_ENABLED=1` beats the Makefile's file-wide 0, which makes `-race`
+   exit before testing (`TestSuiteRaceTestForcesCGO`).
+7. `make ci` has no recipe and directly lists `ci-legacy`, `suite-check`,
+   `suite-cross` and `suite-live` so Core's B12 coverage check can match
+   each prerequisite to a workflow step (`TestMakeCIRuleHasNoRecipe`).
+   Each prerequisite runs once in its owning CI job
+   (`TestCIJobsRunEveryMakeCIPart`). Both local aggregates serialize their
+   prerequisites, including the two targets that share the frozen
+   `suite/web` install.
 8. The root's `CGO_ENABLED=0`, js/wasm and cross-build loops and
    `TestCrossTargetsAreListedEverywhere` keep their modules: `suite` is not
    in `MODULES` or `CROSS_TARGETS`.

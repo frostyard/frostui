@@ -103,6 +103,51 @@
       "why": "supply chain: the checksums of the suite module's requirements"
     },
     {
+      "glob": "suite/gallery/go.mod",
+      "level": "L2",
+      "why": "supply chain: the gallery Go module's requirements and local suite replacement"
+    },
+    {
+      "glob": "suite/gallery/go.sum",
+      "level": "L2",
+      "why": "supply chain: checksums of the gallery Go module's requirements"
+    },
+    {
+      "glob": "suite/gallery/web/package.json",
+      "level": "L2",
+      "why": "supply chain: the gallery frontend's requirements and package manager pin"
+    },
+    {
+      "glob": "suite/gallery/web/pnpm-lock.yaml",
+      "level": "L2",
+      "why": "supply chain: the gallery frontend's frozen install lockfile"
+    },
+    {
+      "glob": "suite/gallery/web/pnpm-workspace.yaml",
+      "level": "L2",
+      "why": "supply chain: the gallery frontend's install settings"
+    },
+    {
+      "glob": "suite/gallery/policy.go",
+      "level": "L2",
+      "why": "auth: the gallery's asset routing and enforced content policy headers"
+    },
+    {
+      "glob": "suite/gallery/main_linux.go",
+      "level": "L2",
+      "why": "auth: the gallery's local webview origin and loopback listener"
+    },
+    {
+      "glob": "suite/gallery/live.sh",
+      "level": "L2",
+      "why": "governance: the native gallery verification and capture gate"
+    },
+    {
+      "glob": "suite/gallery/web/public/assets/monitor.js",
+      "level": "L2",
+      "why": "governance: the native gallery gate's content policy violation capture"
+    },
+    {
       "glob": "suite/imports_test.go",
       "level": "L2",
       "why": "governance: the guard of the suite module's imports and its direct requirements"
