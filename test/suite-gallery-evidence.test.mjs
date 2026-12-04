@@ -325,6 +325,26 @@ nested-drawer-outer-open
 nested-drawer-open 40 50
 nested-drawer-dismissed
 nested-drawer-closed
+confirm-ready
+confirm-open 40 50 A1B2C3
+confirm-enter-canceled
+confirm-reopened
+confirm-escape-canceled
+confirm-for-action
+confirm-action-focused
+confirm-busy 40 50 A1B2C3
+confirm-busy-retained
+confirm-error 40 50 A1B2C3
+confirm-queue-advanced
+confirm-queue-canceled
+confirm-chain-ready
+confirm-first-open
+confirm-cancel-chain-focused
+confirm-cancel-chain-drained
+confirm-chain-ready
+confirm-first-open
+confirm-escape-chain-focused
+confirm-escape-chain-drained
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -391,6 +411,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tedge-surfaces\tfrostmail-light-edge-surfaces.png",
     "capture\tfrostmail\tlight\tsheet-open\tfrostmail-light-sheet-open.png",
     "capture\tfrostmail\tlight\tdrawer-open\tfrostmail-light-drawer-open.png",
+    "capture\tfrostmail\tlight\tconfirm-open\tfrostmail-light-confirm-open.png",
+    "capture\tfrostmail\tlight\tconfirm-busy\tfrostmail-light-confirm-busy.png",
+    "capture\tfrostmail\tlight\tconfirm-error\tfrostmail-light-confirm-error.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -400,6 +423,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tedge-surfaces\tfrostmail-dark-edge-surfaces.png",
     "capture\tfrostmail\tdark\tsheet-open\tfrostmail-dark-sheet-open.png",
     "capture\tfrostmail\tdark\tdrawer-open\tfrostmail-dark-drawer-open.png",
+    "capture\tfrostmail\tdark\tconfirm-open\tfrostmail-dark-confirm-open.png",
+    "capture\tfrostmail\tdark\tconfirm-busy\tfrostmail-dark-confirm-busy.png",
+    "capture\tfrostmail\tdark\tconfirm-error\tfrostmail-dark-confirm-error.png",
   ]);
   const check = spawnSync(
     "node",
