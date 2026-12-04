@@ -6,15 +6,35 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
-### Unreleased
+## 0.9.0 (2026-12-04)
 
-#### Added
+### Added
 
+- Opt-in `./controls.css` bridge and `./controls` entry point for Base UI.
+  The bridge maps control styles to suite tokens, and the provider keeps
+  portals in the app theme.
+  ([#132](https://github.com/frostyard/frostui/pull/132))
+- Accessibility tests run axe-core over rendered controls and their
+  portals. A production bundle test checks that look-only imports exclude
+  React, Base UI and Wails.
+  ([#134](https://github.com/frostyard/frostui/pull/134))
 - `--danger`, `--warning` and `--success`, each with a `-contrast`
   foreground for text on that color.
 - `--accent-contrast-muted` for secondary and tertiary text on the
   suite accent, and `--radius-control` for the existing default control
-  radius. Existing controls and released token values stay the same.
+  radius.
+  ([#137](https://github.com/frostyard/frostui/pull/137))
+- Shared Base UI `Button` with default, primary, quiet, danger and icon
+  variants, native form semantics and visible keyboard focus.
+  ([#139](https://github.com/frostyard/frostui/pull/139))
+- Linux Wails gallery with light and dark real-window captures and
+  WebKitGTK content-policy checks for Frostmail and Lodge.
+  ([#140](https://github.com/frostyard/frostui/pull/140))
+- Hosted Windows and macOS jobs vet and test the suite modules and build
+  the production Wails gallery and Vite frontend. Real-window verification
+  covers WebKitGTK on Linux. WebView2 and WKWebView runtime verification
+  is outside the native build checks.
+  ([#144](https://github.com/frostyard/frostui/pull/144))
 
 ## 0.8.0 (2026-12-03)
 
