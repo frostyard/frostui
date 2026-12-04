@@ -358,6 +358,14 @@ context-arrow
 context-selected
 context-controlled-open
 context-controlled-restored
+tooltip-ready
+tooltip-focused 40 50 A1B2C3
+tooltip-dismissed
+tooltip-approach 40 50
+tooltip-hovered
+tooltip-unhovered
+tooltip-refocused
+tooltip-fallback-focused
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -430,6 +438,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tmenus-closed\tfrostmail-light-menus-closed.png",
     "capture\tfrostmail\tlight\tdropdown-menu\tfrostmail-light-dropdown-menu.png",
     "capture\tfrostmail\tlight\tcontext-menu\tfrostmail-light-context-menu.png",
+    "capture\tfrostmail\tlight\ttooltip-closed\tfrostmail-light-tooltip-closed.png",
+    "capture\tfrostmail\tlight\ttooltip-open\tfrostmail-light-tooltip-open.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -445,6 +455,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tmenus-closed\tfrostmail-dark-menus-closed.png",
     "capture\tfrostmail\tdark\tdropdown-menu\tfrostmail-dark-dropdown-menu.png",
     "capture\tfrostmail\tdark\tcontext-menu\tfrostmail-dark-context-menu.png",
+    "capture\tfrostmail\tdark\ttooltip-closed\tfrostmail-dark-tooltip-closed.png",
+    "capture\tfrostmail\tdark\ttooltip-open\tfrostmail-dark-tooltip-open.png",
   ]);
   const check = spawnSync(
     "node",

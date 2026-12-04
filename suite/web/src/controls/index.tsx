@@ -14,3 +14,4 @@ export { ControlsProvider, useControlsPortalContainer } from "./portal.js";
 export { Select, type SelectProps } from "./Select.js";
 export { Sheet, type SheetProps } from "./Sheet.js";
 export { Input, TextArea } from "./TextEntry.js";
+export { Tooltip, type TooltipProps } from "./Tooltip.js";

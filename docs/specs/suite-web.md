@@ -198,6 +198,18 @@ corners of the existing menu rows. `--radius-control` stays at
 surface. This records the radius adoption in [#136](https://github.com/frostyard/frostui/issues/136);
 its released-token guard and custom-accent work are separate.
 
+### Tooltip
+
+Wrap a focusable `trigger` with its own accessible name. The plain
+`content` adds a description through `aria-describedby`. Hover or
+keyboard focus opens the tooltip in the nearest kit portal, above
+the trigger when space permits. `delay` controls hover only and defaults
+to zero. Escape dismisses the tooltip and leaves focus on the trigger.
+The tooltip contains no interactive content. If a focused trigger is
+removed, an optional connected `fallbackFocus` receives focus when it
+would otherwise fall to the body. Supply `open` and `onOpenChange` to
+control visibility, or `disabled` to disable the tooltip.
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the
