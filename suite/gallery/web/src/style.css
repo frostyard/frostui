@@ -21,3 +21,7 @@ section { margin-top: 17px; }
 .grid-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .example { display: grid; justify-items: start; gap: 5px; }
 .caption { color: var(--text-secondary); font-size: 12px; }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; }
+.form-grid > button { justify-self: start; }
+.form-toggles { display: flex; gap: 24px; }

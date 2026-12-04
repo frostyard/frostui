@@ -106,7 +106,9 @@ points to it.
   (`Sheet`); the 2 never share a module.
 
 The [Button contract](../specs/suite-web.md#button) pins the native form
-behavior, accessible name and five variants.
+behavior, accessible name and five variants. The
+[form controls contract](../specs/suite-web.md#form-controls) covers
+caller-owned values, Field validation and Select portal and focus behavior.
 
 **Taking the controls.** An app that adopts `./controls` does 2 things:
 - it imports `controls.css` after `theme.css`;

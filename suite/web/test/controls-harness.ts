@@ -29,6 +29,8 @@ export const controlRules = [
   "aria-toggle-field-name",
   "aria-allowed-attr",
   "aria-valid-attr-value",
+  "aria-required-children",
+  "aria-required-parent",
   "nested-interactive",
 ];
 

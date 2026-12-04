@@ -51,7 +51,8 @@ React and React DOM ^19. The CSS and `./theme` require no React.
 - the pack keeps the 0.7.0 paths and the suite's `LICENSE` and `NOTICE`.
   P2-S1 adds `src/controls.css`, `src/controls/index.tsx`,
   `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
-  `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`.
+  `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`. P3-S1 adds the form controls
+  and their shared styles and portal implementation under `src/controls/`.
 
 ### Controls bridge
 
@@ -71,6 +72,8 @@ starts the bridge with released look tokens under
 | `--ui-destructive-foreground` | `--danger-contrast` | `--color-ui-destructive-foreground` |
 | `--ui-ring` | `--focus-ring` | `--color-ui-ring` |
 | `--ui-border` | `--separator` | `--color-ui-border` |
+| `--ui-field` | `--text-tertiary` | `--color-ui-field` |
+| `--ui-muted` | `--text-secondary` | `--color-ui-muted` |
 | `--ui-hover` | `--selection-inactive` | `--color-ui-hover` |
 | `--ui-control-h` | `--control-h` | `--spacing-ui-control-h` |
 | `--ui-row-h` | `--row-h` | `--spacing-ui-row-h` |
@@ -137,6 +140,25 @@ pointing to its label. Mark a decorative icon `aria-hidden="true"` and
 size it to fit the control. The button height and the icon button's width
 follow `--control-h`, which is 28px on a fine pointer and 44px on a coarse
 pointer.
+
+### Form controls
+
+[Phase 3, P3-S1](../plans/suite.md#phase-3--the-controls-large) adds these
+exports to `./controls`. They take the [controls styles](#controls-bridge).
+Supply a name through `Field` or an explicit accessible label. The
+caller supplies form values and handles changes and validation.
+
+| Export | Contract |
+| --- | --- |
+| `Input`, `TextArea` | Native input and textarea props and element refs, with normal tab, edit and form behavior. The input uses control height. The textarea uses a row minimum, defaults to two text rows and can resize vertically. |
+| `Checkbox`, `Switch` | Base UI checked controls with `checked`, `onCheckedChange`, `disabled` and form props. Space toggles a focused control. Checkbox supports `indeterminate`. |
+| `RadioGroup` | A labeled group of `options` with unique string values, labels and optional disabled state. Supply `value` and `onValueChange`. Tab enters at the selected radio, arrows move and choose, and Space chooses the focused radio. |
+| `Select` | A single choice with the same option records. Supply `value` (or `null` for the placeholder), `onValueChange` and a `ControlsProvider`. Enter, Space or an arrow opens the list; arrows move, Enter chooses, Escape dismisses. A normal keyboard close returns focus to the trigger. When the app removes an open Select, `fallbackFocus` can point to a mounted focusable element. `open` and `onOpenChange` allow the app to own disclosure state. |
+| `Field` | Wrap one control with `label`, optional `description`, `error`, `invalid` and `disabled`. Set `group` for a RadioGroup label. Errors imply invalid unless the caller supplies `invalid` explicitly, and invalid controls expose `aria-invalid`. The description and visible error are linked by `aria-describedby`. Error text enters a persistent polite, atomic live region when it appears. |
+
+The field boundary uses the released tertiary text token. The secondary
+text token colors help and placeholders. Keyboard focus uses the shared
+ring, and heights and gaps use the existing density tokens.
 
 ### Tokens
 
