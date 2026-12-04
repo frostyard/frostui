@@ -12,12 +12,18 @@ const variantClasses = {
 } as const;
 
 type Variant = keyof typeof variantClasses;
+// `string` also admits "", so the type cannot guarantee the nonempty name the
+// control needs. Callers must check their label at run time or in development.
 type IconName = { "aria-label": string } | { "aria-labelledby": string };
 
 export type ButtonProps = ComponentPropsWithRef<"button"> &
   ({ variant?: Exclude<Variant, "icon"> } | ({ variant: "icon" } & IconName));
 
-/** A native action button. Icon-only buttons need a name that describes the action. */
+/**
+ * A native action button. Icon-only buttons need a nonempty `aria-label` that
+ * describes the action, or `aria-labelledby` pointing to visible text. The
+ * `string` type admits an empty value, so the caller supplies and checks it.
+ */
 export function Button({ className, type = "button", variant = "default", ...props }: ButtonProps) {
   return (
     <ButtonPrimitive
@@ -28,7 +34,7 @@ export function Button({ className, type = "button", variant = "default", ...pro
       type={type}
       className={[
         "inline-flex shrink-0 items-center justify-center gap-ui-pad-x whitespace-nowrap rounded-ui-control border text-sidebar-row select-none",
-        "focus-visible:outline-solid focus-visible:outline-ui-ring focus-visible:outline-offset-0 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:outline-solid focus-visible:outline-ui-ring focus-visible:[outline-offset:var(--focus-ring-offset)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         variant === "icon" ? "" : "h-ui-control-h px-ui-pad-x",
         variantClasses[variant],
         className,

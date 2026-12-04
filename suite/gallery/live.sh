@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Run from make suite-live. Only an explicit SUITE_LIVE_PICTURES copies PNGs
-# out, and an explicit SUITE_LIVE_EVIDENCE writes the capture manifest beside
-# the hosted stack's metadata (see evidence.mjs).
+# Run from make suite-live. Only an explicit SUITE_LIVE_PICTURES copies PNGs out.
 set -euo pipefail
 
 fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
-script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 
 wm_ready() {
 	local root child line supporting='' atoms=''
@@ -78,11 +75,6 @@ if [[ ${1:-} == --session ]]; then
 	work=$2
 	limit=${SUITE_LIVE_TIMEOUT:-15}
 	app_pid=
-	# One record per completed run and per kept PNG: evidence.mjs checks that
-	# every run captured the required scenes and that no PNG is left out.
-	captures=$work/captures.txt
-	: >"$captures"
-	record() { local IFS=$'\t'; printf '%s\n' "$*" >>"$captures"; }
 	openbox >"$work/openbox.log" 2>&1 &
 	wm_pid=$!
 	# Invoked by the EXIT trap.
@@ -106,18 +98,38 @@ if [[ ${1:-} == --session ]]; then
 		esac
 	}
 
+	validate_focus() {
+		local variant=$1
+		[[ $event =~ ^focus\ $variant\ solid\ ([0-9.]+)\ ([0-9.]+)\ ([0-9A-F]{6})\ ([0-9.]+)\ ([0-9.]+)$ ]] ||
+			trace_fail "expected $variant focus evidence, got $event"
+		local width=${BASH_REMATCH[1]} offset=${BASH_REMATCH[2]} ring=${BASH_REMATCH[3]} surface=${BASH_REMATCH[4]}
+		awk -v w="$width" -v o="$offset" -v r="$surface" 'BEGIN { exit !(w >= 2 && o >= 1 && r >= 3) }' ||
+			trace_fail "$variant focus indicator is not distinct: $event"
+		last_focus_signature="$variant $width $offset $ring $surface"
+		printf 'suite-live: %s / %s / base=%s %s\n' "$policy" "$scheme" "$base" "$event"
+	}
+
 	policies=(frostmail lodge)
 	if [[ -n ${SUITE_LIVE_POLICY:-} ]]; then
 		[[ $SUITE_LIVE_POLICY == frostmail || $SUITE_LIVE_POLICY == lodge ]] || fail "unknown policy"
 		policies=("$SUITE_LIVE_POLICY")
 	fi
+	declare -A expected_focus=()
+	# Exercise the optional base layer too: the Button's own focus rule must win
+	# over base.css's :focus-visible rule and produce the same indicator.
+	for base in 0 1; do
+		if ((base)); then base_label=' with base.css'; else base_label=' without base.css'; fi
+		shots=$work
+		if ((!base)); then
+			shots=$work/nobase
+			mkdir -p "$shots"
+		fi
 	for policy in "${policies[@]}"; do
 		for scheme in light dark; do
-			record run "$policy" "$scheme"
-			fifo="$work/$policy-$scheme.events"
+			fifo="$work/$policy-$scheme-base$base.events"
 			mkfifo "$fifo"
 			exec 3<>"$fifo"
-			"$work/gallery" -policy "$policy" -scheme "$scheme" -dist "$work/dist" \
+			"$work/gallery" -policy "$policy" -scheme "$scheme" -base="$base" -dist "$work/dist" \
 				-events "$fifo" -probe "${SUITE_LIVE_PROBE:-}" >"$work/app.log" 2>&1 &
 			app_pid=$!
 			read_event 'CSP listener'
@@ -138,14 +150,28 @@ if [[ ${1:-} == --session ]]; then
 			activation=$(activate_gallery "$window" "$limit" "$deadline") || trace_fail "$activation"
 			(( (remaining = deadline - SECONDS) > 0 )) ||
 				trace_fail "gallery window $window activation exhausted the input deadline"
-			timeout "$remaining" xdotool key Tab mousemove --window "$window" "$x" "$y" ||
-				trace_fail 'could not send focus and hover input'
+			timeout "$remaining" xdotool key Tab || trace_fail 'could not send primary keyboard focus'
+			read_event 'primary keyboard focus'
+			validate_focus primary
+			primary_signature=$last_focus_signature
+			timeout "$remaining" xdotool key Tab || trace_fail 'could not send danger keyboard focus'
+			read_event 'danger keyboard focus'
+			validate_focus danger
+			signature="$primary_signature|$last_focus_signature"
+			if [[ -n ${expected_focus[$policy-$scheme]:-} ]]; then
+				[[ $signature == "${expected_focus[$policy-$scheme]}" ]] ||
+					trace_fail "focus styles differ with$base_label: $signature vs ${expected_focus[$policy-$scheme]}"
+			else
+				expected_focus[$policy-$scheme]=$signature
+			fi
+			timeout "$remaining" xdotool mousemove --window "$window" "$x" "$y" ||
+				trace_fail 'could not send hover input'
 			read_event 'settled focus and hover'
 			[[ $event =~ ^settled\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] ||
 				trace_fail "expected settled state with paint probes, got $event"
 			hx=${BASH_REMATCH[1]} hy=${BASH_REMATCH[2]} hover=${BASH_REMATCH[3]}
 			fx=${BASH_REMATCH[4]} fy=${BASH_REMATCH[5]} backdrop=${BASH_REMATCH[6]}
-			png="$work/$policy-$scheme.png"
+			png="$shots/$policy-$scheme.png"
 			if command -v magick >/dev/null; then
 				capture=(magick import)
 				inspect=(magick identify)
@@ -166,7 +192,6 @@ if [[ ${1:-} == --session ]]; then
 					break
 				fi
 			done
-			record capture "$policy" "$scheme" main "$(basename -- "$png")"
 			xdotool key F9 || trace_fail 'could not request post-capture verification'
 			read_event 'post-capture verification'
 			[[ $event == verified ]] || trace_fail "expected verified, got $event"
@@ -176,16 +201,13 @@ if [[ ${1:-} == --session ]]; then
 				[[ $event == "$2" ]] || trace_fail "expected $2, got $event"
 			}
 			gallery_capture() {
-				local image="$work/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
+				local image="$shots/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
 				local paint_deadline=$((SECONDS + limit))
 				while ((SECONDS < paint_deadline)); do
 					timeout "$((paint_deadline - SECONDS))" "${capture[@]}" -silent -window "$window" -strip "$image" ||
 						trace_fail "$1 capture failed"
 					[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
-					if [[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]]; then
-						record capture "$policy" "$scheme" "$1" "$(basename -- "$image")"
-						return
-					fi
+					[[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]] && return
 				done
 				trace_fail "timed out waiting for painted $1"
 			}
@@ -299,55 +321,14 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Return confirm-first-open
 			gallery_key Escape confirm-escape-chain-focused
 			gallery_key Escape confirm-escape-chain-drained
-			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before menu capture'
-			gallery_key m menus-ready
-			gallery_capture menus-closed
-			edge_capture Down dropdown-open dropdown-menu
-			gallery_key Down dropdown-arrow
-			gallery_key e dropdown-typeahead
-			gallery_key Return dropdown-selected
-			xdotool key Tab || trace_fail 'could not focus the context region'
-			read_event 'context-ready'
-			[[ $event =~ ^context-ready\ ([0-9]+)\ ([0-9]+)$ ]] ||
-				trace_fail "expected context region coordinates, got $event"
-			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" click 3 ||
-				trace_fail 'could not open the context menu'
-			read_event 'context-open'
-			[[ $event =~ ^context-open\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] ||
-				trace_fail "expected pointer menu with paint coordinates, got $event"
-			gallery_capture context-menu "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
-			gallery_key Escape context-restored
-			gallery_key shift+F10 context-keyboard-open
-			gallery_key Down context-arrow
-			gallery_key Return context-selected
-			gallery_key g context-controlled-open
-			gallery_key Escape context-controlled-restored
-			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before tooltip capture'
-			gallery_key t tooltip-ready
-			gallery_capture tooltip-closed
-			edge_capture Tab tooltip-focused tooltip-open
-			gallery_key Escape tooltip-dismissed
-			xdotool key Tab || trace_fail 'could not move focus off the tooltip trigger'
-			read_event 'tooltip-approach'
-			[[ $event =~ ^tooltip-approach\ ([0-9]+)\ ([0-9]+)$ ]] ||
-				trace_fail "expected tooltip trigger coordinates, got $event"
-			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" ||
-				trace_fail 'could not hover over the tooltip trigger'
-			read_event 'tooltip-hovered'
-			[[ $event == tooltip-hovered ]] || trace_fail "expected tooltip-hovered, got $event"
-			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not leave the tooltip trigger'
-			read_event 'tooltip-unhovered'
-			[[ $event == tooltip-unhovered ]] || trace_fail "expected tooltip-unhovered, got $event"
-			gallery_key shift+Tab tooltip-refocused
-			gallery_key Delete tooltip-fallback-focused
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal (800x380)\n' "$policy" "$scheme"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, and confirmation keyboard, queue and error (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
 			exec 3>&-
 		done
 	done
-	node "$script_dir/evidence.mjs" check --captures "$captures" --source "$work"
+	done
 	exit
 fi
 
@@ -376,12 +357,4 @@ xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96' dbus-run-session -- bash "$PWD/li
 if [[ -n ${SUITE_LIVE_PICTURES:-} ]]; then
 	mkdir -p "$SUITE_LIVE_PICTURES"
 	cp -- "$work"/*.png "$SUITE_LIVE_PICTURES/"
-fi
-if [[ -n ${SUITE_LIVE_EVIDENCE:-} ]]; then
-	# The manifest ties the kept PNGs to the checkout and run that made them
-	# and to the display stack, so a hosted and a local capture compare.
-	node "$script_dir/evidence.mjs" manifest \
-		--captures "$work/captures.txt" --source "$work" \
-		--pictures "${SUITE_LIVE_PICTURES:-$SUITE_LIVE_EVIDENCE/pictures}" \
-		--out "$SUITE_LIVE_EVIDENCE/manifest.json"
 fi

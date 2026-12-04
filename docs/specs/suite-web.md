@@ -229,14 +229,20 @@ additional `className` classes. It renders a native button with
 `type="button"` by default. Use `type="submit"` or `type="reset"` for a
 form action. Enter and Space activate the focused button. A disabled
 button leaves the tab order and ignores activation. Keyboard focus draws
-an outline around the button with the suite focus-ring token.
+a 2px outline in the suite focus-ring token, offset 2px from the button so
+the indicator sits on the surrounding surface and stays distinct from a
+filled primary or danger face. Button's own focus rule applies the same
+way with and without the optional `base.css`, whose `:focus-visible` rule
+sits in the base layer.
 
 Use visible text for a labeled button. For `variant="icon"`, supply
 a nonempty `aria-label` that describes the action or `aria-labelledby`
-pointing to its label. Mark a decorative icon `aria-hidden="true"` and
-size it to fit the control. The button height and the icon button's width
-follow `--control-h`, which is 28px on a fine pointer and 44px on a coarse
-pointer.
+pointing to its label. The `string` type also admits the empty string, so
+the caller must keep the name nonempty (for example with a development
+assertion or a runtime check); the type cannot enforce it. Mark a
+decorative icon `aria-hidden="true"` and size it to fit the control. The
+button height and the icon button's width follow `--control-h`, which is
+28px on a fine pointer and 44px on a coarse pointer.
 
 ### Form controls
 
@@ -267,7 +273,8 @@ colour.
 | Surfaces | `--bg-window`, `--bg-sidebar`, `--bg-toolbar`, `--bg-banner`, `--bg-code` |
 | Text | `--text-primary`, `--text-secondary`, `--text-tertiary` |
 | Lines and selection | `--separator`, `--selection-inactive`, `--selection-sidebar` |
-| Accent | `--accent`, `--accent-contrast`, `--focus-ring` |
+| Accent | `--accent`, `--accent-contrast` |
+| Focus | `--focus-ring`, `--focus-ring-width`, `--focus-ring-offset` |
 | Badge | `--badge-bg`, `--badge-text` |
 | Marker and overlay | `--bg-highlight`, `--backdrop`, `--popover-shadow` |
 | Density | `--control-h`, `--row-h`, `--pad-x` |
@@ -429,6 +436,13 @@ ranges have no layout rectangles. Here axe's `color-contrast` reports
 incomplete even for low-contrast text, and `target-size` can pass an
 undersized button. Measure contrast and target geometry in a real browser,
 as with focus traps and native interaction.
+
+The Linux gallery gate does that for Button focus. It sends real Tab keys
+and reads the computed `:focus-visible` style on the filled primary and
+danger examples under both policies and schemes, with and without the
+optional `base.css`: the outline is solid, 2px wide, offset 2px and at
+least 3:1 against the window surface. It also captures the ring in X11
+pixels and compares the values across the two `base.css` modes.
 
 `fixtures/look-only` imports the package's look CSS and `./theme` through
 their public subpaths. `make suite-check` builds it in production mode with

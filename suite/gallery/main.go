@@ -26,6 +26,7 @@ func main() {
 func run() error {
 	policy := flag.String("policy", "frostmail", "frostmail or lodge")
 	scheme := flag.String("scheme", "light", "light or dark")
+	base := flag.Bool("base", false, "include the optional base.css layer")
 	dist := flag.String("dist", "web/dist", "built gallery web assets")
 	eventPath := flag.String("events", "", "capture runner event pipe")
 	probe := flag.String("probe", "", "test probe: csp or not-ready")
@@ -51,6 +52,9 @@ func run() error {
 	}
 
 	query := url.Values{"scheme": {*scheme}, "probe": {*probe}}
+	if *base {
+		query.Set("base", "1")
+	}
 	if *eventPath != "" {
 		query.Set("capture", "1")
 	}
