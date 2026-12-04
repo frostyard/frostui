@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "repository CI coverage",
+  "correction": "List the hosted gate targets directly on the recipe-free make ci rule. Retain suite-ci as a local aggregate and serialize both aggregates so suite-check and suite-live can share the frozen suite/web install.",
+  "evidence": "frostyard/frostui PR #140, round-1 Lens addendum on reviewed head 3d42a74b471bb5a156c2c2e2796e55af17bde0bb. Core baseline B12 ciCoverageGaps at cb0a3a03199ebac57377c1e129dfb8ec37eb7d0e reports make suite-ci missing on the reviewed Makefile and no gaps with the hosted targets listed directly.",
+  "promoted_to": "internal/repocheck/workflows_test.go:TestCIJobsRunEveryMakeCIPart"
+}

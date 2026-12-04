@@ -97,8 +97,8 @@ func makeCIRule(makefile string) (prerequisites, recipe []string) {
 // CI step runs, and a command there is not a check of its own (B12).
 func TestMakeCIRuleHasNoRecipe(t *testing.T) {
 	prerequisites, recipe := makeCIRule(readRepoFile(t, "Makefile"))
-	if strings.Join(prerequisites, " ") != "ci-legacy suite-ci" {
-		t.Errorf("make ci prerequisites = %q, want \"ci-legacy suite-ci\"", prerequisites)
+	if strings.Join(prerequisites, " ") != ciPrerequisites {
+		t.Errorf("make ci prerequisites = %q, want %q", prerequisites, ciPrerequisites)
 	}
 	for _, command := range recipe {
 		t.Errorf("make ci has a recipe command %q: the aggregate must list only its prerequisites", command)
@@ -106,8 +106,8 @@ func TestMakeCIRuleHasNoRecipe(t *testing.T) {
 }
 
 func TestMakeCIRuleHasNoRecipeFixture(t *testing.T) {
-	prerequisites, recipe := makeCIRule("ci: ci-legacy suite-ci\n\t@echo \"==> ci passed\"\n")
-	if strings.Join(prerequisites, " ") != "ci-legacy suite-ci" {
+	prerequisites, recipe := makeCIRule("ci: " + ciPrerequisites + "\n\t@echo \"==> ci passed\"\n")
+	if strings.Join(prerequisites, " ") != ciPrerequisites {
 		t.Fatalf("prerequisites = %q", prerequisites)
 	}
 	if len(recipe) != 1 || !strings.Contains(recipe[0], "echo") {

@@ -214,18 +214,16 @@ suite-check: suite-web-check
 
 # The live gate runs in its own hosted job. Serialize the local suite checks
 # because suite-check and suite-live share the suite/web frozen install.
-.NOTPARALLEL: suite-ci
+.NOTPARALLEL: ci suite-ci
 suite-live:
 	GOCMD="$(GOCMD)" bash suite/gallery/live.sh
 
 suite-ci: suite-check suite-cross suite-live
 	@echo "==> suite-ci passed"
 
-# Both halves, as prerequisites only: a recipe command here would be an
-# unrepresented command in the workflows (core ciCoverageGaps, B12).
-# The verify job runs ci-legacy; suite and suite-live split suite-ci
-# (TestCIJobsRunEveryMakeCIPart, TestMakeCIRuleHasNoRecipe).
-ci: ci-legacy suite-ci
+# List the hosted targets directly so Core's ciCoverageGaps (B12) can
+# match each prerequisite to its workflow step. Keep this rule recipe-free.
+ci: ci-legacy suite-check suite-cross suite-live
 
 # The records in .memory/corrections/ against BASE: no record removed or
 # renamed, only an empty promoted_to filled, and the old single corrections

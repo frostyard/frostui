@@ -64,7 +64,8 @@ it again in that module's directory.
   windows, darwin and js/wasm), the template gate (`scripts/check-template.mjs`
   and `test/*.test.mjs`, Node 22 or later), then `make test`.
 - `make check` — `make fmt`, then `make verify`.
-- `make ci` — the whole gate, 2 halves, as prerequisites only. The `verify`
+- `make ci` — the whole gate, with `ci-legacy`, `suite-check`,
+  `suite-cross` and `suite-live` as direct prerequisites. The `verify`
   job runs `make ci-legacy`: `make verify`, the corrections check against
   `BASE`, `make test-wasm`, `make race` and `make cross` (build and vet every
   `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
