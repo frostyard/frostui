@@ -16,6 +16,7 @@
   --ui-row-h: var(--row-h);
   --ui-pad-x: var(--pad-x);
   --ui-control: var(--radius-control);
+  --ui-menu-row: var(--radius-menu-row);
 }
 
 /* A sibling portal target must never claim a grid track or a flex gap. */
@@ -40,4 +41,5 @@
   --spacing-ui-row-h: var(--ui-row-h);
   --spacing-ui-pad-x: var(--ui-pad-x);
   --radius-ui-control: var(--ui-control);
+  --radius-ui-menu-row: var(--ui-menu-row);
 }

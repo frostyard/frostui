@@ -286,7 +286,28 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Return confirm-first-open
 			gallery_key Escape confirm-escape-chain-focused
 			gallery_key Escape confirm-escape-chain-drained
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, and confirmation keyboard, queue and error (800x380)\n' "$policy" "$scheme"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before menu capture'
+			gallery_key m menus-ready
+			gallery_capture menus-closed
+			edge_capture Down dropdown-open dropdown-menu
+			gallery_key Down dropdown-arrow
+			gallery_key e dropdown-typeahead
+			gallery_key Return dropdown-selected
+			xdotool key Tab || trace_fail 'could not focus the context region'
+			read_event 'context-ready'
+			[[ $event =~ ^context-ready\ ([0-9]+)\ ([0-9]+)$ ]] ||
+				trace_fail "expected context region coordinates, got $event"
+			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" click 3 ||
+				trace_fail 'could not open the context menu'
+			read_event 'context-open'
+			[[ $event =~ ^context-open\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] ||
+				trace_fail "expected pointer menu with paint coordinates, got $event"
+			gallery_capture context-menu "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+			gallery_key Escape context-restored
+			gallery_key shift+F10 context-keyboard-open
+			gallery_key Down context-arrow
+			gallery_key Return context-selected
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, and browser menu positioning and keys (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

@@ -35,6 +35,9 @@ outside press dismisses the Sheet and a downward drag dismisses the Drawer.
 The confirmation view uses trusted keys to choose the default Cancel
 with Enter and Escape, select the action deliberately, verify the busy
 and error states, and cancel the queued request after it takes focus.
+The browser menu view checks dropdown alignment, arrow navigation and
+typeahead, right-click placement, the Shift+F10 path, and restored focus
+after selection or Escape.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -68,7 +71,8 @@ open Select with a `-select-open.png` suffix. The modal scene has
 `-dialog-closed.png` and `-dialog-open.png` captures. The edge examples
 keep `-edge-surfaces.png`, `-sheet-open.png` and `-drawer-open.png`.
 The confirmation sequence keeps `-confirm-open.png`, `-confirm-busy.png`
-and `-confirm-error.png`.
+and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
+`-dropdown-menu.png` and `-context-menu.png`.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.
