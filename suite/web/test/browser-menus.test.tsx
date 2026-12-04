@@ -1,6 +1,6 @@
 import { Button, ContextMenu, ControlsProvider, DropdownMenu } from "@frostyard/frostui/controls";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { scanAccessibility, setupControlsHarness } from "./controls-harness.js";
 
@@ -10,6 +10,18 @@ const items = [
   { id: "export", label: "Export" },
   { id: "archive", label: "Archive", disabled: true },
 ];
+
+function ControlledContextMenu({ onSelect }: { onSelect: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ControlsProvider>
+      <ContextMenu label="Draft actions" items={items} onSelect={onSelect} open={open} onOpenChange={setOpen}>
+        <Button>Draft</Button>
+      </ContextMenu>
+      <Button onClick={() => setOpen(true)}>Open externally</Button>
+    </ControlsProvider>
+  );
+}
 
 async function checkAxe() {
   const result = await scanAccessibility();
@@ -78,6 +90,30 @@ describe("browser menus", () => {
     fireEvent.keyDown(copy, { key: "Enter" });
     await waitFor(() => expect(select).toHaveBeenCalledExactlyOnceWith("copy"));
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("ContextMenu: restores the opener of each controlled session", async () => {
+    const select = vi.fn();
+    render(<ControlledContextMenu onSelect={select} />);
+    const draft = screen.getByRole("button", { name: "Draft" });
+    const external = screen.getByRole("button", { name: "Open externally" });
+
+    draft.focus();
+    fireEvent.contextMenu(draft, { button: 2, clientX: 127, clientY: 96 });
+    const pointerMenu = await screen.findByRole("menu", { name: "Draft actions" });
+    await waitFor(() => expect(pointerMenu.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(pointerMenu, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(draft));
+
+    external.focus();
+    fireEvent.click(external);
+    const controlledMenu = await screen.findByRole("menu", { name: "Draft actions" });
+    await waitFor(() => expect(controlledMenu.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(controlledMenu, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(external));
+    expect(select).not.toHaveBeenCalled();
   });
 
   it.each(["dropdown", "context"])("returns focus to the fallback when the %s trigger is removed", async (kind) => {

@@ -1,6 +1,6 @@
 import { ContextMenu as ContextPrimitive } from "@base-ui/react/context-menu";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { type ReactElement, type ReactNode, type RefObject, useRef } from "react";
+import { type ReactElement, type ReactNode, type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 import { classes } from "./form-classes.js";
 import { useControlsPortalContainer } from "./portal.js";
 
@@ -35,8 +35,10 @@ function MenuContents({
   items,
   onSelect,
   finalFocus,
+  popupRef,
 }: BrowserMenu & {
   context?: boolean;
+  popupRef?: RefObject<HTMLDivElement | null>;
   finalFocus: MenuPrimitive.Popup.Props["finalFocus"];
 }) {
   const portal = useControlsPortalContainer();
@@ -47,6 +49,7 @@ function MenuContents({
     <MenuPrimitive.Portal container={portal}>
       <Positioner align="start" side={context ? "right" : "bottom"} className="isolate z-50">
         <MenuPrimitive.Popup
+          ref={popupRef}
           aria-label={label}
           data-slot={context ? "context-menu-content" : "dropdown-menu-content"}
           finalFocus={finalFocus}
@@ -86,17 +89,27 @@ export function DropdownMenu({ trigger, open, onOpenChange, fallbackFocus, ...me
 /** A focusable region opens a browser menu at the pointer or its keyboard origin. */
 export function ContextMenu({ children, className, open, onOpenChange, fallbackFocus, ...menu }: ContextMenuProps) {
   const region = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const opener = useRef<{ element: HTMLElement | null } | null>(null);
+  const captureOpener = useCallback(() => {
+    const doc = region.current?.ownerDocument;
+    const win = doc?.defaultView;
+    const focused = doc?.activeElement;
+    opener.current = {
+      element: win && focused instanceof win.HTMLElement && focused !== doc.body ? focused : region.current,
+    };
+  }, []);
+
+  // Prop-driven opens skip onOpenChange. Capture before Base UI's deferred initial focus.
+  useLayoutEffect(() => {
+    if (open) captureOpener();
+  }, [open, captureOpener]);
+
   return (
     <ContextPrimitive.Root
       open={open}
       onOpenChange={(next, details) => {
-        const doc = region.current?.ownerDocument;
-        const win = doc?.defaultView;
-        const focused = doc?.activeElement;
-        if (next)
-          opener.current =
-            win && focused instanceof win.HTMLElement && focused !== doc?.body ? focused : region.current;
+        if (next && open === undefined) captureOpener();
         onOpenChange?.(next, details);
       }}
     >
@@ -134,7 +147,15 @@ export function ContextMenu({ children, className, open, onOpenChange, fallbackF
       <MenuContents
         {...menu}
         context
-        finalFocus={() => (opener.current?.isConnected ? opener.current : (fallbackFocus?.current ?? true))}
+        popupRef={popup}
+        finalFocus={() => {
+          const session = opener.current;
+          // Base UI resolves return focus during layout cleanup, before the popup ref detaches.
+          queueMicrotask(() => {
+            if (!popup.current && opener.current === session) opener.current = null;
+          });
+          return session?.element?.isConnected ? session.element : (fallbackFocus?.current ?? true);
+        }}
       />
     </ContextPrimitive.Root>
   );

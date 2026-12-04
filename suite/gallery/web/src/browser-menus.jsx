@@ -1,5 +1,5 @@
 import { Button, ContextMenu, DropdownMenu } from "@frostyard/frostui/controls";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const actions = [
   { id: "copy", label: "Copy" },
@@ -10,11 +10,17 @@ const actions = [
 
 export function BrowserMenus() {
   const [selected, setSelected] = useState("");
+  const [contextOpen, setContextOpen] = useState(false);
+  const menuButton = useRef(null);
   return (
-    <section id="browser-menus" aria-labelledby="browser-menus-title" data-selection={selected}>
+    <section id="browser-menus" aria-labelledby="browser-menus-title" data-selection={selected} onKeyDown={(event) => {
+      if (event.key !== "g" || contextOpen) return;
+      menuButton.current.focus();
+      setContextOpen(true);
+    }}>
       <h2 id="browser-menus-title">Browser menus</h2>
-      <DropdownMenu label="File actions" trigger={<Button id="menu-button">File actions</Button>} items={actions} onSelect={setSelected} />
-      <ContextMenu label="Draft actions" className="menu-region" items={actions} onSelect={setSelected}>
+      <DropdownMenu label="File actions" trigger={<Button ref={menuButton} id="menu-button">File actions</Button>} items={actions} onSelect={setSelected} />
+      <ContextMenu label="Draft actions" className="menu-region" items={actions} onSelect={setSelected} open={contextOpen} onOpenChange={setContextOpen}>
         Draft preview
       </ContextMenu>
     </section>
@@ -58,6 +64,8 @@ export function checkBrowserMenuKeys({ showMenus, frames, monitor }) {
     ["F10", "context-keyboard-open", () => !!context()],
     ["ArrowDown", "context-arrow", () => focused("Copy")],
     ["Enter", "context-selected", () => restored(region()) && scope().dataset.selection === "copy"],
+    ["g", "context-controlled-open", () => context()?.contains(document.activeElement)],
+    ["Escape", "context-controlled-restored", () => restored(button()) && scope().dataset.selection === "copy"],
   ];
   let next = 0;
   document.addEventListener("keydown", async (event) => {

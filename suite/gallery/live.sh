@@ -307,7 +307,9 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+F10 context-keyboard-open
 			gallery_key Down context-arrow
 			gallery_key Return context-selected
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, and browser menu positioning and keys (800x380)\n' "$policy" "$scheme"
+			gallery_key g context-controlled-open
+			gallery_key Escape context-controlled-restored
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, and browser menu positioning, keys and controlled focus return (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
