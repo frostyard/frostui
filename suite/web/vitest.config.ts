@@ -1,10 +1,13 @@
-// The tests read a few files and render a few components, so they need a DOM
-// and nothing else: no build, no network, no server.
+// Controls tests run in a DOM with reduced motion. The Vite build test
+// uses Node; neither needs a server.
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     environment: "happy-dom",
+    environmentOptions: {
+      happyDOM: { settings: { device: { prefersReducedMotion: "reduce" } } },
+    },
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
   },
 });

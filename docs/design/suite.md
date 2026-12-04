@@ -253,7 +253,7 @@ test harness, the token releases, the controls, then the shells.
   - An app keeps its own bindings and installs its own handlers.
   - The command center's Ctrl+K and Ctrl+J are its defaults, which an app
     can change.
-- **Tests:** a harness the kit adds, which no app has today.
+- **Tests:** the [web controls harness](../specs/suite-web.md#web-controls-verification).
   - Vitest on happy-dom, with fake timers and reduced motion.
   - Axe's rules include portal content, with a fixture that must fail.
   - Keyboard cases: opening, moving, choosing, dismissing, and the focus's

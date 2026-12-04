@@ -228,6 +228,31 @@ The shared type roles, at frostmail's sizes: `text-list-sender`,
 `test/tokens.test.ts` checks the values against the apps they came from;
 `test/contrast.test.ts` checks the text tokens' contrast on every surface.
 
+## Web controls verification
+
+[Phase 2, P2-S2](../plans/suite.md#phase-2--the-ground-for-the-controls-medium)
+adds the [controls test harness](../design/suite.md#controls).
+`test/controls-harness.ts` scans the whole app document with axe-core,
+including portals outside the React render container. It cleans up React
+renders and resets fake timers after each test. The Vitest DOM has reduced
+motion enabled. Timed tests can opt in to a fake clock starting at zero
+and advance it explicitly. Run axe with real timers so its asynchronous
+checks can finish. The harness proof requires the unchanged `button-name`
+rule to fail for both unnamed buttons and pass for both named buttons.
+
+Happy DOM supplies DOM semantics without a browser layout engine. Text
+ranges have no layout rectangles. Here axe's `color-contrast` reports
+incomplete even for low-contrast text, and `target-size` can pass an
+undersized button. Measure contrast and target geometry in a real browser,
+as with focus traps and native interaction.
+
+`fixtures/look-only` imports the package's look CSS and `./theme` through
+their public subpaths. `make suite-check` builds it in production mode with
+the package's pinned Vite and checks the emitted CSS and JavaScript. The
+test reads the module IDs and imports for every output chunk to reject
+React, Base UI and the Wails runtime or generated bindings. Build output
+stays in memory. Vite and axe-core are development dependencies.
+
 ## How an app consumes it
 
 ```json
