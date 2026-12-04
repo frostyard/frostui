@@ -1,5 +1,11 @@
 export { Button, type ButtonProps } from "./Button.js";
 export { Checkbox, type Choice, RadioGroup, type RadioGroupProps, Switch } from "./Choices.js";
+export {
+  ConfirmDialog,
+  type ConfirmDialogHandle,
+  type ConfirmDialogProps,
+  type ConfirmRequest,
+} from "./ConfirmDialog.js";
 export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
