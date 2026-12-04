@@ -105,6 +105,9 @@ points to it.
   Apps import them and never copy them. A name may repeat one in `./react`
   (`Sheet`); the 2 never share a module.
 
+The [Button contract](../specs/suite-web.md#button) pins the native form
+behavior, accessible name and five variants.
+
 **Taking the controls.** An app that adopts `./controls` does 2 things:
 - it imports `controls.css` after `theme.css`;
 - it adds the kit's `src/controls/` to Tailwind's `@source`, since Tailwind

@@ -103,6 +103,7 @@ describe("the exports", () => {
         "LICENSES/shadcn-ui.txt",
         "src/controls.css",
         "src/controls/UPSTREAM.md",
+        "src/controls/Button.tsx",
         "src/controls/index.tsx",
       ].sort(),
     );
