@@ -2,7 +2,7 @@ import "./style.css";
 import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { checkDialogKeys, DialogExample } from "./dialog.jsx";
+import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
@@ -41,7 +41,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -77,7 +77,7 @@ checkFormKeys({
   monitor,
 });
 checkDialogKeys({
-  showDialog: () => flushSync(() => root.render(<Gallery modal />)),
+  showDialog: (mode = true) => flushSync(() => root.render(<Gallery modal={mode} />)),
   frames,
   monitor,
 });

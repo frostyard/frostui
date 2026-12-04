@@ -35,6 +35,8 @@ export function DialogSurface({
       {container && (
         <DialogPrimitive.Portal container={container}>
           <DialogPrimitive.Backdrop
+            // Nested dialogs need their own backdrop above the parent popup.
+            forceRender
             className={modalBackdrop}
             // Keep focus inside on a backdrop press, including when dismissal is disabled.
             onMouseDown={(event) => event.preventDefault()}
