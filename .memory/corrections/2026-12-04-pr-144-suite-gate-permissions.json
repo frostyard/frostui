@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite gate map",
+  "correction": "Document that the Windows and macOS suite jobs use empty permissions and that the two Linux suite jobs grant only contents read.",
+  "evidence": "frostyard/frostui PR #144, independent review round-1 Lens addendum on 728d114c853a3e45b7283ccc8a5cf0a4559af744. The design gate map claimed empty permissions for all suite jobs, while the workflow grants contents read to suite and suite-live.",
+  "promoted_to": "internal/repocheck/workflows_test.go:TestSuiteGatePermissions"
+}

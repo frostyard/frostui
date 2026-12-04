@@ -419,3 +419,53 @@ func TestSuiteNativeJobsFixtures(t *testing.T) {
 		})
 	}
 }
+
+// suiteJobPermissions matches the job-level workflow key and any literal
+// permission entries beneath it.
+var suiteJobPermissions = regexp.MustCompile(`(?m)^    (permissions: \{\}|permissions:(?:\n      [^\n]+)+)$`)
+
+// Check only the suite gate map and its four job-level permission blocks.
+func checkSuiteGatePermissions(design, workflow string) error {
+	_, gateMap, ok := strings.Cut(design, "**The gate map.**")
+	if !ok {
+		return fmt.Errorf("suite design has no gate map")
+	}
+	gateMap, _, _ = strings.Cut(gateMap, "- **Required checks:**")
+	const native = "The `suite-windows` and `suite-macos` jobs use `permissions: {}`."
+	const linux = "The `suite` and `suite-live` jobs grant only `contents: read`."
+	paragraph := strings.Join(strings.Fields(gateMap), " ")
+	for _, statement := range []string{native, linux} {
+		if !strings.Contains(paragraph, statement) {
+			return fmt.Errorf("suite gate map must state %q", statement)
+		}
+	}
+	jobs := workflowJobs(workflow)
+	for _, tc := range []struct{ job, permissions string }{
+		{"suite-windows", "permissions: {}"},
+		{"suite-macos", "permissions: {}"},
+		{"suite", "permissions:\n      contents: read"},
+		{"suite-live", "permissions:\n      contents: read"},
+	} {
+		match := suiteJobPermissions.FindStringSubmatch(jobs[tc.job])
+		if len(match) != 2 || match[1] != tc.permissions {
+			return fmt.Errorf("%s job permissions = %q, want %q", tc.job, match, tc.permissions)
+		}
+	}
+	return nil
+}
+
+func TestSuiteGatePermissions(t *testing.T) {
+	design := readRepoFile(t, "docs/design/suite.md")
+	workflow := readRepoFile(t, ".github/workflows/ci.yml")
+	if err := checkSuiteGatePermissions(design, workflow); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ design, workflow, want string }{
+		{strings.Replace(design, "jobs grant only `contents: read`", "jobs use `permissions: {}`", 1), workflow, "suite gate map must state"},
+		{design, strings.Replace(workflow, "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: read", "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: write", 1), "suite-live job permissions"},
+	} {
+		if err := checkSuiteGatePermissions(tc.design, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("checkSuiteGatePermissions gave %v, want %q", err, tc.want)
+		}
+	}
+}

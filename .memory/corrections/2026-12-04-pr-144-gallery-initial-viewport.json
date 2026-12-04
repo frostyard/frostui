@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "Linux suite gallery readiness",
+  "correction": "Wait for another animation frame while the native viewport is 0x0. Use the existing live harness timeout and apply the exact layout checks as soon as the viewport has both dimensions.",
+  "evidence": "frostyard/frostui PR #144, owner review of hosted CI at 728d114c853a3e45b7283ccc8a5cf0a4559af744. Run 47326884195 job 145020207755 reported frostmail/light invalid layout 0x0 scale=1 button=28 font=true. The readiness check was identical to base. The regression fixture withholds layout through repeated 0x0 frames, then supplies 800x380 and verifies the coordinates. It also rejects partially zero and other invalid geometry.",
+  "promoted_to": "test/suite-gallery-readiness.test.mjs"
+}

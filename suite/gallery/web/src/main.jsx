@@ -2,6 +2,7 @@ import "./style.css";
 import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { waitForLayout } from "./readiness.js";
 
 const scheme = new URLSearchParams(location.search).get("scheme") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = scheme;
@@ -111,12 +112,16 @@ document.addEventListener("keydown", async (event) => {
 await document.fonts.ready;
 await frames();
 if (new URLSearchParams(location.search).get("probe") !== "not-ready") {
-  const box = pointer.getBoundingClientRect();
-  const font = [...document.fonts].some((face) => face.family.includes("Inter Variable") && face.status === "loaded");
-  if (!font || innerWidth !== 800 || innerHeight !== 380 || devicePixelRatio !== 1 || box.height !== 28) {
-    monitor.report(`invalid layout ${innerWidth}x${innerHeight} scale=${devicePixelRatio} button=${box.height} font=${font}`);
-  } else {
-    announced = true;
-    monitor.report(`layout ${Math.round(box.x + box.width / 2)} ${Math.round(box.y + box.height / 2)}`);
-  }
+  const event = await waitForLayout(
+    () => ({
+      width: innerWidth,
+      height: innerHeight,
+      scale: devicePixelRatio,
+      box: pointer.getBoundingClientRect(),
+      font: [...document.fonts].some((face) => face.family.includes("Inter Variable") && face.status === "loaded"),
+    }),
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  announced = event.startsWith("layout ");
+  monitor.report(event);
 }

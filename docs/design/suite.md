@@ -557,8 +557,10 @@ The console view and the status bar draw them.
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
   | Same native gate | the same checks on macOS with cgo | no: the same exception | `suite-macos` |
 
-  The jobs pin actions by SHA, set `permissions: {}`, and check out with
-  `persist-credentials: false`. The `suite` and `suite-live` jobs install
+  The jobs pin actions by SHA and check out with `persist-credentials: false`.
+  The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
+  The `suite` and `suite-live` jobs grant only `contents: read`.
+  The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
   names. The [gallery recipe](../../suite/gallery/README.md) describes the capture and policy checks. A change of the look commits the changed pictures (Linux only).
 - **Required checks:** `suite`, `suite-live`, `suite-windows` and
