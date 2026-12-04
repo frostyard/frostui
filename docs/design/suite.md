@@ -588,14 +588,16 @@ The console view and the status bar draw them.
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
   | Same native gate | the same checks on macOS with cgo | no: the same exception | `suite-macos` |
-  | `suite/gallery/live-windows.ps1` (from P6-S2), on a Windows machine with Go and Node | builds the frozen gallery bundle and the gallery's live test program (`-tags integration,production`, no cgo), and runs it in a real WebView2 window: the web view's read and the page policy's 5 rules, with the shipped code | no: the same exception | `suite-windows-live` |
+  | `suite/gallery/live-windows.ps1` (from P6-S2), on a Windows machine with Go and Node | builds the frozen gallery bundle and the gallery's live test program (`-tags integration,production`, no cgo), and runs it in a real WebView2 window. From P6-S2: the web view's read (`TestTheWebViewIsFound`). From P6-S3: the page policy's 5 rules and `TestTheNextWebViewRefusesToo`. From P6-S4: the menus, print and a registered scheme's link | no: the same exception | `suite-windows-live` |
 
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
   The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
   From P6-S2, `suite-windows-live` uses `permissions: {}` too, and runs on `windows-2025` on the
   workflow's triggers (pull requests, pushes to `main`, the merge queue).
   From P6-S2, `suite-windows` uploads the production gallery executable
-  as `suite-gallery-windows-<commit SHA>`, for a check on a real machine.
+  as `suite-gallery-windows-<SHA>`, where the SHA is the commit the job
+  checked out (on a pull request, GitHub's merge commit), for a check on
+  a real machine.
   The `suite` and `suite-live` jobs grant only `contents: read`.
   The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
