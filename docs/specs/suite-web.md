@@ -27,15 +27,19 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/tokens.css` | `src/tokens.css` | no |
 | `@frostyard/frostui/accents.css` | `src/accents.css` | no |
 | `@frostyard/frostui/theme.css` | `src/theme.css` | no |
+| `@frostyard/frostui/controls.css` | `src/controls.css` | no |
 | `@frostyard/frostui/base.css` | `src/base.css` | no |
 | `@frostyard/frostui/fonts.css` | `src/fonts.css` | no |
 | `@frostyard/frostui/theme` | `src/theme.ts` | no |
 | `@frostyard/frostui/react` | `src/react/index.ts` | yes |
+| `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
-The package is ESM source that an app's bundler compiles. Its only runtime
-dependency is `@fontsource-variable/inter`; `react` (^19) and
-`lucide-react` (^1) and `react-dom` (^19) are optional peer dependencies, and only `./react` uses
-them.
+The package is ESM source that an app's bundler compiles. Its runtime
+dependencies are `@fontsource-variable/inter` and the pinned
+`@base-ui/react@1.9.0`. Only `./controls` imports Base UI. The legacy
+`./react` keeps its existing optional peers (`lucide-react` ^1,
+`react` ^19 and `react-dom` ^19). An app using `./controls` supplies
+React and React DOM ^19. The CSS and `./theme` require no React.
 
 `test/exports.test.ts` holds the export contract:
 
@@ -44,8 +48,55 @@ them.
   `ui/v0.7.0` tag (`6217d07b`) with `tsc --declaration`; the imported
   bytes and the frozen lockfile come from the later approved cut;
 - every export path above is kept, and each one points at a file that exists;
-- the files a pack would ship are 0.7.0's, apart from `LICENSE` and
-  `NOTICE`, which the pack carries.
+- the pack keeps the 0.7.0 paths and the suite's `LICENSE` and `NOTICE`.
+  P2-S1 adds `src/controls.css`, `src/controls/index.tsx`,
+  `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
+  `LICENSES/base-ui.txt`.
+
+### Controls bridge
+
+[ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
+sets the [controls design](../design/suite.md#controls).
+[Phase 2, P2-S1](../plans/suite.md#phase-2--the-ground-for-the-controls-medium)
+starts the bridge with released look tokens under
+[ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md).
+
+| Bridge variable | Suite token | Tailwind theme variable |
+| --- | --- | --- |
+| `--ui-background` | `--bg-window` | `--color-ui-background` |
+| `--ui-primary` | `--accent` | `--color-ui-primary` |
+| `--ui-primary-foreground` | `--accent-contrast` | `--color-ui-primary-foreground` |
+| `--ui-ring` | `--focus-ring` | `--color-ui-ring` |
+| `--ui-border` | `--separator` | `--color-ui-border` |
+| `--ui-hover` | `--selection-inactive` | `--color-ui-hover` |
+| `--ui-control-h` | `--control-h` | `--spacing-ui-control-h` |
+| `--ui-row-h` | `--row-h` | `--spacing-ui-row-h` |
+| `--ui-pad-x` | `--pad-x` | `--spacing-ui-pad-x` |
+
+Import `controls.css` after `theme.css` to opt in. The inline Tailwind
+theme reads these aliases where its utilities are used, including
+`bg-ui-primary`, `h-ui-control-h` and `px-ui-pad-x`. Apps using controls
+include `src/controls` in their Tailwind source paths.
+
+`./controls` exports `ControlsProvider` and `useControlsPortalContainer`.
+Mount the provider in the app's document, inside the desired theme scope
+and outside any layout that would clip its overlays. The provider keeps a
+portal container beside its children and disables Base UI's inline style
+elements. The hook returns the nearest provider's container, or `null`
+until it mounts. A control waits for a non-null container before mounting
+its Base UI portal and passes the element as the portal's `container`.
+
+The container tracks the nearest ancestor's `data-theme="light"` or
+`data-theme="dark"`, or the app window's system preference when neither
+is set. It inherits suite tokens, including the accent, through its
+DOM ancestry. The released stylesheet applies its palette at the
+document root. For a separately themed subtree, the app sets
+`data-theme` and its scoped token overrides on the same ancestor and
+mounts the provider inside it. The bridge resolves the aliases again at
+that boundary and at the portal container.
+
+See [the source record](../../suite/web/src/controls/UPSTREAM.md) for
+the pinned registry style and revision.
 
 ### Tokens
 
@@ -190,6 +241,7 @@ The shared type roles, at frostmail's sizes: `text-list-sender`,
 @import "@frostyard/frostui/tokens.css";
 @import "@frostyard/frostui/accents.css";
 @import "@frostyard/frostui/theme.css";
+/* Import controls.css here if the app adopts ./controls. */
 @import "@frostyard/frostui/base.css";
 @import "@frostyard/frostui/fonts.css";
 

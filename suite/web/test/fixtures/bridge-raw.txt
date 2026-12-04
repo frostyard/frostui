@@ -1,0 +1,9 @@
+export const Example = () => (
+  <section
+    className="max-w-lg -mt-2 rounded-md bg-red-500 shadow-md sm:rounded-lg data-[open]:translate-y-1 hover:bg-[#aabbcc]"
+    style={{ padding: 11, color: "red", backgroundColor: "tomato" }}
+  >
+    <h2 className="h-8 max-w-[12rem] bg-[white] text-[13px] text-[rebeccapurple] leading-none tracking-tight">Options</h2>
+    <button className="flex size-4 gap-1.5 p-0.5 bg-black/50 hover:bg-[tomato] focus-visible:ring-[3px]" style={{ borderColor: "rgb(1 2 3)" }}>Open</button>
+  </section>
+);

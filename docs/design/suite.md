@@ -132,8 +132,8 @@ is unchanged.
   `--selection-inactive`.
 - **The full map** covers every variable and utility the pinned copies
   use: state and foreground pairs, overlays, shadows, radius, spacing,
-  type, icons and animation. It is pinned in the spec with the first
-  control.
+  type, icons and animation. The [bridge table](../specs/suite-web.md#controls-bridge)
+  tracks the aliases as each control is added.
 - **A gate fails** on an unmapped `--ui-*` variable, a raw color or size in
   a copy, or a text pair below 4.5:1.
 - **Radius** becomes a token, `--radius-control`, set to the value the

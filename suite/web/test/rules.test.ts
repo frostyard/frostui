@@ -1,4 +1,4 @@
-// The package's rules (docs/specs/ui-package.md, Rules), checked on the
+// The package's rules (docs/specs/suite-web.md, Rules), checked on the
 // sources themselves.
 import { describe, expect, it } from "vitest";
 import { declarations, read, readRoot, sources, union } from "./css.js";
@@ -14,7 +14,7 @@ function specifiers(source: string): string[] {
 
 describe("the sources", () => {
   it("are all found", () => {
-    expect(css.sort()).toEqual(["accents.css", "base.css", "fonts.css", "theme.css", "tokens.css"]);
+    expect(css.sort()).toEqual(["accents.css", "base.css", "controls.css", "fonts.css", "theme.css", "tokens.css"]);
     expect(code).toContain("theme.ts");
     expect(code).toContain("react/Sheet.tsx");
   });
@@ -39,6 +39,14 @@ describe("the sources", () => {
     expect(specifiers(read("theme.ts")).includes("react"), "theme.ts imports React").toBe(false);
   });
 
+  it("keeps Base UI and controls.css opt-in", () => {
+    for (const name of [...code.filter((file) => !file.startsWith("controls/")), ...css]) {
+      for (const specifier of specifiers(read(name))) {
+        expect(specifier, name).not.toMatch(/@base-ui\/|(?:^|\/)controls(?:[./]|$)/);
+      }
+    }
+  });
+
   it("makes theme.css map only names tokens.css or accents.css define", () => {
     const defined = union(declarations(read("tokens.css")), declarations(read("accents.css")));
     const used = new Set([...read("theme.css").matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1] ?? ""));
@@ -48,7 +56,7 @@ describe("the sources", () => {
     }
   });
 
-  it("is ESM with no runtime dependency but the font", () => {
+  it("is ESM with only Base UI and the font as runtime dependencies", () => {
     const pkg = JSON.parse(readRoot("package.json")) as {
       type?: string;
       sideEffects?: string[];
@@ -57,7 +65,10 @@ describe("the sources", () => {
     };
     expect(pkg.type).toBe("module");
     expect(pkg.sideEffects).toEqual(["*.css"]);
-    expect(Object.keys(pkg.dependencies ?? {})).toEqual(["@fontsource-variable/inter"]);
+    expect(pkg.dependencies).toEqual({
+      "@base-ui/react": expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      "@fontsource-variable/inter": "5.3.0",
+    });
     expect(pkg.peerDependencies).toEqual({ "lucide-react": "^1", react: "^19", "react-dom": "^19" });
   });
 });

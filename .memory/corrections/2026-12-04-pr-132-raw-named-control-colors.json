@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite controls bridge",
+  "correction": "Check copied controls for literal CSS color names in arbitrary Tailwind color utilities and quoted inline style values. Allow semantic color keywords and relative percentage layout.",
+  "evidence": "frostyard/frostui PR #132, independent review round 1 Lens addendum on head 2f183acf91bf7e82a6b0995ee43e112c29df239e; the extended fixture exposes five named-color misses with detection removed.",
+  "promoted_to": "suite/web/test/bridge.test.ts"
+}

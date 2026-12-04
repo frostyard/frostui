@@ -1,0 +1,24 @@
+/* Resolve the aliases again at each theme boundary, using its own tokens. */
+:where(:root, [data-theme]) {
+  --ui-background: var(--bg-window);
+  --ui-primary: var(--accent);
+  --ui-primary-foreground: var(--accent-contrast);
+  --ui-ring: var(--focus-ring);
+  --ui-border: var(--separator);
+  --ui-hover: var(--selection-inactive);
+  --ui-control-h: var(--control-h);
+  --ui-row-h: var(--row-h);
+  --ui-pad-x: var(--pad-x);
+}
+
+@theme inline {
+  --color-ui-background: var(--ui-background);
+  --color-ui-primary: var(--ui-primary);
+  --color-ui-primary-foreground: var(--ui-primary-foreground);
+  --color-ui-ring: var(--ui-ring);
+  --color-ui-border: var(--ui-border);
+  --color-ui-hover: var(--ui-hover);
+  --spacing-ui-control-h: var(--ui-control-h);
+  --spacing-ui-row-h: var(--ui-row-h);
+  --spacing-ui-pad-x: var(--ui-pad-x);
+}
