@@ -37,7 +37,8 @@ with Enter and Escape, select the action deliberately, verify the busy
 and error states, and cancel the queued request after it takes focus.
 The browser menu view checks dropdown alignment, arrow navigation and
 typeahead, right-click placement, the Shift+F10 path, and restored focus
-after selection or Escape.
+after selection or Escape. The tooltip view checks its anchor and description,
+Escape with retained focus, hover, and focus transfer when its trigger is removed.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -72,7 +73,8 @@ open Select with a `-select-open.png` suffix. The modal scene has
 keep `-edge-surfaces.png`, `-sheet-open.png` and `-drawer-open.png`.
 The confirmation sequence keeps `-confirm-open.png`, `-confirm-busy.png`
 and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
-`-dropdown-menu.png` and `-context-menu.png`.
+`-dropdown-menu.png` and `-context-menu.png`. The tooltip uses
+`-tooltip-closed.png` and `-tooltip-open.png`.
 Refresh them deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
 Capture twice to separate a style change from a display-stack change.

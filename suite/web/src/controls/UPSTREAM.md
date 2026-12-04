@@ -122,3 +122,17 @@ Both registry IDs use style `base-nova` at the revision above.
 - Left registry variants, animated styling, submenus and checkable items
   outside these wrappers. Added a keyboard context-menu shortcut and
   a caller-supplied focus fallback.
+
+## Tooltip
+
+Registry ID `tooltip`, style `base-nova`, at
+[`apps/v4/registry/bases/base/ui/tooltip.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/tooltip.tsx).
+
+- Kept the pinned root, trigger and top-centred positioner, with the
+  registry's default hover delay and anchor gap. The kit provides the
+  scoped portal and bridge styles.
+- The wrapper accepts plain description text and a focusable trigger.
+  It uses the suite's foreground/background pair and omits the arrow.
+  The wrapper supplies the tooltip role and description ID because the
+  pinned primitive manages interaction without adding those attributes.
+  Focus stays on the trigger unless it is removed.

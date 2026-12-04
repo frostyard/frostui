@@ -307,7 +307,25 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+F10 context-keyboard-open
 			gallery_key Down context-arrow
 			gallery_key Return context-selected
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, and browser menu positioning and keys (800x380)\n' "$policy" "$scheme"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before tooltip capture'
+			gallery_key t tooltip-ready
+			gallery_capture tooltip-closed
+			edge_capture Tab tooltip-focused tooltip-open
+			gallery_key Escape tooltip-dismissed
+			xdotool key Tab || trace_fail 'could not move focus off the tooltip trigger'
+			read_event 'tooltip-approach'
+			[[ $event =~ ^tooltip-approach\ ([0-9]+)\ ([0-9]+)$ ]] ||
+				trace_fail "expected tooltip trigger coordinates, got $event"
+			xdotool mousemove --window "$window" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" ||
+				trace_fail 'could not hover over the tooltip trigger'
+			read_event 'tooltip-hovered'
+			[[ $event == tooltip-hovered ]] || trace_fail "expected tooltip-hovered, got $event"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not leave the tooltip trigger'
+			read_event 'tooltip-unhovered'
+			[[ $event == tooltip-unhovered ]] || trace_fail "expected tooltip-unhovered, got $event"
+			gallery_key shift+Tab tooltip-refocused
+			gallery_key Delete tooltip-fallback-focused
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning and keys, and tooltip focus, hover and dismissal (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
