@@ -2,11 +2,13 @@ import "./style.css";
 import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { BrowserMenus, checkBrowserMenuKeys } from "./browser-menus.jsx";
 import { checkConfirmKeys, ConfirmExample } from "./confirm.jsx";
 import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
+import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
@@ -41,11 +43,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -100,6 +102,16 @@ checkEdgeKeys({
 checkNestedDrawerKeys({ showEdges, frames, monitor });
 checkConfirmKeys({
   showConfirm: () => flushSync(() => root.render(<Gallery confirmation />)),
+  frames,
+  monitor,
+});
+checkBrowserMenuKeys({
+  showMenus: () => flushSync(() => root.render(<Gallery menus />)),
+  frames,
+  monitor,
+});
+checkTooltipKeys({
+  showTooltip: (showTooltipTrigger) => flushSync(() => root.render(<Gallery tooltip showTooltipTrigger={showTooltipTrigger} />)),
   frames,
   monitor,
 });

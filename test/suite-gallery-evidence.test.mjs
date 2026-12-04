@@ -279,6 +279,8 @@ while [[ $1 != -events ]]; do shift; done
 cat > "$2" <<'EVENTS'
 armed
 layout 40 50
+focus primary solid 2 2 618AA0 3.72 1.76
+focus danger solid 2 2 618AA0 3.72 1.89
 settled 40 50 A1B2C3 41 51 000000
 verified
 form-ready
