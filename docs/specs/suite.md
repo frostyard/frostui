@@ -3,10 +3,8 @@
 This contract governs `github.com/frostyard/frostui/suite`, the Go side of
 the kit for frostyard's apps on Wails v3
 ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)):
-its module boundary, imports, exported API and release tag. The web half of
-the same release is `suite/web`, pinned by [its own spec](suite-web.md).
-Apps consume the module through their go.mod
-([the design](../design/suite.md)).
+its module boundary, imports, exported API and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
+consume the module through their go.mod ([the design](../design/suite.md)).
 
 ## Interface
 
@@ -15,7 +13,6 @@ Apps consume the module through their go.mod
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Package | `suite` |
 | Direct requirements | none yet; the first part to move in adds Wails v3 and godbus, and no other |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
 | Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
@@ -23,13 +20,12 @@ Apps consume the module through their go.mod
 
 ### The imports
 
-Every file of the module, in its subpackages and tests included, imports
-only the standard library, the suite's own packages, Wails v3
-(`github.com/wailsapp/wails/v3/...`) and godbus
-(`github.com/godbus/dbus/v5`, for the desktop's portals on Linux). Never
-MyGo, NSGo, the root module or `workspaceui`, and none of them imports the
-suite. A module that only shares a prefix, such as
-`github.com/frostyard/frostui/suite-extras`, is another module.
+Every file of the module, subpackages and tests included, imports only the
+standard library, the suite's own packages, Wails v3
+(`github.com/wailsapp/wails/v3/...`) and godbus (`github.com/godbus/dbus/v5`,
+for the desktop's portals on Linux). Never MyGo, NSGo, the root module or
+`workspaceui`, and none imports the suite. A module that only shares a
+prefix, such as `github.com/frostyard/frostui/suite-extras`, is another.
 
 ### The release tag
 
@@ -37,7 +33,7 @@ suite. A module that only shares a prefix, such as
 | --- | --- |
 | Tag name | `suite/vX.Y.Z`, annotated, for both halves of `suite/` |
 | First tag | named explicitly: `make bump-suite VERSION=suite/v0.8.0` |
-| Later tags | `svu next` over the `suite/v*` tags, counting only the commits under `suite/` |
+| Later tags | `svu next --config .svu-suite.yml` (svu v3), over the `suite/v*` tags and the commits under `suite/` only |
 | Version parity | the tag's version equals `suite/web/package.json`'s top-level `version` and the version of `suite/web/CHANGELOG.md`'s first release heading |
 | Who tags | the maintainer; agents never run `make bump-suite`, create a tag or push a tag |
 | Root and NSGo series | unchanged: `v*` (make bump) and `workspaceui/v*` (make bump-workspaceui) |
@@ -61,9 +57,9 @@ with a JSON parser, not a text pattern.
 ## Rules
 
 1. Every file of the module, subpackages and tests included, imports only
-   the standard library, Wails v3, godbus and the suite's own packages
+   the standard library, Wails v3, godbus and its own packages
    (`TestKitImportsOnlyWailsAndGodbus`). The walk skips `testdata`, `vendor`,
-   a nested module and `node_modules`, and still reads a build-tagged file.
+   a nested module and `node_modules`, and reads a build-tagged file.
 2. go.mod requires no module until the first part moves in; that part adds
    Wails v3 and godbus as the only direct requirements
    (`TestModuleRequiresNothingYet`).
@@ -89,24 +85,22 @@ with a JSON parser, not a text pattern.
    `TestBumpSuiteTagsAndPushesAfterChecks`,
    `TestBumpSuiteDerivesTheNextVersion`).
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
-   golangci-lint and `go test -race ./...` in each module of
-   `SUITE_MODULES` (`suite` only today). `make suite-cross` vets those
-   modules for windows/amd64 and windows/arm64. `make suite-ci` runs both,
-   and CI's `suite` job runs `make suite-ci`.
-7. `make ci` still lists only its 2 prerequisites, `ci-legacy` and
-   `suite-ci` (`TestMakeCIRuleHasNoRecipe`), and each half runs in exactly 1
-   CI job (`TestCIJobsRunEveryMakeCIPart`).
+   lint and `CGO_ENABLED=1 go test -race ./...` in each `SUITE_MODULES`
+   module (`suite` today); `make suite-cross` vets them for windows/amd64
+   and windows/arm64; `make suite-ci` runs both, and CI's `suite` job runs
+   it. The explicit `CGO_ENABLED=1` beats the Makefile's file-wide 0, which
+   makes `-race` exit before testing (`TestSuiteRaceTestForcesCGO`).
+7. `make ci` lists only `ci-legacy` and `suite-ci` (`TestMakeCIRuleHasNoRecipe`),
+   and each half runs in exactly 1 CI job (`TestCIJobsRunEveryMakeCIPart`).
 8. The root's `CGO_ENABLED=0`, js/wasm and cross-build loops and
    `TestCrossTargetsAreListedEverywhere` keep their modules: `suite` is not
    in `MODULES` or `CROSS_TARGETS`.
 9. CI's `suite-windows` and `suite-macos` jobs vet and test the suite on
    their platforms, SHA-pinned, with `permissions: {}` and
-   `persist-credentials: false`. They are the only checks outside `make ci`,
-   the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-   decision 6.
-10. The root's guards already skip a directory with its own go.mod, and
-    `workspaceui`'s guard reads only its own directory; the suite's guard
-    holds its side of the separation.
+   `persist-credentials: false`; they are the only checks outside `make ci`
+   ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+   decision 6). The root's guards skip a nested go.mod and `workspaceui`'s
+   reads only its own directory, so the suite's guard holds its own side.
 
 ## References
 

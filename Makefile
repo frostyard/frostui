@@ -209,7 +209,7 @@ suite-check: suite-web-check
 		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
 		(cd $$module && $(GOCMD) vet ./...) || exit 1; \
 		(cd $$module && golangci-lint run) || exit 1; \
-		(cd $$module && $(HEADLESS) $(GOCMD) test -race ./...) || exit 1; \
+		(cd $$module && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race ./...) || exit 1; \
 	done
 	@echo "==> suite-check passed"
 

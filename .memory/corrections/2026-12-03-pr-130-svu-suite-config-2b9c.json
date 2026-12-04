@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-03",
+  "scope": "suite release",
+  "correction": "Give a nested module its own svu config file for its tag series: svu v3 rejects the old --prefix/--pattern/--directory flags, and a shared config reads the wrong namespace. Read it with `svu next --config <file>` and hold the file to its prefix, pattern and directory scope.",
+  "evidence": "frostyard/frostui PR #130, round-1 lens addendum on head c9869b59968fe1e5a536de41970fb3181bf38264; reviewer verified svu v3.4.1 yields suite/v0.8.1 for a post-tag history with this config",
+  "promoted_to": "suite/bump_test.go"
+}

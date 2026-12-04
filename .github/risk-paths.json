@@ -146,6 +146,11 @@
       "glob": ".svu.yml",
       "level": "L1",
       "why": "publication: the version rule for release tags (make bump)"
+    },
+    {
+      "glob": ".svu-suite.yml",
+      "level": "L1",
+      "why": "publication: the suite's version rule for its release tag (make bump-suite)"
     }
   ]
 }

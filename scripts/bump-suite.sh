@@ -5,17 +5,15 @@
 # suite/web, released under 1 tag (ADR-0015 decision 5). This script refuses
 # unless the tree is clean and HEAD is origin/main, the version is canonical
 # suite/vMAJOR.MINOR.PATCH and equals package.json's top-level version and
-# the first CHANGELOG release heading, no such tag exists, and make
-# suite-check passes. VERSION is required for the first tag; after it svu
-# names the next one over the suite/v* tags and suite/ commits.
+# the first CHANGELOG heading, no such tag exists, and make suite-check
+# passes. VERSION is required for the first tag; after it svu names the next
+# one from .svu-suite.yml.
 #
 # Freshness: the local origin/main ref as last fetched; the script never
 # fetches. The tag names the commit validated: HEAD, the tree and origin/main
-# are read again after suite-check.
-#
-# The maintainer runs it; agents never tag or push a tag, not even in a
-# fixture. GIT, SVU, MAKE and NODE name the commands, so a fixture can mock
-# them.
+# are read again after suite-check. The maintainer runs it; agents never tag
+# or push a tag, not even in a fixture. GIT, SVU, MAKE and NODE name the
+# commands, so a fixture can mock them.
 set -eu
 
 GIT=${GIT:-git}
@@ -60,7 +58,7 @@ changelog_version=$changelog_heading
 
 if [ -z "$VERSION" ]; then
 	if [ -n "$("$GIT" tag --list 'suite/v*')" ]; then
-		VERSION=$("$SVU" next --prefix suite/v --pattern 'suite/v*' --directory suite) ||
+		VERSION=$("$SVU" next --config .svu-suite.yml) ||
 			fail "svu found no next version"
 	else
 		fail "no suite/v* tag yet: name the first one, make bump-suite VERSION=suite/v0.8.0"

@@ -11,13 +11,12 @@ import (
 )
 
 // bumpScript is the release command under test, relative to the suite
-// directory. The fixture copies it into a temporary repository, so the real
-// repository is never read for its status, tagged or pushed.
+// directory; the fixture copies it into a temporary repository.
 const bumpScript = "../scripts/bump-suite.sh"
 
-// The fixture's mock commands record each call in $MOCK_LOG and answer from
-// the MOCK_* variables. Mock git reads the phase file mock make writes when
-// suite-check passes, so MOCK_*_AFTER models the state after the long gate.
+// The mock commands record each call in $MOCK_LOG and answer from the MOCK_*
+// variables; mock git reads the phase file mock make writes when suite-check
+// passes, so MOCK_*_AFTER models the state after the long gate.
 const (
 	mockGit = `#!/bin/sh
 printf 'git %s\n' "$*" >> "$MOCK_LOG"
@@ -208,8 +207,8 @@ func TestBumpSuiteRefusesToTag(t *testing.T) {
 	}
 }
 
-// TestBumpSuiteTagsAndPushesAfterChecks proves the command tags the version
-// and pushes it, with make suite-check before both.
+// TestBumpSuiteTagsAndPushesAfterChecks proves the tag and push come after
+// make suite-check.
 func TestBumpSuiteTagsAndPushesAfterChecks(t *testing.T) {
 	f := newBumpFixture(t, "0.8.0", fixtureChangelog)
 	out, err := f.run(t, map[string]string{"VERSION": "suite/v0.8.0"})
@@ -236,9 +235,30 @@ func TestBumpSuiteDerivesTheNextVersion(t *testing.T) {
 		t.Fatalf("the bump failed: %v\n%s", err, out)
 	}
 	f.assertInOrder(t,
-		"svu next --prefix suite/v --pattern suite/v* --directory suite",
+		"svu next --config .svu-suite.yml",
 		"make --no-print-directory suite-check",
 		"git tag -a suite/v0.9.0 abc -m Version suite/v0.9.0",
 		"git push origin suite/v0.9.0",
 	)
+}
+
+// TestSuiteSVUConfig holds the suite's svu config to its series, which
+// bump-suite passes: suite/v* tags and suite/ commits only.
+func TestSuiteSVUConfig(t *testing.T) {
+	data, err := os.ReadFile("../.svu-suite.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`tag.prefix: "suite/v"`, `tag.pattern: "suite/v*"`, "  - \"suite\""} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf(".svu-suite.yml has no %q", want)
+		}
+	}
+	script, err := os.ReadFile(bumpScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(script), `"$SVU" next --config .svu-suite.yml`) {
+		t.Error("bump-suite does not call svu with .svu-suite.yml")
+	}
 }

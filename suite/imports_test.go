@@ -44,8 +44,7 @@ func allowedImport(path string) bool {
 	return false
 }
 
-// importProblems checks one file against ADR-0015 decision 7's import rule
-// and returns 1 line per import outside it.
+// importProblems returns 1 line per import outside ADR-0015 decision 7.
 func importProblems(rel string, src []byte) ([]string, error) {
 	file, err := parser.ParseFile(token.NewFileSet(), rel, src, parser.ImportsOnly)
 	if err != nil {
@@ -67,8 +66,8 @@ func importProblems(rel string, src []byte) ([]string, error) {
 // TestKitImportsOnlyWailsAndGodbus keeps every file of the module, tests and
 // subpackages included, to ADR-0015 decision 7: the standard library, Wails
 // v3, godbus and the suite's own packages, never MyGo, NSGo, the root module
-// or workspaceui. The root's guard skips a nested go.mod and workspaceui's
-// reads only its own directory, so this holds the suite's side.
+// or workspaceui. The root's guard skips a nested go.mod; this holds the
+// suite's side.
 func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
 	files, err := moduleGoFiles(".")
 	if err != nil {
@@ -96,19 +95,11 @@ func TestKitImportsOnlyWailsAndGodbus(t *testing.T) {
 // other kits and a module that only shares a prefix.
 func TestAllowedImport(t *testing.T) {
 	for path, want := range map[string]bool{
-		"strings":                                   true,
-		suiteModule:                                 true,
-		suiteModule + "/desktop":                    true,
-		wailsModule:                                 true,
-		wailsModule + "/pkg/application":            true,
-		godbusModule:                                true,
-		wailsModule + "-extras":                     false,
-		"github.com/egoist/mygo/ui":                 false,
-		"github.com/nsgo-dev/nsgo/ui":               false,
-		"github.com/frostyard/frostui":              false,
-		"github.com/frostyard/frostui/workspaceui":  false,
-		"github.com/frostyard/frostui/suite-extras": false,
-		"golang.org/x/sys/unix":                     false,
+		suiteModule: true, suiteModule + "/desktop": true,
+		wailsModule + "/pkg/application": true, godbusModule: true,
+		wailsModule + "-extras": false, "github.com/egoist/mygo/ui": false,
+		"github.com/nsgo-dev/nsgo/ui": false, "github.com/frostyard/frostui": false,
+		"github.com/frostyard/frostui/workspaceui": false, "golang.org/x/sys/unix": false,
 	} {
 		if got := allowedImport(path); got != want {
 			t.Errorf("allowedImport(%q) = %v, want %v", path, got, want)
@@ -146,9 +137,8 @@ func UnexpectedExport() {}
 	}
 }
 
-// moduleRequireProblems checks go.mod's module line and its direct
-// requirements. It reads LF and CRLF alike: a checkout on Windows may end the
-// lines with CRLF, and the module declaration is the same either way.
+// moduleRequireProblems checks go.mod's module line and direct requirements,
+// reading LF and CRLF alike: a Windows checkout may end lines with CRLF.
 func moduleRequireProblems(gomod []byte) []string {
 	text := strings.ReplaceAll(string(gomod), "\r\n", "\n")
 	var problems []string

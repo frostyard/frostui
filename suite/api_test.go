@@ -20,9 +20,8 @@ import (
 var update = flag.Bool("update", false, "rewrite api.txt from the module's source")
 
 // apiFile pins the module's exported API as the root's
-// internal/repocheck/testdata/api.txt does: one declaration per line, sorted,
-// each qualified by its package path from the module root. It is empty until
-// the module exports something.
+// internal/repocheck/testdata/api.txt does: one declaration per line,
+// sorted, qualified by package path.
 const apiFile = "api.txt"
 
 // moduleFile is one Go file of the suite module.
@@ -31,7 +30,7 @@ type moduleFile struct {
 }
 
 // moduleGoFiles walks the whole module, so a guard covers its subpackages
-// too. It skips dot and underscore directories, testdata, vendor, a nested
+// too, skipping dot and underscore directories, testdata, vendor, a nested
 // module and node_modules.
 func moduleGoFiles(root string) ([]moduleFile, error) {
 	var files []moduleFile
@@ -76,9 +75,8 @@ func packagePath(rel string) string {
 }
 
 // exportedAPI lists every exported function, method, type, field, interface
-// method, constant and variable of the module's packages: with its type,
-// without parameter names, one per line, sorted, qualified by package path.
-// It reads the non-test files only, whatever their build tags.
+// method, constant and variable, with its type, without parameter names, one
+// per line, sorted, qualified by package path; non-test files only.
 func exportedAPI(root string) ([]string, error) {
 	files, err := moduleGoFiles(root)
 	if err != nil {
@@ -100,7 +98,7 @@ func exportedAPI(root string) ([]string, error) {
 	return lines, nil
 }
 
-// fileAPI lists the exported declarations of one file.
+// fileAPI lists one file's exported declarations.
 func fileAPI(fset *token.FileSet, pkg string, file *ast.File) []string {
 	var lines []string
 	add := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
@@ -206,8 +204,7 @@ func fileAPI(fset *token.FileSet, pkg string, file *ast.File) []string {
 	return lines
 }
 
-// signature prints a function type without its parameter and result names:
-// renaming a parameter changes no caller.
+// signature prints a function type without parameter names.
 func signature(fset *token.FileSet, ft *ast.FuncType) string {
 	strip := func(fl *ast.FieldList) *ast.FieldList {
 		if fl == nil {
@@ -225,8 +222,7 @@ func signature(fset *token.FileSet, ft *ast.FuncType) string {
 	return strings.TrimPrefix(s, "func")
 }
 
-// baseType is the name of a type expression's named type: T for T, *T, T[P]
-// and pkg.T.
+// baseType names a type expression's named type.
 func baseType(e ast.Expr) string {
 	switch t := e.(type) {
 	case *ast.Ident:
@@ -262,8 +258,7 @@ func apiLines(data string) []string {
 	return strings.Split(text, "\n")
 }
 
-// compareAPI returns the pinned lines the source no longer has and the lines
-// it gained: the 2 cases an API change is read as.
+// compareAPI returns the pinned lines gone and the lines gained.
 func compareAPI(want, got []string) (removed, added []string) {
 	for _, line := range want {
 		if !slices.Contains(got, line) {
@@ -278,11 +273,10 @@ func compareAPI(want, got []string) (removed, added []string) {
 	return removed, added
 }
 
-// TestSuiteExportedAPIIsUnchanged pins the module's exported API to api.txt.
-// An added line is a minor change; a removed or changed line breaks callers
-// and needs a major version (a minor one while the module is v0), with the
-// spec updated in the same change (AGENTS.md, "API stability"). After a
-// deliberate change, rewrite the file with
+// TestSuiteExportedAPIIsUnchanged pins the module's exported API to api.txt:
+// an added line is a minor change, a removed or changed one breaks callers
+// and needs a major version, or a minor one while the module is v0, with the
+// spec updated in the same change (AGENTS.md, "API stability"). Rewrite with
 //
 //	cd suite && go test -run TestSuiteExportedAPIIsUnchanged -update
 func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
@@ -316,7 +310,6 @@ func TestSuiteExportedAPIIsUnchanged(t *testing.T) {
 	}
 }
 
-// writeFixtureSource writes a fixture file, making its directories.
 func writeFixtureSource(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

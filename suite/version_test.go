@@ -11,14 +11,12 @@ import (
 	"testing"
 )
 
-// releaseHeading takes a web package changelog's first "##" heading and its
-// whole first word, "0.8.0" in "## 0.8.0 (2026-12-03)"
-// (suite/web/CHANGELOG.md). The word is then held to canonical semver, so a
-// prerelease such as "0.8.0-rc.1" is refused rather than read as "0.8.0".
+// releaseHeading takes the first "##" heading's whole first word ("0.8.0" in
+// "## 0.8.0 (2026-12-03)"), held to canonical semver so a prerelease such as
+// "0.8.0-rc.1" is refused rather than read as "0.8.0".
 var releaseHeading = regexp.MustCompile(`(?m)^##[ \t]+(\S+)`)
 
-// canonicalVersion is the suite's tag version without the "suite/v" prefix:
-// MAJOR.MINOR.PATCH and nothing after it.
+// canonicalVersion is a tag version without "suite/v": MAJOR.MINOR.PATCH.
 var canonicalVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // firstReleaseHeading returns the version of a changelog's first release
@@ -36,9 +34,8 @@ func firstReleaseHeading(changelog string) (string, error) {
 }
 
 // suiteVersionParity checks that the web package's package.json version
-// equals the version of its CHANGELOG.md's first release heading: 1 tag,
-// suite/vX.Y.Z, carries both halves (ADR-0015 decision 5), so its 2 version
-// numbers are written together.
+// equals its CHANGELOG.md's first release heading: 1 tag carries both halves
+// (ADR-0015 decision 5), so the 2 version numbers are written together.
 func suiteVersionParity(dir string) error {
 	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if err != nil {

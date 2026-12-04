@@ -217,7 +217,8 @@ L2, which declares tier 3. Here go.mod, go.sum, `workspaceui`'s go.mod,
 go.sum and `imports_test.go`, `suite`'s go.mod, go.sum, `imports_test.go`
 and `api.txt`, the guards (`internal/repocheck/**`, with `api.txt`),
 `.golangci.yml`, `appid_linux.go`, `launch_linux.go` and `tray_linux.go` are
-L2, and `.svu.yml`, `scripts/bump-suite.sh` and the tool pins are L1. Add a path
+L2, and `.svu.yml`, `.svu-suite.yml`, `scripts/bump-suite.sh` and the tool pins are
+L1. Add a path
 when you add a file of that kind (signing, auth, publish, secrets,
 destructive operations, CI, native code). The `why` of an L1 or L2 entry
 starts with 1 category of core's

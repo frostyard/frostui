@@ -1,0 +1,12 @@
+# svu configuration for the suite's tag series (ADR-0015 decision 5).
+# scripts/bump-suite.sh runs `svu next --config .svu-suite.yml`: svu v3
+# rejects the old flags, and the root's .svu.yml reads the root's v* series.
+verbose: false
+tag.pattern: "suite/v*"
+tag.prefix: "suite/v"
+tag.mode: all
+log.directory:
+  - "suite"
+metadata: ""
+always: true
+v0: true
