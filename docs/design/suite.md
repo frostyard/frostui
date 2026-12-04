@@ -591,8 +591,8 @@ The console view and the status bar draw them.
   | `suite/gallery/live-windows.ps1` (from P6-S2), on a Windows machine with Go and Node | builds the frozen gallery bundle and the gallery's live test program (`-tags integration,production`, no cgo), and runs it in a real WebView2 window: the web view's read and the page policy's 5 rules, with the shipped code | no: the same exception | `suite-windows-live` |
 
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
-  The `suite-windows`, `suite-windows-live` and `suite-macos` jobs use
-  `permissions: {}`. `suite-windows-live` runs on `windows-2025` on the
+  The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
+  From P6-S2, `suite-windows-live` uses `permissions: {}` too, and runs on `windows-2025` on the
   workflow's triggers (pull requests, pushes to `main`, the merge queue).
   From P6-S2, `suite-windows` uploads the production gallery executable
   as `suite-gallery-windows-<commit SHA>`, for a check on a real machine.
