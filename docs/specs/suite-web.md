@@ -51,7 +51,7 @@ React and React DOM ^19. The CSS and `./theme` require no React.
 - the pack keeps the 0.7.0 paths and the suite's `LICENSE` and `NOTICE`.
   P2-S1 adds `src/controls.css`, `src/controls/index.tsx`,
   `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
-  `LICENSES/base-ui.txt`.
+  `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`.
 
 ### Controls bridge
 
@@ -64,21 +64,26 @@ starts the bridge with released look tokens under
 | Bridge variable | Suite token | Tailwind theme variable |
 | --- | --- | --- |
 | `--ui-background` | `--bg-window` | `--color-ui-background` |
+| `--ui-foreground` | `--text-primary` | `--color-ui-foreground` |
 | `--ui-primary` | `--accent` | `--color-ui-primary` |
 | `--ui-primary-foreground` | `--accent-contrast` | `--color-ui-primary-foreground` |
+| `--ui-destructive` | `--danger` | `--color-ui-destructive` |
+| `--ui-destructive-foreground` | `--danger-contrast` | `--color-ui-destructive-foreground` |
 | `--ui-ring` | `--focus-ring` | `--color-ui-ring` |
 | `--ui-border` | `--separator` | `--color-ui-border` |
 | `--ui-hover` | `--selection-inactive` | `--color-ui-hover` |
 | `--ui-control-h` | `--control-h` | `--spacing-ui-control-h` |
 | `--ui-row-h` | `--row-h` | `--spacing-ui-row-h` |
 | `--ui-pad-x` | `--pad-x` | `--spacing-ui-pad-x` |
+| `--ui-control` | `--radius-control` | `--radius-ui-control` |
 
 Import `controls.css` after `theme.css` to opt in. The inline Tailwind
 theme reads these aliases where its utilities are used, including
 `bg-ui-primary`, `h-ui-control-h` and `px-ui-pad-x`. Apps using controls
 include `src/controls` in their Tailwind source paths.
 
-`./controls` exports `ControlsProvider` and `useControlsPortalContainer`.
+`./controls` exports `Button`, its `ButtonProps` type, `ControlsProvider`
+and `useControlsPortalContainer`.
 Mount the provider in the app's document, inside the desired theme scope
 and outside any layout that would clip its overlays. The provider keeps a
 portal container beside its children and disables Base UI's inline style
@@ -97,6 +102,34 @@ that boundary and at the portal container.
 
 See [the source record](../../suite/web/src/controls/UPSTREAM.md) for
 the pinned registry style and revision.
+
+### Button
+
+Import `Button` from `@frostyard/frostui/controls` and opt in to the
+[controls styles](#controls-bridge). The button can be used outside
+`ControlsProvider`.
+
+| `variant` | Appearance |
+| --- | --- |
+| `default` (or omitted) | Neutral surface with a border |
+| `primary` | Accent surface and its foreground |
+| `quiet` | Transparent surface with a hover fill |
+| `danger` | Danger surface and its foreground |
+| `icon` | Square quiet button |
+
+The button accepts native button props, a ref to the button element, and
+additional `className` classes. It renders a native button with
+`type="button"` by default. Use `type="submit"` or `type="reset"` for a
+form action. Enter and Space activate the focused button. A disabled
+button leaves the tab order and ignores activation. Keyboard focus draws
+an outline around the button with the suite focus-ring token.
+
+Use visible text for a labeled button. For `variant="icon"`, supply
+a nonempty `aria-label` that describes the action or `aria-labelledby`
+pointing to its label. Mark a decorative icon `aria-hidden="true"` and
+size it to fit the control. The button height and the icon button's width
+follow `--control-h`, which is 28px on a fine pointer and 44px on a coarse
+pointer.
 
 ### Tokens
 

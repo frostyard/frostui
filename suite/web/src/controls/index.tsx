@@ -2,6 +2,8 @@ import { CSPProvider } from "@base-ui/react/csp-provider";
 import { createContext, type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import type { Scheme } from "../theme.js";
 
+export { Button, type ButtonProps } from "./Button.js";
+
 function schemeFor(container: HTMLElement, media: MediaQueryList): Scheme {
   for (let scope = container.parentElement; scope; scope = scope.parentElement) {
     const scheme = scope.dataset.theme;
