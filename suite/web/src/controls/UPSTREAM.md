@@ -1,6 +1,6 @@
 # Controls upstream
 
-The source for future copies is shadcn/ui's **Base UI / Nova** style at
+The source for the copies is shadcn/ui's **Base UI / Nova** style at
 revision `4057453399be6b9737a1645da46a78acc415c93a`. The immutable
 [Base UI registry](https://github.com/shadcn-ui/ui/tree/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base)
 holds the components, and the [Nova stylesheet](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/styles/style-nova.css)
@@ -27,3 +27,32 @@ at the same revision supply the variant and size reference.
   with its paired foreground and the suite's visible focus outline.
   Suite typography, control height, padding and radius set the density.
   The icon variant takes an explicit accessible name and a caller-sized icon.
+
+## Forms
+
+The registry IDs below use style `base-nova` at the revision above.
+
+| Registry ID   | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`       | [`input.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/input.tsx)             |
+| `textarea`    | [`textarea.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/textarea.tsx)       |
+| `select`      | [`select.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/select.tsx)           |
+| `checkbox`    | [`checkbox.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/checkbox.tsx)       |
+| `switch`      | [`switch.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/switch.tsx)           |
+| `radio-group` | [`radio-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/radio-group.tsx) |
+| `field`       | [`field.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/field.tsx)             |
+| `label`       | [`label.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/label.tsx)             |
+
+- Kept the native input and textarea roots and Base UI's Checkbox,
+  Switch, Radio and Select parts. TextArea uses Base UI Field.Control
+  to participate in field naming and validation while retaining a textarea.
+- Folded the Select and RadioGroup parts into single-choice controls with
+  caller-owned values, explicit option labels and disabled options.
+  Select uses the kit portal, an anchored list and a fallback focus ref.
+- Adapted Field's label, description and error slots to Base UI's Field
+  attributes. The label retains the registry's native label behavior for
+  individual controls, with a non-label element for RadioGroup. A persistent
+  live region announces errors as they appear.
+- Removed registry-only helpers, stock scales, animations and icon
+  placeholders. The kit supplies the surface, focus, spacing and radius
+  utilities and decorative text marks without another runtime dependency.

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite forms",
+  "correction": "TextArea must pass the caller description IDs to Base UI Field.Control so it can merge the help and dynamic error IDs.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 1 at e6af960c5569b9fcb0ba60e97db2c634fc535dc9. The textarea render element overrode Field.Control description IDs; the regression verifies caller, help and error IDs and invalid state.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}

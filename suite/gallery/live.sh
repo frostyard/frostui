@@ -160,7 +160,31 @@ if [[ ${1:-} == --session ]]; then
 			xdotool key F9 || trace_fail 'could not request post-capture verification'
 			read_event 'post-capture verification'
 			[[ $event == verified ]] || trace_fail "expected verified, got $event"
-			printf 'suite-live: %s / %s passed (800x380)\n' "$policy" "$scheme"
+			form_key() {
+				xdotool key "$1" || trace_fail "could not send form key $1"
+				read_event "$2"
+				[[ $event == "$2" ]] || trace_fail "expected $2, got $event"
+			}
+			form_capture() {
+				local image="$work/$policy-$scheme-$1.png"
+				timeout "$limit" "${capture[@]}" -silent -window "$window" -strip "$image" ||
+					trace_fail "$1 capture failed"
+				[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
+			}
+			form_key F10 form-ready
+			form_key Return form-open
+			form_key Down form-move
+			form_capture select-open
+			form_key F6 form-options-verified
+			form_key Return form-chosen
+			form_key space form-reopen
+			form_key Escape form-dismissed
+			form_key space form-open-for-removal
+			form_key F8 form-recovered
+			form_key F7 form-capture
+			form_capture forms
+			form_key F6 form-verified
+			printf 'suite-live: %s / %s passed, including Select keyboard and focus recovery (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

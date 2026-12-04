@@ -2,6 +2,7 @@ import "./style.css";
 import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
 
 const scheme = new URLSearchParams(location.search).get("scheme") === "dark" ? "dark" : "light";
@@ -34,25 +35,29 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery() {
+function Gallery({ forms = false, hideSelect = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      <section aria-labelledby="states">
-        <h2 id="states">Interaction states</h2>
-        <div className="states">
-          <Button id="keyboard" variant="primary">Keyboard focus</Button>
-          <Button id="pointer" variant="quiet">Pointer hover</Button>
-        </div>
-      </section>
-      <section aria-labelledby="enabled">
-        <h2 id="enabled">Button variants</h2>
-        <Examples disabled={false} />
-      </section>
-      <section aria-labelledby="disabled">
-        <h2 id="disabled">Disabled buttons</h2>
-        <Examples disabled />
-      </section>
+      {forms ? <Forms hideSelect={hideSelect} /> : (
+        <>
+          <section aria-labelledby="states">
+            <h2 id="states">Interaction states</h2>
+            <div className="states">
+              <Button id="keyboard" variant="primary">Keyboard focus</Button>
+              <Button id="pointer" variant="quiet">Pointer hover</Button>
+            </div>
+          </section>
+          <section aria-labelledby="enabled">
+            <h2 id="enabled">Button variants</h2>
+            <Examples disabled={false} />
+          </section>
+          <section aria-labelledby="disabled">
+            <h2 id="disabled">Disabled buttons</h2>
+            <Examples disabled />
+          </section>
+        </>
+      )}
     </ControlsProvider>
   );
 }
@@ -64,6 +69,11 @@ const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");
 const pointer = document.getElementById("pointer");
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+checkFormKeys({
+  showForms: (hideSelect) => flushSync(() => root.render(<Gallery forms hideSelect={hideSelect} />)),
+  frames,
+  monitor,
+});
 const stateReady = () => keyboard.matches(":focus-visible") && pointer.matches(":hover");
 function hexColor(color) {
   return color.match(/\d+/g).slice(0, 3).map((value) => Number(value).toString(16).padStart(2, "0")).join("").toUpperCase();

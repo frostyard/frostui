@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite forms",
+  "correction": "Pass the caller's external accessible label IDs to both the Select trigger and listbox.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 1 at e6af960c5569b9fcb0ba60e97db2c634fc535dc9. A Select with an external aria-labelledby had a named trigger and an unnamed open listbox.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}

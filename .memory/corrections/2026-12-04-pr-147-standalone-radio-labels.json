@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite web RadioGroup",
+  "correction": "Use Base UI Field option parts inside the kit Field. Give standalone options native label associations and distinct input IDs.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 2 at 54f0ca7f5b678ec8291d12b60d3a5f6a57487839. RadioGroup without Field threw a missing FieldRootContext error. The guard exercises both placements and verifies option names, IDs, label clicks, tab entry and submitted values.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}
