@@ -148,6 +148,34 @@ ref, Drawer focuses its panel. Drawer content scrolls within the panel.
 Both panels follow `prefers-reduced-motion` by omitting the transition.
 The legacy `./react` Sheet keeps its existing API.
 
+### ConfirmDialog
+
+Mount one `ConfirmDialog` host under `ControlsProvider` and give it a
+React ref to a `ConfirmDialogHandle`. Call `handle.request(options)`
+with a `ConfirmRequest`. It has a required `title` and `onConfirm`,
+an optional `description` and optional `confirmLabel` and `cancelLabel`.
+The action and cancel labels default to “Confirm” and “Cancel.”
+`onConfirm` may return void or a promise. The request promise resolves
+`true` when the action succeeds or `false` when canceled.
+
+The host shows one request at a time in arrival order. The named modal
+uses the nearest kit portal, focuses Cancel on each open and traps
+focus. Enter on that button and Escape cancel the current request.
+Choosing Confirm runs only that request's action. A busy action keeps
+the modal open, disables both buttons and prevents Escape from
+advancing the queue. The alert dialog blocks outside presses.
+
+A failure is announced through an alert in the same dialog, leaves the
+request active and enables retry or cancellation. An `Error` with a
+message supplies that message. Other failures show a generic message.
+Focus returns to Cancel after a failure. The next request opens with
+its own copy and no error from the previous one.
+
+When the queue drains, focus returns to the element focused before its
+first request. A connected `fallbackFocus` ref takes over when that
+element is gone. Unmounting the host resolves pending requests as
+canceled. It does not abort an action already in progress.
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the

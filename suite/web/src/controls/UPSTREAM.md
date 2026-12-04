@@ -91,3 +91,18 @@ Both registry IDs use style `base-nova` at the revision above.
 - Both replace stock colors and sizes with the suite bridge and relative
   dimensions. Reduced motion removes the transition. Drawer follows
   active drag movement directly.
+
+## ConfirmDialog
+
+Registry ID `alert-dialog`, style `base-nova`, at
+[`apps/v4/registry/bases/base/ui/alert-dialog.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/alert-dialog.tsx).
+
+- Kept the Base UI Alert Dialog root, portal, backdrop, popup, title,
+  description and cancel primitive, and the kit Button for the action.
+  The pinned alert root supplies the modal role and blocks outside dismissal.
+- Replaced the registry's size variants and utility classes with the
+  suite modal styles and semantic action and error colors. The portal
+  uses the nearest provider. Alert Dialog handles Escape and focuses the
+  given Cancel ref.
+- FrostUI supplies the request queue, action ownership, error state and
+  focus return. The alert dialog remains mounted while its action runs.

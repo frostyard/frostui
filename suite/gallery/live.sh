@@ -300,7 +300,28 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'nested-drawer-dismissed'
 			[[ $event == nested-drawer-dismissed ]] || trace_fail "expected only inner drawer dismissal, got $event"
 			gallery_key Escape nested-drawer-closed
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, and nested Dialog and Drawer dismissal (800x380)\n' "$policy" "$scheme" "$base"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before confirmation capture'
+			gallery_key c confirm-ready
+			edge_capture Return confirm-open confirm-open
+			gallery_key Return confirm-enter-canceled
+			gallery_key Return confirm-reopened
+			gallery_key Escape confirm-escape-canceled
+			gallery_key Return confirm-for-action
+			gallery_key Tab confirm-action-focused
+			edge_capture Return confirm-busy confirm-busy
+			gallery_key Escape confirm-busy-retained
+			edge_capture j confirm-error confirm-error
+			gallery_key Escape confirm-queue-advanced
+			gallery_key Return confirm-queue-canceled
+			gallery_key k confirm-chain-ready
+			gallery_key Return confirm-first-open
+			gallery_key Return confirm-cancel-chain-focused
+			gallery_key Return confirm-cancel-chain-drained
+			gallery_key k confirm-chain-ready
+			gallery_key Return confirm-first-open
+			gallery_key Escape confirm-escape-chain-focused
+			gallery_key Escape confirm-escape-chain-drained
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, and confirmation keyboard, queue and error (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

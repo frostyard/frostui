@@ -271,8 +271,10 @@ test harness, the token releases, the controls, then the shells.
     return, also when the trigger is gone.
   - Real-window cases in `make suite-live` on WebKitGTK: layout, contrast,
     focus traps, inertness, and native menus and dialogs.
-  - The composites' state contracts are in the spec: the confirm queue
-    while busy, a toast's countdown and pause, the wizard's validation,
+  - The composites' state contracts are in the spec. The
+    [confirmation queue](../specs/suite-web.md#confirmdialog) covers busy
+    state and default Cancel. Other contracts cover a toast's countdown
+    and pause, the wizard's validation,
     its steps and timers, and Back, Cancel and close.
 - **Look:**
   - **Gallery:** each control is drawn in the gallery, in both schemes and
