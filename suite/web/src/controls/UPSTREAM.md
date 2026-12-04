@@ -111,10 +111,10 @@ Registry ID `alert-dialog`, style `base-nova`, at
 
 Both registry IDs use style `base-nova` at the revision above.
 
-| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui` |
-| ----------- | ------------------------------------------------------ |
+| Registry ID     | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dropdown-menu` | [`dropdown-menu.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/dropdown-menu.tsx) |
-| `context-menu` | [`context-menu.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/context-menu.tsx) |
+| `context-menu`  | [`context-menu.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/context-menu.tsx)   |
 
 - Kept the pinned roots and triggers, start-aligned positioners, popup
   and item parts. The kit wraps flat actions and uses its theme portal,
