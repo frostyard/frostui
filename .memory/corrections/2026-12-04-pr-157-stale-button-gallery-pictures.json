@@ -1,7 +1,7 @@
 {
   "date": "2026-12-04",
   "scope": "suite gallery pictures",
-  "correction": "Refresh the four main gallery scenes when the focused danger Button changes the initial scene, and keep the other captures unchanged.",
-  "evidence": "frostyard/frostui PR #157 blind review round 1 at c84754dbb96ae9f92596cff77b65a79508528eb7: the tracked {frostmail,lodge}-{light,dark}.png lacked the danger Button that now receives keyboard focus before capture.",
+  "correction": "Refresh every gallery capture whose settled focus ring changed from flush to offset, and keep the captures that already match.",
+  "evidence": "frostyard/frostui PR #157 review round 2 at d8f43b3d44142db8e30172336e33cbfd557f8000: 28 captures across 4 policy/scheme pairs changed only in bounded focus-ring regions; the Frostmail light sheet run2 one-off was rejected.",
   "promoted_to": "suite/gallery/pictures/linux"
 }
