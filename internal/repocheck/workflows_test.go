@@ -83,11 +83,10 @@ func TestPinnedUsesFixtures(t *testing.T) {
 	}
 }
 
-// makeCIParts returns the targets make ci runs: the prerequisites on its
-// rule, which are the two halves of the gate.
-func makeCIParts(makefile string) []string {
+// makeRuleParts returns the literal prerequisites of a gate rule.
+func makeRuleParts(makefile, target string) []string {
 	for _, line := range strings.Split(makefile, "\n") {
-		if rest, ok := strings.CutPrefix(line, "ci:"); ok {
+		if rest, ok := strings.CutPrefix(line, target+":"); ok {
 			return strings.Fields(rest)
 		}
 	}
@@ -289,13 +288,43 @@ func workflowMakeTargets(workflow string) (map[string][]string, error) {
 // target make ci runs must be run by exactly 1 ci.yml job, and no job may
 // contain a run command the parser does not support.
 func checkMakeCIParts(makefile, workflow string) error {
-	parts := makeCIParts(makefile)
+	parts := makeRuleParts(makefile, "ci")
 	if len(parts) < 2 {
 		return fmt.Errorf("make ci has %d parts %q, want at least 2", len(parts), parts)
 	}
 	running, err := workflowMakeTargets(workflow)
 	if err != nil {
 		return err
+	}
+	suiteParts := makeRuleParts(makefile, "suite-ci")
+	suiteOwners := map[string]string{"suite-check": "suite", "suite-cross": "suite", "suite-live": "suite-live"}
+	if len(suiteParts) > 0 {
+		seen := make(map[string]bool)
+		for _, part := range suiteParts {
+			if suiteOwners[part] == "" || seen[part] {
+				return fmt.Errorf("unexpected or repeated suite-ci prerequisite %q", part)
+			}
+			seen[part] = true
+		}
+		if len(seen) != len(suiteOwners) {
+			return fmt.Errorf("suite-ci prerequisites %q must cover suite-check, suite-cross and suite-live", suiteParts)
+		}
+		for job, targets := range running {
+			for _, target := range targets {
+				if target == "suite-ci" {
+					return fmt.Errorf("job %s runs suite-ci; use individually owned suite targets", job)
+				}
+			}
+		}
+		var expanded []string
+		for _, part := range parts {
+			if part == "suite-ci" {
+				expanded = append(expanded, suiteParts...)
+			} else {
+				expanded = append(expanded, part)
+			}
+		}
+		parts = expanded
 	}
 	for _, part := range parts {
 		var jobs []string
@@ -308,6 +337,9 @@ func checkMakeCIParts(makefile, workflow string) error {
 		}
 		if len(jobs) != 1 {
 			return fmt.Errorf("make ci runs %s, but %d ci.yml jobs run it: %q", part, len(jobs), jobs)
+		}
+		if owner := suiteOwners[part]; owner != "" && jobs[0] != owner {
+			return fmt.Errorf("make %s belongs to ci.yml job %s, got %s", part, owner, jobs[0])
 		}
 	}
 	return nil
@@ -375,5 +407,27 @@ func TestCIJobsRunEveryMakeCIPartFixture(t *testing.T) {
 				t.Fatalf("checkMakeCIParts error %q does not contain %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
+	const root = "ci: ci-legacy suite-ci\n"
+	const makefile = root + "suite-ci: suite-check suite-cross suite-live\n"
+	const valid = "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
+		"  suite:\n    steps:\n      - run: make suite-check\n      - run: make suite-cross\n" +
+		"  suite-live:\n    steps:\n      - run: make suite-live\n"
+	if err := checkMakeCIParts(makefile, valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ makefile, workflow, want string }{
+		{makefile, strings.ReplaceAll(valid, "make suite-live", "echo skipped"), "0 ci.yml jobs"},
+		{makefile, valid + "  other:\n    steps:\n      - run: make suite-live\n", "2 ci.yml jobs"},
+		{makefile, strings.ReplaceAll(valid, "  suite-live:", "  other:"), "belongs to ci.yml job suite-live"},
+		{makefile, strings.ReplaceAll(valid, "make suite-check", "make suite-ci"), "use individually owned suite targets"},
+		{root + "suite-ci: suite-check suite-cross\n", valid, "must cover"},
+	} {
+		if err := checkMakeCIParts(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
+		}
 	}
 }

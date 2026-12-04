@@ -12,6 +12,7 @@ updates:
       - "/workspaceui"
       - "/workspaceui/gallery"
       - "/suite"
+      - "/suite/gallery"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
@@ -23,7 +24,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "npm"
-    directory: "/suite/web"
+    directories:
+      - "/suite/web"
+      - "/suite/gallery/web"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5

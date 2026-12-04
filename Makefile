@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-cross fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-cross suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -165,11 +165,10 @@ ci-legacy: verify
 	$(MAKE) --no-print-directory cross
 	@echo "==> ci-legacy passed"
 
-# The suite's Go modules (ADR-0015): the Go module in suite/, and the
-# gallery when P2 adds it. They are not in MODULES: the root's CGO_ENABLED=0,
+# The suite's Go modules (ADR-0015): the kit and its separate gallery. They are not in MODULES: the root's CGO_ENABLED=0,
 # js/wasm and cross-build loops keep the older kits' scope, and
 # TestCrossTargetsAreListedEverywhere keeps the root's cross matrix as it is.
-SUITE_MODULES := suite
+SUITE_MODULES := suite suite/gallery
 
 # The suite's local cross-build targets: the 2 Windows pairs, since Windows
 # and macOS run their own vet and test in CI's suite-windows and suite-macos
@@ -207,20 +206,24 @@ suite-check: suite-web-check
 	@for module in $(SUITE_MODULES); do \
 		echo "==> suite-check: $$module"; \
 		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
-		(cd $$module && $(GOCMD) vet ./...) || exit 1; \
-		(cd $$module && golangci-lint run) || exit 1; \
+		(cd $$module && CGO_ENABLED=1 $(GOCMD) vet ./...) || exit 1; \
+		(cd $$module && CGO_ENABLED=1 golangci-lint run) || exit 1; \
 		(cd $$module && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race ./...) || exit 1; \
 	done
 	@echo "==> suite-check passed"
 
-# The suite's checks (docs/design/suite.md, the gate map): suite-check and
-# the local cross-target vet. The suite job runs it.
-suite-ci: suite-check suite-cross
+# The live gate runs in its own hosted job. Serialize the local suite checks
+# because suite-check and suite-live share the suite/web frozen install.
+.NOTPARALLEL: suite-ci
+suite-live:
+	GOCMD="$(GOCMD)" bash suite/gallery/live.sh
+
+suite-ci: suite-check suite-cross suite-live
 	@echo "==> suite-ci passed"
 
 # Both halves, as prerequisites only: a recipe command here would be an
 # unrepresented command in the workflows (core ciCoverageGaps, B12).
-# The verify job runs ci-legacy and the suite job runs suite-ci
+# The verify job runs ci-legacy; suite and suite-live split suite-ci
 # (TestCIJobsRunEveryMakeCIPart, TestMakeCIRuleHasNoRecipe).
 ci: ci-legacy suite-ci
 

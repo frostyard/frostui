@@ -55,10 +55,9 @@ jobs:
 
   # The suite's checks: its own setup (Go from suite/go.mod, mise's lint and
   # Node, the packageManager's pnpm), so the verify job installs no pnpm or
-  # Node package (baseline B12). make suite-ci runs suite-check and
-  # suite-cross.
+  # Node package (baseline B12). The live test has a separate job.
   suite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -78,7 +77,39 @@ jobs:
           install: true
           install_args: golangci-lint node
           cache: true
-      - run: make suite-ci
+      - name: Install GTK 4 and WebKitGTK 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
+      - run: make suite-check
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      - run: make suite-cross
+
+  suite-live:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: suite/go.mod
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: true
+          install_args: node
+          cache: true
+      - name: Install the real-window test stack
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
+            xvfb xauth dbus openbox xdotool imagemagick fonts-dejavu-core
+      - run: make suite-live
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 

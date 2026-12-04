@@ -67,10 +67,16 @@ it again in that module's directory.
 - `make ci` — the whole gate, 2 halves, as prerequisites only. The `verify`
   job runs `make ci-legacy`: `make verify`, the corrections check against
   `BASE`, `make test-wasm`, `make race` and `make cross` (build and vet every
-  `CROSS_TARGETS` pair). The `suite` job runs `make suite-ci`: `make
-  suite-check` (the web package, then tidy, vet, lint and `go test -race` in
-  the suite) and `make suite-cross` (vet for windows/amd64 and
-  windows/arm64). Run `make ci BASE=origin/main` before you push.
+  `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
+  The `suite` job runs `make suite-check` (web checks, then tidy, vet, lint
+  and race tests in the suite modules) and `make suite-cross` (vet for
+  windows/amd64 and windows/arm64). The `suite-live` job runs the real-window
+  gallery gate. Run `make ci BASE=origin/main` before you push.
+- The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
+  `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
+  also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
+  `imagemagick` and `fonts-dejavu-core`. See the
+  [gallery recipe](suite/gallery/README.md) for local runs and captures.
 - The suite's Windows and macOS vet and tests run only in CI's
   `suite-windows` and `suite-macos` jobs: they need that operating system,
   so no local target runs them. They are the only checks outside `make ci`,
