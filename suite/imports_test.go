@@ -146,6 +146,21 @@ func UnexpectedExport() {}
 	}
 }
 
+// moduleRequireProblems checks go.mod's module line and its direct
+// requirements. It reads LF and CRLF alike: a checkout on Windows may end the
+// lines with CRLF, and the module declaration is the same either way.
+func moduleRequireProblems(gomod []byte) []string {
+	text := strings.ReplaceAll(string(gomod), "\r\n", "\n")
+	var problems []string
+	if !strings.HasPrefix(text, "module "+suiteModule+"\n") {
+		problems = append(problems, fmt.Sprintf("go.mod does not declare module %s:\n%s", suiteModule, text))
+	}
+	if strings.Contains(text, "\nrequire ") || strings.Contains(text, "require (") {
+		problems = append(problems, fmt.Sprintf("go.mod requires a module directly, want none until the first part moves in:\n%s", text))
+	}
+	return problems
+}
+
 // TestModuleRequiresNothingYet keeps go.mod dependency-free until the first
 // part moves in: that part adds Wails v3 and godbus, and no other.
 func TestModuleRequiresNothingYet(t *testing.T) {
@@ -153,11 +168,26 @@ func TestModuleRequiresNothingYet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(data)
-	if !strings.HasPrefix(text, "module "+suiteModule+"\n") {
-		t.Errorf("go.mod does not declare module %s:\n%s", suiteModule, text)
+	for _, problem := range moduleRequireProblems(data) {
+		t.Error(problem)
 	}
-	if strings.Contains(text, "\nrequire ") || strings.Contains(text, "require (") {
-		t.Errorf("go.mod requires a module directly, want none until the first part moves in:\n%s", text)
+}
+
+// TestModuleRequireProblemsFixture proves the parser reports a wrong module
+// or a direct requirement in LF and in CRLF text, and accepts either ending
+// for the module's own go.mod.
+func TestModuleRequireProblemsFixture(t *testing.T) {
+	module := "module " + suiteModule + "\n\ngo 1.27.4\n"
+	for text, want := range map[string]int{
+		module:                                   0,
+		strings.ReplaceAll(module, "\n", "\r\n"): 0,
+		"module example.org/other\n":             1,
+		"module example.org/other\r\n":           1,
+		module + "\nrequire github.com/wailsapp/wails/v3 v3.0.0\n": 1,
+		"module " + suiteModule + "\r\n\r\nrequire (\r\n)\r\n":     1,
+	} {
+		if got := len(moduleRequireProblems([]byte(text))); got != want {
+			t.Errorf("moduleRequireProblems(%q) reported %d problems, want %d", text, got, want)
+		}
 	}
 }
