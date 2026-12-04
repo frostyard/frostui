@@ -1,8 +1,9 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
-import { type ComponentPropsWithRef, useId } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { choiceSurface, classes } from "./form-classes.js";
 
 type CheckboxProps = Omit<ComponentPropsWithRef<typeof CheckboxPrimitive.Root>, "className" | "render" | "children"> & {
@@ -59,30 +60,32 @@ export type RadioGroupProps = Omit<
   className?: string;
 };
 
-export function RadioGroup({ className, options, ...props }: RadioGroupProps) {
-  const groupId = useId();
+export function RadioGroup({ className, options, value, ...props }: RadioGroupProps) {
+  // Base UI tracks arrow focus internally. Tab re-entry follows the caller’s value.
+  const tabValue = (
+    options.find((option) => !option.disabled && option.value === value) ?? options.find((option) => !option.disabled)
+  )?.value;
   return (
     <RadioGroupPrimitive
       {...props}
+      value={value}
       data-slot="radio-group"
       className={classes("flex flex-wrap gap-ui-pad-x", className)}
     >
-      {options.map(({ value, label, disabled }, index) => (
-        <div key={value} className="inline-flex items-center gap-ui-pad-x">
-          <RadioPrimitive.Root
-            id={`${groupId}-${index}`}
-            aria-labelledby={`${groupId}-${index}-label`}
-            value={value}
-            disabled={disabled}
-            data-slot="radio-item"
-            className={`size-ui-control-h rounded-full ${choiceSurface}`}
-          >
-            <RadioPrimitive.Indicator aria-hidden="true" className="size-ui-pad-x rounded-full bg-current" />
-          </RadioPrimitive.Root>
-          <label id={`${groupId}-${index}-label`} htmlFor={`${groupId}-${index}`}>
+      {options.map(({ value, label, disabled }) => (
+        <FieldPrimitive.Item key={value} disabled={disabled}>
+          <FieldPrimitive.Label className="flex items-center gap-ui-pad-x">
+            <RadioPrimitive.Root
+              value={value}
+              render={(item, state) => <span {...item} tabIndex={state.disabled || value !== tabValue ? -1 : 0} />}
+              data-slot="radio-item"
+              className={`size-ui-control-h rounded-full ${choiceSurface}`}
+            >
+              <RadioPrimitive.Indicator aria-hidden="true" className="size-ui-pad-x rounded-full bg-current" />
+            </RadioPrimitive.Root>
             {label}
-          </label>
-        </div>
+          </FieldPrimitive.Label>
+        </FieldPrimitive.Item>
       ))}
     </RadioGroupPrimitive>
   );

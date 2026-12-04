@@ -9,6 +9,7 @@ import {
   TextArea,
 } from "@frostyard/frostui/controls";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { scanAccessibility, setupControlsHarness } from "./controls-harness.js";
 
@@ -23,6 +24,23 @@ function Example({ error }: { error?: string }) {
     <Field label="Email address" description="Used for receipts." {...(error && { error })}>
       <Input type="email" value="wrong" readOnly />
     </Field>
+  );
+}
+
+const namedOptions = [
+  { value: "alpha", label: "Alpha" },
+  { value: "beta", label: "Beta" },
+  { value: "gamma", label: "Gamma" },
+];
+
+function GroupedRadioForm() {
+  const [value, setValue] = useState("gamma");
+  return (
+    <form aria-label="Preferences">
+      <Field label="Digest frequency" group>
+        <RadioGroup name="frequency" options={namedOptions} value={value} onValueChange={setValue} />
+      </Field>
+    </form>
   );
 }
 
@@ -87,6 +105,31 @@ describe("form controls", () => {
     expect(notes.value).toBe("First line");
   });
 
+  it("TextArea merges caller, Field description and dynamic error links", () => {
+    const example = (error?: string) => (
+      <>
+        <p id="external-notes-help">Avoid personal details.</p>
+        <Field label="Notes" description="Visible to the team." {...(error && { error })}>
+          <TextArea aria-describedby="external-notes-help" />
+        </Field>
+      </>
+    );
+    const { rerender } = render(example());
+    const notes = screen.getByRole("textbox", { name: "Notes" });
+    expect(notes.getAttribute("aria-describedby")?.split(/\s+/).sort()).toEqual(
+      ["external-notes-help", screen.getByText("Visible to the team.").id].sort(),
+    );
+    rerender(example("Notes are required."));
+    expect(notes.getAttribute("aria-describedby")?.split(/\s+/).sort()).toEqual(
+      [
+        "external-notes-help",
+        screen.getByText("Visible to the team.").id,
+        screen.getByText("Notes are required.").id,
+      ].sort(),
+    );
+    expect(notes.getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("Checkbox and Switch report a Space toggle without taking ownership of checked state", () => {
     const checkboxChange = vi.fn();
     const switchChange = vi.fn();
@@ -142,6 +185,120 @@ describe("form controls", () => {
     expect(document.activeElement).toBe(weekly);
     expect(change).toHaveBeenCalledExactlyOnceWith("weekly", expect.anything());
     expect(daily.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("RadioGroup inside Field associates each option label with its own form input", () => {
+    render(<GroupedRadioForm />);
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Preferences" });
+    const group = within(form).getByRole("radiogroup", { name: "Digest frequency" });
+    const inputs = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(inputs.map(({ id }) => id)).not.toContain("");
+    expect(new Set(inputs.map(({ id }) => id)).size).toBe(namedOptions.length);
+
+    for (const { label, value } of namedOptions) {
+      const option = within(group).getByRole("radio", { name: label });
+      const input = inputs.find((item) => item.value === value);
+      const caption = within(group).getByText<HTMLLabelElement>(label, { selector: "label" });
+      expect(input).toBeDefined();
+      expect(caption.control).toBe(input);
+      act(() => caption.click());
+      expect(option.getAttribute("aria-checked")).toBe("true");
+      expect(new FormData(form).getAll("frequency")).toEqual([value]);
+    }
+  });
+
+  it("RadioGroup follows caller selection without remounting or stealing focus", async () => {
+    const change = vi.fn();
+    const example = (value: string) => (
+      <form aria-label="Preferences">
+        <button type="button">Outside</button>
+        <Field label="Digest frequency" group>
+          <RadioGroup value={value} options={namedOptions} name="frequency" onValueChange={change} />
+        </Field>
+      </form>
+    );
+    const { rerender } = render(example("alpha"));
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Preferences" });
+    const group = within(form).getByRole("radiogroup", { name: "Digest frequency" });
+    const alpha = within(group).getByRole("radio", { name: "Alpha" });
+    const beta = within(group).getByRole("radio", { name: "Beta" });
+    const gamma = within(group).getByRole("radio", { name: "Gamma" });
+    const outside = within(form).getByRole("button", { name: "Outside" });
+    const tabStop = () => [...group.querySelectorAll('[role="radio"][tabindex="0"]')];
+    expect(tabStop()).toEqual([alpha]);
+    outside.focus();
+    rerender(example("beta"));
+    expect(tabStop()).toEqual([beta]);
+    expect(document.activeElement).toBe(outside);
+    act(() => beta.focus());
+    await act(async () => fireEvent.keyDown(beta, { key: "ArrowRight" }));
+    expect(change).toHaveBeenCalledExactlyOnceWith("gamma", expect.anything());
+    expect(document.activeElement).toBe(gamma);
+    rerender(example("gamma"));
+    expect(tabStop()).toEqual([gamma]);
+    rerender(example("alpha"));
+    expect(document.activeElement).toBe(gamma);
+    expect(tabStop()).toEqual([alpha]);
+    expect(new FormData(form).getAll("frequency")).toEqual(["alpha"]);
+    change.mockClear();
+    await act(async () => fireEvent.keyDown(gamma, { key: "ArrowLeft" }));
+    expect(document.activeElement).toBe(beta);
+    expect(change).toHaveBeenCalledExactlyOnceWith("beta", expect.anything());
+  });
+
+  it("Select Escape returns to its connected trigger after an app opens it", async () => {
+    const changes = vi.fn();
+    const example = (open: boolean) => (
+      <ControlsProvider>
+        <button type="button">Outside</button>
+        <Select aria-label="Frequency" value="daily" options={options} open={open} onOpenChange={changes} />
+      </ControlsProvider>
+    );
+    const { rerender } = render(example(false));
+    const outside = screen.getByRole("button", { name: "Outside" });
+    outside.focus();
+    rerender(example(true));
+    const option = screen.getByRole("option", { name: "Daily" });
+    await act(async () => {
+      option.focus();
+      fireEvent.keyDown(option, { key: "Escape" });
+    });
+    expect(changes).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "escape-key" }));
+    await act(async () => rerender(example(false)));
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Frequency" }));
+  });
+
+  it("Select gives the trigger and listbox the caller's external name", () => {
+    render(
+      <ControlsProvider>
+        <span id="frequency-label">Delivery frequency</span>
+        <Select aria-labelledby="frequency-label" value="daily" options={options} open />
+      </ControlsProvider>,
+    );
+    expect(screen.getByRole("combobox", { name: "Delivery frequency" })).toBeTruthy();
+    expect(screen.getByRole("listbox", { name: "Delivery frequency" })).toBeTruthy();
+  });
+
+  it("Select rejects empty string options and values, reserving null for no selection", () => {
+    const open = (value: string | null, choices = options) =>
+      render(<Select aria-label="Frequency" value={value} options={choices} />);
+    expect(() => open(null, [{ value: "", label: "Empty option" }])).toThrow("option values must be nonempty");
+    expect(() => open("")).toThrow("option values must be nonempty");
+    const { rerender } = render(
+      <form aria-label="Preferences">
+        <Select aria-label="Frequency" name="frequency" required value={null} placeholder="Choose" options={options} />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Preferences" });
+    expect(form.checkValidity()).toBe(false);
+    expect(screen.getByText("Choose")).toBeTruthy();
+    rerender(
+      <form aria-label="Preferences">
+        <Select aria-label="Frequency" name="frequency" required value="daily" placeholder="Choose" options={options} />
+      </form>,
+    );
+    expect(form.checkValidity()).toBe(true);
+    expect(new FormData(form).get("frequency")).toBe("daily");
   });
 
   it("axe checks the named controls and the real Select portal", async () => {

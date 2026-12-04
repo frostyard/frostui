@@ -3,5 +3,6 @@
   border: solid rebeccapurple;
   background: Canvas;
   outline-color: Highlight;
-  @apply bg-[linear-gradient(tomato,var(--ui-primary))] shadow-[0_0_rebeccapurple];
+  background-image: linear-gradient(orchid, var(--ui-primary));
+  @apply bg-[linear-gradient(tomato,var(--ui-primary))] shadow-[0_0_rebeccapurple] [background-image:linear-gradient(orange,var(--ui-primary))];
 }

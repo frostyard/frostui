@@ -19,6 +19,8 @@ export function Forms({ hideSelect }) {
   const [notes, setNotes] = useState("Include the weekly highlights.");
   const [copy, setCopy] = useState(false);
   const [digest, setDigest] = useState(true);
+  const [archive, setArchive] = useState(true);
+  const [reminders, setReminders] = useState(false);
   const invalid = !email.includes(".");
   function reset() {
     setFrequency("daily");
@@ -27,6 +29,8 @@ export function Forms({ hideSelect }) {
     setNotes("Include the weekly highlights.");
     setCopy(false);
     setDigest(true);
+    setArchive(true);
+    setReminders(false);
   }
 
   return (
@@ -42,7 +46,7 @@ export function Forms({ hideSelect }) {
           </Field>
         )}
         <Field label="Notes">
-          <TextArea value={notes} onChange={(event) => setNotes(event.target.value)} />
+          <TextArea id="gallery-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
         <Field label="Format" group>
           <RadioGroup value={format} onValueChange={setFormat} options={formatOptions} />
@@ -50,10 +54,12 @@ export function Forms({ hideSelect }) {
         <div className="form-toggles">
           <Field label="Send copy"><Checkbox checked={copy} onCheckedChange={setCopy} /></Field>
           <Field label="Digest enabled"><Switch checked={digest} onCheckedChange={setDigest} /></Field>
+          <Field label="Archive copy"><Checkbox data-gallery-state="archive" checked={archive} onCheckedChange={setArchive} /></Field>
         </div>
         <div className="form-toggles">
           <Field label="Inherited copies" disabled><Checkbox indeterminate /></Field>
           <Field label="Sync unavailable" disabled><Switch checked={false} /></Field>
+          <Field label="Reminders"><Switch data-gallery-state="reminders" checked={reminders} onCheckedChange={setReminders} /></Field>
         </div>
         <Button id="gallery-reset" ref={fallback} onClick={reset}>Reset example</Button>
       </div>
@@ -75,15 +81,23 @@ export function checkFormKeys({ showForms, frames, monitor }) {
     const outline = getComputedStyle(trigger());
     return outline.outlineStyle === "solid" && Number.parseFloat(outline.outlineWidth) > 0;
   };
+  const examplesReady = () => {
+    const archive = document.querySelector('[data-gallery-state="archive"]');
+    const reminders = document.querySelector('[data-gallery-state="reminders"]');
+    const notes = document.getElementById("gallery-notes");
+    return archive?.getAttribute("aria-checked") === "true" &&
+      reminders?.getAttribute("aria-checked") === "false" && reminders.tabIndex === 0 &&
+      notes instanceof HTMLTextAreaElement && notes.getAttribute("aria-invalid") !== "true";
+  };
   const captureReady = () => {
     const input = document.getElementById("gallery-email");
     const bounds = document.getElementById("form-examples").getBoundingClientRect();
-    return closedOnTrigger() && focused() && input?.getAttribute("aria-invalid") === "true" &&
+    return examplesReady() && closedOnTrigger() && focused() && input?.getAttribute("aria-invalid") === "true" &&
       bounds.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight && monitor.violations.length === 0;
   };
   const moved = () => openList() && highlighted()?.includes("Weekly");
   const steps = [
-    ["F10", "form-ready", () => !!trigger() && focused(), () => { showForms(false); trigger()?.focus(); }],
+    ["F10", "form-ready", () => examplesReady() && !!trigger() && focused(), () => { showForms(false); trigger()?.focus(); }],
     ["Return", "form-open", () => openList() && selected()?.includes("Daily") && highlighted()?.includes("Daily")],
     ["ArrowDown", "form-move", moved],
     ["F6", "form-options-verified", moved],

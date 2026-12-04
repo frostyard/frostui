@@ -40,10 +40,10 @@ const semanticColors = new Set(
 function namedColors(source: string, css: boolean): string[] {
   // Tailwind encodes spaces as underscores. Inspect each word in composites
   // such as a gradient or a shadow, skipping CSS custom-property names.
-  const arbitrary = /(?<![\w-])[\w-]+-\[([^\]\n]+)\]/g;
+  const arbitrary = /(?<![\w-])(?:[\w-]+-)?\[([^\]\n]+)\]/g;
   const inline = /(?<![\w-])(?:color|[a-z]+Color|fill|stroke)["']?\s*:\s*(["'])([a-z]+)\1/gi;
   const declaration =
-    /(?:^|[;{])\s*(?:--[\w-]+|color|[\w-]*color|background|(?:box|text)-shadow|border(?:-[\w-]+)?|outline|fill|stroke)\s*:\s*([^;}]+)/gi;
+    /(?:^|[;{])\s*(?:--[\w-]+|color|[\w-]*color|background(?:-image)?|(?:box|text)-shadow|border(?:-[\w-]+)?|outline|fill|stroke)\s*:\s*([^;}]+)/gi;
   const words = (value: string) => value.match(/(?:--|[a-z])[a-z\d-]*/gi) ?? [];
   const candidates = [
     ...[...source.matchAll(arbitrary)].flatMap(([match, value]) =>
@@ -161,8 +161,10 @@ describe("controls bridge", () => {
     expect(rawValues(readRoot("test/fixtures/bridge-colors.css.txt"), true)).toEqual([
       "bg-[linear-gradient(tomato,var(--ui-primary))]",
       "shadow-[0_0_rebeccapurple]",
+      "[background-image:linear-gradient(orange,var(--ui-primary))]",
       "tomato",
       "rebeccapurple",
+      "orchid",
     ]);
     expect(rawValues("w-1/2 -translate-x-1/2 top-[50%] bg-[Canvas] text-[CanvasText]")).toEqual([]);
     expect(rawValues("w-1/2 w-6 -translate-x-4")).toEqual(["w-6", "-translate-x-4"]);

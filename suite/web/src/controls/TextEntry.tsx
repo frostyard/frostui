@@ -14,12 +14,14 @@ export function TextArea({
   disabled,
   name,
   id,
+  "aria-describedby": describedBy,
   ...props
 }: ComponentPropsWithRef<"textarea">) {
   return (
     <FieldPrimitive.Control
       render={<textarea {...props} rows={props.rows ?? 2} />}
       id={id}
+      aria-describedby={describedBy}
       name={name}
       value={value}
       defaultValue={defaultValue}

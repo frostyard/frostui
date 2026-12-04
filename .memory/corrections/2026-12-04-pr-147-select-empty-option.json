@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "suite forms",
+  "correction": "Require nonempty string values for Select options and controlled selections. Use null for the placeholder and missing required value.",
+  "evidence": "frostyard/frostui PR #147 cross-review round 1 at e6af960c5569b9fcb0ba60e97db2c634fc535dc9. Base UI treated the empty string as a placeholder despite selecting that option, and the required form input stayed invalid.",
+  "promoted_to": "suite/web/test/forms.test.tsx"
+}

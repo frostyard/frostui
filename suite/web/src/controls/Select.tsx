@@ -26,14 +26,18 @@ export function Select({
   "aria-label": label,
   "aria-labelledby": labelledBy,
   "aria-describedby": describedBy,
+  value,
   ...props
 }: SelectProps) {
   const portal = useControlsPortalContainer();
   const trigger = useRef<HTMLButtonElement>(null);
   const generatedId = useId();
   const triggerId = id ?? generatedId;
+  if (value === "" || options.some((option) => option.value === "")) {
+    throw new Error("Select option values must be nonempty. Use null for no selection.");
+  }
   return (
-    <SelectPrimitive.Root {...props} items={options} modal={false}>
+    <SelectPrimitive.Root {...props} value={value} items={options} modal={false}>
       <SelectPrimitive.Trigger
         ref={trigger}
         id={triggerId}
@@ -54,10 +58,16 @@ export function Select({
           <SelectPrimitive.Positioner align="start" alignItemWithTrigger={false} className="isolate z-50">
             <SelectPrimitive.Popup
               data-slot="select-content"
-              finalFocus={() => (trigger.current?.isConnected ? true : (fallbackFocus?.current ?? true))}
+              finalFocus={(interaction) =>
+                trigger.current?.isConnected
+                  ? interaction === "keyboard"
+                    ? trigger.current
+                    : true
+                  : (fallbackFocus?.current ?? true)
+              }
               className="max-h-(--available-height) w-(--anchor-width) overflow-y-auto rounded-ui-control border border-ui-field bg-ui-background text-ui-foreground shadow-popover"
             >
-              <SelectPrimitive.List aria-labelledby={triggerId}>
+              <SelectPrimitive.List aria-label={label} aria-labelledby={labelledBy ?? triggerId}>
                 {options.map(({ value, label, disabled }) => (
                   <SelectPrimitive.Item
                     key={value}
