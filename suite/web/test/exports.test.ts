@@ -114,6 +114,7 @@ describe("the exports", () => {
         "src/controls/Menus.tsx",
         "src/controls/Select.tsx",
         "src/controls/TextEntry.tsx",
+        "src/controls/Tooltip.tsx",
         "src/controls/form-classes.ts",
         "src/controls/portal.tsx",
         "src/controls/index.tsx",

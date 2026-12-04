@@ -38,6 +38,8 @@ and error states, and cancel the queued request after it takes focus.
 The browser menu view checks dropdown alignment, arrows and typeahead,
 right-click placement, Shift+F10 and focus return after selection or
 Escape, including Escape after a programmatic ContextMenu reopen.
+The tooltip view checks its anchor and description,
+Escape with retained focus, hover, and focus transfer when its trigger is removed.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -72,7 +74,8 @@ open Select with a `-select-open.png` suffix. The modal scene has
 keep `-edge-surfaces.png`, `-sheet-open.png` and `-drawer-open.png`.
 The confirmation sequence keeps `-confirm-open.png`, `-confirm-busy.png`
 and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
-`-dropdown-menu.png` and `-context-menu.png`.
+`-dropdown-menu.png` and `-context-menu.png`. The tooltip uses
+`-tooltip-closed.png` and `-tooltip-open.png`.
 Every policy and scheme pass must capture the Button, forms and Select
 scenes; a pass that produces no evidence fails the run. A scene added later
 records itself and needs no change to the check.
