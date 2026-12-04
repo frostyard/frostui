@@ -98,17 +98,38 @@ if [[ ${1:-} == --session ]]; then
 		esac
 	}
 
+	validate_focus() {
+		local variant=$1
+		[[ $event =~ ^focus\ $variant\ solid\ ([0-9.]+)\ ([0-9.]+)\ ([0-9A-F]{6})\ ([0-9.]+)\ ([0-9.]+)$ ]] ||
+			trace_fail "expected $variant focus evidence, got $event"
+		local width=${BASH_REMATCH[1]} offset=${BASH_REMATCH[2]} ring=${BASH_REMATCH[3]} surface=${BASH_REMATCH[4]}
+		awk -v w="$width" -v o="$offset" -v r="$surface" 'BEGIN { exit !(w >= 2 && o >= 1 && r >= 3) }' ||
+			trace_fail "$variant focus indicator is not distinct: $event"
+		last_focus_signature="$variant $width $offset $ring $surface"
+		printf 'suite-live: %s / %s / base=%s %s\n' "$policy" "$scheme" "$base" "$event"
+	}
+
 	policies=(frostmail lodge)
 	if [[ -n ${SUITE_LIVE_POLICY:-} ]]; then
 		[[ $SUITE_LIVE_POLICY == frostmail || $SUITE_LIVE_POLICY == lodge ]] || fail "unknown policy"
 		policies=("$SUITE_LIVE_POLICY")
 	fi
+	declare -A expected_focus=()
+	# Exercise the optional base layer too: the Button's own focus rule must win
+	# over base.css's :focus-visible rule and produce the same indicator.
+	for base in 0 1; do
+		if ((base)); then base_label=' with base.css'; else base_label=' without base.css'; fi
+		shots=$work
+		if ((!base)); then
+			shots=$work/nobase
+			mkdir -p "$shots"
+		fi
 	for policy in "${policies[@]}"; do
 		for scheme in light dark; do
-			fifo="$work/$policy-$scheme.events"
+			fifo="$work/$policy-$scheme-base$base.events"
 			mkfifo "$fifo"
 			exec 3<>"$fifo"
-			"$work/gallery" -policy "$policy" -scheme "$scheme" -dist "$work/dist" \
+			"$work/gallery" -policy "$policy" -scheme "$scheme" -base="$base" -dist "$work/dist" \
 				-events "$fifo" -probe "${SUITE_LIVE_PROBE:-}" >"$work/app.log" 2>&1 &
 			app_pid=$!
 			read_event 'CSP listener'
@@ -129,14 +150,28 @@ if [[ ${1:-} == --session ]]; then
 			activation=$(activate_gallery "$window" "$limit" "$deadline") || trace_fail "$activation"
 			(( (remaining = deadline - SECONDS) > 0 )) ||
 				trace_fail "gallery window $window activation exhausted the input deadline"
-			timeout "$remaining" xdotool key Tab mousemove --window "$window" "$x" "$y" ||
-				trace_fail 'could not send focus and hover input'
+			timeout "$remaining" xdotool key Tab || trace_fail 'could not send primary keyboard focus'
+			read_event 'primary keyboard focus'
+			validate_focus primary
+			primary_signature=$last_focus_signature
+			timeout "$remaining" xdotool key Tab || trace_fail 'could not send danger keyboard focus'
+			read_event 'danger keyboard focus'
+			validate_focus danger
+			signature="$primary_signature|$last_focus_signature"
+			if [[ -n ${expected_focus[$policy-$scheme]:-} ]]; then
+				[[ $signature == "${expected_focus[$policy-$scheme]}" ]] ||
+					trace_fail "focus styles differ with$base_label: $signature vs ${expected_focus[$policy-$scheme]}"
+			else
+				expected_focus[$policy-$scheme]=$signature
+			fi
+			timeout "$remaining" xdotool mousemove --window "$window" "$x" "$y" ||
+				trace_fail 'could not send hover input'
 			read_event 'settled focus and hover'
 			[[ $event =~ ^settled\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] ||
 				trace_fail "expected settled state with paint probes, got $event"
 			hx=${BASH_REMATCH[1]} hy=${BASH_REMATCH[2]} hover=${BASH_REMATCH[3]}
 			fx=${BASH_REMATCH[4]} fy=${BASH_REMATCH[5]} backdrop=${BASH_REMATCH[6]}
-			png="$work/$policy-$scheme.png"
+			png="$shots/$policy-$scheme.png"
 			if command -v magick >/dev/null; then
 				capture=(magick import)
 				inspect=(magick identify)
@@ -166,7 +201,7 @@ if [[ ${1:-} == --session ]]; then
 				[[ $event == "$2" ]] || trace_fail "expected $2, got $event"
 			}
 			gallery_capture() {
-				local image="$work/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
+				local image="$shots/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
 				local paint_deadline=$((SECONDS + limit))
 				while ((SECONDS < paint_deadline)); do
 					timeout "$((paint_deadline - SECONDS))" "${capture[@]}" -silent -window "$window" -strip "$image" ||
@@ -265,12 +300,13 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'nested-drawer-dismissed'
 			[[ $event == nested-drawer-dismissed ]] || trace_fail "expected only inner drawer dismissal, got $event"
 			gallery_key Escape nested-drawer-closed
-			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, edge dismissal, and nested Dialog and Drawer dismissal (800x380)\n' "$policy" "$scheme"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, and nested Dialog and Drawer dismissal (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
 			exec 3>&-
 		done
+	done
 	done
 	exit
 fi

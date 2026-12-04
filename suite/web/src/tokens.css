@@ -46,6 +46,11 @@
   --popover-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
   --backdrop: rgb(0 0 0 / 0.2);
 
+  /* The keyboard focus indicator's geometry. It is shared by every scheme
+     and pointer mode. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
   /* Density: the three sizes an app's chrome uses, and nothing else. A
      pointer-coarse (touch) screen takes the block below. These are not
      colours, so the dark blocks do not set them. */

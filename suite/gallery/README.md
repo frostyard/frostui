@@ -12,7 +12,12 @@ toolchain, a C compiler and pkg-config. On Ubuntu 26.04, install
 xdotool x11-utils imagemagick fonts-dejavu-core`. Both web installs are frozen.
 The gate builds with Wails' `production` tag, local Inter fonts, software
 rendering, X11, and a fixed 800 × 380 viewport at scale 1. The real Tab and
-pointer input are sent in the isolated display.
+pointer input are sent in the isolated display. The gate checks real
+keyboard focus on the filled primary and danger buttons under both policies
+and schemes, with and without the optional `base.css`, from the page's
+computed `:focus-visible` style: solid, 2px wide, offset 2px, and at least
+3:1 against the window surface. The two `base.css` modes must report the
+same outline.
 
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and
