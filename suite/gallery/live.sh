@@ -160,48 +160,92 @@ if [[ ${1:-} == --session ]]; then
 			xdotool key F9 || trace_fail 'could not request post-capture verification'
 			read_event 'post-capture verification'
 			[[ $event == verified ]] || trace_fail "expected verified, got $event"
-			form_key() {
+			gallery_key() {
 				xdotool key "$1" || trace_fail "could not send form key $1"
 				read_event "$2"
 				[[ $event == "$2" ]] || trace_fail "expected $2, got $event"
 			}
-			form_capture() {
-				local image="$work/$policy-$scheme-$1.png"
-				timeout "$limit" "${capture[@]}" -silent -window "$window" -strip "$image" ||
-					trace_fail "$1 capture failed"
-				[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
+			gallery_capture() {
+				local image="$work/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
+				local paint_deadline=$((SECONDS + limit))
+				while ((SECONDS < paint_deadline)); do
+					timeout "$((paint_deadline - SECONDS))" "${capture[@]}" -silent -window "$window" -strip "$image" ||
+						trace_fail "$1 capture failed"
+					[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
+					[[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]] && return
+				done
+				trace_fail "timed out waiting for painted $1"
 			}
-			form_key F10 form-ready
-			form_key Return form-open
-			form_key Down form-move
-			form_capture select-open
-			form_key F6 form-options-verified
-			form_key Return form-chosen
-			form_key space form-reopen
-			form_key Escape form-dismissed
-			form_key space form-open-for-removal
-			form_key F8 form-recovered
-			form_key F7 form-capture
-			form_capture forms
-			form_key F6 form-verified
+			edge_capture() {
+				local key=$1 label=$2 image=$3
+				xdotool key "$key" || trace_fail "could not send edge key $key"
+				read_event "$label"
+				[[ $event =~ ^$label\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] || trace_fail "expected painted $label coordinates, got $event"
+				gallery_capture "$image" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+			}
+			gallery_key F10 form-ready
+			gallery_key Return form-open
+			gallery_key Down form-move
+			gallery_capture select-open
+			gallery_key F6 form-options-verified
+			gallery_key Return form-chosen
+			gallery_key space form-reopen
+			gallery_key Escape form-dismissed
+			gallery_key space form-open-for-removal
+			gallery_key F8 form-recovered
+			gallery_key F7 form-capture
+			gallery_capture forms
+			gallery_key F6 form-verified
 			# Leave the pointer off the buttons before switching gallery scenes.
 			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear dialog hover'
-			form_key d dialog-ready
-			form_capture dialog-closed
+			gallery_key d dialog-ready
+			gallery_capture dialog-closed
 			xdotool key Return || trace_fail 'could not open the dialog'
 			read_event 'dialog-open'
 			[[ $event =~ ^dialog-open\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected opened dialog, got $event"
 			dx=${BASH_REMATCH[1]} dy=${BASH_REMATCH[2]}
-			form_capture dialog-open
+			gallery_capture dialog-open
 			xdotool mousemove --window "$window" "$dx" "$dy" click 1 ||
 				trace_fail 'could not click the blocked background'
 			read_event 'blocked background click'
 			[[ $event == dialog-outside-blocked ]] || trace_fail "expected blocked background click, got $event"
-			form_key Tab dialog-advance
-			form_key Tab dialog-wrap
-			form_key shift+Tab dialog-reverse
-			form_key Escape dialog-closed
-			printf 'suite-live: %s / %s passed, including Select focus recovery and modal focus trap (800x380)\n'  "$policy" "$scheme"
+			gallery_key Tab dialog-advance
+			gallery_key Tab dialog-wrap
+			gallery_key shift+Tab dialog-reverse
+			gallery_key Escape dialog-closed
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before edge capture'
+			edge_capture e edge-ready edge-surfaces
+			edge_capture Return sheet-open sheet-open
+			gallery_key Tab sheet-tab
+			gallery_key Escape sheet-restored
+			gallery_key Return sheet-for-outside
+			xdotool mousemove --window "$window" 40 300 click 1 || trace_fail 'could not press outside the sheet'
+			read_event 'sheet outside dismissal'
+			[[ $event == sheet-outside-restored ]] || trace_fail "expected sheet outside dismissal, got $event"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before drawer capture'
+			gallery_key Tab edge-drawer-focus
+			edge_capture Return drawer-open drawer-open
+			gallery_key Tab drawer-tab
+			gallery_key Escape drawer-restored
+			xdotool key Return || trace_fail 'could not reopen the drawer'
+			read_event 'drawer swipe coordinates'
+			[[ $event =~ ^drawer-for-swipe\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected drawer swipe coordinates, got $event"
+			dx=${BASH_REMATCH[1]} dy=${BASH_REMATCH[2]}
+			drag_stage() {
+				local stage=$1
+				shift
+				timeout "$limit" xdotool "$@" || trace_fail "could not send $stage"
+				read_event "$stage"
+				[[ $event == "$stage" ]] || trace_fail "expected $stage, got $event"
+			}
+			drag_stage drawer-grip-pressed mousemove --window "$window" "$dx" "$dy" mousedown 1
+			drag_stage drawer-drag-start mousemove --window "$window" "$dx" "$((dy + 8))"
+			drag_stage drawer-grip-moved mousemove --window "$window" "$dx" "$((dy + 30))"
+			drag_stage drawer-drag-end mousemove --window "$window" "$dx" 379
+			xdotool mouseup 1 || trace_fail 'could not release the drawer grip'
+			read_event 'drawer swipe dismissal'
+			[[ $event == drawer-swipe-restored ]] || trace_fail "expected drawer swipe dismissal, got $event"
+			printf 'suite-live: %s / %s passed, including Select focus recovery, modal focus trap, and edge dismissal (800x380)\n' "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

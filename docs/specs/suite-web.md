@@ -136,6 +136,18 @@ takes `closeLabel`. Outside presses dismiss by default;
 `disablePointerDismissal` keeps the modal open. The modal traps keyboard
 focus and blocks interaction with the underlying page while open.
 
+### Sheet and Drawer
+
+Import `Sheet`, `Drawer` and their props types from
+`@frostyard/frostui/controls`. Both use the provider and the
+[Dialog contract](#dialog) for naming, initial-focus refs, state,
+close labels, dismissal, and return focus. Sheet slides from `side`
+(`right` by default, or `left`, `top`, `bottom`). Drawer opens at the
+bottom and a downward swipe dismisses it. Without an `initialFocus`
+ref, Drawer focuses its panel. Drawer content scrolls within the panel.
+Both panels follow `prefers-reduced-motion` by omitting the transition.
+The legacy `./react` Sheet keeps its existing API.
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the

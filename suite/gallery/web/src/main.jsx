@@ -3,6 +3,7 @@ import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { checkDialogKeys, DialogExample } from "./dialog.jsx";
+import { checkEdgeKeys, EdgeSurfaces } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
 
@@ -36,11 +37,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {edges ? <EdgeSurfaces /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -77,6 +78,11 @@ checkFormKeys({
 });
 checkDialogKeys({
   showDialog: () => flushSync(() => root.render(<Gallery modal />)),
+  frames,
+  monitor,
+});
+checkEdgeKeys({
+  showEdges: () => flushSync(() => root.render(<Gallery edges />)),
   frames,
   monitor,
 });

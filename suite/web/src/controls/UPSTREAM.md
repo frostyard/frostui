@@ -70,3 +70,24 @@ at the same revision supplies the surface reference.
 - Kept the centered surface and visible dismiss action; replaced registry
   helpers, animation, fixed scales and icons with bridge styles and
   the kit button. Native modal dismissal and focus stay in Base UI.
+
+## Sheet and Drawer
+
+Both registry IDs use style `base-nova` at the revision above.
+
+| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `sheet`     | [`sheet.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/sheet.tsx)   |
+| `drawer`    | [`drawer.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/drawer.tsx) |
+
+- Sheet keeps the registry's four edges and Base UI Dialog primitives,
+  sharing the kit's Dialog structure, visible close and focus rules.
+  Its slide follows the selected edge.
+- Drawer retains Base UI's Drawer portal, viewport, popup, scrollable
+  content, title, description, close, and default downward swipe.
+  The grip uses suite styles and Base UI applies the live drag transform.
+  Snap points, indent backgrounds and registry stack styling are outside
+  this wrapper's API.
+- Both replace stock colors and sizes with the suite bridge and relative
+  dimensions. Reduced motion removes the transition. Drawer follows
+  active drag movement directly.
