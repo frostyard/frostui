@@ -27,14 +27,27 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
 
     const media = win.matchMedia("(prefers-color-scheme: dark)");
     const syncTheme = () => {
-      container.dataset.theme = schemeFor(container, media);
+      const next = schemeFor(container, media);
+      if (container.dataset.theme !== next) container.dataset.theme = next;
     };
-    const observer = new win.MutationObserver(syncTheme);
-    for (let scope = container.parentElement; scope; scope = scope.parentElement) {
-      observer.observe(scope, { attributes: true, attributeFilter: ["data-theme"] });
-    }
+    let ancestry: HTMLElement[] = [];
+    const subscribe = () => {
+      const next: HTMLElement[] = [];
+      for (let scope = container.parentElement; scope; scope = scope.parentElement) next.push(scope);
+      if (next.length !== ancestry.length || next.some((scope, index) => scope !== ancestry[index])) {
+        ancestry = next;
+        observer.disconnect();
+        // A detached root may reappear anywhere in this document.
+        observer.observe(container.ownerDocument, { childList: true, subtree: !container.isConnected });
+        for (const scope of ancestry) {
+          observer.observe(scope, { attributes: true, attributeFilter: ["data-theme"], childList: true });
+        }
+      }
+      syncTheme();
+    };
+    const observer = new win.MutationObserver(subscribe);
     media.addEventListener("change", syncTheme);
-    syncTheme();
+    subscribe();
     return () => {
       observer.disconnect();
       media.removeEventListener("change", syncTheme);

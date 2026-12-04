@@ -64,6 +64,7 @@ starts the bridge with released look tokens under
 
 | Bridge variable | Suite token | Tailwind theme variable |
 | --- | --- | --- |
+| `--ui-backdrop` | `--backdrop` | `--color-ui-backdrop` |
 | `--ui-background` | `--bg-window` | `--color-ui-background` |
 | `--ui-foreground` | `--text-primary` | `--color-ui-foreground` |
 | `--ui-primary` | `--accent` | `--color-ui-primary` |
@@ -108,10 +109,32 @@ DOM ancestry. The released stylesheet applies its palette at the
 document root. For a separately themed subtree, the app sets
 `data-theme` and its scoped token overrides on the same ancestor and
 mounts the provider inside it. The bridge resolves the aliases again at
-that boundary and at the portal container.
+that boundary and at the portal container. Each nested provider owns
+its own target and subscriptions. Moving the mounted app root within
+the same document retains the target and its contents and rebinds theme
+observation to the new ancestors. Remount the provider if moving to another
+document. Unmount removes observation and the window preference listener.
+With the bridge loaded, the target generates no layout box, so an empty
+target takes no flex space or grid cell.
 
 See [the source record](../../suite/web/src/controls/UPSTREAM.md) for
 the pinned registry style and revision.
+
+### Dialog
+
+Import `Dialog` and `DialogProps` from `@frostyard/frostui/controls`.
+A dialog requires `title`, takes an optional `description`, and renders
+its children in a centered modal in the nearest provider. Set `open`
+and `onOpenChange` for app-owned state or use `defaultOpen` for local
+state. The optional `trigger` is a native button or a button component
+that forwards its ref and props. If supplied, `initialFocus` points
+inside the dialog. On close, a connected trigger wins, followed by
+the caller's connected `fallbackFocus`, then Base UI's normal return
+behavior. Escape dismisses one layer at a time and focus returns
+at each dismissal. A visible close button defaults to “Close” and
+takes `closeLabel`. Outside presses dismiss by default;
+`disablePointerDismissal` keeps the modal open. The modal traps keyboard
+focus and blocks interaction with the underlying page while open.
 
 ### Button
 

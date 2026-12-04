@@ -56,3 +56,17 @@ The registry IDs below use style `base-nova` at the revision above.
 - Removed registry-only helpers, stock scales, animations and icon
   placeholders. The kit supplies the surface, focus, spacing and radius
   utilities and decorative text marks without another runtime dependency.
+
+## Dialog
+
+Registry ID `dialog`, style `base-nova`, at
+[`apps/v4/registry/bases/base/ui/dialog.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/dialog.tsx).
+The [Nova stylesheet](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/styles/style-nova.css)
+at the same revision supplies the surface reference.
+
+- Retained Base UI's root, trigger, portal, backdrop, popup, title,
+  description and close primitives. Compose them into one named modal
+  using the nearest kit portal and a mounted focus fallback.
+- Kept the centered surface and visible dismiss action; replaced registry
+  helpers, animation, fixed scales and icons with bridge styles and
+  the kit button. Native modal dismissal and focus stay in Base UI.

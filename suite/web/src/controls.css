@@ -1,5 +1,6 @@
 /* Resolve the aliases again at each theme boundary, using its own tokens. */
 :where(:root, [data-theme]) {
+  --ui-backdrop: var(--backdrop);
   --ui-background: var(--bg-window);
   --ui-foreground: var(--text-primary);
   --ui-primary: var(--accent);
@@ -17,7 +18,13 @@
   --ui-control: var(--radius-control);
 }
 
+/* A sibling portal target must never claim a grid track or a flex gap. */
+[data-frostui-portals] {
+  display: contents;
+}
+
 @theme inline {
+  --color-ui-backdrop: var(--ui-backdrop);
   --color-ui-background: var(--ui-background);
   --color-ui-foreground: var(--ui-foreground);
   --color-ui-primary: var(--ui-primary);

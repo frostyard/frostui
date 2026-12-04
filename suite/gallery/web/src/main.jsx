@@ -2,6 +2,7 @@ import "./style.css";
 import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { checkDialogKeys, DialogExample } from "./dialog.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { waitForLayout } from "./readiness.js";
 
@@ -35,11 +36,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {forms ? <Forms hideSelect={hideSelect} /> : (
+      {modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -71,6 +72,11 @@ const pointer = document.getElementById("pointer");
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 checkFormKeys({
   showForms: (hideSelect) => flushSync(() => root.render(<Gallery forms hideSelect={hideSelect} />)),
+  frames,
+  monitor,
+});
+checkDialogKeys({
+  showDialog: () => flushSync(() => root.render(<Gallery modal />)),
   frames,
   monitor,
 });

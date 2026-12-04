@@ -184,7 +184,22 @@ if [[ ${1:-} == --session ]]; then
 			form_key F7 form-capture
 			form_capture forms
 			form_key F6 form-verified
-			printf 'suite-live: %s / %s passed, including Select keyboard and focus recovery (800x380)\n' "$policy" "$scheme"
+			form_key d dialog-ready
+			form_capture dialog-closed
+			xdotool key Return || trace_fail 'could not open the dialog'
+			read_event 'dialog-open'
+			[[ $event =~ ^dialog-open\ ([0-9]+)\ ([0-9]+)$ ]] || trace_fail "expected opened dialog, got $event"
+			dx=${BASH_REMATCH[1]} dy=${BASH_REMATCH[2]}
+			form_capture dialog-open
+			xdotool mousemove --window "$window" "$dx" "$dy" click 1 ||
+				trace_fail 'could not click the blocked background'
+			read_event 'blocked background click'
+			[[ $event == dialog-outside-blocked ]] || trace_fail "expected blocked background click, got $event"
+			form_key Tab dialog-advance
+			form_key Tab dialog-wrap
+			form_key shift+Tab dialog-reverse
+			form_key Escape dialog-closed
+			printf 'suite-live: %s / %s passed, including Select focus recovery and modal focus trap (800x380)\n'  "$policy" "$scheme"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
