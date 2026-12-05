@@ -367,7 +367,123 @@ func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
 
 const suiteNativeCommand = `bash suite/gallery/native.sh "$RUNNER_TEMP"`
 
-func checkSuiteNativeJobs(makefile, workflow string) error {
+// nativeJob is the runner image and target a native job must prove. The
+// image fixes the operating system and architecture GitHub hosts.
+type nativeJob struct {
+	runner, goos, goarch, cgo string
+}
+
+var nativeJobs = map[string]nativeJob{
+	"suite-windows": {runner: "windows-2025-vs2026", goos: "windows", goarch: "amd64", cgo: "0"},
+	"suite-macos":   {runner: "macos-26", goos: "darwin", goarch: "arm64", cgo: "1"},
+}
+
+// jobField returns a job-level scalar below a job id body.
+func jobField(body, key string) (string, bool) {
+	prefix := "    " + key + ":"
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			return strings.TrimSpace(strings.TrimPrefix(line, prefix)), true
+		}
+	}
+	return "", false
+}
+
+// jobEnv returns a job's literal env map. A step's env is deeper than the
+// job body's keys and is not read.
+func jobEnv(body string) map[string]string {
+	env := map[string]string{}
+	inEnv := false
+	for _, line := range strings.Split(body, "\n") {
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if !inEnv {
+			if indent == 4 && strings.TrimSpace(line) == "env:" {
+				inEnv = true
+			}
+			continue
+		}
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if indent <= 4 {
+			break
+		}
+		key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok {
+			continue
+		}
+		env[strings.TrimSpace(key)] = strings.Trim(strings.TrimSpace(value), `"'`)
+	}
+	return env
+}
+
+// workflowSteps splits a job body into its step blocks.
+func workflowSteps(body string) []string {
+	var steps []string
+	var current []string
+	inSteps := false
+	for _, line := range strings.Split(body, "\n") {
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if !inSteps {
+			if indent == 4 && strings.TrimSpace(line) == "steps:" {
+				inSteps = true
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "      - ") {
+			if current != nil {
+				steps = append(steps, strings.Join(current, "\n"))
+			}
+			current = []string{line}
+			continue
+		}
+		if current != nil {
+			current = append(current, line)
+		}
+	}
+	if current != nil {
+		steps = append(steps, strings.Join(current, "\n"))
+	}
+	return steps
+}
+
+// stepValue returns a literal key of one step block.
+func stepValue(step, key string) (string, bool) {
+	for _, line := range strings.Split(step, "\n") {
+		name, value, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "- "), ":")
+		if ok && strings.TrimSpace(name) == key {
+			return strings.TrimSpace(value), true
+		}
+	}
+	return "", false
+}
+
+// makeTargetRecipe joins a target's recipe lines.
+func makeTargetRecipe(makefile, target string) string {
+	var recipe []string
+	inRule := false
+	for _, line := range strings.Split(makefile, "\n") {
+		if !inRule {
+			if strings.HasPrefix(line, target+":") {
+				inRule = true
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "\t") {
+			recipe = append(recipe, line)
+			continue
+		}
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		break
+	}
+	return strings.Join(recipe, "\n")
+}
+
+// checkSuiteCrossVetLoop keeps the gallery in suite-cross through
+// SUITE_MODULES, so the local Windows vet loop cannot silently drop it.
+func checkSuiteCrossVetLoop(makefile string) error {
 	var modules []string
 	for _, line := range strings.Split(makefile, "\n") {
 		if value, ok := strings.CutPrefix(line, "SUITE_MODULES := "); ok {
@@ -378,12 +494,59 @@ func checkSuiteNativeJobs(makefile, workflow string) error {
 	if !slices.Contains(modules, "suite") || !slices.Contains(modules, "suite/gallery") {
 		return fmt.Errorf("SUITE_MODULES must include suite and suite/gallery, got %q", modules)
 	}
+	recipe := makeTargetRecipe(makefile, "suite-cross")
+	if !strings.Contains(recipe, "for module in $(SUITE_MODULES); do") {
+		return fmt.Errorf("suite-cross must loop over $(SUITE_MODULES), got %q", recipe)
+	}
+	if !strings.Contains(recipe, "vet ./...") {
+		return fmt.Errorf("suite-cross must vet every SUITE_MODULES module, got %q", recipe)
+	}
+	return nil
+}
+
+func checkSuiteNativeJobs(makefile, workflow string) error {
+	if err := checkSuiteCrossVetLoop(makefile); err != nil {
+		return err
+	}
 	jobs := workflowJobs(workflow)
-	for _, job := range []string{"suite-windows", "suite-macos"} {
+	for job, want := range nativeJobs {
+		body, ok := jobs[job]
+		if !ok {
+			return fmt.Errorf("%s job is missing", job)
+		}
+		if condition, ok := jobField(body, "if"); ok {
+			return fmt.Errorf("%s must not have a job condition, got %q", job, condition)
+		}
+		if _, ok := jobField(body, "continue-on-error"); ok {
+			return fmt.Errorf("%s must not mask a failure with continue-on-error", job)
+		}
+		runner, ok := jobField(body, "runs-on")
+		if !ok || runner != want.runner {
+			return fmt.Errorf("%s must run on %s, got %q", job, want.runner, runner)
+		}
+		env := jobEnv(body)
+		for key, value := range map[string]string{
+			"CGO_ENABLED": want.cgo, "SUITE_NATIVE_GOOS": want.goos, "SUITE_NATIVE_GOARCH": want.goarch,
+		} {
+			if env[key] != value {
+				return fmt.Errorf("%s %s = %q, want %q", job, key, env[key], value)
+			}
+		}
 		count := 0
-		for _, script := range runScripts(jobs[job]) {
-			if strings.TrimSpace(script) == suiteNativeCommand {
-				count++
+		for _, step := range workflowSteps(body) {
+			run, ok := stepValue(step, "run")
+			if !ok || strings.TrimSpace(run) != suiteNativeCommand {
+				continue
+			}
+			count++
+			if shell, ok := stepValue(step, "shell"); !ok || shell != "bash" {
+				return fmt.Errorf("%s must run the native gate in bash, got %q", job, shell)
+			}
+			if condition, ok := stepValue(step, "if"); ok {
+				return fmt.Errorf("%s must not have a step condition on the native gate, got %q", job, condition)
+			}
+			if _, ok := stepValue(step, "continue-on-error"); ok {
+				return fmt.Errorf("%s must not mask the native gate with continue-on-error", job)
 			}
 		}
 		if count != 1 {
@@ -399,18 +562,50 @@ func TestSuiteNativeJobs(t *testing.T) {
 	}
 }
 
+func nativeJobText(id, runner, goos, goarch, cgo string) string {
+	return "  " + id + ":\n" +
+		"    runs-on: " + runner + "\n" +
+		"    permissions: {}\n" +
+		"    env:\n" +
+		"      CGO_ENABLED: \"" + cgo + "\"\n" +
+		"      SUITE_NATIVE_GOOS: " + goos + "\n" +
+		"      SUITE_NATIVE_GOARCH: " + goarch + "\n" +
+		"    steps:\n" +
+		"      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n" +
+		"      - name: Check suite modules and build the gallery\n" +
+		"        shell: bash\n" +
+		"        run: " + suiteNativeCommand + "\n"
+}
+
 func TestSuiteNativeJobsFixtures(t *testing.T) {
 	const modules = "SUITE_MODULES := suite suite/gallery\n"
-	const valid = "jobs:\n  suite-windows:\n    steps:\n      - run: " + suiteNativeCommand + "\n" +
-		"  suite-macos:\n    steps:\n      - run: " + suiteNativeCommand + "\n"
-	if err := checkSuiteNativeJobs(modules, valid); err != nil {
+	makefile := modules + `
+suite-cross:
+	@for module in $(SUITE_MODULES); do \
+		(cd $$module && go vet ./...) || exit 1; \
+	done
+`
+	valid := "jobs:\n" +
+		nativeJobText("suite-windows", "windows-2025-vs2026", "windows", "amd64", "0") +
+		nativeJobText("suite-macos", "macos-26", "darwin", "arm64", "1")
+	if err := checkSuiteNativeJobs(makefile, valid); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ name, makefile, workflow, want string }{
-		{"missing gallery module", "SUITE_MODULES := suite\n", valid, "SUITE_MODULES"},
-		{"no-op Windows", modules, strings.Replace(valid, "- run: "+suiteNativeCommand, "- run: echo "+suiteNativeCommand, 1), "suite-windows"},
-		{"missing macOS build", modules, strings.Replace(valid, "  suite-macos:", "  other:", 1), "suite-macos"},
-		{"duplicate macOS build", modules, valid + "      - run: " + suiteNativeCommand + "\n", "suite-macos"},
+		{"missing gallery module", "SUITE_MODULES := suite\n" + makefile[len(modules):], valid, "SUITE_MODULES"},
+		{"no-op Windows", makefile, strings.Replace(valid, "        run: "+suiteNativeCommand, "        run: echo "+suiteNativeCommand, 1), "suite-windows must run the native suite gate once"},
+		{"missing macOS build", makefile, strings.Replace(valid, "  suite-macos:", "  other:", 1), "suite-macos job is missing"},
+		{"duplicate macOS build", makefile, valid + "      - name: Again\n        shell: bash\n        run: " + suiteNativeCommand + "\n", "suite-macos must run the native suite gate once, got 2"},
+		{"missing runner image", makefile, strings.Replace(valid, "runs-on: windows-2025-vs2026", "runs-on: windows-latest", 1), "suite-windows must run on windows-2025-vs2026"},
+		{"unsupported runner expression", makefile, strings.Replace(valid, "runs-on: windows-2025-vs2026", "runs-on: ${{ matrix.os }}", 1), "suite-windows must run on windows-2025-vs2026"},
+		{"wrong CGO value", makefile, strings.Replace(valid, `CGO_ENABLED: "0"`, `CGO_ENABLED: "1"`, 1), "suite-windows CGO_ENABLED"},
+		{"wrong architecture", makefile, strings.Replace(valid, "SUITE_NATIVE_GOARCH: amd64", "SUITE_NATIVE_GOARCH: arm64", 1), "suite-windows SUITE_NATIVE_GOARCH"},
+		{"job condition", makefile, strings.Replace(valid, "    runs-on: windows-2025-vs2026\n", "    runs-on: windows-2025-vs2026\n    if: false\n", 1), "suite-windows must not have a job condition"},
+		{"step condition", makefile, strings.Replace(valid, "        shell: bash", "        if: false\n        shell: bash", 1), "suite-windows must not have a step condition"},
+		{"masked step failure", makefile, strings.Replace(valid, "        shell: bash", "        continue-on-error: true\n        shell: bash", 1), "suite-windows must not mask the native gate"},
+		{"wrong step shell", makefile, strings.Replace(valid, "        shell: bash", "        shell: sh", 1), "suite-windows must run the native gate in bash"},
+		{"suite-cross exclusion", strings.Replace(makefile, "for module in $(SUITE_MODULES); do", "for module in suite; do", 1), valid, "suite-cross must loop over $(SUITE_MODULES)"},
+		{"suite-cross without vet", strings.Replace(makefile, "go vet ./...", "go build ./...", 1), valid, "suite-cross must vet every SUITE_MODULES module"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkSuiteNativeJobs(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
