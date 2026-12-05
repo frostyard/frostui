@@ -217,7 +217,7 @@ control visibility, or `disabled` to disable the tooltip.
 
 | Export | Contract |
 | --- | --- |
-| `Toast` | Mount under `ControlsProvider` and call `ref.current.show({ title, description?, duration?, action? })` on the mounted `ToastHandle`. The host keeps a polite notification region in the nearest kit portal. The duration defaults to 5,000 milliseconds and zero stays until dismissed. Hover over the card, focus within the card and focus on the viewport each pause the remaining time. When none applies, the remaining time resumes. Closing or unmounting clears the countdown. The optional native action (`{ label, run }`) runs once for that toast and closes it. |
+| `Toast` | Mount under `ControlsProvider` and call `ref.current.show({ title, description?, duration?, action? })` on the mounted `ToastHandle`. The host keeps a polite notification region in the nearest kit portal. The duration defaults to 5,000 milliseconds and zero stays until dismissed. Hover or focus anywhere within the notification viewport pauses all toast countdowns. Each countdown resumes from its remaining time once both hover and focus leave the viewport. Closing or unmounting clears the countdown. The optional native action (`{ label, run }`) runs once for that toast and closes it. |
 | `Alert` | Use the default `banner` variant for a callout or `inline` for an error. Keep the alert mounted and supply `message` when it should announce. Its atomic alert region contains the optional `title`, message and optional Retry label. The Retry control (`{ label, run }`) is a native button, with its description linked to the visible message. The caller owns the retry and message state. |
 
 Showing a toast preserves page focus. F6 focuses the notification viewport.

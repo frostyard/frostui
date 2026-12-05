@@ -30,7 +30,7 @@ function mountToast() {
     ...view,
     show(notice: Partial<ToastNotice> = {}) {
       act(() => host.current?.show({ title, ...notice }));
-      return screen.getByRole("dialog", { name: title });
+      return screen.getByRole("dialog", { name: notice.title ?? title });
     },
     removeOpener: () => view.rerender(scene(false)),
   };
@@ -76,6 +76,47 @@ describe("Toast and Alert", () => {
     const count = vi.getTimerCount();
     view.unmount();
     expect(vi.getTimerCount()).toBeLessThan(count);
+  });
+
+  it("Toast: viewport focus and hover pause sibling countdowns", () => {
+    vi.useFakeTimers({ now: 0 });
+    const time = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    const view = mountToast();
+    const oldest = view.show({ title: "Oldest", duration: 0 });
+    const middle = view.show({ title: "Middle", duration: 1000 });
+    const action = vi.fn();
+    const newest = view.show({ title: "Newest", duration: 3000, action: { label: "Undo", run: action } });
+    const undo = within(newest).getByRole("button", { name: "Undo" });
+    const outside = screen.getByRole("button", { name: "Back to drafts" });
+    // Simulate the browser's keyboard focus indicator for Base UI's focus management.
+    const matches = undo.matches.bind(undo);
+    vi.spyOn(undo, "matches").mockImplementation((selector) => selector === ":focus-visible" || matches(selector));
+
+    time(200);
+    act(() => undo.focus());
+    time(3100);
+    expect(document.activeElement, "Undo retains focus while a sibling countdown is paused").toBe(undo);
+    expect(middle.hasAttribute("data-ending-style")).toBe(false);
+    expect(newest.hasAttribute("data-ending-style")).toBe(false);
+
+    fireEvent.mouseOver(oldest);
+    act(() => outside.focus());
+    time(3100);
+    fireEvent.mouseOut(oldest, { relatedTarget: newest });
+    time(3100);
+    expect(middle.hasAttribute("data-ending-style")).toBe(false);
+    expect(newest.hasAttribute("data-ending-style")).toBe(false);
+
+    fireEvent.mouseOut(newest, { relatedTarget: outside });
+    time(799);
+    expect(middle.hasAttribute("data-ending-style")).toBe(false);
+    time(1);
+    expect(middle.hasAttribute("data-ending-style") || !middle.isConnected).toBe(true);
+    time(1999);
+    expect(newest.hasAttribute("data-ending-style")).toBe(false);
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(action).toHaveBeenCalledOnce();
   });
 
   it("Toast: action runs once", async () => {
