@@ -210,6 +210,28 @@ removed, an optional connected `fallbackFocus` receives focus when it
 would otherwise fall to the body. Supply `open` and `onOpenChange` to
 control visibility, or `disabled` to disable the tooltip.
 
+### Toast and Alert
+
+[P3-S5](../plans/suite.md#phase-3--the-controls-large) exports `Toast` and
+`Alert` from `./controls`. Both use the [controls bridge](#controls-bridge).
+
+| Export | Contract |
+| --- | --- |
+| `Toast` | Mount under `ControlsProvider` and call `ref.current.show({ title, description?, duration?, action? })` on the mounted `ToastHandle`. The host keeps a polite notification region in the nearest kit portal. The duration defaults to 5,000 milliseconds and zero stays until dismissed. Hover or focus anywhere within the notification viewport pauses all toast countdowns. Each countdown resumes from its remaining time once both hover and focus leave the viewport. Closing or unmounting clears the countdown. The optional native action (`{ label, run }`) runs once for that toast and closes it. |
+| `Alert` | Use the default `banner` variant for a callout or `inline` for an error. Keep the alert mounted and supply `message` when it should announce. Its atomic alert region contains the optional `title`, message and optional Retry label. The Retry control (`{ label, run }`) is a native button, with its description linked to the visible message. The caller owns the retry and message state. |
+
+Showing a toast preserves page focus. F6 focuses the notification viewport.
+Tab moves into its toast and buttons, and Escape dismisses the focused toast.
+When closing the focused toast, the next toast or F6 opener can receive focus.
+Otherwise focus returns to the element focused when the toast appeared, or
+the host's optional `fallbackFocus` when that element cannot receive focus.
+`label` and `dismissLabel` name the viewport and its dismiss button.
+
+Toast and the alert banner use `--ui-background`, `--ui-foreground`,
+`--ui-border` and `--ui-control`. Toast uses `--popover-shadow` and the
+shared focus ring. Inline alerts use `--ui-destructive`, and Retry uses
+the kit Button. The controls introduce no token values.
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the

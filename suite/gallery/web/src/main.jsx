@@ -7,6 +7,7 @@ import { checkConfirmKeys, ConfirmExample } from "./confirm.jsx";
 import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
+import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx";
 import { waitForLayout } from "./readiness.js";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
@@ -43,11 +44,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -112,6 +113,11 @@ checkBrowserMenuKeys({
 });
 checkTooltipKeys({
   showTooltip: (showTooltipTrigger) => flushSync(() => root.render(<Gallery tooltip showTooltipTrigger={showTooltipTrigger} />)),
+  frames,
+  monitor,
+});
+checkNotificationKeys({
+  showNotifications: () => flushSync(() => root.render(<Gallery notifications />)),
   frames,
   monitor,
 });

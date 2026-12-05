@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite/web",
+  "correction": "Pause all toast countdowns while the viewport contains hover or focus so a sibling expiration cannot move keyboard focus away from a toast action.",
+  "evidence": "frostyard/frostui#163, round-one review addendum at 2b7d48a2",
+  "promoted_to": "suite/web/test/notifications.test.tsx"
+}
