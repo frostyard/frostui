@@ -207,10 +207,10 @@ These registry IDs use style `base-nova` at the pinned revision above.
 
 Both use style `base-nova` at the registry revision above.
 
-| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui` |
-| --- | --- |
+| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `resizable` | [`resizable.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/resizable.tsx) |
-| `sidebar` | [`sidebar.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/sidebar.tsx) |
+| `sidebar`   | [`sidebar.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/sidebar.tsx)     |
 
 - Resizable retains the group, panels and accessible separators. Its prop
   adapter applies app sizes and reports completed user resizes. It disables
