@@ -1,0 +1,59 @@
+{
+  "match": {
+    "query": "ab",
+    "cases": [
+      { "text": "a b", "score": 15, "matched": true },
+      { "text": "ab", "score": 13, "matched": true },
+      { "text": "x ab", "score": 10, "matched": true },
+      { "text": "axb", "score": 10, "matched": true },
+      { "text": "xab", "score": 5, "matched": true },
+      { "text": "zz", "matched": false }
+    ]
+  },
+  "filter": {
+    "query": "ab",
+    "commands": [
+      { "id": "hint-only", "title": "zz", "hint": "ab" },
+      { "id": "tie-a", "title": "x ab", "hint": "xab" },
+      { "id": "tie-b", "title": "axb", "hint": "zz" },
+      { "id": "tie-c", "title": "x ab" },
+      { "id": "hint-wins", "title": "xab", "hint": "a b" },
+      { "id": "title-wins", "title": "ab", "hint": "ab" },
+      { "id": "none", "title": "zz" },
+      { "id": "empty-hint", "title": "zz", "hint": "" },
+      { "id": "late-tie", "title": "zz", "hint": "x ab z" }
+    ],
+    "want": [
+      "title-wins",
+      "hint-wins",
+      "tie-a",
+      "tie-b",
+      "tie-c",
+      "hint-only",
+      "late-tie"
+    ],
+    "emptyChecks": [
+      { "name": "no match", "query": "qq" },
+      { "name": "nil input", "query": "ab", "nilInput": true }
+    ]
+  },
+  "rank": {
+    "query": "ab",
+    "items": ["xab", "x ab", "zz", "ab", "axb", "a b"],
+    "limits": [
+      { "limit": 0, "want": ["a b", "ab", "x ab", "axb", "xab"] },
+      { "limit": -1, "want": ["a b", "ab", "x ab", "axb", "xab"] },
+      { "limit": 10, "want": ["a b", "ab", "x ab", "axb", "xab"] },
+      { "limit": 5, "want": ["a b", "ab", "x ab", "axb", "xab"] },
+      { "limit": 2, "want": ["a b", "ab"] },
+      { "limit": 3, "want": ["a b", "ab", "x ab"] },
+      { "limit": 4, "want": ["a b", "ab", "x ab", "axb"] },
+      { "limit": 1, "want": ["a b"] }
+    ],
+    "emptyChecks": [
+      { "limit": 0, "query": "qq" },
+      { "limit": 2, "query": "qq" },
+      { "limit": 0, "query": "ab", "nilInput": true }
+    ]
+  }
+}
