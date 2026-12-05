@@ -17,6 +17,22 @@
       "default": "./src/react/index.ts"
     }
   },
+  "peerDependencies": {
+    "lucide-react": "^1",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "peerDependenciesMeta": {
+    "lucide-react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "reactApi": {
     "theme.d.ts": "/** Scheme is a scheme the tokens answer to: the value of data-theme. */\nexport type Scheme = \"light\" | \"dark\";\n/**\n * applyScheme sets the page's scheme, which tokens.css reads from\n * data-theme. A null scheme removes the attribute, so the system's\n * prefers-color-scheme applies.\n */\nexport declare function applyScheme(root: HTMLElement, scheme: Scheme | null): void;\n/**\n * ThemeSource is the part of lodge-client's Lodge that this package needs:\n * its `theme`, and its `theme` event (lodge-client's `on(\"theme\")`). A Lodge\n * is one.\n */\nexport interface ThemeSource {\n    readonly theme: Scheme;\n    on(type: \"theme\", fn: (event: {\n        scheme: Scheme;\n    }) => void): () => void;\n}\n/**\n * followLodge applies the shell's scheme, and follows it while it changes.\n * It returns the unsubscribe. Call it once, where the app connects to lodge;\n * it works without a shell too, when an app passes its own ThemeSource.\n */\nexport declare function followLodge(lodge: ThemeSource, root?: HTMLElement): () => void;\n/** NARROW_QUERY is the media query of a narrow window, and of theme.css's narrow variant. */\nexport declare const NARROW_QUERY = \"(max-width: 599px)\";\n/** MediaWindow is the part of a window this module reads: window, or a test's. */\nexport interface MediaWindow {\n    matchMedia(query: string): MediaQueryList;\n}\n/** isNarrow reports whether the window is narrow now. */\nexport declare function isNarrow(win?: MediaWindow): boolean;\n/** onNarrowChange calls `onChange` when the window becomes narrow or wide; it returns the unsubscribe. */\nexport declare function onNarrowChange(win: MediaWindow, onChange: (narrow: boolean) => void): () => void;\n",
     "react/Sheet.d.ts": "import { type ReactNode, type RefObject } from \"react\";\n/** SheetBase is what every sheet takes, with or without a heading. */\nexport interface SheetBaseProps {\n    /** A sentence under the heading (aria-describedby), when there is one. */\n    description?: string;\n    /** Escape, the close button, or a click on the overlay. */\n    onClose: () => void;\n    /** The close button's accessible name; \"Close\" by default. */\n    closeLabel?: string;\n    /** The frame's width: a number of pixels, or a CSS length; 480 by default. */\n    width?: number | string;\n    /** Classes for the frame, after the package's own (a radius, a height). */\n    className?: string;\n    /** Draw the close button; true by default. */\n    showClose?: boolean;\n    /** A click on the overlay closes it; true by default. A form sets false. */\n    closeOnOverlay?: boolean;\n    /**\n     * Where focus starts: the frame by default, \"first\" for the first field a\n     * user can type in or press, or a ref to the element itself.\n     */\n    initialFocus?: \"first\" | RefObject<HTMLElement | null>;\n    /** Classes for the title, in place of the package's size and weight. */\n    titleClassName?: string;\n    /** What the dialog is called when no heading is drawn (aria-label). */\n    role?: \"dialog\" | \"alertdialog\";\n    /**\n     * Render onto the document's body instead of in place, for a sheet drawn\n     * inside a scroll container or an overflow-hidden frame. It needs\n     * react-dom, an optional peer.\n     */\n    portal?: boolean;\n    children: ReactNode;\n}\n/**\n * SheetProps needs a name: a title, drawn as the heading, or an ariaLabel\n * for a sheet whose frame has no heading (a settings dialog, a vault\n * manager). One of the two is required.\n */\nexport type SheetProps = SheetBaseProps & ({\n    title: string;\n    ariaLabel?: string;\n} | {\n    title?: string;\n    ariaLabel: string;\n});\n/** Sheet is a modal frame. */\nexport declare function Sheet(props: SheetProps): import(\"react\").JSX.Element;\n",

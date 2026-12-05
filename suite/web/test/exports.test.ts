@@ -13,9 +13,13 @@ import { describe, expect, it } from "vitest";
 const root = process.cwd();
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   exports: Record<string, string | { types: string; default: string }>;
+  peerDependencies: Record<string, string>;
+  peerDependenciesMeta: Record<string, { optional?: boolean }>;
 };
 const snapshot = JSON.parse(readFileSync(join(root, "test", "api-snapshot.json"), "utf8")) as {
   exports: Record<string, string | { types: string; default: string }>;
+  peerDependencies: Record<string, string>;
+  peerDependenciesMeta: Record<string, { optional?: boolean }>;
   reactApi: Record<string, string>;
   packedFiles: string[];
   controlsPackedFiles: string[];
@@ -100,5 +104,17 @@ describe("the exports", () => {
     expect(packedFiles()).toEqual(
       [...snapshot.packedFiles, ...snapshot.controlsPackedFiles, ...snapshot.keymapPackedFiles].sort(),
     );
+  });
+
+  // The published peer ranges are the package's own declaration, not a copy
+  // of itself: test/api-snapshot.json holds the expected maps, and comparing
+  // each whole map catches an added, removed or reworded peer and a changed
+  // optional flag alike.
+  it("publish the expected peer ranges", () => {
+    expect(pkg.peerDependencies).toStrictEqual(snapshot.peerDependencies);
+  });
+
+  it("mark every peer optional", () => {
+    expect(pkg.peerDependenciesMeta).toStrictEqual(snapshot.peerDependenciesMeta);
   });
 });
