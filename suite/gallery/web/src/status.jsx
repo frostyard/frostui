@@ -36,7 +36,7 @@ export function StatusExample() {
   );
 }
 
-export function checkStatusKeys({ showStatus, frames, monitor }) {
+export function checkStatusKeys({ showStatus, frames, monitor, focusPaint }) {
   const example = () => document.getElementById("status-example");
   const next = () => document.getElementById("status-next");
   const reset = () => document.getElementById("status-reset");
@@ -59,7 +59,8 @@ export function checkStatusKeys({ showStatus, frames, monitor }) {
           "done,running,waiting,failed,skipped" && list.querySelector('[data-state="running"] time')?.textContent === "0:12" &&
         items.length === 2 && Array.from(items).every(visible);
     }],
-    ["Tab", "status-next-focused", () => document.activeElement === next()],
+    ["Tab", "status-next-focused", () => document.activeElement === next() &&
+      next().matches(":focus-visible"), () => focusPaint(next())],
     ["Enter", "status-offline", () => status() === live && live.textContent.trim() === "Offline"],
     ["Enter", "status-reconnecting", () => status() === live && live.textContent.trim() === "Reconnecting"],
     ["Enter", "status-connecting", () => status() === live && live.textContent.trim() === "Connecting" &&
@@ -70,12 +71,12 @@ export function checkStatusKeys({ showStatus, frames, monitor }) {
   let step = 0;
   document.addEventListener("keydown", async (event) => {
     if (!event.isTrusted || event.key !== steps[step]?.[0]) return;
-    const [key, label, ready] = steps[step++];
+    const [key, label, ready, paint] = steps[step++];
     if (key === "F3") {
       event.preventDefault();
       showStatus();
     }
     do { await frames(); } while (!ready() && monitor.violations.length === 0);
-    if (monitor.violations.length === 0) monitor.report(label);
+    if (monitor.violations.length === 0) monitor.report(paint ? `${label} ${paint()}` : label);
   }, true);
 }

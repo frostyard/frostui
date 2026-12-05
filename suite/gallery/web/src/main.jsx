@@ -150,9 +150,19 @@ function registerKeyProbes() {
   });
   checkStatusKeys({
     showStatus: () => flushSync(() => root.render(<Gallery status />)),
+    focusPaint,
     frames,
     monitor,
   });
+}
+
+function focusPaint(element) {
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const backdrop = parseColor(getComputedStyle(document.body).backgroundColor);
+  const x = Math.floor(box.left - parseFloat(style.outlineOffset) - parseFloat(style.outlineWidth) / 2);
+  const y = Math.floor(box.top + box.height / 2);
+  return `${x} ${y} !${hexColor(backdrop)}`;
 }
 
 function parseColor(value) {

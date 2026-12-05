@@ -409,7 +409,7 @@ shortcut-help-editor-focused
 shortcut-help-editor-typed
 shortcut-help-editor-f8
 status-connected
-status-next-focused
+status-next-focused 40 50 !000000
 status-offline
 status-reconnecting
 status-connecting

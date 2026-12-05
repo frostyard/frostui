@@ -63,7 +63,8 @@ focus to the opener. Enter on the opener also opens the dialog and Escape
 restores focus again. F8 reports window dispatch on the opener. After Tab
 into the editor and typing, F8 clears the field and reports editor dispatch.
 F3 opens the Status scene with all five step states and a fixed elapsed
-time. Tab reaches the next-state button. Enter moves the persistent
+time. Tab reaches the next-state button, and the gate checks its painted
+outline before capturing. Enter moves the persistent
 connection status from connected to offline, reconnecting and connecting.
 The last state also shows the connecting screen. Tab then reaches Reset
 and Enter returns to connected. The same scene opens at `?example=status`.
