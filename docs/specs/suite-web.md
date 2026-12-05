@@ -31,6 +31,7 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/base.css` | `src/base.css` | no |
 | `@frostyard/frostui/fonts.css` | `src/fonts.css` | no |
 | `@frostyard/frostui/theme` | `src/theme.ts` | no |
+| `@frostyard/frostui/keymap` | `src/keymap.ts` | no |
 | `@frostyard/frostui/react` | `src/react/index.ts` | yes |
 | `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
@@ -40,7 +41,7 @@ and `react-resizable-panels@4.27.0`. Base UI and react-resizable-panels
 are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
-React and React DOM ^19. The CSS and `./theme` require no React.
+React and React DOM ^19. The CSS, `./theme` and `./keymap` require no React.
 
 `test/exports.test.ts` holds the export contract:
 
@@ -54,7 +55,8 @@ React and React DOM ^19. The CSS and `./theme` require no React.
   `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
   `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`. P3-S1 adds the form controls
   and their shared styles and portal implementation under `src/controls/`.
-  The package-file snapshot tracks subsequent controls in `controlsPackedFiles`.
+  The package-file snapshot tracks subsequent controls in `controlsPackedFiles`
+  and the standalone key map in `keymapPackedFiles`.
 
 ### Controls bridge
 
@@ -142,6 +144,50 @@ at each dismissal. A visible close button defaults to “Close” and
 takes `closeLabel`. Outside presses dismiss by default;
 `disablePointerDismissal` keeps the modal open. The modal traps keyboard
 focus and blocks interaction with the underlying page while open.
+
+### Key map and ShortcutHelp
+
+[P3-S14](../plans/suite.md#phase-3--the-controls-large) implements the
+[suite key map](../design/suite.md#controls) and follows
+[ADR-0008's editor ownership rule](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md).
+
+- `parseChord(text)` reads one chord: zero or more plus-separated modifiers
+  followed by one key. Case and surrounding space are ignored. Modifiers
+  are `Ctrl`, `Alt`, `Shift`, `Cmd` and `Mod`. Aliases are `Control`,
+  `Option`, `Meta` and `Command`. A duplicate modifier or an invalid
+  chord returns `null`.
+- A key is a single non-space character, `F1` through `F24`, or one of
+  `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `Backspace`,
+  `CapsLock`, `ContextMenu`, `Delete`, `End`, `Enter`, `Escape`,
+  `Home`, `Insert`, `NumLock`, `PageDown`, `PageUp`, `Pause`,
+  `PrintScreen`, `ScrollLock`, `Space` and `Tab`. Arrow names also
+  accept the direction alone. `Del`, `Esc`, `Return` and `Spacebar`
+  are aliases. Write `Plus` for the literal plus key.
+- The remaining functions require the app's explicit platform,
+  `"macos"`, `"linux"`, `"windows"` or `"other"`.
+  `normalizeChord(chord, platform)` takes text or the parsed record,
+  resolves `Mod` to `Cmd` on macOS and `Ctrl` elsewhere, and returns
+  the key and distinct modifiers in Ctrl, Alt, Shift, Cmd order.
+  Invalid chord text returns `null`. `chordKeycaps(chord, platform)`
+  returns the display labels, with uppercase single-character keys.
+  `formatChord(chord, platform)` joins those labels with ` + `.
+  An invalid chord has no labels and formats to an empty string.
+- `matchesChord(event, chord, platform)` compares the normalized
+  `KeyboardEvent.key` and requires an exact match of the four modifier
+  flags. It returns false during composition.
+  `findBinding(event, bindings, platform, scope)` returns the first match
+  within the active scope or `undefined`. Each `KeyBinding` has `id`,
+  `label`, `group`, `chord`, and optional `scope` (default `"window"`).
+  With an active `"editor"` scope, window bindings are ineligible even
+  if no editor binding matches. The app identifies its active scope,
+  installs its handler and dispatches the returned binding.
+- `ShortcutHelp` and `ShortcutHelpProps` are exported from `./controls`.
+  Pass `bindings`, `platform` and the usual [Dialog](#dialog) props
+  except `children`. Supply a `title` to name the dialog. Groups appear
+  in first-seen order, and rows within each group keep their input order.
+  Use a unique binding ID per group. Each chord uses the key map's
+  display labels in native `kbd` keycaps. The dialog uses the nearest
+  controls portal, Escape dismissal and the kit's focus behavior.
 
 ### Sheet and Drawer
 
@@ -519,6 +565,11 @@ checks can finish. By default it runs the common control name, ARIA
 attribute/value and nested-interaction rules. Cases with a known violation
 can supply their own rule scope. The harness proof requires the unchanged `button-name`
 rule to fail for both unnamed buttons and pass for both named buttons.
+
+`test/keymap.test.ts` exercises the public key map, including platform
+modifiers, named and function keys, composition, and editor precedence.
+`test/shortcut-help.test.tsx` checks grouped keycaps, the named dialog in
+the controls portal, Escape dismissal and focus return.
 
 Happy DOM supplies DOM semantics without a browser layout engine. Text
 ranges have no layout rectangles. Here axe's `color-contrast` reports
