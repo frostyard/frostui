@@ -62,6 +62,11 @@ opens the dialog. Tab wraps back to its Close button and Escape returns
 focus to the opener. Enter on the opener also opens the dialog and Escape
 restores focus again. F8 reports window dispatch on the opener. After Tab
 into the editor and typing, F8 clears the field and reports editor dispatch.
+F3 opens the Status scene with all five step states and a fixed elapsed
+time. Tab reaches the next-state button. Enter moves the persistent
+connection status from connected to offline, reconnecting and connecting.
+The last state also shows the connecting screen. Tab then reaches Reset
+and Enter returns to connected. The same scene opens at `?example=status`.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -104,8 +109,10 @@ The small parts view keeps `-small-parts.png` and `-code-copied.png`.
 The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
 with side-by-side and stacked panes respectively.
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
-The evidence check requires the Button, forms, Select and both ShortcutHelp
-scenes for each policy and scheme.
+Status keeps `-status-connected.png`, `-status-offline.png`,
+`-status-reconnecting.png` and `-status-connecting.png`.
+The evidence check requires the Button, forms, Select, ShortcutHelp and
+Status captures for each policy and scheme.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.

@@ -424,6 +424,16 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key a shortcut-help-editor-typed
 			gallery_key 74 shortcut-help-editor-f8
 			printf 'suite-live: %s / %s / base=%s shortcut help verified Mod+Shift+K, trigger, Tab, Escape, opener focus and window/editor F8\n' "$policy" "$scheme" "$base"
+			gallery_key F3 status-connected
+			gallery_capture status-connected
+			gallery_key Tab status-next-focused
+			for connection in offline reconnecting connecting; do
+				gallery_key Return "status-$connection"
+				gallery_capture "status-$connection"
+			done
+			gallery_key Tab status-reset-focused
+			gallery_key Return status-reset
+			printf 'suite-live: %s / %s / base=%s status verified all steps, connection transitions, connecting screen and tab order\n' "$policy" "$scheme" "$base"
 			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true

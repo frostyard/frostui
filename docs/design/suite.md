@@ -248,6 +248,12 @@ section, row and badge structure. Apps own pane percentages and the current
 source. The gallery uses the same controls for a wide side-by-side layout
 and a narrow stacked layout. PaneWorkspace composes those controls in Phase 4.
 
+The [Status controls contract](../specs/suite-web.md#status) covers
+StepList, ConnectionStatus, ConnectingScreen, StatusBar and StatusBarItem.
+The app supplies the step and connection states. The components display
+elapsed time and announce connection transitions. The gallery shows the
+four connection states with the same step list and status bar.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,
