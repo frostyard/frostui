@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite gallery evidence",
+  "correction": "Omit each required palette and autocomplete capture from a complete fixture in its own test and require a missing-evidence diagnostic for that exact scene.",
+  "evidence": "frostyard/frostui, palette owner review round 1 of head a65b96f03ad999c13349f61881a17fee355a8af8",
+  "promoted_to": "test/suite-gallery-evidence.test.mjs"
+}

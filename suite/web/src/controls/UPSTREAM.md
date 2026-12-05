@@ -273,11 +273,17 @@ Loading state from the states and small parts above.
 
 ## Command palette and autocomplete
 
-- CommandPalette uses named root, input, list, group and item exports
-  from [cmdk 1.1.1](https://www.npmjs.com/package/cmdk/v/1.1.1). The kit
-  Dialog supplies the modal. The palette uses suite tokens, ranks with
-  the MyGo algorithm and shows the app’s source states. The installed
-  MIT text ships in [LICENSES/cmdk.txt](../../LICENSES/cmdk.txt).
+- CommandPalette follows the Base UI / Nova registry ID `command` at the
+  pinned [Base registry source](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/command.tsx).
+  The suite composes the named root, input, list, group and item exports
+  from [cmdk 1.1.1](https://www.npmjs.com/package/cmdk/v/1.1.1) directly.
+  The kit Dialog replaces the registry's CommandDialog. The input drops
+  InputGroup and its search icon, and the rows drop the checkmark and
+  CommandShortcut. The kit omits CommandEmpty and CommandSeparator.
+  Its source status region announces loading, error and empty results.
+  Suite tokens replace the registry styles, and the MyGo ranking runs
+  with cmdk filtering disabled. The installed MIT text ships in
+  [LICENSES/cmdk.txt](../../LICENSES/cmdk.txt).
   The [dependency notices](../../LICENSES/cmdk-dependencies.txt) cover the
   Radix modules and related utilities retained in the gallery bundle.
   The react-remove-scroll-bar tarball declares MIT and omits the text,
@@ -285,8 +291,13 @@ Loading state from the states and small parts above.
   [source revision](https://github.com/theKashey/react-remove-scroll-bar/blob/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE).
 - Combobox adapts Base UI / Nova registry ID `combobox` from the pinned
   [Base registry source](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/combobox.tsx).
-  It keeps the input group, trigger, portal and positioner, popup, list,
-  item indicator and empty parts. The kit uses the provider’s portal
-  target, its density and color tokens, a controlled single choice,
-  and a caller-supplied fallback focus target. The label and query are
-  case-normalized before Base UI’s lookup for WebKitGTK’s C locale.
+  It keeps the Base UI input, trigger, portal and positioner, popup,
+  list, item indicator and empty parts. A plain div replaces InputGroup
+  and the suite uses a 4px side offset in place of the registry's 6px.
+  The trigger and selected item use chevron and check glyphs in place
+  of the registry's icon placeholders. The kit omits clear, chips and
+  ComboboxValue and renders the selected label in the input. It uses
+  a controlled single choice, the provider's portal target, suite
+  density and color tokens, and caller-supplied fallback focus. It
+  case-normalizes the label and query before Base UI's lookup for
+  WebKitGTK's C locale.
