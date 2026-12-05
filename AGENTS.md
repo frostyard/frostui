@@ -119,12 +119,17 @@ its skills there (core ADR-0026); start a repo-local one from
   (`TestKitImportsOnlyNSGo`, `TestModuleRequiresOnlyNSGo`). The root's
   guards skip a directory with its own go.mod, and `api.txt` does not pin
   `workspaceui`'s API ([spec](docs/specs/workspaceui.md)).
-- **`suite`'s imports.** Every file of `suite/`, in its subpackages and
-  tests included, imports only the standard library, Wails v3
+- **`suite`'s imports.** The guard walks the suite module and skips a
+  directory with its own go.mod (`suite/gallery`), a directory whose name
+  starts with `.` or `_`, and `testdata`, `vendor` and `node_modules`. Every
+  file it reaches, in subpackages and tests included, imports only the
+  standard library, Wails v3
   (`github.com/wailsapp/wails/v3/...`), godbus
   (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
   suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
-  and none of them imports the suite. go.mod requires nothing today; the
+  and none of them imports the suite. The gallery is a separate module
+  outside that walk; it directly requires Wails v3 only, and its own code
+  imports the standard library and Wails. go.mod requires nothing today; the
   first part to move in adds Wails v3 and godbus, and no other. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
   `TestModuleRequiresNothingYet`). The root's guards skip the suite's

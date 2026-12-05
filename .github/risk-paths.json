@@ -18,6 +18,11 @@
       "why": "governance: the verify gate"
     },
     {
+      "glob": ".gitattributes",
+      "level": "L2",
+      "why": "governance: the line endings that keep the native gate's Makefile and script byte-stable"
+    },
+    {
       "glob": "scripts/check-template.mjs",
       "level": "L2",
       "why": "governance: the template verification gate"

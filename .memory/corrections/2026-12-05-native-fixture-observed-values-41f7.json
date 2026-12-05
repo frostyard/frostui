@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "ci native fixtures",
+  "correction": "Set the observed host OS and architecture independently of the expected pins, and assert the host-OS, host-GOARCH, executable-GOARCH and vet-failure checks separately.",
+  "evidence": "frostyard/frostui branch ci/suite-native-gallery-guard cross-review round 2 at 0ffb9f34e1dc70aca76d8514ebe6952bf27e3fe7. The fixtures reused the expected target as the observed one, so the host checks could pass without being exercised.",
+  "promoted_to": "test/suite-native.test.mjs"
+}

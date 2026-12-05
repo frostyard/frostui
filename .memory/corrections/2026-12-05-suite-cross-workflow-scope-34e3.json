@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "ci suite-cross workflow",
+  "correction": "Guard the hosted make suite-cross step's job and step scope, env and arguments so no override narrows the module or target set and no condition or masking can skip its failure.",
+  "evidence": "frostyard/frostui branch ci/suite-native-gallery-guard cross-review round 2 at 0ffb9f34e1dc70aca76d8514ebe6952bf27e3fe7. Only the Makefile recipe was guarded; the hosted invocation and its env and arguments were not.",
+  "promoted_to": "internal/repocheck/workflows_test.go"
+}

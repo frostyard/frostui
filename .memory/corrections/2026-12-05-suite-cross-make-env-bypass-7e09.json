@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "ci suite-cross workflow",
+  "correction": "Reject GOCMD, MAKEFLAGS, GNUMAKEFLAGS and MAKEOVERRIDES in workflow, job and step env, because make environment assignments can replace Go vet or narrow the module loop.",
+  "evidence": "frostyard/frostui branch ci/suite-native-gallery-guard cross-review round 2 at be62b5dea494a964af48dacc81e54d2ee6769461. GNU Make probes and a dry run showed env GOCMD=true or MAKEFLAGS=SUITE_MODULES=suite bypassed the hosted suite-cross scope.",
+  "promoted_to": "internal/repocheck/workflows_test.go"
+}
