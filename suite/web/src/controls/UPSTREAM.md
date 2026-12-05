@@ -157,3 +157,29 @@ Both registry IDs use style `base-nova` at the pinned revision above.
   and action structure. The kit supplies banner and inline styles, keeps
   the live text region mounted for updates, and uses a named kit Button
   for Retry alongside the live region.
+
+## States and small parts
+
+These registry IDs use style `base-nova` at the pinned revision above.
+
+| Registry ID  | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `empty`      | [`empty.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/empty.tsx)           |
+| `spinner`    | [`spinner.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/spinner.tsx)       |
+| `skeleton`   | [`skeleton.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/skeleton.tsx)     |
+| `progress`   | [`progress.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/progress.tsx)     |
+| `badge`      | [`badge.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/badge.tsx)           |
+| `avatar`     | [`avatar.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/avatar.tsx)         |
+| `code-block` | [`code-block.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/code-block.tsx) |
+
+- Empty keeps the centered title and description. Problem uses the same
+  layout with the suite's alert semantics. Loading pairs a visible status
+  label with the registry's spinner or decorative skeleton pattern. The
+  spinner uses CSS borders, and motion follows the system preference.
+- Progress retains the Base UI root, label, value, track and indicator.
+  Badge keeps the passive span and pill shape. Avatar keeps Base UI's
+  root, image and fallback with the name on the root and derived initials.
+  All sizes and colors use the suite's bridge and typography.
+- CodeBlock keeps the registry's preformatted text and native Copy action
+  with polite feedback. It uses the kit Button, a scrollable keyboard
+  focus target and visible failure feedback.

@@ -232,6 +232,11 @@ days, L about a week, for 1 implementer, including the gallery and tests):
 Each row is 1 unit of acceptance, built in this order: the bridge and the
 test harness, the token releases, the controls, then the shells.
 
+The [states and small parts contract](../specs/suite-web.md#states-and-small-parts)
+covers Empty, Loading, Problem, Spinner, Progress, Badge, Avatar and CodeBlock.
+Their gallery view shows both progress modes, a local avatar image and
+initials, and the keyboard Copy action with visible feedback.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,

@@ -9,6 +9,7 @@ import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx";
 import { waitForLayout } from "./readiness.js";
+import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
@@ -44,11 +45,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -118,6 +119,11 @@ checkTooltipKeys({
 });
 checkNotificationKeys({
   showNotifications: () => flushSync(() => root.render(<Gallery notifications />)),
+  frames,
+  monitor,
+});
+checkSmallPartsKeys({
+  showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
   frames,
   monitor,
 });

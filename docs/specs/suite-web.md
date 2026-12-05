@@ -65,7 +65,9 @@ starts the bridge with released look tokens under
 | Bridge variable | Suite token | Tailwind theme variable |
 | --- | --- | --- |
 | `--ui-backdrop` | `--backdrop` | `--color-ui-backdrop` |
+| `--ui-badge` | `--badge-bg` | `--color-ui-badge` |
 | `--ui-background` | `--bg-window` | `--color-ui-background` |
+| `--ui-code` | `--bg-code` | `--color-ui-code` |
 | `--ui-foreground` | `--text-primary` | `--color-ui-foreground` |
 | `--ui-primary` | `--accent` | `--color-ui-primary` |
 | `--ui-primary-foreground` | `--accent-contrast` | `--color-ui-primary-foreground` |
@@ -231,6 +233,26 @@ Toast and the alert banner use `--ui-background`, `--ui-foreground`,
 `--ui-border` and `--ui-control`. Toast uses `--popover-shadow` and the
 shared focus ring. Inline alerts use `--ui-destructive`, and Retry uses
 the kit Button. The controls introduce no token values.
+
+### States and small parts
+
+[P3-S6](../plans/suite.md#phase-3--the-controls-large) adds these exports to
+`./controls`. They use the [controls styles](#controls-bridge).
+
+| Control | Contract |
+| --- | --- |
+| `Empty` | A static state with a visible `title` and optional `description`. |
+| `Loading`, `Spinner` | A status with a `label` (default “Loading”). Loading shows the label alongside a decorative spinner, or below a decorative placeholder with `skeleton`. Standalone Spinner uses the label as its accessible name. Animation respects reduced motion. |
+| `Problem` | An atomic alert named by its visible `title` and linked to its optional `description`. |
+| `Progress` | A progress bar named by a visible `label`. Supply `value` and optional `min` and `max` (0 and 100 by default). Base UI exposes the clamped value as `aria-valuenow` and displays the percentage of the range filled. Pass `null` for indeterminate progress, which omits `aria-valuenow`. |
+| `Badge` | A passive span for a pill, tag or count. |
+| `Avatar` | A named image with a required `name` and optional `src`. While the image is missing, loading or unavailable, its fallback shows the uppercase initials of the first and last words, or one initial for a single word. The app supplies the image URL under its page policy. |
+| `CodeBlock` | Preformatted plain `text`. The native Copy button writes the exact text to the clipboard and keeps focus. A persistent polite status displays success or failure. Override `copyLabel`, `copiedLabel` and `copyErrorLabel` to localize the strings. The code itself can receive keyboard focus for scrolling. |
+
+Badge and Avatar use `--ui-badge` with `--ui-foreground`, and CodeBlock
+uses `--ui-code` with `--ui-foreground`. Progress uses `--ui-hover` for
+its track and `--ui-primary` for its fill. The states use the existing
+foreground, muted and destructive colors. No token values change.
 
 ### Button
 

@@ -38,3 +38,11 @@ section { margin-top: 17px; }
   border-radius: var(--radius-control);
   background: var(--bg-window);
 }
+
+.small-parts-states,
+.small-parts-samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pad-x); }
+.small-parts-states { align-items: center; }
+.small-parts-samples { align-items: end; margin: var(--pad-x) 0; }
+.small-parts-inline { display: flex; align-items: center; justify-content: center; gap: var(--pad-x); }
+/* Keep the picture fixtures at one animation phase. */
+#small-parts * { animation-play-state: paused; }
