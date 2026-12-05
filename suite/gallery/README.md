@@ -60,7 +60,9 @@ Both scenes sample the current row's fill before keeping the capture.
 The cards and rows view checks the switch's role and label, Space turning it
 off, and the disclosure trigger's focus and closed state. Enter opens the
 panel with `aria-expanded` and visible content, Space closes it and hides
-the panel, and Tab reaches the command row with visible focus.
+the panel, and Tab reaches the command row with visible focus. The view also
+checks that a disabled command row and a disabled disclosure are disabled,
+leave the tab order and stay inside the capture bounds.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 

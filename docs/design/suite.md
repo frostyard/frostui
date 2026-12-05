@@ -253,7 +253,8 @@ covers Card, PageHeader, SectionHeader, KeyValues, SwitchRow, CommandRow
 and Collapsible. The suite gallery's cards and rows view shows a page and
 a section header, a titled card with key-values and a footer, switches in
 off, on and disabled states, command rows with a shortcut hint, and a
-closed and open disclosure.
+closed and open disclosure. It also shows a disabled command row and a
+disabled disclosure, both outside the keyboard path.
 
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.

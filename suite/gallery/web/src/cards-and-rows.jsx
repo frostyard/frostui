@@ -20,15 +20,23 @@ export function CardsRowsExample() {
     <section aria-label="Cards and rows" id="cards-and-rows">
       <PageHeader title="Cards and rows" actions={<Button variant="primary">Save changes</Button>} />
       <div className="cards-rows-grid">
-        <Card
-          title="Project"
-          description="The shared web look"
-          actions={<Button variant="quiet">Edit</Button>}
-          footer="Changed a moment ago"
-          size="sm"
-        >
-          <KeyValues items={project} />
-        </Card>
+        <div className="cards-rows-stack">
+          <Card
+            title="Project"
+            description="The shared web look"
+            actions={<Button variant="quiet">Edit</Button>}
+            footer="Changed a moment ago"
+            size="sm"
+          >
+            <KeyValues items={project} />
+          </Card>
+          <div className="cards-rows-pair">
+            <Collapsible label="Developer options" disabled>
+              <p>Unavailable in this build.</p>
+            </Collapsible>
+            <CommandRow label="Clear downloads" disabled />
+          </div>
+        </div>
         <div className="cards-rows-stack">
           <SectionHeader title="Behavior" />
           <SwitchRow label="Notifications" defaultChecked />
@@ -59,10 +67,11 @@ function backgroundColor(element) {
  */
 export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
   const scene = () => document.getElementById("cards-and-rows");
-  const trigger = () => scene()?.querySelector("[data-slot=collapsible-trigger]");
-  const panel = () => scene()?.querySelector("[data-slot=collapsible-panel]");
+  const trigger = () =>
+    [...(scene()?.querySelectorAll("[data-slot=collapsible-trigger]") ?? [])].find((element) => !element.disabled);
+  const panel = () => trigger()?.closest("[data-slot=collapsible]")?.querySelector("[data-slot=collapsible-panel]");
   const focused = (element) => element === document.activeElement && element?.matches(":focus-visible");
-  const indicator = () => scene()?.querySelector("[data-slot=collapsible-indicator]");
+  const indicator = () => trigger()?.querySelector("[data-slot=collapsible-indicator]");
   const rotate = () => getComputedStyle(indicator()).rotate;
   const settledRotate = async (wanted) => {
     for (let frame = 0; frame < 120; frame += 1) {
@@ -122,6 +131,16 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
       await frames();
       const labelId = control.getAttribute("aria-labelledby");
       const label = labelId ? document.getElementById(labelId)?.textContent : null;
+      const disabledTrigger = [...scene().querySelectorAll("[data-slot=collapsible-trigger]")].find((element) =>
+        element.textContent.includes("Developer options"),
+      );
+      const disabledCommand = [...scene().querySelectorAll("[data-slot=command-row]")].find((element) =>
+        element.textContent.includes("Clear downloads"),
+      );
+      const inside = (element) => {
+        const box = element?.getBoundingClientRect();
+        return Boolean(box && box.width > 0 && box.height > 0 && box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth);
+      };
       if (
         control.getAttribute("role") !== "switch" ||
         label !== "Notifications" ||
@@ -130,6 +149,17 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
         !panel().hasAttribute("hidden")
       ) {
         monitor.report("invalid cards and rows state");
+        return;
+      }
+      if (
+        !disabledTrigger?.disabled ||
+        !disabledCommand?.disabled ||
+        !disabledTrigger.matches(":disabled") ||
+        !disabledCommand.matches(":disabled") ||
+        !inside(disabledTrigger) ||
+        !inside(disabledCommand)
+      ) {
+        monitor.report("invalid disabled fixtures");
         return;
       }
       const save = scene().querySelector("[data-slot=page-header-actions] [data-slot=button]");
@@ -155,7 +185,7 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
         return;
       }
       if (before === trigger()) {
-        const command = scene().querySelector("[data-slot=command-row]");
+        const command = [...scene().querySelectorAll("[data-slot=command-row]")].find((element) => !element.disabled);
         monitor.report(focused(command) ? "command-focused" : "invalid command focus path");
       }
     }

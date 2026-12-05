@@ -26,6 +26,14 @@ test("cards and rows: the disclosure is reached with Tab, not a script focus", (
   assert.match(gallery, /before === compact[\s\S]*collapsible-ready/);
 });
 
+test("cards and rows: disabled command and disclosure fixtures stay in the view", () => {
+  assert.match(gallery, /<Collapsible label="Developer options" disabled>/);
+  assert.match(gallery, /<CommandRow label="Clear downloads" disabled \/>/);
+  assert.match(gallery, /invalid disabled fixtures/);
+  assert.match(gallery, /disabledTrigger\.matches\(":disabled"\)/);
+  assert.match(gallery, /inside\(disabledCommand\)/);
+});
+
 test("cards and rows: the spec separates controlled and uncontrolled state", () => {
   const start = spec.indexOf("### Cards and rows");
   const end = spec.indexOf("### Button");
