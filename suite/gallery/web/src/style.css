@@ -47,3 +47,9 @@ section { margin-top: 17px; }
 .small-parts-inline { display: flex; align-items: center; justify-content: center; gap: var(--pad-x); }
 /* Keep the picture fixtures at one animation phase. */
 #small-parts * { animation-play-state: paused; }
+
+.panes-source-list { block-size: 264px; }
+.panes-source-list[data-width="narrow"] { inline-size: min(100%, 400px); }
+.pane-preview { padding: 8px var(--pad-x); }
+.pane-preview h3 { font-weight: 600; }
+.pane-preview p { color: var(--text-secondary); }

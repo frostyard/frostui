@@ -1,3 +1,6 @@
+The optional controls bundle uses react-resizable-panels, under the MIT
+license in LICENSES/react-resizable-panels.txt.
+
 This package bundles the Inter font through the @fontsource-variable/inter
 dependency, under the SIL Open Font License, Version 1.1.
 

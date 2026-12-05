@@ -39,10 +39,10 @@ describe("the sources", () => {
     expect(specifiers(read("theme.ts")).includes("react"), "theme.ts imports React").toBe(false);
   });
 
-  it("keeps Base UI and controls.css opt-in", () => {
+  it("keeps the controls runtime and controls.css opt-in", () => {
     for (const name of [...code.filter((file) => !file.startsWith("controls/")), ...css]) {
       for (const specifier of specifiers(read(name))) {
-        expect(specifier, name).not.toMatch(/@base-ui\/|(?:^|\/)controls(?:[./]|$)/);
+        expect(specifier, name).not.toMatch(/@base-ui\/|react-resizable-panels|(?:^|\/)controls(?:[./]|$)/);
       }
     }
   });
@@ -56,7 +56,7 @@ describe("the sources", () => {
     }
   });
 
-  it("is ESM with only Base UI and the font as runtime dependencies", () => {
+  it("pins its ESM runtime dependencies", () => {
     const pkg = JSON.parse(readRoot("package.json")) as {
       type?: string;
       sideEffects?: string[];
@@ -68,6 +68,7 @@ describe("the sources", () => {
     expect(pkg.dependencies).toEqual({
       "@base-ui/react": expect.stringMatching(/^\d+\.\d+\.\d+$/),
       "@fontsource-variable/inter": "5.3.0",
+      "react-resizable-panels": "4.27.0",
     });
     expect(pkg.peerDependencies).toEqual({ "lucide-react": "^1", react: "^19", "react-dom": "^19" });
   });

@@ -6,6 +6,16 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
+## Unreleased
+
+### Added
+
+- `./controls` adds Resizable with app-supplied pane percentages, named
+  keyboard handles and resize requests, and SourceList with labeled
+  sections, item counts and app-owned selection. Resizable uses the exact
+  MIT-licensed react-resizable-panels 4.27.0 pin. The package ships its
+  license in `LICENSES/react-resizable-panels.txt`.
+
 ## 0.9.0 (2026-12-04)
 
 ### Added
