@@ -51,6 +51,17 @@ open past its original duration. It tabs to Retry and activates the inline alert
 The small parts view checks a loaded avatar, initials and visible progress
 fills. Enter activates Copy with focus retained. Tab reaches the code text
 and Shift+Tab returns to Copy.
+The panes and source list view opens with `p`. Home moves the focused
+separator to its minimum. Shift+Tab skips disabled Archive and reaches
+Drafts. Enter selects it through the app callback while keeping focus on
+the row. Both layouts check that Archive is visible and dimmed. Press `w`
+for the stacked 400px-wide fixture inside the fixed native viewport.
+Both scenes sample the current row's fill before keeping the capture.
+F2 opens the ShortcutHelp scene. Tab focuses the opener and Ctrl+Shift+K
+opens the dialog. Tab wraps back to its Close button and Escape returns
+focus to the opener. Enter on the opener also opens the dialog and Escape
+restores focus again. F8 reports window dispatch on the opener. After Tab
+into the editor and typing, F8 clears the field and reports editor dispatch.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -90,9 +101,11 @@ and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
 The notifications view keeps `-notifications-alerts.png`, `-toast-open.png`
 and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
-Every policy and scheme pass must capture the Button, forms and Select
-scenes; a pass that produces no evidence fails the run. A scene added later
-records itself and needs no change to the check.
+The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
+with side-by-side and stacked panes respectively.
+ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
+The evidence check requires the Button, forms, Select and both ShortcutHelp
+scenes for each policy and scheme.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.

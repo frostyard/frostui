@@ -94,6 +94,7 @@ it.each([
   ["vendored runtime", "./vendor/desktop.js", /\/vendor\/desktop\.js$/],
   ["external Wails runtime", "/wails/runtime.js", /^\/wails\/runtime\.js$/],
   ["Base UI", "@base-ui/react/csp-provider", /\/node_modules\/@base-ui\/react\//],
+  ["resizable panels", "react-resizable-panels", /\/node_modules\/react-resizable-panels\//],
   ["React", "react", /\/node_modules\/react\//],
 ] as const)("rejects %s in real production output", async (_name, source, expected) => {
   const localPath = normalizePath(join(root, source));

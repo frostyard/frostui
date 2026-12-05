@@ -242,6 +242,12 @@ covers Tabs, ToggleGroup and SearchField. The suite gallery's
 `?example=tabs-search` view shows arrow-activated tabs, single and
 multiple toggle groups and a controlled search field with a clear action.
 
+The [panes and source list contract](../specs/suite-web.md#resizable-and-sourcelist)
+uses the pinned react-resizable-panels group and shadcn Sidebar's
+section, row and badge structure. Apps own pane percentages and the current
+source. The gallery uses the same controls for a wide side-by-side layout
+and a narrow stacked layout. PaneWorkspace composes those controls in Phase 4.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,

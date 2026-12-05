@@ -181,6 +181,64 @@ draws a row with `renderItem` (`highlight` marks the matched text):
 />
 ```
 
+### Keyboard shortcuts
+
+Import the framework-free key map from `@frostyard/frostui/keymap` and
+the help dialog from `@frostyard/frostui/controls`. The app supplies the
+platform, its bindings, the active scope and the handler.
+
+```tsx
+import { Button, ControlsProvider, ShortcutHelp } from "@frostyard/frostui/controls";
+import { findBinding, type KeyBinding, type KeyPlatform } from "@frostyard/frostui/keymap";
+import { useState } from "react";
+
+const bindings = [
+  { id: "help", group: "Window", label: "Show shortcuts", chord: "Mod+Shift+K" },
+] satisfies readonly KeyBinding[];
+
+function AppShortcuts({ platform }: { platform: KeyPlatform }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <ControlsProvider>
+      <div onKeyDown={(event) => {
+        const scope = (event.target as HTMLElement).closest("[data-editor]") ? "editor" : "window";
+        if (open || event.defaultPrevented) return;
+        const binding = findBinding(event.nativeEvent, bindings, platform, scope);
+        if (binding?.id === "help") {
+          event.preventDefault();
+          setOpen(true);
+        }
+      }}>
+        <ShortcutHelp
+          title="Keyboard shortcuts"
+          platform={platform}
+          bindings={bindings}
+          open={open}
+          onOpenChange={setOpen}
+          trigger={<Button>Show shortcuts</Button>}
+        />
+        <textarea data-editor aria-label="Editor" />
+      </div>
+    </ControlsProvider>
+  );
+}
+```
+
+Include `controls.css` after `theme.css`.
+`Mod` displays and matches Cmd on macOS and Ctrl elsewhere.
+When focus is in an editor, only bindings explicitly scoped to that editor
+are eligible. The app can omit editor bindings so its editor handles the
+keys. Composition events produce no match. See the
+[web contract](../../docs/specs/suite-web.md#key-map-and-shortcuthelp)
+for the chord grammar and dialog behavior.
+
+For a runnable example, install both `suite/web` and `suite/gallery/web`
+with `corepack pnpm install --frozen-lockfile`. In `suite/gallery/web`,
+run `corepack pnpm exec vite` and open its local URL with
+`?example=shortcut-help`. Try F8 on the trigger and in the editor to see
+which scope handles it.
+
 ### The scheme and the narrow window
 
 `@frostyard/frostui/theme` is framework-free, so the shell and Porter use
@@ -211,9 +269,11 @@ applyScheme(document.documentElement, null); // back to the system's scheme
    `#2c6380` in the light and `#47b8ef` in the dark, with
    `--accent-contrast` and `--focus-ring` moving with it. A change of an
    accent value is a minor release before 1.0 and says so in the changelog.
-6. **Runtime dependencies are Inter and Base UI.** Only `./controls`
-   imports Base UI. React, lucide-react and react-dom are optional peers
-   of this package.
+6. **Runtime dependencies are `@fontsource-variable/inter`, Base UI and
+   react-resizable-panels.**
+   Only `./controls` imports the exact pins `@base-ui/react@1.9.0` and
+   `react-resizable-panels@4.27.0`. React, lucide-react and react-dom are
+   optional peers of this package.
 7. **Every app bundles its own copy.** lodge serves each app's web build
    from disk, and no daemon serves a shared stylesheet
    ([ADR-0007](https://github.com/frostyard/lodge/blob/main/docs/adr/0007-lodge-serves-every-apps-web-build-from-disk.md)).

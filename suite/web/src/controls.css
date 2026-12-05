@@ -13,6 +13,8 @@
   --ui-border: var(--separator);
   --ui-field: var(--text-tertiary);
   --ui-muted: var(--text-secondary);
+  --ui-sidebar: var(--bg-sidebar);
+  --ui-sidebar-selection: var(--selection-sidebar);
   --ui-hover: var(--selection-inactive);
   --ui-control-h: var(--control-h);
   --ui-row-h: var(--row-h);
@@ -40,10 +42,127 @@
   --color-ui-border: var(--ui-border);
   --color-ui-field: var(--ui-field);
   --color-ui-muted: var(--ui-muted);
+  --color-ui-sidebar: var(--ui-sidebar);
+  --color-ui-sidebar-selection: var(--ui-sidebar-selection);
   --color-ui-hover: var(--ui-hover);
   --spacing-ui-control-h: var(--ui-control-h);
   --spacing-ui-row-h: var(--ui-row-h);
   --spacing-ui-pad-x: var(--ui-pad-x);
   --radius-ui-control: var(--ui-control);
   --radius-ui-menu-row: var(--ui-menu-row);
+}
+
+:where(.frostui-resizable) {
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.frostui-resizable-handle {
+  inline-size: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--ui-border);
+  cursor: col-resize;
+}
+
+.frostui-resizable-handle[aria-orientation="horizontal"] {
+  inline-size: auto;
+  block-size: 9px;
+  cursor: row-resize;
+}
+
+.frostui-resizable-handle::before {
+  content: "";
+  background: currentColor;
+  inline-size: 1px;
+  block-size: 100%;
+}
+
+.frostui-resizable-handle[aria-orientation="horizontal"]::before {
+  inline-size: 100%;
+  block-size: 1px;
+}
+
+.frostui-resizable-handle:is(:hover, [data-separator="active"], :focus-visible) {
+  color: var(--ui-ring);
+}
+
+.frostui-resizable-handle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ui-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+.frostui-source-list {
+  box-sizing: border-box;
+  block-size: 100%;
+  min-inline-size: 0;
+  overflow: auto;
+  padding: 6px;
+  background: var(--ui-sidebar);
+  color: var(--ui-foreground);
+}
+
+.frostui-source-list [data-slot="sidebar-group"] + [data-slot="sidebar-group"] {
+  margin-block-start: 8px;
+}
+
+.frostui-source-list [data-slot="sidebar-group-label"] {
+  padding-inline: var(--ui-pad-x);
+  margin: 0 0 4px;
+  color: var(--ui-muted);
+}
+
+.frostui-source-list [data-slot="sidebar-menu"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frostui-source-list [data-slot="sidebar-menu-button"] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--ui-row-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: var(--ui-pad-x);
+  border: 0;
+  border-radius: var(--ui-menu-row);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.frostui-source-list [data-slot="sidebar-menu-button"]:hover:where(:not(:disabled)) {
+  background: var(--ui-hover);
+}
+
+.frostui-source-list [data-slot="sidebar-menu-button"]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ui-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+.frostui-source-list [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: var(--ui-sidebar-selection);
+}
+
+.frostui-source-list [data-slot="sidebar-menu-button"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.frostui-source-list [data-slot="sidebar-menu-label"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frostui-source-list [data-slot="sidebar-menu-badge"] {
+  font-variant-numeric: tabular-nums;
 }
