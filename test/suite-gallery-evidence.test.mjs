@@ -452,6 +452,10 @@ combobox-reopened
 combobox-dismissed
 combobox-empty
 combobox-fallback-focused
+toolbar-wide-labels New Open Save Share Archive
+toolbar-narrow-labels New Open
+toolbar-menu-labels Save Share Archive
+toolbar-menu-closed
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -545,6 +549,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`,
     ),
+    "capture\tfrostmail\tlight\ttoolbar-wide\tfrostmail-light-toolbar-wide.png",
+    "capture\tfrostmail\tlight\ttoolbar-narrow\tfrostmail-light-toolbar-narrow.png",
+    "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -576,6 +583,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`,
     ),
+    "capture\tfrostmail\tdark\ttoolbar-wide\tfrostmail-dark-toolbar-wide.png",
+    "capture\tfrostmail\tdark\ttoolbar-narrow\tfrostmail-dark-toolbar-narrow.png",
+    "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
   ]);
   const check = spawnSync(
     "node",

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Fit a Toolbar's actions to the container's content box, not its border box: a className may add padding and borders, and counting them keeps actions visible past the real fit.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, owner review of head 3effa312e660965496d6e0714db8783cb24d59de, point on Toolbar.tsx measured width.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}

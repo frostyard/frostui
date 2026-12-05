@@ -57,6 +57,10 @@ Drafts. Enter selects it through the app callback while keeping focus on
 the row. Both layouts check that Archive is visible and dimmed. Press `w`
 for the stacked 400px-wide fixture inside the fixed native viewport.
 Both scenes sample the current row's fill before keeping the capture.
+The toolbar view opens wide with `y` and narrows its 260px frame with `n`;
+the gate asserts the visible action labels and, after `o` opens the overflow
+menu, the suffix's actual order. Escape must dismiss it with focus back on
+the trigger, and the menu keeps its controlled order and disabled entry.
 F2 opens the ShortcutHelp scene. Tab focuses the opener and Ctrl+Shift+K
 opens the dialog. Tab wraps back to its Close button and Escape returns
 focus to the opener. Enter on the opener also opens the dialog and Escape
@@ -121,6 +125,8 @@ and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
 The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
 with side-by-side and stacked panes respectively.
+The toolbar keeps `-toolbar-wide.png`, `-toolbar-narrow.png` and
+`-toolbar-menu.png`, the last with the overflow menu open on the narrow row.
 The cards and rows view keeps `-cards-and-rows.png` and
 `-cards-and-rows-open.png`.
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
@@ -129,8 +135,9 @@ Status keeps `-status-connected.png`, `-status-offline.png`,
 The palette keeps `-palette-grouped.png`, `-palette-ranked.png`, `-palette-loading.png`,
 `-palette-error.png` and `-palette-empty.png`. Autocomplete keeps
 `-combobox-open.png`, `-combobox-chosen.png` and `-combobox-empty.png`.
-The evidence check requires these alongside the Button, forms, Select,
-ShortcutHelp and Status captures for each policy and scheme.
+A pass that produces no evidence fails. Each policy and scheme must
+capture the Button, forms, Select, ShortcutHelp, Status, palette and
+autocomplete scenes. The runner also records every Toolbar capture.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
