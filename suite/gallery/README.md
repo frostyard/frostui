@@ -62,6 +62,12 @@ opens the dialog. Tab wraps back to its Close button and Escape returns
 focus to the opener. Enter on the opener also opens the dialog and Escape
 restores focus again. F8 reports window dispatch on the opener. After Tab
 into the editor and typing, F8 clears the field and reports editor dispatch.
+The cards and rows view checks the switch's role and label, Space turning it
+off, and the disclosure trigger's focus and closed state. Enter opens the
+panel with `aria-expanded` and visible content, Space closes it and hides
+the panel, and Tab reaches the command row with visible focus. The view also
+checks that a disabled command row and a disabled disclosure are disabled,
+leave the tab order and stay inside the capture bounds.
 F3 opens the Status scene with all five step states and a fixed elapsed
 time. Tab reaches the next-state button, and the gate checks its painted
 outline before capturing. Enter moves the persistent
@@ -109,6 +115,8 @@ and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
 The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
 with side-by-side and stacked panes respectively.
+The cards and rows view keeps `-cards-and-rows.png` and
+`-cards-and-rows-open.png`.
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
 Status keeps `-status-connected.png`, `-status-offline.png`,
 `-status-reconnecting.png` and `-status-connecting.png`.

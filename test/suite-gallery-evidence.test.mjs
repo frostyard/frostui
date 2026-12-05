@@ -397,6 +397,13 @@ panes-resized
 panes-item-focused
 panes-item-selected
 panes-narrow 40 50 A1B2C3
+cards-and-rows-ready 40 50 A1B2C3
+switch-off
+switch-tab
+collapsible-ready
+collapsible-open 40 50 A1B2C3
+collapsible-closed
+command-focused
 shortcut-help-ready
 shortcut-help-trigger-focused
 shortcut-help-shortcut-open
@@ -501,6 +508,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcode-copied\tfrostmail-light-code-copied.png",
     "capture\tfrostmail\tlight\tpanes-wide\tfrostmail-light-panes-wide.png",
     "capture\tfrostmail\tlight\tpanes-narrow\tfrostmail-light-panes-narrow.png",
+    "capture\tfrostmail\tlight\tcards-and-rows\tfrostmail-light-cards-and-rows.png",
+    "capture\tfrostmail\tlight\tcards-and-rows-open\tfrostmail-light-cards-and-rows-open.png",
     "capture\tfrostmail\tlight\tshortcut-help-closed\tfrostmail-light-shortcut-help-closed.png",
     "capture\tfrostmail\tlight\tshortcut-help-open\tfrostmail-light-shortcut-help-open.png",
     ...scenes.filter((scene) => scene.startsWith("status-")).map(
@@ -530,6 +539,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcode-copied\tfrostmail-dark-code-copied.png",
     "capture\tfrostmail\tdark\tpanes-wide\tfrostmail-dark-panes-wide.png",
     "capture\tfrostmail\tdark\tpanes-narrow\tfrostmail-dark-panes-narrow.png",
+    "capture\tfrostmail\tdark\tcards-and-rows\tfrostmail-dark-cards-and-rows.png",
+    "capture\tfrostmail\tdark\tcards-and-rows-open\tfrostmail-dark-cards-and-rows-open.png",
     "capture\tfrostmail\tdark\tshortcut-help-closed\tfrostmail-dark-shortcut-help-closed.png",
     "capture\tfrostmail\tdark\tshortcut-help-open\tfrostmail-dark-shortcut-help-open.png",
     ...scenes.filter((scene) => scene.startsWith("status-")).map(

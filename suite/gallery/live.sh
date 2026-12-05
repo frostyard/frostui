@@ -415,6 +415,14 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+Tab panes-item-focused
 			gallery_key Return panes-item-selected
 			edge_capture w panes-narrow panes-narrow
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before cards and rows capture'
+			edge_capture r cards-and-rows-ready cards-and-rows
+			gallery_key space switch-off
+			gallery_key Tab switch-tab
+			gallery_key Tab collapsible-ready
+			edge_capture Return collapsible-open cards-and-rows-open
+			gallery_key space collapsible-closed
+			gallery_key Tab command-focused
 			gallery_key F2 shortcut-help-ready
 			gallery_key Tab shortcut-help-trigger-focused
 			gallery_capture shortcut-help-closed
@@ -440,7 +448,7 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Tab status-reset-focused
 			gallery_key Return status-reset
 			printf 'suite-live: %s / %s / base=%s status verified all steps, connection transitions, connecting screen and tab order\n' "$policy" "$scheme" "$base"
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection (800x380)\n' "$policy" "$scheme" "$base"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, cards and rows switch and disclosure keyboard paths, shortcut help, and status (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
