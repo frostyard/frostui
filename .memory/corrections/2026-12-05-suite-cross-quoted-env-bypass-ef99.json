@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "ci suite-cross workflow",
+  "correction": "Quote-normalize workflow keys and read top-level workflow env, so quoted if or continue-on-error keys and top-level module or target overrides cannot bypass the hosted suite-cross guard.",
+  "evidence": "frostyard/frostui branch ci/suite-native-gallery-guard owner verification before cross-review round 2 at a07a619b919dc40cd1328e14913487f6731a21fb. A quoted step if and a top-level env SUITE_CROSS_TARGETS override each passed the guard.",
+  "promoted_to": "internal/repocheck/workflows_test.go"
+}
