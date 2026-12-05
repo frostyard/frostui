@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite gallery plans",
+  "correction": "Name each new required capture and require a per-scene omission test against an otherwise complete artifact.",
+  "evidence": "frostyard/frostui#189, cross-review of 8ae6c70 found that the existing generic omission test already passed without the proposed scenes.",
+  "promoted_to": "AGENTS.md"
+}

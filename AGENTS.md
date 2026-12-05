@@ -317,6 +317,11 @@ not repeated here.
 
 ## Documentation rules (enforced)
 
+For a plan step that adds hosted gallery evidence, name each capture and
+the per-scene omission test that would catch its absence. For keyboard
+behavior, specify the live state the page checks before acknowledging
+the action and the runner test that rejects a missing acknowledgement.
+
 Docs live in `docs/` in four categories. **Every new doc starts from its
 category's `TEMPLATE.md`** and follows its structure:
 
