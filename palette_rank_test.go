@@ -80,7 +80,43 @@ func loadPaletteRankFixtures(t *testing.T) paletteRankFixtures {
 	if len(f.Match.Cases) == 0 || len(f.Filter.Commands) == 0 || len(f.Filter.Want) == 0 || len(f.Rank.Limits) == 0 {
 		t.Fatalf("%s has no cases", paletteRankFixture)
 	}
+	// The empty-result checks protect the base's nil versus non-nil empty
+	// distinction. Require their groups and each original case, so a fixture
+	// that drops them fails here instead of passing with the loops not run.
+	if len(f.Filter.EmptyChecks) == 0 {
+		t.Fatalf("%s: filter.emptyChecks is missing or empty", paletteRankFixture)
+	}
+	if !hasFilterEmptyCheck(f.Filter.EmptyChecks, "qq", false) ||
+		!hasFilterEmptyCheck(f.Filter.EmptyChecks, "ab", true) {
+		t.Fatalf("%s: filter.emptyChecks lacks the no-match or nil-input case", paletteRankFixture)
+	}
+	if len(f.Rank.EmptyChecks) == 0 {
+		t.Fatalf("%s: rank.emptyChecks is missing or empty", paletteRankFixture)
+	}
+	if !hasRankEmptyCheck(f.Rank.EmptyChecks, 0, "qq", false) ||
+		!hasRankEmptyCheck(f.Rank.EmptyChecks, 2, "qq", false) ||
+		!hasRankEmptyCheck(f.Rank.EmptyChecks, 0, "ab", true) {
+		t.Fatalf("%s: rank.emptyChecks lacks a no-match or nil-input case", paletteRankFixture)
+	}
 	return f
+}
+
+func hasFilterEmptyCheck(checks []filterEmptyCheck, query string, nilInput bool) bool {
+	for _, c := range checks {
+		if c.Query == query && c.NilInput == nilInput {
+			return true
+		}
+	}
+	return false
+}
+
+func hasRankEmptyCheck(checks []rankEmptyCheck, limit int, query string, nilInput bool) bool {
+	for _, c := range checks {
+		if c.Limit == limit && c.Query == query && c.NilInput == nilInput {
+			return true
+		}
+	}
+	return false
 }
 
 // With the query "ab", Match scores: "a b" 15, "ab" 13, "x ab" 10,
