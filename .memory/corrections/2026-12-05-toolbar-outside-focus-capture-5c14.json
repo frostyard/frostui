@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Capture the outside focus owner before the commit that removes an open overflow menu. Base UI's teardown restores focus into the row in a microtask, so a frame-time check cannot tell an outside owner from the row focus it was moved to.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, B6 in the final review round on head 2ea4d0bcbc7526450009c710650474d0df6c8f50.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}
