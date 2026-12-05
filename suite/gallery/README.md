@@ -57,6 +57,10 @@ Drafts. Enter selects it through the app callback while keeping focus on
 the row. Both layouts check that Archive is visible and dimmed. Press `w`
 for the stacked 400px-wide fixture inside the fixed native viewport.
 Both scenes sample the current row's fill before keeping the capture.
+The toolbar view opens wide with `y` and narrows its 260px frame with `n`;
+the gate asserts the visible action labels and, after `o` opens the overflow
+menu, the suffix's actual order. Escape must dismiss it with focus back on
+the trigger, and the menu keeps its controlled order and disabled entry.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -98,6 +102,8 @@ and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
 The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
 with side-by-side and stacked panes respectively.
+The toolbar keeps `-toolbar-wide.png`, `-toolbar-narrow.png` and
+`-toolbar-menu.png`, the last with the overflow menu open on the narrow row.
 Every policy and scheme pass must capture the Button, forms and Select
 scenes; a pass that produces no evidence fails the run. A scene added later
 records itself and needs no change to the check.

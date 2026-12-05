@@ -393,6 +393,10 @@ panes-resized
 panes-item-focused
 panes-item-selected
 panes-narrow 40 50 A1B2C3
+toolbar-wide-labels New Open Save Share Archive
+toolbar-narrow-labels New Open
+toolbar-menu-labels Save Share Archive
+toolbar-menu-closed
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -474,6 +478,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcode-copied\tfrostmail-light-code-copied.png",
     "capture\tfrostmail\tlight\tpanes-wide\tfrostmail-light-panes-wide.png",
     "capture\tfrostmail\tlight\tpanes-narrow\tfrostmail-light-panes-narrow.png",
+    "capture\tfrostmail\tlight\ttoolbar-wide\tfrostmail-light-toolbar-wide.png",
+    "capture\tfrostmail\tlight\ttoolbar-narrow\tfrostmail-light-toolbar-narrow.png",
+    "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -498,6 +505,9 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcode-copied\tfrostmail-dark-code-copied.png",
     "capture\tfrostmail\tdark\tpanes-wide\tfrostmail-dark-panes-wide.png",
     "capture\tfrostmail\tdark\tpanes-narrow\tfrostmail-dark-panes-narrow.png",
+    "capture\tfrostmail\tdark\ttoolbar-wide\tfrostmail-dark-toolbar-wide.png",
+    "capture\tfrostmail\tdark\ttoolbar-narrow\tfrostmail-dark-toolbar-narrow.png",
+    "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
   ]);
   const check = spawnSync(
     "node",

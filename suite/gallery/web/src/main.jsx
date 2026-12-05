@@ -12,12 +12,12 @@ import { checkPanesSourceListKeys, PanesSourceListExample } from "./panes-source
 import { waitForLayout } from "./readiness.js";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { TabsSearchExample } from "./tabs-search.jsx";
-import { ToolbarExample } from "./toolbar.jsx";
+import { checkToolbarKeys, ToolbarExample } from "./toolbar.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
 const tabsSearch = params.get("example") === "tabs-search";
-const toolbar = params.get("example") === "toolbar";
+const toolbar = params.get("example") === "toolbar" ? "wide" : false;
 const standalone = tabsSearch || toolbar;
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
@@ -55,7 +55,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {toolbar ? <ToolbarExample /> : tabsSearch ? <TabsSearchExample /> : panes ? <PanesSourceListExample key={panes} narrow={panes === "narrow"} /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {toolbar ? <ToolbarExample key={toolbar} width={toolbar === "narrow" ? 260 : 560} /> : tabsSearch ? <TabsSearchExample /> : panes ? <PanesSourceListExample key={panes} narrow={panes === "narrow"} /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -138,6 +138,11 @@ function registerKeyProbes() {
   });
   checkSmallPartsKeys({
     showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
+    frames,
+    monitor,
+  });
+  checkToolbarKeys({
+    showToolbar: (narrow) => flushSync(() => root.render(<Gallery toolbar={narrow ? "narrow" : "wide"} />)),
     frames,
     monitor,
   });

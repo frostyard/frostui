@@ -35,6 +35,8 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
   const measure = useRef<HTMLDivElement>(null);
   const measureRow = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState(actions.length);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const hadOverflow = useRef(false);
 
   const recompute = useCallback((current: readonly ToolbarAction[]) => {
     const box = container.current;
@@ -76,12 +78,34 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
     .slice(visibleCount)
     .map(({ id, label: text, disabled }) => ({ id, label: text, disabled: Boolean(disabled) }));
 
+  // A widening row drops the whole overflow menu. Return focus to the toolbar
+  // only when the menu or its gone trigger held it, never from another control.
+  useLayoutEffect(() => {
+    const hasOverflow = overflowing.length > 0;
+    const box = container.current;
+    const had = hadOverflow.current;
+    hadOverflow.current = hasOverflow;
+    if (!had || hasOverflow || !menuOpen || !box) return;
+    // Base UI restores focus after its own menu teardown, so claim it on the
+    // next frame and only from the toolbar or the page body, never another control.
+    const win = box.ownerDocument.defaultView ?? globalThis;
+    const claim = () => {
+      const active = box.ownerDocument.activeElement;
+      const inToolbar = active instanceof win.HTMLElement && box.contains(active);
+      if (!active || active === box.ownerDocument.body || inToolbar) box.focus();
+      setMenuOpen(false);
+    };
+    const frame = win.requestAnimationFrame(claim);
+    return () => win.cancelAnimationFrame(frame);
+  }, [overflowing.length, menuOpen]);
+
   return (
     <div
       ref={container}
       role="toolbar"
       aria-label={label}
       data-slot="toolbar"
+      tabIndex={-1}
       className={["relative flex w-full min-w-0 items-center gap-ui-pad-x", className].filter(Boolean).join(" ")}
     >
       {shown.map((action) => (
@@ -99,6 +123,8 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
           label={overflowLabel}
           trigger={<Button variant="quiet">{overflowLabel}</Button>}
           items={overflowing}
+          fallbackFocus={container}
+          onOpenChange={setMenuOpen}
           onSelect={(id) => actions.find((action) => action.id === id)?.onSelect(id)}
         />
       )}

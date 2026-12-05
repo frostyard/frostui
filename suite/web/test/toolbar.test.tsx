@@ -260,6 +260,78 @@ describe("toolbar", () => {
     expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
   });
 
+  it("opens, moves, chooses and dismisses the overflow menu from the keyboard alone", async () => {
+    const select = vi.fn();
+    const four = [
+      { id: "a", label: "Alpha" },
+      { id: "b", label: "Bravo" },
+      { id: "c", label: "Charlie" },
+      { id: "d", label: "Delta" },
+    ];
+    render(
+      <ControlsProvider>
+        <Toolbar label="Keyboard actions" actions={four.map((action) => ({ ...action, onSelect: select }))} />
+      </ControlsProvider>,
+    );
+    resize(260);
+    expect(labels()).toEqual(["Alpha", "Bravo", "More actions"]);
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const menu = await screen.findByRole("menu", { name: "More actions" });
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Charlie", "Delta"]);
+    const first = items[0] as HTMLElement;
+    const second = items[1] as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    fireEvent.keyDown(second, { key: "ArrowUp" });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    fireEvent.keyDown(first, { key: "Enter" });
+    await waitFor(() => expect(select).toHaveBeenCalledExactlyOnceWith("c"));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const reopened = await screen.findByRole("menu", { name: "More actions" });
+    fireEvent.keyDown(reopened, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("keeps focus in the toolbar when widening removes an open overflow menu", async () => {
+    renderToolbar();
+    resize(250);
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    await screen.findByRole("menu", { name: "More actions" });
+    const toolbar = screen.getByRole("toolbar", { name: "Document actions" });
+    expect(toolbar.getAttribute("tabindex")).toBe("-1");
+
+    resize(400);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(document.activeElement).toBe(toolbar);
+  });
+
+  it("does not take focus from another control when widening removes the overflow", async () => {
+    const outside = document.createElement("button");
+    outside.textContent = "Outside";
+    document.body.append(outside);
+    try {
+      renderToolbar();
+      resize(250);
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      await screen.findByRole("menu", { name: "More actions" });
+      outside.focus();
+      expect(document.activeElement).toBe(outside);
+      resize(400);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+
   it("runs the same callback from the visible row and from the menu, and skips disabled actions", async () => {
     const select = vi.fn();
     renderToolbar(select);

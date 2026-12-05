@@ -409,7 +409,27 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+Tab panes-item-focused
 			gallery_key Return panes-item-selected
 			edge_capture w panes-narrow panes-narrow
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection (800x380)\n' "$policy" "$scheme" "$base"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before toolbar captures'
+			xdotool key y || trace_fail 'could not show the wide toolbar'
+			read_event 'toolbar wide labels'
+			[[ $event == 'toolbar-wide-labels New Open Save Share Archive' ]] ||
+				trace_fail "unexpected wide toolbar labels: $event"
+			gallery_capture toolbar-wide
+			xdotool key n || trace_fail 'could not narrow the toolbar'
+			read_event 'toolbar narrow labels'
+			[[ $event == 'toolbar-narrow-labels New Open' ]] ||
+				trace_fail "unexpected narrow toolbar labels: $event"
+			gallery_capture toolbar-narrow
+			xdotool key o || trace_fail 'could not open the toolbar overflow menu'
+			read_event 'toolbar menu labels'
+			[[ $event == 'toolbar-menu-labels Save Share Archive' ]] ||
+				trace_fail "unexpected toolbar menu order: $event"
+			gallery_capture toolbar-menu
+			xdotool key Escape || trace_fail 'could not dismiss the toolbar overflow menu'
+			read_event 'toolbar menu dismissal'
+			[[ $event == toolbar-menu-closed ]] ||
+				trace_fail "unexpected toolbar menu dismissal: $event"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection, and toolbar overflow labels, order and dismissal (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
