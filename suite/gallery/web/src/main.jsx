@@ -14,6 +14,7 @@ import { TabsSearchExample } from "./tabs-search.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
+const tabsSearch = params.get("example") === "tabs-search";
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
@@ -75,7 +76,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
 }
 
 const root = createRoot(document.getElementById("root"));
-flushSync(() => root.render(<Gallery />));
+flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} />));
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");
@@ -86,48 +87,52 @@ const focusCases = [
   { element: keyboardDanger, variant: "danger" },
 ];
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-checkFormKeys({
-  showForms: (hideSelect) => flushSync(() => root.render(<Gallery forms hideSelect={hideSelect} />)),
-  frames,
-  monitor,
-});
-checkDialogKeys({
-  showDialog: (mode = true) => flushSync(() => root.render(<Gallery modal={mode} />)),
-  frames,
-  monitor,
-});
-const showEdges = (mode = true) => flushSync(() => root.render(<Gallery edges={mode} />));
-checkEdgeKeys({
-  showEdges,
-  frames,
-  monitor,
-});
-checkNestedDrawerKeys({ showEdges, frames, monitor });
-checkConfirmKeys({
-  showConfirm: () => flushSync(() => root.render(<Gallery confirmation />)),
-  frames,
-  monitor,
-});
-checkBrowserMenuKeys({
-  showMenus: () => flushSync(() => root.render(<Gallery menus />)),
-  frames,
-  monitor,
-});
-checkTooltipKeys({
-  showTooltip: (showTooltipTrigger) => flushSync(() => root.render(<Gallery tooltip showTooltipTrigger={showTooltipTrigger} />)),
-  frames,
-  monitor,
-});
-checkNotificationKeys({
-  showNotifications: () => flushSync(() => root.render(<Gallery notifications />)),
-  frames,
-  monitor,
-});
-checkSmallPartsKeys({
-  showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
-  frames,
-  monitor,
-});
+if (!tabsSearch) registerKeyProbes();
+
+function registerKeyProbes() {
+  checkFormKeys({
+    showForms: (hideSelect) => flushSync(() => root.render(<Gallery forms hideSelect={hideSelect} />)),
+    frames,
+    monitor,
+  });
+  checkDialogKeys({
+    showDialog: (mode = true) => flushSync(() => root.render(<Gallery modal={mode} />)),
+    frames,
+    monitor,
+  });
+  const showEdges = (mode = true) => flushSync(() => root.render(<Gallery edges={mode} />));
+  checkEdgeKeys({
+    showEdges,
+    frames,
+    monitor,
+  });
+  checkNestedDrawerKeys({ showEdges, frames, monitor });
+  checkConfirmKeys({
+    showConfirm: () => flushSync(() => root.render(<Gallery confirmation />)),
+    frames,
+    monitor,
+  });
+  checkBrowserMenuKeys({
+    showMenus: () => flushSync(() => root.render(<Gallery menus />)),
+    frames,
+    monitor,
+  });
+  checkTooltipKeys({
+    showTooltip: (showTooltipTrigger) => flushSync(() => root.render(<Gallery tooltip showTooltipTrigger={showTooltipTrigger} />)),
+    frames,
+    monitor,
+  });
+  checkNotificationKeys({
+    showNotifications: () => flushSync(() => root.render(<Gallery notifications />)),
+    frames,
+    monitor,
+  });
+  checkSmallPartsKeys({
+    showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
+    frames,
+    monitor,
+  });
+}
 
 function parseColor(value) {
   const parts = value?.match(/[\d.]+/g)?.map(Number) ?? [];
@@ -180,13 +185,13 @@ function focusEvidence({ element, variant }) {
 }
 
 const reportedFocus = new Set();
-document.addEventListener("focusin", () => {
+function reportFocus() {
   for (const focusCase of focusCases) {
     if (focusCase.element !== document.activeElement || reportedFocus.has(focusCase.variant)) continue;
     reportedFocus.add(focusCase.variant);
     monitor.report(focusEvidence(focusCase));
   }
-});
+}
 
 const activeFocus = () => focusCases.find(({ element }) => element === document.activeElement && element.matches(":focus-visible"));
 const stateReady = () => Boolean(activeFocus()) && pointer.matches(":hover");
@@ -225,20 +230,21 @@ async function settle() {
   ].join(" "));
 }
 
-document.addEventListener("focusin", settle);
-document.addEventListener("pointerover", settle);
-document.addEventListener("keydown", async (event) => {
-  if (event.key !== "F9") return;
-  event.preventDefault();
-  await frames();
-  monitor.report(settled && stateReady() && monitor.violations.length === 0 ? "verified" : "invalid capture state");
-});
+if (!tabsSearch) {
+  document.addEventListener("focusin", reportFocus);
+  document.addEventListener("focusin", settle);
+  document.addEventListener("pointerover", settle);
+  document.addEventListener("keydown", async (event) => {
+    if (event.key !== "F9") return;
+    event.preventDefault();
+    await frames();
+    monitor.report(settled && stateReady() && monitor.violations.length === 0 ? "verified" : "invalid capture state");
+  });
+}
 
 await document.fonts.ready;
 await frames();
-if (params.get("example") === "tabs-search") {
-  flushSync(() => root.render(<Gallery tabsSearch />));
-} else if (params.get("probe") !== "not-ready") {
+if (!tabsSearch && params.get("probe") !== "not-ready") {
   const event = await waitForLayout(
     () => ({
       width: innerWidth,
