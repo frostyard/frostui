@@ -12,6 +12,7 @@ import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx
 import { checkPaletteKeys, PaletteExample } from "./palette.jsx";
 import { checkPanesSourceListKeys, PanesSourceListExample } from "./panes-source-list.jsx";
 import { waitForLayout } from "./readiness.js";
+import { checkSettingsKeys, SettingsExample } from "./settings-layout.jsx";
 import { checkShortcutHelpKeys, ShortcutHelpExample } from "./shortcut-help.jsx";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { checkStatusKeys, StatusExample } from "./status.jsx";
@@ -25,7 +26,8 @@ const toolbar = params.get("example") === "toolbar" ? "wide" : false;
 const shortcutHelp = params.get("example") === "shortcut-help";
 const status = params.get("example") === "status";
 const palette = params.get("example") === "palette" ? {} : undefined;
-const standalone = tabsSearch || toolbar || shortcutHelp || status || palette;
+const settings = params.get("example") === "settings";
+const standalone = tabsSearch || toolbar || shortcutHelp || status || palette || settings;
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
@@ -58,11 +60,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, shortcutHelp = false, panes, cardsRows = false, status = false, toolbar = false, palette }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, shortcutHelp = false, panes, cardsRows = false, status = false, toolbar = false, palette, settings = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {palette ? <PaletteExample {...palette} /> : toolbar ? <ToolbarExample key={toolbar} width={toolbar === "narrow" ? 260 : 560} /> : status ? <StatusExample /> : shortcutHelp ? <ShortcutHelpExample /> : tabsSearch ? <TabsSearchExample /> : panes ? <PanesSourceListExample key={panes} narrow={panes === "narrow"} /> : cardsRows ? <CardsRowsExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {settings ? <SettingsExample /> : palette ? <PaletteExample {...palette} /> : toolbar ? <ToolbarExample key={toolbar} width={toolbar === "narrow" ? 260 : 560} /> : status ? <StatusExample /> : shortcutHelp ? <ShortcutHelpExample /> : tabsSearch ? <TabsSearchExample /> : panes ? <PanesSourceListExample key={panes} narrow={panes === "narrow"} /> : cardsRows ? <CardsRowsExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -87,7 +89,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
 }
 
 const root = createRoot(document.getElementById("root"));
-flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} />));
+flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} settings={settings} />));
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");
@@ -155,6 +157,11 @@ function registerKeyProbes() {
   });
   checkCardsRowsKeys({
     showCardsRows: () => flushSync(() => root.render(<Gallery cardsRows />)),
+    frames,
+    monitor,
+  });
+  checkSettingsKeys({
+    showSettings: () => flushSync(() => root.render(<Gallery settings />)),
     frames,
     monitor,
   });

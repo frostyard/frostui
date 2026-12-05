@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web settings search",
+  "correction": "Guard the all-words rule, whitespace-only restoration, result order at every level, and searchable values beside supplied controls with independent regression assertions.",
+  "evidence": "frostyard/frostui, cross-review round 1 of head 8a9073ce3dcbef73e452c17cd0fab02c0c3d1939",
+  "promoted_to": "suite/web/test/settings-layout.test.tsx"
+}

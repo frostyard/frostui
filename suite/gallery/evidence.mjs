@@ -37,6 +37,7 @@ export const REQUIRED_SCENES = [
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
   "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
   "combobox-open", "combobox-chosen", "combobox-empty",
+  "settings-page", "settings-results", "settings-empty",
 ];
 export const REQUIRED_DISPLAY = [
   "os_id",

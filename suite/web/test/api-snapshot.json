@@ -94,6 +94,7 @@
     "src/controls/Rows.tsx",
     "src/controls/SearchField.tsx",
     "src/controls/Select.tsx",
+    "src/controls/SettingsLayout.tsx",
     "src/controls/Sheet.tsx",
     "src/controls/ShortcutHelp.tsx",
     "src/controls/SourceList.tsx",
