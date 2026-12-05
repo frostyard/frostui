@@ -255,3 +255,11 @@ Both use style `base-nova` at the registry revision above.
   separately to assistive technology. The app supplies the current item.
   The Sidebar provider, collapse modes, mobile drawer and tooltip helpers
   are outside this control's scope.
+
+## ShortcutHelp
+
+Kbd retains the native keycap and slot from the pinned Base UI / Nova
+[`kbd.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/kbd.tsx).
+The kit uses its code surface, border and control radius for the keycaps.
+ShortcutHelp composes those keycaps with the kit Dialog and lists the
+app's bindings by group.

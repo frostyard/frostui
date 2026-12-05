@@ -417,7 +417,22 @@ if [[ ${1:-} == --session ]]; then
 			edge_capture Return collapsible-open cards-and-rows-open
 			gallery_key space collapsible-closed
 			gallery_key Tab command-focused
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, and cards and rows switch and disclosure keyboard paths (800x380)\n' "$policy" "$scheme" "$base"
+			gallery_key F2 shortcut-help-ready
+			gallery_key Tab shortcut-help-trigger-focused
+			gallery_capture shortcut-help-closed
+			gallery_key ctrl+shift+k shortcut-help-shortcut-open
+			gallery_key Tab shortcut-help-tab
+			gallery_capture shortcut-help-open
+			gallery_key Escape shortcut-help-shortcut-dismissed
+			gallery_key Return shortcut-help-trigger-open
+			gallery_key Escape shortcut-help-trigger-dismissed
+			# Xvfb's F8 keycode avoids xdotool's keysym lookup adding Alt.
+			gallery_key 74 shortcut-help-window-f8
+			gallery_key Tab shortcut-help-editor-focused
+			gallery_key a shortcut-help-editor-typed
+			gallery_key 74 shortcut-help-editor-f8
+			printf 'suite-live: %s / %s / base=%s shortcut help verified Mod+Shift+K, trigger, Tab, Escape, opener focus and window/editor F8\n' "$policy" "$scheme" "$base"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, cards and rows switch and disclosure keyboard paths, and shortcut help (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

@@ -23,6 +23,10 @@
       "types": "./src/theme.ts",
       "default": "./src/theme.ts"
     },
+    "./keymap": {
+      "types": "./src/keymap.ts",
+      "default": "./src/keymap.ts"
+    },
     "./react": {
       "types": "./src/react/index.ts",
       "default": "./src/react/index.ts"

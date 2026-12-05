@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web key map",
+  "correction": "Suppress shortcut matching when keyCode is 229 as well as when isComposing is true. An input method can own an Enter keydown at the composition boundary while isComposing is false.",
+  "evidence": "p-wak-P3-S14, owner correction 1 aa55254e-2b90-4ffb-a996-b86b7c7491cb on reviewed head 4f102621fb495a75cde62b38dc60ad8315852845; Enter matched an input method composition boundary event.",
+  "promoted_to": "suite/web/test/keymap.test.ts"
+}
