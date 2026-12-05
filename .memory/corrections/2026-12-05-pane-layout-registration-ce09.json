@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Reconcile app-owned pane sizes after the resizable group commits panel registration and constraints. Apply a request only to the matching set of pane IDs, and keep an unmeasured request pending until it can be applied.",
+  "evidence": "frostyard/frostui branch feat/suite-panes-source-list, cross-review round 2 addendum on reviewed head c942bb90880be521f6b157a77ea0fd8ad8ddd745.",
+  "promoted_to": "suite/web/test/panes-source-list.test.tsx"
+}

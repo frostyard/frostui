@@ -202,3 +202,25 @@ These registry IDs use style `base-nova` at the pinned revision above.
   It uses the pinned Base UI Input for Field integration and a named kit
   Button. Clearing uses the same value callback as typing and focuses
   the input. The group uses the suite field and focus colors.
+
+## Resizable and SourceList
+
+Both use style `base-nova` at the registry revision above.
+
+| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resizable` | [`resizable.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/resizable.tsx) |
+| `sidebar`   | [`sidebar.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/sidebar.tsx)     |
+
+- Resizable retains the group, panels and accessible separators. Its prop
+  adapter applies app sizes and reports completed user resizes. It disables
+  library cursor injection and applies handle styles from the suite CSS.
+  The pinned [react-resizable-panels 4.27.0 source](https://github.com/bvaughn/react-resizable-panels/tree/1d77a68a15c8a130185a5aad13cbc667cac60eb4)
+  backs the primitives. The MIT text from the installed package ships in
+  [LICENSES/react-resizable-panels.txt](../../LICENSES/react-resizable-panels.txt).
+- SourceList retains Sidebar's scrolling content, group labels, list and
+  native button rows with active and count slots. The row uses the suite's
+  sidebar surface and selection tokens. Its label and count are exposed
+  separately to assistive technology. The app supplies the current item.
+  The Sidebar provider, collapse modes, mobile drawer and tooltip helpers
+  are outside this control's scope.

@@ -403,7 +403,13 @@ if [[ ${1:-} == --session ]]; then
 			edge_capture Return code-copied code-copied
 			gallery_key Tab code-focused
 			gallery_key shift+Tab copy-focused
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry (800x380)\n' "$policy" "$scheme" "$base"
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before pane captures'
+			edge_capture p panes-wide panes-wide
+			gallery_key Home panes-resized
+			gallery_key shift+Tab panes-item-focused
+			gallery_key Return panes-item-selected
+			edge_capture w panes-narrow panes-narrow
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
