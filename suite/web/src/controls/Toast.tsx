@@ -90,6 +90,7 @@ function ToastViewport({
     [add, close, container, fallbackFocus],
   );
 
+  // Capture focus before Base UI's guards can redirect it.
   return (
     <ToastPrimitive.Portal container={container}>
       <ToastPrimitive.Viewport
@@ -98,8 +99,8 @@ function ToastViewport({
         className="pointer-events-auto fixed inset-x-ui-pad-x bottom-ui-pad-x z-50 ms-auto flex max-w-[calc(var(--ui-row-h)*12)] flex-col-reverse gap-ui-pad-x outline-none"
         onMouseEnter={() => setViewportHovered(true)}
         onMouseLeave={() => setViewportHovered(false)}
-        onFocus={() => setViewportFocused(true)}
-        onBlur={(event) => {
+        onFocusCapture={() => setViewportFocused(true)}
+        onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setViewportFocused(false);
         }}
       >

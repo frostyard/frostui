@@ -62,14 +62,23 @@ describe("Toast and Alert", () => {
     time(1200);
     expect(toast.hasAttribute("data-ending-style")).toBe(false);
     fireEvent.mouseOut(toast, { relatedTarget: outside });
-    act(() => screen.getByRole("region", { name: "Notifications" }).focus());
+    const viewport = screen.getByRole("region", { name: "Notifications" });
+    fireEvent.keyDown(outside, { key: "F6" });
+    expect(document.activeElement).toBe(viewport);
     time(1200);
     expect(toast.hasAttribute("data-ending-style")).toBe(false);
-    act(() => outside.focus());
+    act(() => dismiss.focus());
+    const exitGuard = viewport.querySelector<HTMLElement>("[data-base-ui-focus-guard]:last-child");
+    expect(exitGuard).not.toBeNull();
+    act(() => exitGuard?.focus());
+    expect(document.activeElement).toBe(outside);
     time(799);
     expect(toast.hasAttribute("data-ending-style")).toBe(false);
     time(1);
-    expect(toast.hasAttribute("data-ending-style") || !toast.isConnected).toBe(true);
+    expect(
+      toast.hasAttribute("data-ending-style") || !toast.isConnected,
+      "countdown resumes when the focus guard returns focus",
+    ).toBe(true);
 
     view.show({ duration: 1000 });
     time(100);
