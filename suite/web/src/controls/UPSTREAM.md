@@ -205,8 +205,12 @@ These registry IDs use style `base-nova` at the pinned revision above.
 
 ## Toolbar
 
-The overflow rule is [Frostmail's `fit.ts`](https://github.com/frostyard/frostmail/blob/58d3d67cf84c75abd08f993cec3326af67890262/cmd/frostmail-wails/frontend/src/features/toolbar/fit.ts),
-copied at that immutable commit as `suite/web/src/controls/toolbar-fit.ts`.
+The only copy from Frostmail is `fitItems`, from [Frostmail's `fit.ts`](https://github.com/frostyard/frostmail/blob/58d3d67cf84c75abd08f993cec3326af67890262/cmd/frostmail-wails/frontend/src/features/toolbar/fit.ts)
+at that immutable commit. The function is already typed upstream; the copy
+in `suite/web/src/controls/toolbar-fit.ts` adds only its provenance comment
+and is otherwise unchanged. The other two functions in that file, `pixels`
+and `contentWidth`, are kit code written for this package and are not from
+Frostmail. Upstream's `fit.ts` exports `fitItems` and nothing else.
 Frostmail is frostyard's own work and MIT, the same license as this
 package:
 
@@ -235,8 +239,11 @@ package:
 - `fitItems` keeps Frostmail's rule unchanged: an unmeasured container
   shows every action, an overflowing one keeps the longest leading run
   that fits beside the overflow button, and a container too narrow for
-  that button alone shows none. The copy adds types and the provenance
-  comment, and no other change.
+  that button alone shows none. The copy adds the provenance comment, and
+  no other change.
+- `pixels`, which reads a computed CSS length, and `contentWidth`, which
+  removes padding and borders from a border box, are the kit's own sizing
+  helpers, guarded by `test/toolbar.test.tsx` beside the exact-copy check.
 - `Toolbar` itself is the kit's: it draws the visible actions with the kit
   Button, fits them to the container's content box, and measures the
   actions in an intrinsic row that is clipped to zero and observed beside

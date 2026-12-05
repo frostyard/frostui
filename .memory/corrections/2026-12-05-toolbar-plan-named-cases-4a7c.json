@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Name the plan's required-outcome cases exactly in the toolbar tests, give each its own scenario, and assert both the prefix/suffix composition and the menu order, so a reversed suffix or overflow taken from the leading end fails an assertion.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, cross-review round 1 of head 9719f8d0c5fb2b08a6bc90427f7deca611a7a633 against the P3-S13 outcomes.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}

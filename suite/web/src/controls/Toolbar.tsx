@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button.js";
 import { DropdownMenu, type MenuAction } from "./Menus.js";
-import { contentWidth, fitItems, pixels } from "./toolbar-fit.js";
+import { contentWidth, fitItems } from "./toolbar-fit.js";
 
 export type ToolbarAction = {
   id: string;
@@ -51,7 +51,7 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
       if (key === "overflow") overflowWidth = width;
       else if (key !== undefined) widths[Number(key)] = width;
     }
-    const gap = pixels(style.columnGap);
+    const gap = Number.parseFloat(style.columnGap);
     const next = fitItems(available, widths, overflowWidth, Number.isFinite(gap) ? gap : GAP_FALLBACK);
     // The measured row and the props can differ for one render after a change.
     const fitted = Math.min(next, current.length);

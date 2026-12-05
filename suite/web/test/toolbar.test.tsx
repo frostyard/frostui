@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ControlsProvider, Toolbar } from "@frostyard/frostui/controls";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +68,18 @@ const actions = [
   { id: "share", label: "Share" },
 ];
 
+const orderedActions = [
+  { id: "alpha", label: "Alpha" },
+  { id: "bravo", label: "Bravo" },
+  { id: "charlie", label: "Charlie" },
+  { id: "delta", label: "Delta", disabled: true },
+  { id: "echo", label: "Echo" },
+];
+
+function labels(): (string | null)[] {
+  return screen.getAllByRole("button").map((button) => button.textContent);
+}
+
 function renderToolbar(onSelect = vi.fn()) {
   return render(
     <ControlsProvider>
@@ -79,6 +93,25 @@ function renderToolbar(onSelect = vi.fn()) {
       />
     </ControlsProvider>,
   );
+}
+
+function renderOrdered(onSelect = vi.fn()) {
+  return render(
+    <ControlsProvider>
+      <Toolbar label="Order actions" actions={orderedActions.map((action) => ({ ...action, onSelect }))} />
+    </ControlsProvider>,
+  );
+}
+
+async function openOverflow() {
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  const menu = await screen.findByRole("menu", { name: "More actions" });
+  const items = within(menu).getAllByRole("menuitem");
+  return {
+    labels: items.map((item) => item.textContent),
+    disabled: items.map((item) => item.getAttribute("aria-disabled")),
+    close: () => fireEvent.keyDown(menu, { key: "Escape" }),
+  };
 }
 
 beforeAll(() => {
@@ -163,13 +196,13 @@ describe("toolbar", () => {
     renderToolbar();
     // 340 outer - 28 of padding and border = 312: all four need 330, three with
     // the overflow button need 340, and two with it need 250.
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
+    expect(labels()).toEqual(["New", "Open", "More actions"]);
   });
 
   it("refits at a fixed width when the shipped face widens the labels", () => {
     renderToolbar();
     resize(250);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
+    expect(labels()).toEqual(["New", "Open", "More actions"]);
     // The container never changes size; only the intrinsic measurement row does.
     const targets = observers.flatMap((observer) => observer.observed.map(slot));
     expect(targets).toContain("toolbar");
@@ -177,24 +210,54 @@ describe("toolbar", () => {
 
     actionWidths = [90, 100, 110, 120];
     refitFromMeasurement();
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "More actions"]);
+    expect(labels()).toEqual(["New", "More actions"]);
   });
 
-  it("overflow menu keeps the order, labels and disabled state as the width shrinks", async () => {
+  it("Toolbar: actions overflow into a menu as the width shrinks", async () => {
     renderToolbar();
     resize(400);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "Save", "Share"]);
+    expect(labels()).toEqual(["New", "Open", "Save", "Share"]);
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 
     resize(250);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    const menu = await screen.findByRole("menu", { name: "More actions" });
-    const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Save", "Share"]);
-    expect(items[0]?.getAttribute("aria-disabled")).toBe("true");
-    expect(items[1]?.getAttribute("aria-disabled")).not.toBe("true");
+    // The leading actions stay; the tail, never the head, becomes the menu.
+    expect(labels()).toEqual(["New", "Open", "More actions"]);
+    const overflow = await openOverflow();
+    expect(overflow.labels).toEqual(["Save", "Share"]);
+    expect(overflow.disabled).toEqual(["true", null]);
+    expect(["New", "Open", ...overflow.labels]).toEqual(["New", "Open", "Save", "Share"]);
+    expect(overflow.labels).not.toEqual(["New", "Open"]);
     expect((await scanAccessibility()).violations).toEqual([]);
+    overflow.close();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("Toolbar: the overflow menu keeps their order", async () => {
+    actionWidths = [50, 60, 70, 80, 90];
+    renderOrdered();
+    resize(400);
+    expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+
+    resize(300);
+    expect(labels()).toEqual(["Alpha", "Bravo", "More actions"]);
+    const first = await openOverflow();
+    expect(first.labels).toEqual(["Charlie", "Delta", "Echo"]);
+    expect(first.disabled).toEqual([null, "true", null]);
+    expect(["Alpha", "Bravo", ...first.labels]).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    first.close();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    resize(180);
+    expect(labels()).toEqual(["Alpha", "More actions"]);
+    const second = await openOverflow();
+    expect(second.labels).toEqual(["Bravo", "Charlie", "Delta", "Echo"]);
+    expect(second.labels).not.toEqual([...second.labels].reverse());
+    expect(["Alpha", ...second.labels]).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    second.close();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    resize(400);
+    expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
   });
 
   it("runs the same callback from the visible row and from the menu, and skips disabled actions", async () => {
@@ -216,7 +279,7 @@ describe("toolbar", () => {
   it("restores actions in order when the width grows, without oscillating", async () => {
     renderToolbar();
     resize(50);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["More actions"]);
+    expect(labels()).toEqual(["More actions"]);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(
       within(await screen.findByRole("menu", { name: "More actions" }))
@@ -227,21 +290,44 @@ describe("toolbar", () => {
 
     resize(250);
     resize(250);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
+    expect(labels()).toEqual(["New", "Open", "More actions"]);
 
     resize(400);
-    await waitFor(() =>
-      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-        "New",
-        "Open",
-        "Save",
-        "Share",
-      ]),
-    );
+    await waitFor(() => expect(labels()).toEqual(["New", "Open", "Save", "Share"]));
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     expect(screen.getByRole("toolbar", { name: "Document actions" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "New" }).className).toContain("bg-ui-primary");
     await waitFor(async () => expect((await scanAccessibility()).violations).toEqual([]));
+  });
+});
+
+describe("provenance", () => {
+  const source = readFileSync(join(process.cwd(), "src/controls/toolbar-fit.ts"), "utf8");
+  const upstream = readFileSync(join(process.cwd(), "test/fixtures/frostmail-fit.ts"), "utf8");
+  const doc = readFileSync(join(process.cwd(), "src/controls/UPSTREAM.md"), "utf8");
+  const section = doc.slice(doc.indexOf("## Toolbar"), doc.indexOf("## Resizable"));
+
+  function fitDeclaration(text: string): string {
+    const start = text.indexOf("export function fitItems");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const rest = text.slice(start);
+    const next = rest.indexOf("\n/**");
+    return (next === -1 ? rest : rest.slice(0, next)).trim();
+  }
+
+  it("keeps the shipped fitItems identical to the pinned Frostmail copy", () => {
+    expect(fitDeclaration(source)).toBe(fitDeclaration(upstream));
+    expect(upstream.match(/export /g)).toHaveLength(1);
+  });
+
+  it("records only fitItems as the Frostmail copy", () => {
+    expect(section).toContain("58d3d67cf84c75abd08f993cec3326af67890262");
+    expect(section).toContain("MIT License");
+    expect(section).toContain("`fitItems`");
+    expect(section).toContain("`pixels`");
+    expect(section).toContain("`contentWidth`");
+    expect(section).toMatch(/kit code/);
+    expect(section).not.toContain("copied at that immutable commit as `suite/web/src/controls/toolbar-fit.ts`");
   });
 });
 
