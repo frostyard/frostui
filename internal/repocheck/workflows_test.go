@@ -468,7 +468,8 @@ func stepEnvKeys(step string) ([]string, error) {
 func rejectSuiteCrossEnv(keys []string) error {
 	for _, key := range keys {
 		switch yamlKey(key) {
-		case "SUITE_MODULES", "SUITE_CROSS_TARGETS":
+		case "SUITE_MODULES", "SUITE_CROSS_TARGETS",
+			"GOCMD", "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES":
 			return fmt.Errorf("must not override %s", key)
 		}
 	}
@@ -630,7 +631,8 @@ func TestHostedSuiteCrossFixtures(t *testing.T) {
 	if err := checkHostedSuiteCross(makefile, "env: { FOO: bar }\n"+valid); err != nil {
 		t.Fatalf("a non-narrowing top-level env was rejected: %v", err)
 	}
-	for _, tc := range []struct{ name, makefile, workflow, want string }{
+	type fixture struct{ name, makefile, workflow, want string }
+	cases := []fixture{
 		{"missing gallery module", "SUITE_MODULES := suite\nSUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64\n", valid, "SUITE_MODULES must include suite/gallery"},
 		{"missing arm64 target", "SUITE_MODULES := suite suite/gallery\nSUITE_CROSS_TARGETS ?= windows/amd64\n", valid, "SUITE_CROSS_TARGETS must include windows/arm64"},
 		{"missing suite job", makefile, strings.Replace(valid, "  suite:", "  other:", 1), "no suite job"},
@@ -656,7 +658,20 @@ func TestHostedSuiteCrossFixtures(t *testing.T) {
 		{"environment prefix narrows modules", makefile, strings.Replace(valid, "run: make suite-cross", "run: SUITE_MODULES=suite make suite-cross", 1), "unsupported way to run make"},
 		{"extra target", makefile, strings.Replace(valid, "run: make suite-cross", "run: make suite-cross suite-check", 1), "must run exactly make suite-cross"},
 		{"duplicate step", makefile, valid + "      - run: make suite-cross\n", "once, got 2"},
+	}
+	for _, env := range []struct{ key, value string }{
+		{"GOCMD", "'true'"},
+		{"MAKEFLAGS", "'SUITE_MODULES=suite'"},
+		{"GNUMAKEFLAGS", "'SUITE_MODULES=suite'"},
+		{"MAKEOVERRIDES", "'SUITE_MODULES=suite'"},
 	} {
+		cases = append(cases,
+			fixture{"workflow env " + env.key, makefile, "env:\n  " + env.key + ": " + env.value + "\n" + valid, "workflow must not override " + env.key},
+			fixture{"job env " + env.key, makefile, strings.Replace(valid, "    steps:\n", "    env:\n      "+env.key+": "+env.value+"\n    steps:\n", 1), "suite job must not override " + env.key},
+			fixture{"step env " + env.key, makefile, strings.Replace(valid, "      - run: make suite-cross", "      - env:\n          "+env.key+": "+env.value+"\n        run: make suite-cross", 1), "suite-cross step must not override " + env.key},
+		)
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkHostedSuiteCross(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("checkHostedSuiteCross gave %v, want an error containing %q", err, tc.want)
