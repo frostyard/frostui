@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Use option values as selection identities so a fresh equivalent options array preserves a query while a changed selection still updates the input.",
+  "evidence": "frostyard/frostui, palette owner review round 1 addendum after integration at ae7fec3e7cd640b2ea9dfd0aec24fba9bf00803b",
+  "promoted_to": "suite/web/test/palette-combobox.test.tsx"
+}

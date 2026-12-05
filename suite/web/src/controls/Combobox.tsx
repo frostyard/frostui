@@ -1,5 +1,5 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import { type RefObject, useRef } from "react";
+import { type RefObject, useMemo, useRef } from "react";
 import type { Choice } from "./Choices.js";
 import { classes, fieldFocus } from "./form-classes.js";
 import { useControlsPortalContainer } from "./portal.js";
@@ -34,15 +34,23 @@ export function Combobox({
   const portal = useControlsPortalContainer();
   const input = useRef<HTMLInputElement>(null);
   const { contains } = ComboboxPrimitive.useFilter();
+  const items = useMemo(
+    () =>
+      ComboboxPrimitive.createItems(options, {
+        getValue: (option) => option.value,
+        getLabel: (option) => option.label,
+      }),
+    [options],
+  );
   return (
-    <ComboboxPrimitive.Root<Choice>
+    <ComboboxPrimitive.Root<string, false, Choice>
       {...props}
       disabled={disabled}
-      items={options}
+      items={items}
       // WebKitGTK's default C locale can compare uppercase and lowercase as distinct.
       filter={(option, query) => contains(option.label.toLocaleLowerCase(), query.toLocaleLowerCase())}
-      value={options.find((option) => option.value === value) ?? null}
-      onValueChange={(next, details) => onValueChange?.(next?.value ?? null, details)}
+      value={options.some((option) => option.value === value) ? value : null}
+      onValueChange={onValueChange}
       autoHighlight
     >
       <div
@@ -86,7 +94,7 @@ export function Combobox({
                 {(option: Choice) => (
                   <ComboboxPrimitive.Item
                     key={option.value}
-                    value={option}
+                    value={option.value}
                     disabled={option.disabled}
                     data-slot="combobox-item"
                     className="flex min-h-ui-control-h cursor-default items-center justify-between gap-ui-pad-x px-ui-pad-x text-sidebar-row select-none outline-none data-highlighted:bg-ui-hover data-disabled:opacity-50"

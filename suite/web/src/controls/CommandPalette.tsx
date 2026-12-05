@@ -1,6 +1,6 @@
 import type { DialogRootActions } from "@base-ui/react/dialog";
 import { CommandGroup, CommandInput, CommandItem, CommandList, CommandRoot } from "cmdk";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Dialog, type DialogProps } from "./Dialog.js";
 import { textEntry } from "./form-classes.js";
 import { filterCommands, groupCommands, trimQuery } from "./match.js";
@@ -115,6 +115,7 @@ function PaletteResults({
   input: React.RefObject<HTMLInputElement | null>;
   choose: (item: PaletteItem) => void;
 }) {
+  const rowId = useId();
   const [draft, setDraft] = useState("");
   const query = trimQuery(draft);
   const [result, setResult] = useState<{ query: string; sources: typeof sources; answers: Map<string, Answer> }>();
@@ -174,14 +175,18 @@ function PaletteResults({
   const items = filterCommands(candidates, query);
   const renderRow = (item: PaletteItem) => (
     <CommandItem
+      asChild
       key={item.id}
       value={JSON.stringify(item.id)}
       disabled={item.disabled ?? false}
       onSelect={() => choose(item)}
       className="flex min-h-ui-control-h cursor-default items-center gap-ui-pad-x rounded-ui-control px-ui-pad-x text-sidebar-row aria-selected:bg-ui-hover aria-disabled:opacity-50"
     >
-      {item.title}
-      {item.detail && <span className="text-ui-muted">{item.detail}</span>}
+      {/* cmdk reads the DOM ID. Keep it when the option moves out of its group. */}
+      <div id={`${rowId}-${encodeURIComponent(JSON.stringify(item.id))}`}>
+        {item.title}
+        {item.detail && <span className="text-ui-muted">{item.detail}</span>}
+      </div>
     </CommandItem>
   );
 

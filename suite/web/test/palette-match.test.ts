@@ -62,3 +62,12 @@ it("match scores runes, simple case, Unicode boundaries and trimmed queries", ()
     }),
   ).toEqual(["z"]);
 });
+
+it("filterCommands groups an empty query by first appearance", () => {
+  const commands = [
+    { title: "Open", group: "File" },
+    { title: "Cut", group: "Edit" },
+    { title: "Save", group: "File" },
+  ];
+  expect(filterCommands(commands, " ").map(({ title }) => title)).toEqual(["Open", "Save", "Cut"]);
+});

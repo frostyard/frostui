@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Guard empty-query grouping in filterCommands, run timing at close, one ID per query across sources, synchronous source errors, and disabled matching choices with assertions that fail independently when each behavior is removed.",
+  "evidence": "frostyard/frostui, palette owner review round 1 addendum after integration at ae7fec3e7cd640b2ea9dfd0aec24fba9bf00803b",
+  "promoted_to": "suite/web/test"
+}
