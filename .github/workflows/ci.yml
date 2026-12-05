@@ -132,11 +132,14 @@ jobs:
   # Native module checks and a production gallery build on each host
   # (ADR-0015 decision 6). Runtime gallery checks stay in suite-live.
   suite-windows:
-    runs-on: windows-latest
+    # GitHub's windows-2025-vs2026 image is x64 (amd64).
+    runs-on: windows-2025-vs2026
     timeout-minutes: 10
     permissions: {}
     env:
       CGO_ENABLED: "0"
+      SUITE_NATIVE_GOOS: windows
+      SUITE_NATIVE_GOARCH: amd64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -156,11 +159,14 @@ jobs:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
   suite-macos:
-    runs-on: macos-latest
+    # GitHub's macos-26 image is arm64 (Apple silicon).
+    runs-on: macos-26
     timeout-minutes: 10
     permissions: {}
     env:
       CGO_ENABLED: "1"
+      SUITE_NATIVE_GOOS: darwin
+      SUITE_NATIVE_GOARCH: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
