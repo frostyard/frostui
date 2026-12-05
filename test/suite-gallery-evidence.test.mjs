@@ -27,7 +27,11 @@ const live = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url))
 
 const policies = ["frostmail", "lodge"];
 const schemes = ["light", "dark"];
-const scenes = ["main", "forms", "select-open"];
+const scenes = [
+  "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
+  "status-connected", "status-offline", "status-reconnecting", "status-connecting",
+];
+const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
 function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
@@ -262,7 +266,7 @@ test("identity is local without GitHub and carries the run identity with it", ()
   assert.equal(hosted.generated_utc, "2026-12-04T18:00:00Z");
 });
 
-function runSession(t) {
+function runSession(t, { shortcutTab = "shortcut-help-tab" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-live-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -393,6 +397,31 @@ panes-resized
 panes-item-focused
 panes-item-selected
 panes-narrow 40 50 A1B2C3
+cards-and-rows-ready 40 50 A1B2C3
+switch-off
+switch-tab
+collapsible-ready
+collapsible-open 40 50 A1B2C3
+collapsible-closed
+command-focused
+shortcut-help-ready
+shortcut-help-trigger-focused
+shortcut-help-shortcut-open
+${shortcutTab}
+shortcut-help-shortcut-dismissed
+shortcut-help-trigger-open
+shortcut-help-trigger-dismissed
+shortcut-help-window-f8
+shortcut-help-editor-focused
+shortcut-help-editor-typed
+shortcut-help-editor-f8
+status-connected
+status-next-focused 40 50 !000000
+status-offline
+status-reconnecting
+status-connecting
+status-reset-focused
+status-reset
 toolbar-wide-labels New Open Save Share Archive
 toolbar-narrow-labels New Open
 toolbar-menu-labels Save Share Archive
@@ -414,7 +443,8 @@ esac
 case "$1" in
   search) printf '42\\n' ;;
   getactivewindow) printf '42\\n' ;;
-  windowactivate|key|mousemove|mousedown|mouseup) : ;;
+  key) printf '%s\\n' "$2" >> "$GALLERY_KEY_LOG" ;;
+  windowactivate|mousemove|mousedown|mouseup) : ;;
   *) exit 2 ;;
 esac
 `);
@@ -440,6 +470,7 @@ esac
     env: {
       ...process.env,
       PATH: bin + delimiter + process.env.PATH,
+      GALLERY_KEY_LOG: join(dir, "key-calls"),
       SUITE_LIVE_POLICY: "frostmail",
       SUITE_LIVE_PROBE: "",
       SUITE_LIVE_TIMEOUT: "3",
@@ -452,6 +483,9 @@ esac
 test("a passing gallery run records every captured scene for the evidence check", (t) => {
   const result = runSession(t);
   assert.equal(result.status, 0, result.stderr);
+  const keys = readFileSync(join(result.dir, "key-calls"), "utf8").trim().split("\n");
+  const shortcutPaths = keys.flatMap((key, index) => key === "F2" ? [keys.slice(index, index + shortcutKeys.length)] : []);
+  assert.deepEqual(shortcutPaths, Array.from({ length: 4 }, () => shortcutKeys), "runner must drive the ShortcutHelp keyboard path");
   const lines = readFileSync(result.captures, "utf8").trim().split("\n");
   assert.deepEqual(lines, [
     "run\tfrostmail\tlight",
@@ -478,6 +512,13 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcode-copied\tfrostmail-light-code-copied.png",
     "capture\tfrostmail\tlight\tpanes-wide\tfrostmail-light-panes-wide.png",
     "capture\tfrostmail\tlight\tpanes-narrow\tfrostmail-light-panes-narrow.png",
+    "capture\tfrostmail\tlight\tcards-and-rows\tfrostmail-light-cards-and-rows.png",
+    "capture\tfrostmail\tlight\tcards-and-rows-open\tfrostmail-light-cards-and-rows-open.png",
+    "capture\tfrostmail\tlight\tshortcut-help-closed\tfrostmail-light-shortcut-help-closed.png",
+    "capture\tfrostmail\tlight\tshortcut-help-open\tfrostmail-light-shortcut-help-open.png",
+    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+      (scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`,
+    ),
     "capture\tfrostmail\tlight\ttoolbar-wide\tfrostmail-light-toolbar-wide.png",
     "capture\tfrostmail\tlight\ttoolbar-narrow\tfrostmail-light-toolbar-narrow.png",
     "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
@@ -505,6 +546,13 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcode-copied\tfrostmail-dark-code-copied.png",
     "capture\tfrostmail\tdark\tpanes-wide\tfrostmail-dark-panes-wide.png",
     "capture\tfrostmail\tdark\tpanes-narrow\tfrostmail-dark-panes-narrow.png",
+    "capture\tfrostmail\tdark\tcards-and-rows\tfrostmail-dark-cards-and-rows.png",
+    "capture\tfrostmail\tdark\tcards-and-rows-open\tfrostmail-dark-cards-and-rows-open.png",
+    "capture\tfrostmail\tdark\tshortcut-help-closed\tfrostmail-dark-shortcut-help-closed.png",
+    "capture\tfrostmail\tdark\tshortcut-help-open\tfrostmail-dark-shortcut-help-open.png",
+    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+      (scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`,
+    ),
     "capture\tfrostmail\tdark\ttoolbar-wide\tfrostmail-dark-toolbar-wide.png",
     "capture\tfrostmail\tdark\ttoolbar-narrow\tfrostmail-dark-toolbar-narrow.png",
     "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
@@ -523,4 +571,26 @@ test("a passing gallery run records every captured scene for the evidence check"
   });
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /missing evidence: frostmail\/dark did not capture scene\(s\) forms/);
+});
+
+test("the live runner rejects a missing ShortcutHelp Tab focus acknowledgement", (t) => {
+  const result = runSession(t, { shortcutTab: "shortcut-help-focus-outside" });
+  assert.equal(result.status, 1, "runner must reject a missing ShortcutHelp Tab focus acknowledgement");
+  assert.match(result.stderr, /expected shortcut-help-tab, got shortcut-help-focus-outside/);
+});
+
+test("ShortcutHelp captures are required in the evidence manifest", (t) => {
+  const { captures } = fixture(t, { record: scenes.filter((scene) => scene !== "shortcut-help-open") });
+  assert.throws(
+    () => validateEvidence(parseCaptures(readFileSync(captures, "utf8"))),
+    /missing evidence: frostmail\/light did not capture scene\(s\) shortcut-help-open/,
+  );
+});
+
+test("Status captures are required in the evidence manifest", (t) => {
+  const { captures } = fixture(t, { record: scenes.filter((scene) => scene !== "status-connecting") });
+  assert.throws(
+    () => validateEvidence(parseCaptures(readFileSync(captures, "utf8"))),
+    /missing evidence: frostmail\/light did not capture scene\(s\) status-connecting/,
+  );
 });

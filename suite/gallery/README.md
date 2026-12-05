@@ -61,6 +61,23 @@ The toolbar view opens wide with `y` and narrows its 260px frame with `n`;
 the gate asserts the visible action labels and, after `o` opens the overflow
 menu, the suffix's actual order. Escape must dismiss it with focus back on
 the trigger, and the menu keeps its controlled order and disabled entry.
+F2 opens the ShortcutHelp scene. Tab focuses the opener and Ctrl+Shift+K
+opens the dialog. Tab wraps back to its Close button and Escape returns
+focus to the opener. Enter on the opener also opens the dialog and Escape
+restores focus again. F8 reports window dispatch on the opener. After Tab
+into the editor and typing, F8 clears the field and reports editor dispatch.
+The cards and rows view checks the switch's role and label, Space turning it
+off, and the disclosure trigger's focus and closed state. Enter opens the
+panel with `aria-expanded` and visible content, Space closes it and hides
+the panel, and Tab reaches the command row with visible focus. The view also
+checks that a disabled command row and a disabled disclosure are disabled,
+leave the tab order and stay inside the capture bounds.
+F3 opens the Status scene with all five step states and a fixed elapsed
+time. Tab reaches the next-state button, and the gate checks its painted
+outline before capturing. Enter moves the persistent
+connection status from connected to offline, reconnecting and connecting.
+The last state also shows the connecting screen. Tab then reaches Reset
+and Enter returns to connected. The same scene opens at `?example=status`.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -104,9 +121,16 @@ The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
 with side-by-side and stacked panes respectively.
 The toolbar keeps `-toolbar-wide.png`, `-toolbar-narrow.png` and
 `-toolbar-menu.png`, the last with the overflow menu open on the narrow row.
+The cards and rows view keeps `-cards-and-rows.png` and
+`-cards-and-rows-open.png`.
+ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
+Status keeps `-status-connected.png`, `-status-offline.png`,
+`-status-reconnecting.png` and `-status-connecting.png`.
 Every policy and scheme pass must capture the Button, forms and Select
 scenes; a pass that produces no evidence fails the run. A scene added later
 records itself and needs no change to the check.
+The evidence check requires the Button, forms, Select, ShortcutHelp and
+Status captures for each policy and scheme.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.

@@ -166,3 +166,94 @@
 .frostui-source-list [data-slot="sidebar-menu-badge"] {
   font-variant-numeric: tabular-nums;
 }
+
+.ui-step-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ui-foreground);
+}
+
+.ui-step-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(5ch, auto);
+  align-items: baseline;
+  gap: var(--ui-pad-x);
+  min-block-size: var(--ui-row-h);
+  padding-inline: var(--ui-pad-x);
+  border-block-end: 1px solid var(--ui-border);
+  overflow-wrap: anywhere;
+}
+
+.ui-step-state,
+.ui-status-label {
+  color: var(--ui-muted);
+}
+
+.ui-step-list [data-state="running"] .ui-step-state {
+  color: var(--ui-foreground);
+  font-weight: 600;
+}
+
+.ui-step-list [data-state="failed"] .ui-step-state {
+  color: var(--ui-destructive);
+}
+
+.ui-step-list time {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+
+[data-slot="connection-status"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--ui-foreground);
+}
+
+.ui-connection-mark {
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ui-primary);
+}
+
+[data-slot="connection-status"][data-state="offline"] .ui-connection-mark {
+  background: var(--ui-destructive);
+}
+
+[data-slot="connection-status"][data-state="reconnecting"] .ui-connection-mark {
+  background: var(--warning);
+}
+
+[data-slot="connection-status"][data-state="connected"] .ui-connection-mark {
+  background: var(--success);
+}
+
+.ui-connecting-screen {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-block-size: calc(3 * var(--ui-control-h));
+  text-align: center;
+}
+
+.ui-connecting-screen p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+
+.ui-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em var(--ui-pad-x);
+  min-block-size: var(--ui-row-h);
+  padding-inline: var(--ui-pad-x);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control);
+  background: var(--ui-sidebar);
+  color: var(--ui-foreground);
+}

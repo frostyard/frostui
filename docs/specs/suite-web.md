@@ -31,6 +31,7 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/base.css` | `src/base.css` | no |
 | `@frostyard/frostui/fonts.css` | `src/fonts.css` | no |
 | `@frostyard/frostui/theme` | `src/theme.ts` | no |
+| `@frostyard/frostui/keymap` | `src/keymap.ts` | no |
 | `@frostyard/frostui/react` | `src/react/index.ts` | yes |
 | `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
@@ -40,7 +41,7 @@ and `react-resizable-panels@4.27.0`. Base UI and react-resizable-panels
 are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
-React and React DOM ^19. The CSS and `./theme` require no React.
+React and React DOM ^19. The CSS, `./theme` and `./keymap` require no React.
 
 `test/exports.test.ts` holds the export contract:
 
@@ -54,7 +55,8 @@ React and React DOM ^19. The CSS and `./theme` require no React.
   `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
   `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`. P3-S1 adds the form controls
   and their shared styles and portal implementation under `src/controls/`.
-  The package-file snapshot tracks subsequent controls in `controlsPackedFiles`.
+  The package-file snapshot tracks subsequent controls in `controlsPackedFiles`
+  and the standalone key map in `keymapPackedFiles`.
 
 ### Controls bridge
 
@@ -142,6 +144,70 @@ at each dismissal. A visible close button defaults to “Close” and
 takes `closeLabel`. Outside presses dismiss by default;
 `disablePointerDismissal` keeps the modal open. The modal traps keyboard
 focus and blocks interaction with the underlying page while open.
+
+### Key map and ShortcutHelp
+
+[P3-S14](../plans/suite.md#phase-3--the-controls-large) implements the
+[suite key map](../design/suite.md#controls) and follows
+[ADR-0008's editor ownership rule](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md).
+
+- `parseChord(text)` reads one chord: zero or more plus-separated modifiers
+  followed by one key. Case and surrounding space are ignored. Modifiers
+  are `Ctrl`, `Alt`, `Shift`, `Cmd` and `Mod`. Aliases are `Control`,
+  `Option`, `Meta` and `Command`. A duplicate modifier or an invalid
+  chord returns `null`.
+- A key is a single non-space character, `F1` through `F24`, or one of
+  `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `Backspace`,
+  `CapsLock`, `ContextMenu`, `Delete`, `End`, `Enter`, `Escape`,
+  `Home`, `Insert`, `NumLock`, `PageDown`, `PageUp`, `Pause`,
+  `PrintScreen`, `ScrollLock`, `Space` and `Tab`. Arrow names also
+  accept the direction alone. `Del`, `Esc`, `Return` and `Spacebar`
+  are aliases. Write `Plus` for the literal plus key.
+- The remaining functions require the app's explicit platform,
+  `"macos"`, `"linux"`, `"windows"` or `"other"`.
+  `normalizeChord(chord, platform)` takes text or the parsed record,
+  resolves `Mod` to `Cmd` on macOS and `Ctrl` elsewhere, and returns
+  the key and distinct modifiers in Ctrl, Alt, Shift, Cmd order.
+  Invalid chord text returns `null`. `chordKeycaps(chord, platform)`
+  returns the display labels, with uppercase single-character keys.
+  `formatChord(chord, platform)` joins those labels with ` + `.
+  An invalid chord has no labels and formats to an empty string.
+- `matchesChord(event, chord, platform, layout?)` compares normalized
+  `KeyboardEvent.key`, the logical key produced by the current layout and
+  modifiers. Ctrl, Alt and Cmd flags must match exactly. Shift must match
+  exactly for letters, digits, named keys, function keys and explicitly
+  shifted chords. A punctuation or symbol binding without explicit Shift
+  accepts either Shift state when the event produces that character.
+  For example, `?` matches a question mark on any layout.
+- Explicit Shift and Alt chords can also match the unmodified character
+  if those modifiers change the emitted glyph. For this case, the app
+  supplies the current `KeyLayout`, whose `get(code)` method translates a
+  physical event code to its unmodified key label. With a layout that maps
+  `Slash` to `/`, Shift producing `?` can match `Shift+/` as well as `?`.
+  A map for the current layout also lets `Mod+Shift+1` match an emitted
+  `!` and macOS `Alt+K` match an emitted `˚` when the unmodified labels
+  are `1` and `k`. Without that layout entry, only the emitted key can
+  match. The kit never infers a letter, digit or symbol from a physical
+  position. Dead keys and other events without a supported logical key
+  do not match. See [UI Events key semantics](https://www.w3.org/TR/uievents/#dom-keyboardevent-key).
+- Composition events never match. The matcher checks both `isComposing`
+  and the legacy `keyCode` value `229`, which input methods can report
+  on a boundary keydown even with `isComposing` false.
+  See [keydown events with IME](https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event#keydown_events_with_ime).
+- `findBinding(event, bindings, platform, scope, layout?)` uses those
+  same matching rules and returns the first match
+  within the active scope or `undefined`. Each `KeyBinding` has `id`,
+  `label`, `group`, `chord`, and optional `scope` (default `"window"`).
+  With an active `"editor"` scope, window bindings are ineligible even
+  if no editor binding matches. The app identifies its active scope,
+  installs its handler and dispatches the returned binding.
+- `ShortcutHelp` and `ShortcutHelpProps` are exported from `./controls`.
+  Pass `bindings`, `platform` and the usual [Dialog](#dialog) props
+  except `children`. Supply a `title` to name the dialog. Groups appear
+  in first-seen order, and rows within each group keep their input order.
+  Use a unique binding ID per group. Each chord uses the key map's
+  display labels in native `kbd` keycaps. The dialog uses the nearest
+  controls portal, Escape dismissal and the kit's focus behavior.
 
 ### Sheet and Drawer
 
@@ -258,6 +324,24 @@ uses `--ui-code` with `--ui-foreground`. Progress uses `--ui-hover` for
 its track and `--ui-primary` for its fill. The states use the existing
 foreground, muted and destructive colors. No token values change.
 
+### Status
+
+[P3-S15](../plans/suite.md#phase-3--the-controls-large) adds these
+Suite-owned exports to `./controls`. They use the
+[controls bridge](#controls-bridge) and have no connection or job backend.
+
+| Control | Contract |
+| --- | --- |
+| `StepList` | Supply a list `label` and ordered `steps` with stable unique IDs, visible labels and the app's `waiting`, `running`, `done`, `failed` or `skipped` state. For a live timer, supply a running step's finite `startedAt` in milliseconds on the same clock as `now` (defaults to `Date.now`). Supply a finite `elapsedMs` for a final duration. Times appear as minutes and seconds. One timer refreshes all timed running steps each second and clears when the last stops or the list unmounts. Elapsed text stays outside live regions. |
+| `ConnectionStatus` | Pass the app's `connected`, `offline`, `reconnecting` or `connecting` state and keep the component mounted across transitions. The visible state is text in a persistent, polite, atomic status region. The colored mark is decorative. |
+| `ConnectingScreen` | Place this in the app's page while it establishes a connection. It uses Loading with a visible `label` (default “Connecting”) and accepts an optional `description`. The spinner follows reduced motion. |
+| `StatusBar`, `StatusBarItem` | The bar is a named group with a `label` and app-supplied children. Each item presents a `label` and `value`. The app may also place ConnectionStatus in the bar. These displays add no tab stops. |
+
+StepList and ConnectionStatus accept per-state `labels` for localization.
+Status uses the bridge's foreground, muted, primary, destructive, sidebar
+and border colors. Connection marks also use the shared `--success` and
+`--warning` tokens. The controls introduce no token values.
+
 ### Tabs and search
 
 [P3-S7](../plans/suite.md#phase-3--the-controls-large) adds these exports
@@ -309,6 +393,30 @@ Import these controls from `@frostyard/frostui/controls` and include the
   request the focused row through `onSelectionChange(id)`. Only the supplied
   `selectedId` controls the current row. Use `null` for no selection. A
   change of the current row leaves focus where the user placed it.
+
+### Cards and rows
+
+[P3-S11](../plans/suite.md#phase-3--the-controls-large) adds these exports
+to `./controls`. They use the [controls styles](#controls-bridge). The
+caller supplies the content and, for a stateful control, the value.
+SwitchRow and Collapsible also accept their uncontrolled `defaultChecked`
+or `defaultOpen` form, where the control keeps only that local state.
+
+| Export | Contract |
+| --- | --- |
+| `Card` | A framed surface with optional `title`, `description`, `actions`, `footer` and `size` (`default` or `sm`), and free `children` content. It adds no landmark or heading role; the caller chooses the heading that names it. |
+| `PageHeader` | A page title as a level-1 heading, with optional `description` and `actions`. |
+| `SectionHeader` | A section title with optional `description`, `actions` and heading `level` (2 to 6, default 2), so a section fits its page's outline. |
+| `KeyValues` | A definition list of `items` with `label` and `value`. Each row pairs one term and one definition; a label is display content, so the caller supplies a stable order and any accessible `aria-label`. |
+| `SwitchRow` | A labelled row around the shared `Switch`. The switch keeps its `switch` role, takes the visible `label` as its accessible name and links a `description` through `aria-describedby`. Pass `checked` and `onCheckedChange` to control it, or the switch props for an uncontrolled row. Space toggles a focused switch; a disabled row ignores input. |
+| `CommandRow` | A full-width action as a native button with a visible `label`, optional `description` and a decorative `shortcut` hint. Enter and Space run the command; a disabled row leaves the tab order. It uses the shared focus ring. |
+| `Collapsible` | A disclosure: a native button `label` with optional `description` and its `children` panel. The trigger exposes `aria-expanded` and, while open, `aria-controls`. Enter and Space toggle it. Pass `disabled` to ignore interaction and leave the trigger out of the tab order. Use `open` and `onOpenChange`, or `defaultOpen` for an uncontrolled disclosure. A closed panel stays mounted but hidden, so its content leaves the tab order and the accessibility tree. |
+
+The card surface is the window surface with the separator border. Header
+actions use the existing button, and a footer sits below a separator in the
+secondary text token. A command row's hover fill is the inactive
+selection token, and the disclosure indicator is decorative. No token
+values change.
 
 ### Button
 
@@ -530,6 +638,17 @@ checks can finish. By default it runs the common control name, ARIA
 attribute/value and nested-interaction rules. Cases with a known violation
 can supply their own rule scope. The harness proof requires the unchanged `button-name`
 rule to fail for both unnamed buttons and pass for both named buttons.
+
+`test/keymap.test.ts` exercises the public key map, including platform
+modifiers, named and function keys, composition, and editor precedence.
+`test/shortcut-help.test.tsx` checks grouped keycaps, the named dialog in
+the controls portal, Escape dismissal and focus return.
+
+`test/status.test.tsx` uses a fake clock for StepList's elapsed time and
+timer cleanup, checks ConnectionStatus updates in the same live region,
+and scans the status displays with axe in both schemes. The
+[Status gallery](../../suite/gallery/README.md#pictures) checks the
+connection states and normal Tab order with native keys.
 
 Happy DOM supplies DOM semantics without a browser layout engine. Text
 ranges have no layout rectangles. Here axe's `color-contrast` reports

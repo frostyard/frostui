@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite/web",
+  "correction": "Drive a disclosure indicator from the trigger's own open state, using a group selector or the trigger's aria-expanded, never a selector on the indicator itself.",
+  "evidence": "d1205-1 owner correction 1, review of head abeebcc; guard test/cards-rows.test.tsx",
+  "promoted_to": ""
+}

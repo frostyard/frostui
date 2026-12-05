@@ -184,6 +184,37 @@ These registry IDs use style `base-nova` at the pinned revision above.
   with polite feedback. It uses the kit Button, a scrollable keyboard
   focus target and visible failure feedback.
 
+## Cards and rows
+
+These registry IDs use style `base-nova` at the pinned revision above.
+
+| Registry ID   | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card`        | [`card.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/card.tsx)               |
+| `item`        | [`item.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/item.tsx)               |
+| `collapsible` | [`collapsible.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/collapsible.tsx) |
+| `separator`   | [`separator.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/separator.tsx)     |
+
+- Card keeps the titled surface with a header, actions, content and
+  footer. The kit folds the registry's parts into one component with flat
+  props and replaces the registry's spacing, radius and shading with the
+  suite surface, border and density tokens. PageHeader, SectionHeader and
+  KeyValues are the kit's own compositions of that surface and the
+  registry's Item and Separator rows: a heading block, a definition list
+  and the page and section actions.
+- The rows use the Item row padding and radius with the suite's row and
+  control heights. SwitchRow wraps the existing kit Switch and names it
+  from the visible row label instead of using the registry's card
+  composition. CommandRow is a native button with the shared focus ring, and
+  the shortcut hint is decorative text.
+- Collapsible keeps Base UI's root, trigger and panel. The trigger is the
+  registry's native button with the kit's row surface, and the panel stays
+  mounted while closed so `aria-controls` resolves. The registry's
+  animation classes are replaced by reduced-motion-aware rotation.
+- Item is used for the row layout only; its media, image and menu variants,
+  stock sizes and CVA helpers are outside these wrappers. Separator is used
+  only as the KeyValues and footer rule, with the suite border token.
+
 ## Tabs and search
 
 These registry IDs use style `base-nova` at the pinned revision above.
@@ -272,3 +303,18 @@ Both use style `base-nova` at the registry revision above.
   separately to assistive technology. The app supplies the current item.
   The Sidebar provider, collapse modes, mobile drawer and tooltip helpers
   are outside this control's scope.
+
+## ShortcutHelp
+
+Kbd retains the native keycap and slot from the pinned Base UI / Nova
+[`kbd.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/kbd.tsx).
+The kit uses its code surface, border and control radius for the keycaps.
+ShortcutHelp composes those keycaps with the kit Dialog and lists the
+app's bindings by group.
+
+## Status
+
+StepList, ConnectionStatus, ConnectingScreen, StatusBar and StatusBarItem
+are Suite originals. They use native list, time and ARIA status semantics
+and the existing controls bridge. ConnectingScreen composes the kit's
+Loading state from the states and small parts above.
