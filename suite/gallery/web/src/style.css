@@ -4,6 +4,7 @@
 @import "@frostyard/frostui/controls.css";
 @import "@frostyard/frostui/fonts.css";
 @source "./main.jsx";
+@source "./tabs-search.jsx";
 @source "../../../web/src/controls";
 
 body {

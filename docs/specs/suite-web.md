@@ -53,6 +53,7 @@ React and React DOM ^19. The CSS and `./theme` require no React.
   `src/controls/UPSTREAM.md`, `LICENSES/shadcn-ui.txt` and
   `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`. P3-S1 adds the form controls
   and their shared styles and portal implementation under `src/controls/`.
+  The package-file snapshot tracks subsequent controls in `controlsPackedFiles`.
 
 ### Controls bridge
 
@@ -253,6 +254,17 @@ Badge and Avatar use `--ui-badge` with `--ui-foreground`, and CodeBlock
 uses `--ui-code` with `--ui-foreground`. Progress uses `--ui-hover` for
 its track and `--ui-primary` for its fill. The states use the existing
 foreground, muted and destructive colors. No token values change.
+
+### Tabs and search
+
+[P3-S7](../plans/suite.md#phase-3--the-controls-large) adds these exports
+to `./controls`. They use the [controls styles](#controls-bridge).
+
+| Control | Contract |
+| --- | --- |
+| `Tabs` | Pass `tabs` with unique string `value`, visible `label`, panel `content` and optional `disabled`. Name the tab list with `aria-label` or `aria-labelledby`. Arrow keys move focus and activate the focused enabled tab. A disabled tab can receive arrow focus and leaves selection unchanged. Tabs are horizontal by default and use Up/Down in vertical orientation. Use `defaultValue` to set the initial tab or `value` and `onValueChange` to control it. With no initial value the first enabled tab opens. Pass `null` for no active tab. |
+| `ToggleGroup` | Name the group and give it `options` with unique string values, visible labels and optional disabled state. By default only one item can be pressed through user interaction. Pass `multiple` to press items independently. Pressing a selected item unpresses it, and each button exposes `aria-pressed`. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Both value props are arrays of pressed option values. Supply at most one value in single mode. |
+| `SearchField` | A native search input in an input group with an inline clear button. Label it with `Field`, a native label, or an ARIA label. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Typing and clearing use the same callback, and Clear sends the empty string and focuses the input. The clear action is available for nonempty, editable values. Override `clearLabel` to localize “Clear search.” A ref points to the input. |
 
 ### Button
 
