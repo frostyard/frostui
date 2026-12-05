@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite/gallery",
+  "correction": "Show each control's disabled state in the gallery fixtures, assert it is inside the capture bounds and outside the tab path, and document the disabled prop.",
+  "evidence": "d1205-1 review round 1 on head 586ae31; guard test/suite-gallery-markup.test.mjs and the live cards scene",
+  "promoted_to": ""
+}

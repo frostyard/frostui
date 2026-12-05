@@ -5,6 +5,7 @@
 @import "@frostyard/frostui/fonts.css";
 @source "./main.jsx";
 @source "./tabs-search.jsx";
+@source "./cards-and-rows.jsx";
 @source "../../../web/src/controls";
 
 body {
@@ -45,6 +46,11 @@ section { margin-top: 17px; }
 .small-parts-states { align-items: center; }
 .small-parts-samples { align-items: end; margin: var(--pad-x) 0; }
 .small-parts-inline { display: flex; align-items: center; justify-content: center; gap: var(--pad-x); }
+.cards-rows-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pad-x); margin-top: calc(var(--pad-x) / 2); align-items: start; }
+#cards-and-rows { margin-top: calc(var(--pad-x) / 2); }
+.cards-rows-stack { display: grid; gap: calc(var(--pad-x) / 2); }
+.cards-rows-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--pad-x) / 2); }
+.cards-rows-pair > :only-child { grid-column: span 2; }
 /* Keep the picture fixtures at one animation phase. */
 #small-parts * { animation-play-state: paused; }
 

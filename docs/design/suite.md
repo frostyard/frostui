@@ -248,6 +248,14 @@ section, row and badge structure. Apps own pane percentages and the current
 source. The gallery uses the same controls for a wide side-by-side layout
 and a narrow stacked layout. PaneWorkspace composes those controls in Phase 4.
 
+The [cards and rows contract](../specs/suite-web.md#cards-and-rows)
+covers Card, PageHeader, SectionHeader, KeyValues, SwitchRow, CommandRow
+and Collapsible. The suite gallery's cards and rows view shows a page and
+a section header, a titled card with key-values and a footer, switches in
+off, on and disabled states, command rows with a shortcut hint, and a
+closed and open disclosure. It also shows a disabled command row and a
+disabled disclosure, both outside the keyboard path.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,
