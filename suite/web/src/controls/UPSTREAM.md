@@ -278,6 +278,11 @@ Loading state from the states and small parts above.
   Dialog supplies the modal. The palette uses suite tokens, ranks with
   the MyGo algorithm and shows the app’s source states. The installed
   MIT text ships in [LICENSES/cmdk.txt](../../LICENSES/cmdk.txt).
+  The [dependency notices](../../LICENSES/cmdk-dependencies.txt) cover the
+  Radix modules and related utilities retained in the gallery bundle.
+  The react-remove-scroll-bar tarball declares MIT and omits the text,
+  which comes from its upstream
+  [source revision](https://github.com/theKashey/react-remove-scroll-bar/blob/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE).
 - Combobox adapts Base UI / Nova registry ID `combobox` from the pinned
   [Base registry source](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/combobox.tsx).
   It keeps the input group, trigger, portal and positioner, popup, list,
@@ -285,8 +290,3 @@ Loading state from the states and small parts above.
   target, its density and color tokens, a controlled single choice,
   and a caller-supplied fallback focus target. The label and query are
   case-normalized before Base UI’s lookup for WebKitGTK’s C locale.
-  The [dependency notices](../../LICENSES/cmdk-dependencies.txt) cover the
-  Radix modules and related utilities retained in the gallery bundle.
-  The react-remove-scroll-bar tarball declares MIT and omits the text,
-  which comes from its upstream
-  [source revision](https://github.com/theKashey/react-remove-scroll-bar/blob/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE).
