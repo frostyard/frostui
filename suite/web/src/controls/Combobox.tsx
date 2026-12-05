@@ -79,7 +79,7 @@ export function Combobox({
               }}
               className="flex max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) flex-col overflow-hidden rounded-ui-control border border-ui-field bg-ui-background text-ui-foreground shadow-popover"
             >
-              <ComboboxPrimitive.Empty className="empty:hidden px-ui-pad-x py-1 text-sidebar-row text-ui-muted">
+              <ComboboxPrimitive.Empty className="flex min-h-ui-control-h items-center px-ui-pad-x text-sidebar-row text-ui-muted empty:hidden">
                 {emptyText}
               </ComboboxPrimitive.Empty>
               <ComboboxPrimitive.List aria-label={label} className="overflow-y-auto overscroll-contain">

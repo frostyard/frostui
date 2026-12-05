@@ -118,12 +118,14 @@ describe("palette and combobox", () => {
     expect(current.text).toBe("a");
     expect(current.sourceId).toBe("notes");
     expect(current.id).toBeGreaterThan(before.id);
+    let staleAccepted: boolean | undefined;
     act(() => {
       expect(current.reply([item("new", "A fresh note")])).toBe(true);
-      expect(before.reply([item("old", "A stale note")])).toBe(false);
+      staleAccepted = before.reply([item("old", "A stale note")]);
     });
-    expect(before.signal.aborted).toBe(true);
     expect(labels()).toEqual(["A fresh note"]);
+    expect(staleAccepted).toBe(false);
+    expect(before.signal.aborted).toBe(true);
     fireEvent.keyDown(search(), { key: "Escape" });
     expect(current.signal.aborted).toBe(true);
     expect(current.fail("Late failure")).toBe(false);
@@ -167,8 +169,8 @@ describe("palette and combobox", () => {
     fireEvent.keyDown(search(), { key: "ArrowDown" });
     expect(selected().textContent).toBe(second.title);
     fireEvent.keyDown(search(), { key: "Enter" });
-    await waitFor(() => expect(document.activeElement).toBe(open()));
     expect(run).toHaveBeenCalledOnce();
+    await waitFor(() => expect(document.activeElement).toBe(open()));
     expect(commands[0]?.run).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });

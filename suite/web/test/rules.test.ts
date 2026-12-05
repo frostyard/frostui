@@ -68,6 +68,7 @@ describe("the sources", () => {
     expect(pkg.dependencies).toEqual({
       "@base-ui/react": expect.stringMatching(/^\d+\.\d+\.\d+$/),
       "@fontsource-variable/inter": "5.3.0",
+      cmdk: "1.1.1",
       "react-resizable-panels": "4.27.0",
     });
     expect(pkg.peerDependencies).toEqual({ "lucide-react": "^1", react: "^19", "react-dom": "^19" });
