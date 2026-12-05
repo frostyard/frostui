@@ -242,6 +242,13 @@ covers Tabs, ToggleGroup and SearchField. The suite gallery's
 `?example=tabs-search` view shows arrow-activated tabs, single and
 multiple toggle groups and a controlled search field with a clear action.
 
+The [cards and rows contract](../specs/suite-web.md#cards-and-rows)
+covers Card, PageHeader, SectionHeader, KeyValues, SwitchRow, CommandRow
+and Collapsible. The suite gallery's cards and rows view shows a page and
+a section header, a titled card with key-values and a footer, switches in
+off, on and disabled states, command rows with a shortcut hint, and a
+closed and open disclosure.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,

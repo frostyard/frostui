@@ -3,6 +3,7 @@ import { Button, ControlsProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { BrowserMenus, checkBrowserMenuKeys } from "./browser-menus.jsx";
+import { CardsRowsExample, checkCardsRowsKeys } from "./cards-and-rows.jsx";
 import { checkConfirmKeys, ConfirmExample } from "./confirm.jsx";
 import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
@@ -47,11 +48,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, cardsRows = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {tabsSearch ? <TabsSearchExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {tabsSearch ? <TabsSearchExample /> : cardsRows ? <CardsRowsExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -129,6 +130,11 @@ function registerKeyProbes() {
   });
   checkSmallPartsKeys({
     showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
+    frames,
+    monitor,
+  });
+  checkCardsRowsKeys({
+    showCardsRows: () => flushSync(() => root.render(<Gallery cardsRows />)),
     frames,
     monitor,
   });

@@ -51,6 +51,10 @@ open past its original duration. It tabs to Retry and activates the inline alert
 The small parts view checks a loaded avatar, initials and visible progress
 fills. Enter activates Copy with focus retained. Tab reaches the code text
 and Shift+Tab returns to Copy.
+The cards and rows view checks the switch's role and label, Space turning it
+off, and the disclosure trigger's focus and closed state. Enter opens the
+panel with `aria-expanded` and visible content, Space closes it and hides
+the panel, and Tab reaches the command row with visible focus.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -90,6 +94,8 @@ and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
 The notifications view keeps `-notifications-alerts.png`, `-toast-open.png`
 and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
+The cards and rows view keeps `-cards-and-rows.png` and
+`-cards-and-rows-open.png`.
 Every policy and scheme pass must capture the Button, forms and Select
 scenes; a pass that produces no evidence fails the run. A scene added later
 records itself and needs no change to the check.

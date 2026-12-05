@@ -266,6 +266,28 @@ to `./controls`. They use the [controls styles](#controls-bridge).
 | `ToggleGroup` | Name the group and give it `options` with unique string values, visible labels and optional disabled state. By default only one item can be pressed through user interaction. Pass `multiple` to press items independently. Pressing a selected item unpresses it, and each button exposes `aria-pressed`. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Both value props are arrays of pressed option values. Supply at most one value in single mode. |
 | `SearchField` | A native search input in an input group with an inline clear button. Label it with `Field`, a native label, or an ARIA label. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Typing and clearing use the same callback, and Clear sends the empty string and focuses the input. The clear action is available for nonempty, editable values. Override `clearLabel` to localize “Clear search.” A ref points to the input. |
 
+### Cards and rows
+
+[P3-S11](../plans/suite.md#phase-3--the-controls-large) adds these exports
+to `./controls`. They use the [controls styles](#controls-bridge). Each is
+controlled by its caller: the kit holds no content or state of its own.
+
+| Export | Contract |
+| --- | --- |
+| `Card` | A framed surface with optional `title`, `description`, `actions`, `footer` and `size` (`default` or `sm`), and free `children` content. It adds no landmark or heading role; the caller chooses the heading that names it. |
+| `PageHeader` | A page title as a level-1 heading, with optional `description` and `actions`. |
+| `SectionHeader` | A section title with optional `description`, `actions` and heading `level` (2 to 6, default 2), so a section fits its page's outline. |
+| `KeyValues` | A definition list of `items` with `label` and `value`. Each row pairs one term and one definition; a label is display content, so the caller supplies a stable order and any accessible `aria-label`. |
+| `SwitchRow` | A labelled row around the shared `Switch`. The switch keeps its `switch` role, takes the visible `label` as its accessible name and links a `description` through `aria-describedby`. Pass `checked` and `onCheckedChange` to control it, or the switch props for an uncontrolled row. Space toggles a focused switch; a disabled row ignores input. |
+| `CommandRow` | A full-width action as a native button with a visible `label`, optional `description` and a decorative `shortcut` hint. Enter and Space run the command; a disabled row leaves the tab order. It uses the shared focus ring. |
+| `Collapsible` | A disclosure: a native button `label` with optional `description` and its `children` panel. The trigger exposes `aria-expanded` and, while open, `aria-controls`. Enter and Space toggle it. Use `open` and `onOpenChange`, or `defaultOpen` for an uncontrolled disclosure. A closed panel stays mounted but hidden, so its content leaves the tab order and the accessibility tree. |
+
+The card surface is the window surface with the separator border. Header
+actions use the existing button, and a footer sits below a separator in the
+secondary text token. A command row's hover fill is the inactive
+selection token, and the disclosure indicator is decorative. No token
+values change.
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the
