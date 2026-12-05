@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "test",
+  "correction": "Fail the palette ranking fixture loader when filter.emptyChecks or rank.emptyChecks is missing, empty, or lacks an original no-match or nil-input case, so the tests cannot pass vacuously.",
+  "evidence": "frostyard/frostui#177, cross-review round 1 of head 1950a5d3",
+  "promoted_to": "palette_rank_test.go"
+}

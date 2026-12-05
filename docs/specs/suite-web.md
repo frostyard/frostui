@@ -324,6 +324,24 @@ uses `--ui-code` with `--ui-foreground`. Progress uses `--ui-hover` for
 its track and `--ui-primary` for its fill. The states use the existing
 foreground, muted and destructive colors. No token values change.
 
+### Status
+
+[P3-S15](../plans/suite.md#phase-3--the-controls-large) adds these
+Suite-owned exports to `./controls`. They use the
+[controls bridge](#controls-bridge) and have no connection or job backend.
+
+| Control | Contract |
+| --- | --- |
+| `StepList` | Supply a list `label` and ordered `steps` with stable unique IDs, visible labels and the app's `waiting`, `running`, `done`, `failed` or `skipped` state. For a live timer, supply a running step's finite `startedAt` in milliseconds on the same clock as `now` (defaults to `Date.now`). Supply a finite `elapsedMs` for a final duration. Times appear as minutes and seconds. One timer refreshes all timed running steps each second and clears when the last stops or the list unmounts. Elapsed text stays outside live regions. |
+| `ConnectionStatus` | Pass the app's `connected`, `offline`, `reconnecting` or `connecting` state and keep the component mounted across transitions. The visible state is text in a persistent, polite, atomic status region. The colored mark is decorative. |
+| `ConnectingScreen` | Place this in the app's page while it establishes a connection. It uses Loading with a visible `label` (default “Connecting”) and accepts an optional `description`. The spinner follows reduced motion. |
+| `StatusBar`, `StatusBarItem` | The bar is a named group with a `label` and app-supplied children. Each item presents a `label` and `value`. The app may also place ConnectionStatus in the bar. These displays add no tab stops. |
+
+StepList and ConnectionStatus accept per-state `labels` for localization.
+Status uses the bridge's foreground, muted, primary, destructive, sidebar
+and border colors. Connection marks also use the shared `--success` and
+`--warning` tokens. The controls introduce no token values.
+
 ### Tabs and search
 
 [P3-S7](../plans/suite.md#phase-3--the-controls-large) adds these exports
@@ -364,6 +382,30 @@ Import these controls from `@frostyard/frostui/controls` and include the
   request the focused row through `onSelectionChange(id)`. Only the supplied
   `selectedId` controls the current row. Use `null` for no selection. A
   change of the current row leaves focus where the user placed it.
+
+### Cards and rows
+
+[P3-S11](../plans/suite.md#phase-3--the-controls-large) adds these exports
+to `./controls`. They use the [controls styles](#controls-bridge). The
+caller supplies the content and, for a stateful control, the value.
+SwitchRow and Collapsible also accept their uncontrolled `defaultChecked`
+or `defaultOpen` form, where the control keeps only that local state.
+
+| Export | Contract |
+| --- | --- |
+| `Card` | A framed surface with optional `title`, `description`, `actions`, `footer` and `size` (`default` or `sm`), and free `children` content. It adds no landmark or heading role; the caller chooses the heading that names it. |
+| `PageHeader` | A page title as a level-1 heading, with optional `description` and `actions`. |
+| `SectionHeader` | A section title with optional `description`, `actions` and heading `level` (2 to 6, default 2), so a section fits its page's outline. |
+| `KeyValues` | A definition list of `items` with `label` and `value`. Each row pairs one term and one definition; a label is display content, so the caller supplies a stable order and any accessible `aria-label`. |
+| `SwitchRow` | A labelled row around the shared `Switch`. The switch keeps its `switch` role, takes the visible `label` as its accessible name and links a `description` through `aria-describedby`. Pass `checked` and `onCheckedChange` to control it, or the switch props for an uncontrolled row. Space toggles a focused switch; a disabled row ignores input. |
+| `CommandRow` | A full-width action as a native button with a visible `label`, optional `description` and a decorative `shortcut` hint. Enter and Space run the command; a disabled row leaves the tab order. It uses the shared focus ring. |
+| `Collapsible` | A disclosure: a native button `label` with optional `description` and its `children` panel. The trigger exposes `aria-expanded` and, while open, `aria-controls`. Enter and Space toggle it. Pass `disabled` to ignore interaction and leave the trigger out of the tab order. Use `open` and `onOpenChange`, or `defaultOpen` for an uncontrolled disclosure. A closed panel stays mounted but hidden, so its content leaves the tab order and the accessibility tree. |
+
+The card surface is the window surface with the separator border. Header
+actions use the existing button, and a footer sits below a separator in the
+secondary text token. A command row's hover fill is the inactive
+selection token, and the disclosure indicator is decorative. No token
+values change.
 
 ### Button
 
@@ -590,6 +632,12 @@ rule to fail for both unnamed buttons and pass for both named buttons.
 modifiers, named and function keys, composition, and editor precedence.
 `test/shortcut-help.test.tsx` checks grouped keycaps, the named dialog in
 the controls portal, Escape dismissal and focus return.
+
+`test/status.test.tsx` uses a fake clock for StepList's elapsed time and
+timer cleanup, checks ConnectionStatus updates in the same live region,
+and scans the status displays with axe in both schemes. The
+[Status gallery](../../suite/gallery/README.md#pictures) checks the
+connection states and normal Tab order with native keys.
 
 Happy DOM supplies DOM semantics without a browser layout engine. Text
 ranges have no layout rectangles. Here axe's `color-contrast` reports

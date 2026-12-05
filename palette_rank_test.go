@@ -1,56 +1,172 @@
 package frostui
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"testing"
 )
+
+// The cases for Match, Filter and Rank live in testdata/palette-rank.json so
+// that the suite's TypeScript ranking test reads the same fixtures. Order in
+// the file is the order the tests assert and iterate in.
+
+const paletteRankFixture = "testdata/palette-rank.json"
+
+type paletteRankFixtures struct {
+	Match  matchFixtures  `json:"match"`
+	Filter filterFixtures `json:"filter"`
+	Rank   rankFixtures   `json:"rank"`
+}
+
+type matchFixtures struct {
+	Query string      `json:"query"`
+	Cases []matchCase `json:"cases"`
+}
+
+type matchCase struct {
+	Text    string `json:"text"`
+	Score   int    `json:"score"`
+	Matched bool   `json:"matched"`
+}
+
+type filterFixtures struct {
+	Query       string             `json:"query"`
+	Commands    []filterCommand    `json:"commands"`
+	Want        []string           `json:"want"`
+	EmptyChecks []filterEmptyCheck `json:"emptyChecks"`
+}
+
+type filterCommand struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Hint  string `json:"hint"`
+}
+
+type filterEmptyCheck struct {
+	Name     string `json:"name"`
+	Query    string `json:"query"`
+	NilInput bool   `json:"nilInput"`
+}
+
+type rankFixtures struct {
+	Query       string           `json:"query"`
+	Items       []string         `json:"items"`
+	Limits      []rankLimitCase  `json:"limits"`
+	EmptyChecks []rankEmptyCheck `json:"emptyChecks"`
+}
+
+type rankLimitCase struct {
+	Limit int      `json:"limit"`
+	Want  []string `json:"want"`
+}
+
+type rankEmptyCheck struct {
+	Limit    int    `json:"limit"`
+	Query    string `json:"query"`
+	NilInput bool   `json:"nilInput"`
+}
+
+func loadPaletteRankFixtures(t *testing.T) paletteRankFixtures {
+	t.Helper()
+	data, err := os.ReadFile(paletteRankFixture)
+	if err != nil {
+		t.Fatalf("read %s: %v", paletteRankFixture, err)
+	}
+	var f paletteRankFixtures
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatalf("parse %s: %v", paletteRankFixture, err)
+	}
+	if len(f.Match.Cases) == 0 || len(f.Filter.Commands) == 0 || len(f.Filter.Want) == 0 || len(f.Rank.Limits) == 0 {
+		t.Fatalf("%s has no cases", paletteRankFixture)
+	}
+	// The empty-result checks protect the base's nil versus non-nil empty
+	// distinction. Require their groups and each original case, so a fixture
+	// that drops them fails here instead of passing with the loops not run.
+	if len(f.Filter.EmptyChecks) == 0 {
+		t.Fatalf("%s: filter.emptyChecks is missing or empty", paletteRankFixture)
+	}
+	if !hasFilterEmptyCheck(f.Filter.EmptyChecks, "qq", false) ||
+		!hasFilterEmptyCheck(f.Filter.EmptyChecks, "ab", true) {
+		t.Fatalf("%s: filter.emptyChecks lacks the no-match or nil-input case", paletteRankFixture)
+	}
+	if len(f.Rank.EmptyChecks) == 0 {
+		t.Fatalf("%s: rank.emptyChecks is missing or empty", paletteRankFixture)
+	}
+	if !hasRankEmptyCheck(f.Rank.EmptyChecks, 0, "qq", false) ||
+		!hasRankEmptyCheck(f.Rank.EmptyChecks, 2, "qq", false) ||
+		!hasRankEmptyCheck(f.Rank.EmptyChecks, 0, "ab", true) {
+		t.Fatalf("%s: rank.emptyChecks lacks a no-match or nil-input case", paletteRankFixture)
+	}
+	return f
+}
+
+func hasFilterEmptyCheck(checks []filterEmptyCheck, query string, nilInput bool) bool {
+	for _, c := range checks {
+		if c.Query == query && c.NilInput == nilInput {
+			return true
+		}
+	}
+	return false
+}
+
+func hasRankEmptyCheck(checks []rankEmptyCheck, limit int, query string, nilInput bool) bool {
+	for _, c := range checks {
+		if c.Limit == limit && c.Query == query && c.NilInput == nilInput {
+			return true
+		}
+	}
+	return false
+}
 
 // With the query "ab", Match scores: "a b" 15, "ab" 13, "x ab" 10,
 // "axb" 10, "xab" 5, "zz" no match. TestMatchScoresForRanking pins them.
 
 func TestMatchScoresForRanking(t *testing.T) {
-	want := map[string]int{"a b": 15, "ab": 13, "x ab": 10, "axb": 10, "xab": 5}
-	for text, score := range want {
-		if s, ok := Match("ab", text); !ok || s != score {
-			t.Errorf("Match(ab, %q) = %d, %v; want %d, true", text, s, ok, score)
+	f := loadPaletteRankFixtures(t)
+	for _, tc := range f.Match.Cases {
+		s, ok := Match(f.Match.Query, tc.Text)
+		if ok != tc.Matched {
+			t.Errorf("Match(%s, %q) ok = %v; want %v", f.Match.Query, tc.Text, ok, tc.Matched)
+			continue
 		}
-	}
-	if _, ok := Match("ab", "zz"); ok {
-		t.Error("Match(ab, zz) matched")
+		if tc.Matched && s != tc.Score {
+			t.Errorf("Match(%s, %q) = %d; want %d", f.Match.Query, tc.Text, s, tc.Score)
+		}
 	}
 }
 
 func TestFilterScoresHintsAndKeepsTies(t *testing.T) {
-	cmds := []Command{
-		{ID: "hint-only", Title: "zz", Hint: "ab"},    // 13-4 = 9
-		{ID: "tie-a", Title: "x ab", Hint: "xab"},     // 10; hint 5-4 is lower
-		{ID: "tie-b", Title: "axb", Hint: "zz"},       // 10
-		{ID: "tie-c", Title: "x ab"},                  // 10
-		{ID: "hint-wins", Title: "xab", Hint: "a b"},  // 15-4 = 11 beats 5
-		{ID: "title-wins", Title: "ab", Hint: "ab"},   // 13; hint 9 is lower
-		{ID: "none", Title: "zz"},                     // no match
-		{ID: "empty-hint", Title: "zz", Hint: ""},     // no match
-		{ID: "late-tie", Title: "zz", Hint: "x ab z"}, // hint 10-4 = 6
+	f := loadPaletteRankFixtures(t)
+	cmds := make([]Command, 0, len(f.Filter.Commands))
+	for _, c := range f.Filter.Commands {
+		cmds = append(cmds, Command{ID: c.ID, Title: c.Title, Hint: c.Hint})
 	}
-	// "x ab z": a after space 6, b 4, len 6/16 = 0: 10, minus 4 = 6.
-	got := ids(Filter(cmds, "ab"))
-	want := []string{"title-wins", "hint-wins", "tie-a", "tie-b", "tie-c", "hint-only", "late-tie"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Filter(ab) = %v, want %v", got, want)
+	got := ids(Filter(cmds, f.Filter.Query))
+	if !reflect.DeepEqual(got, f.Filter.Want) {
+		t.Errorf("Filter(%s) = %v, want %v", f.Filter.Query, got, f.Filter.Want)
 	}
 
-	none := Filter(cmds, "qq")
-	if none == nil || len(none) != 0 {
-		t.Errorf("Filter with no match = %#v, want a non-nil empty slice", none)
-	}
-	if empty := Filter(nil, "ab"); empty == nil || len(empty) != 0 {
-		t.Errorf("Filter(nil) = %#v, want a non-nil empty slice", empty)
+	for _, tc := range f.Filter.EmptyChecks {
+		var none []Command
+		if !tc.NilInput {
+			none = Filter(cmds, tc.Query)
+		} else {
+			none = Filter(nil, tc.Query)
+		}
+		if none == nil || len(none) != 0 {
+			t.Errorf("Filter %s (%s) = %#v, want a non-nil empty slice", tc.Name, tc.Query, none)
+		}
 	}
 }
 
 func TestRankKeepsTiesAndCutsAfterSorting(t *testing.T) {
+	f := loadPaletteRankFixtures(t)
 	type item struct{ name string }
-	items := []item{{"xab"}, {"x ab"}, {"zz"}, {"ab"}, {"axb"}, {"a b"}}
+	items := make([]item, 0, len(f.Rank.Items))
+	for _, name := range f.Rank.Items {
+		items = append(items, item{name})
+	}
 	text := func(it item) string { return it.name }
 	names := func(its []item) []string {
 		out := []string{}
@@ -59,31 +175,21 @@ func TestRankKeepsTiesAndCutsAfterSorting(t *testing.T) {
 		}
 		return out
 	}
-	all := []string{"a b", "ab", "x ab", "axb", "xab"}
-	for _, tc := range []struct {
-		limit int
-		want  []string
-	}{
-		{0, all},
-		{-1, all},
-		{10, all},
-		{5, all},
-		{2, all[:2]},
-		{3, all[:3]},
-		{4, all[:4]},
-		{1, all[:1]},
-	} {
-		if got := names(Rank(items, "ab", tc.limit, text)); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("Rank(ab, limit %d) = %q, want %q", tc.limit, got, tc.want)
+	for _, tc := range f.Rank.Limits {
+		if got := names(Rank(items, f.Rank.Query, tc.Limit, text)); !reflect.DeepEqual(got, tc.Want) {
+			t.Errorf("Rank(%s, limit %d) = %q, want %q", f.Rank.Query, tc.Limit, got, tc.Want)
 		}
 	}
-	for _, limit := range []int{0, 2} {
-		if got := Rank(items, "qq", limit, text); got == nil || len(got) != 0 {
-			t.Errorf("Rank with no match, limit %d = %#v, want a non-nil empty slice", limit, got)
+	for _, tc := range f.Rank.EmptyChecks {
+		var got []item
+		if !tc.NilInput {
+			got = Rank(items, tc.Query, tc.Limit, text)
+		} else {
+			got = Rank([]item(nil), tc.Query, tc.Limit, text)
 		}
-	}
-	if got := Rank([]item(nil), "ab", 0, text); got == nil || len(got) != 0 {
-		t.Errorf("Rank(nil) = %#v, want a non-nil empty slice", got)
+		if got == nil || len(got) != 0 {
+			t.Errorf("Rank %s, limit %d = %#v, want a non-nil empty slice", tc.Query, tc.Limit, got)
+		}
 	}
 }
 

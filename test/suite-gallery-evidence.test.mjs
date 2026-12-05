@@ -27,7 +27,10 @@ const live = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url))
 
 const policies = ["frostmail", "lodge"];
 const schemes = ["light", "dark"];
-const scenes = ["main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open"];
+const scenes = [
+  "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
+  "status-connected", "status-offline", "status-reconnecting", "status-connecting",
+];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
 function sha256(text) {
@@ -394,6 +397,13 @@ panes-resized
 panes-item-focused
 panes-item-selected
 panes-narrow 40 50 A1B2C3
+cards-and-rows-ready 40 50 A1B2C3
+switch-off
+switch-tab
+collapsible-ready
+collapsible-open 40 50 A1B2C3
+collapsible-closed
+command-focused
 shortcut-help-ready
 shortcut-help-trigger-focused
 shortcut-help-shortcut-open
@@ -405,6 +415,13 @@ shortcut-help-window-f8
 shortcut-help-editor-focused
 shortcut-help-editor-typed
 shortcut-help-editor-f8
+status-connected
+status-next-focused 40 50 !000000
+status-offline
+status-reconnecting
+status-connecting
+status-reset-focused
+status-reset
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -491,8 +508,13 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcode-copied\tfrostmail-light-code-copied.png",
     "capture\tfrostmail\tlight\tpanes-wide\tfrostmail-light-panes-wide.png",
     "capture\tfrostmail\tlight\tpanes-narrow\tfrostmail-light-panes-narrow.png",
+    "capture\tfrostmail\tlight\tcards-and-rows\tfrostmail-light-cards-and-rows.png",
+    "capture\tfrostmail\tlight\tcards-and-rows-open\tfrostmail-light-cards-and-rows-open.png",
     "capture\tfrostmail\tlight\tshortcut-help-closed\tfrostmail-light-shortcut-help-closed.png",
     "capture\tfrostmail\tlight\tshortcut-help-open\tfrostmail-light-shortcut-help-open.png",
+    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+      (scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`,
+    ),
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -517,8 +539,13 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcode-copied\tfrostmail-dark-code-copied.png",
     "capture\tfrostmail\tdark\tpanes-wide\tfrostmail-dark-panes-wide.png",
     "capture\tfrostmail\tdark\tpanes-narrow\tfrostmail-dark-panes-narrow.png",
+    "capture\tfrostmail\tdark\tcards-and-rows\tfrostmail-dark-cards-and-rows.png",
+    "capture\tfrostmail\tdark\tcards-and-rows-open\tfrostmail-dark-cards-and-rows-open.png",
     "capture\tfrostmail\tdark\tshortcut-help-closed\tfrostmail-dark-shortcut-help-closed.png",
     "capture\tfrostmail\tdark\tshortcut-help-open\tfrostmail-dark-shortcut-help-open.png",
+    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+      (scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`,
+    ),
   ]);
   const check = spawnSync(
     "node",
@@ -547,5 +574,13 @@ test("ShortcutHelp captures are required in the evidence manifest", (t) => {
   assert.throws(
     () => validateEvidence(parseCaptures(readFileSync(captures, "utf8"))),
     /missing evidence: frostmail\/light did not capture scene\(s\) shortcut-help-open/,
+  );
+});
+
+test("Status captures are required in the evidence manifest", (t) => {
+  const { captures } = fixture(t, { record: scenes.filter((scene) => scene !== "status-connecting") });
+  assert.throws(
+    () => validateEvidence(parseCaptures(readFileSync(captures, "utf8"))),
+    /missing evidence: frostmail\/light did not capture scene\(s\) status-connecting/,
   );
 });

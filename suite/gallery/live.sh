@@ -212,12 +212,18 @@ if [[ ${1:-} == --session ]]; then
 			}
 			gallery_capture() {
 				local image="$shots/$policy-$scheme-$1.png" px=${2:-} py=${3:-} wanted=${4:-}
-				local paint_deadline=$((SECONDS + limit))
+				local paint_deadline=$((SECONDS + limit)) pixel
 				while ((SECONDS < paint_deadline)); do
 					timeout "$((paint_deadline - SECONDS))" "${capture[@]}" -silent -window "$window" -strip "$image" ||
 						trace_fail "$1 capture failed"
 					[[ $("${inspect[@]}" -format "%wx%h" "$image") == 800x380 ]] || trace_fail "invalid $1 capture size"
-					if [[ -z $wanted || $("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image") == "$wanted" ]]; then
+					pixel=
+					if [[ -n $wanted ]]; then
+						pixel=$("${inspect[@]}" -format "%[hex:p{$px,$py}]" "$image")
+					fi
+					# Some probes check that the outline replaced the background.
+					if [[ -z $wanted || $pixel == "$wanted" ||
+						($wanted == !* && $pixel =~ ^[0-9A-F]{6}$ && $pixel != "${wanted:1}") ]]; then
 						record capture "$policy" "$scheme" "$1" "$(basename -- "$image")"
 						return
 					fi
@@ -228,7 +234,7 @@ if [[ ${1:-} == --session ]]; then
 				local key=$1 label=$2 image=$3
 				xdotool key "$key" || trace_fail "could not send edge key $key"
 				read_event "$label"
-				[[ $event =~ ^$label\ ([0-9]+)\ ([0-9]+)\ ([0-9A-F]{6})$ ]] || trace_fail "expected painted $label coordinates, got $event"
+				[[ $event =~ ^$label\ ([0-9]+)\ ([0-9]+)\ ([!]?[0-9A-F]{6})$ ]] || trace_fail "expected painted $label coordinates, got $event"
 				gallery_capture "$image" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
 			}
 			gallery_key F10 form-ready
@@ -409,6 +415,14 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+Tab panes-item-focused
 			gallery_key Return panes-item-selected
 			edge_capture w panes-narrow panes-narrow
+			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before cards and rows capture'
+			edge_capture r cards-and-rows-ready cards-and-rows
+			gallery_key space switch-off
+			gallery_key Tab switch-tab
+			gallery_key Tab collapsible-ready
+			edge_capture Return collapsible-open cards-and-rows-open
+			gallery_key space collapsible-closed
+			gallery_key Tab command-focused
 			gallery_key F2 shortcut-help-ready
 			gallery_key Tab shortcut-help-trigger-focused
 			gallery_capture shortcut-help-closed
@@ -424,7 +438,17 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key a shortcut-help-editor-typed
 			gallery_key 74 shortcut-help-editor-f8
 			printf 'suite-live: %s / %s / base=%s shortcut help verified Mod+Shift+K, trigger, Tab, Escape, opener focus and window/editor F8\n' "$policy" "$scheme" "$base"
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, and tooltip focus, hover and dismissal, and notification countdown, actions and Retry, and pane resize and source selection (800x380)\n' "$policy" "$scheme" "$base"
+			gallery_key F3 status-connected
+			# Wait for X11 to paint the focused button after the elapsed timer appears.
+			edge_capture Tab status-next-focused status-connected
+			for connection in offline reconnecting connecting; do
+				gallery_key Return "status-$connection"
+				gallery_capture "status-$connection"
+			done
+			gallery_key Tab status-reset-focused
+			gallery_key Return status-reset
+			printf 'suite-live: %s / %s / base=%s status verified all steps, connection transitions, connecting screen and tab order\n' "$policy" "$scheme" "$base"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, cards and rows switch and disclosure keyboard paths, shortcut help, and status (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=
