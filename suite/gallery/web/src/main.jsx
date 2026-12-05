@@ -10,7 +10,7 @@ import { checkFormKeys, Forms } from "./forms.jsx";
 import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx";
 import { checkPanesSourceListKeys, PanesSourceListExample } from "./panes-source-list.jsx";
 import { waitForLayout } from "./readiness.js";
-import { ShortcutHelpExample } from "./shortcut-help.jsx";
+import { checkShortcutHelpKeys, ShortcutHelpExample } from "./shortcut-help.jsx";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { TabsSearchExample } from "./tabs-search.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
@@ -138,6 +138,11 @@ function registerKeyProbes() {
   });
   checkSmallPartsKeys({
     showSmallParts: () => flushSync(() => root.render(<Gallery smallParts />)),
+    frames,
+    monitor,
+  });
+  checkShortcutHelpKeys({
+    showShortcutHelp: () => flushSync(() => root.render(<Gallery shortcutHelp />)),
     frames,
     monitor,
   });

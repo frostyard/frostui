@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web shortcut help",
+  "correction": "Exercise ShortcutHelp with trusted keys in both native gallery policies and schemes. Check opening by binding and trigger, Tab focus, Escape focus return and scoped F8, then require the closed and open pictures in evidence.",
+  "evidence": "p-wak-P3-S14, L2 lens addendum accepted at reviewed head cb024221dd5b0d2539595025a60ebcb8bd24566c.",
+  "promoted_to": "test/suite-gallery-evidence.test.mjs"
+}
