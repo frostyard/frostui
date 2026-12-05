@@ -30,7 +30,7 @@ export function Collapsible({ label, description, children, className, ...props 
     >
       <CollapsiblePrimitive.Trigger
         data-slot="collapsible-trigger"
-        className={`flex w-full min-w-0 items-center justify-between gap-ui-pad-x px-ui-pad-x py-ui-pad-x
+        className={`group flex w-full min-w-0 items-center justify-between gap-ui-pad-x px-ui-pad-x py-ui-pad-x
           text-start text-sidebar-row text-ui-foreground enabled:hover:bg-ui-hover disabled:pointer-events-none
           disabled:opacity-50 ${fieldFocus}`}
       >
@@ -47,7 +47,7 @@ export function Collapsible({ label, description, children, className, ...props 
         <span
           aria-hidden="true"
           data-slot="collapsible-indicator"
-          className="shrink-0 text-ui-muted motion-safe:transition-transform motion-reduce:transition-none data-[panel-open]:rotate-90"
+          className="shrink-0 text-ui-muted motion-safe:transition-transform motion-reduce:transition-none group-data-[panel-open]:rotate-90"
         >
           ›
         </span>

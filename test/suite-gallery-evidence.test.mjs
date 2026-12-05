@@ -390,6 +390,7 @@ code-focused
 copy-focused
 cards-and-rows-ready 40 50 A1B2C3
 switch-off
+switch-tab
 collapsible-ready
 collapsible-open 40 50 A1B2C3
 collapsible-closed

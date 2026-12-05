@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "docs/specs",
+  "correction": "Describe controlled and uncontrolled variants together: a control is controlled only where its contract says so, and name the uncontrolled default forms.",
+  "evidence": "d1205-1 owner correction 1, review of head abeebcc; guard test/suite-gallery-markup.test.mjs",
+  "promoted_to": ""
+}

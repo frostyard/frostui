@@ -406,7 +406,8 @@ if [[ ${1:-} == --session ]]; then
 			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before cards and rows capture'
 			edge_capture r cards-and-rows-ready cards-and-rows
 			gallery_key space switch-off
-			gallery_key q collapsible-ready
+			gallery_key Tab switch-tab
+			gallery_key Tab collapsible-ready
 			edge_capture Return collapsible-open cards-and-rows-open
 			gallery_key space collapsible-closed
 			gallery_key Tab command-focused

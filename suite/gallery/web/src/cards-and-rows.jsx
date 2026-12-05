@@ -17,7 +17,7 @@ const project = [
 
 export function CardsRowsExample() {
   return (
-    <section aria-labelledby="cards-rows-title" id="cards-and-rows">
+    <section aria-label="Cards and rows" id="cards-and-rows">
       <PageHeader title="Cards and rows" actions={<Button variant="primary">Save changes</Button>} />
       <div className="cards-rows-grid">
         <Card
@@ -62,6 +62,16 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
   const trigger = () => scene()?.querySelector("[data-slot=collapsible-trigger]");
   const panel = () => scene()?.querySelector("[data-slot=collapsible-panel]");
   const focused = (element) => element === document.activeElement && element?.matches(":focus-visible");
+  const indicator = () => scene()?.querySelector("[data-slot=collapsible-indicator]");
+  const rotate = () => getComputedStyle(indicator()).rotate;
+  const settledRotate = async (wanted) => {
+    for (let frame = 0; frame < 120; frame += 1) {
+      if (monitor.violations.length) return false;
+      if (wanted(rotate())) return true;
+      await frames();
+    }
+    return wanted(rotate());
+  };
 
   const watchScene = () => {
     const control = scene()?.querySelector("[data-slot=switch-row] [data-slot=switch]");
@@ -78,8 +88,8 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
       await frames();
       const expanded = trigger().getAttribute("aria-expanded");
       if (expanded === "true") {
-        if (panel().hasAttribute("hidden")) {
-          monitor.report("invalid open panel visibility");
+        if (panel().hasAttribute("hidden") || !(await settledRotate((value) => value === "90deg"))) {
+          monitor.report("invalid open panel or indicator state");
           return;
         }
         const action = panel().querySelector("[data-slot=button]");
@@ -89,8 +99,12 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
         );
         return;
       }
-      if (expanded !== "false" || !panel().hasAttribute("hidden")) {
-        monitor.report("invalid closed panel visibility");
+      if (
+        expanded !== "false" ||
+        !panel().hasAttribute("hidden") ||
+        !(await settledRotate((value) => value !== "90deg"))
+      ) {
+        monitor.report("invalid closed panel or indicator state");
         return;
       }
       monitor.report("collapsible-closed");
@@ -123,19 +137,27 @@ export function checkCardsRowsKeys({ showCardsRows, frames, monitor }) {
       monitor.report(
         `cards-and-rows-ready ${Math.floor(box.left + 6)} ${Math.floor(box.top + box.height / 2)} ${backgroundColor(save)}`,
       );
-    } else if (scene() && event.key === "q") {
-      event.preventDefault();
-      trigger().focus();
+    } else if (scene() && event.code === "Tab") {
+      const before = document.activeElement;
+      const control = scene().querySelector("[data-slot=switch-row] [data-slot=switch]");
+      const compact = scene().querySelectorAll("[data-slot=switch-row] [data-slot=switch]")[1];
       await frames();
-      if (!focused(trigger()) || trigger().getAttribute("aria-expanded") !== "false" || !panel().hasAttribute("hidden")) {
-        monitor.report("invalid collapsible focus or state");
+      if (before === control) {
+        monitor.report(focused(compact) ? "switch-tab" : "invalid switch tab path");
         return;
       }
-      monitor.report("collapsible-ready");
-    } else if (scene() && event.code === "Tab" && document.activeElement === trigger()) {
-      await frames();
-      const command = scene().querySelector("[data-slot=command-row]");
-      monitor.report(focused(command) ? "command-focused" : "invalid command focus path");
+      if (before === compact) {
+        if (!focused(trigger()) || trigger().getAttribute("aria-expanded") !== "false" || !panel().hasAttribute("hidden")) {
+          monitor.report("invalid collapsible focus or state");
+          return;
+        }
+        monitor.report("collapsible-ready");
+        return;
+      }
+      if (before === trigger()) {
+        const command = scene().querySelector("[data-slot=command-row]");
+        monitor.report(focused(command) ? "command-focused" : "invalid command focus path");
+      }
     }
   });
 }

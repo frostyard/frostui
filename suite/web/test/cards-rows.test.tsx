@@ -148,6 +148,20 @@ describe("cards and rows", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("Collapsible: the indicator follows the trigger's open state", () => {
+    render(
+      <Collapsible label="Advanced">
+        <p>Hidden detail</p>
+      </Collapsible>,
+    );
+    const trigger = screen.getByRole("button", { name: "Advanced" });
+    const indicator = document.querySelector("[data-slot=collapsible-indicator]");
+    const classes = indicator?.getAttribute("class")?.split(/\s+/) ?? [];
+    expect(trigger.classList.contains("group"), "the trigger is the group that owns its open state").toBe(true);
+    expect(classes).toContain("group-data-[panel-open]:rotate-90");
+    expect(classes, "the indicator must not watch its own attributes").not.toContain("data-[panel-open]:rotate-90");
+  });
+
   it("Collapsible: controlled open follows its prop", () => {
     const change = vi.fn();
     const view = render(

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite/gallery",
+  "correction": "Prove focus paths in the live gate with trusted Tab keys; do not report a programmatic focus as a keyboard path.",
+  "evidence": "d1205-1 owner correction 1, review of head abeebcc; guard test/suite-gallery-markup.test.mjs and the suite-live cards and rows scene",
+  "promoted_to": ""
+}

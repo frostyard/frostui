@@ -269,8 +269,10 @@ to `./controls`. They use the [controls styles](#controls-bridge).
 ### Cards and rows
 
 [P3-S11](../plans/suite.md#phase-3--the-controls-large) adds these exports
-to `./controls`. They use the [controls styles](#controls-bridge). Each is
-controlled by its caller: the kit holds no content or state of its own.
+to `./controls`. They use the [controls styles](#controls-bridge). The
+caller supplies the content and, for a stateful control, the value.
+SwitchRow and Collapsible also accept their uncontrolled `defaultChecked`
+or `defaultOpen` form, where the control keeps only that local state.
 
 | Export | Contract |
 | --- | --- |
