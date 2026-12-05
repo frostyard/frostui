@@ -274,8 +274,9 @@ four connection states with the same step list and status bar.
 - **Controlled:** an app passes a control's items and state, and receives
   its events. The kit holds no app's state store.
 - **The palette:** it ranks as the MyGo kit's `Match` ranks, in the kit's
-  code, and cmdk does not filter or sort a second time. The spec pins the
-  source contract:
+  code, and cmdk does not filter or sort a second time. The
+  [palette and autocomplete contract](../specs/suite-web.md#command-palette-and-autocomplete)
+  pins the source behavior:
   - each item has a stable ID;
   - a source answers now or later, and a query's ID drops stale answers;
   - loading, error and empty states;

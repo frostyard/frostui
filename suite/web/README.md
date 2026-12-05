@@ -181,6 +181,34 @@ draws a row with `renderItem` (`highlight` marks the matched text):
 />
 ```
 
+### Command palette and autocomplete
+
+Use these controls inside a `ControlsProvider`. Keep source definitions
+stable across renders and give every command and option a stable ID.
+
+```tsx
+import { Button, Combobox, CommandPalette } from "@frostyard/frostui/controls";
+
+<CommandPalette
+  trigger={<Button>Open command palette</Button>}
+  commands={[{ id: "export", title: "Export report", group: "File", run: exportReport }]}
+  sources={searchSources}
+/>
+
+<Combobox
+  label="Destination city"
+  options={cityOptions}
+  value={city}
+  onValueChange={setCity}
+/>
+```
+
+A source can call `request.reply(items)` synchronously or after its work
+finishes. Use `request.signal` to cancel the work when the palette closes
+or a newer query takes over, and call `request.fail(message)` for a
+visible source error. The kit ranks results across sources. Focus returns
+to the palette opener or the caller’s `fallbackFocus` when it is gone.
+
 ### Keyboard shortcuts
 
 Import the framework-free key map from `@frostyard/frostui/keymap` and

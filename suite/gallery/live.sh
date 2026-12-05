@@ -448,6 +448,42 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Tab status-reset-focused
 			gallery_key Return status-reset
 			printf 'suite-live: %s / %s / base=%s status verified all steps, connection transitions, connecting screen and tab order\n' "$policy" "$scheme" "$base"
+			# The loading request is released by F6. All waits use the page's
+			# state and policy listener before taking the next capture.
+			gallery_key 70 palette-ready
+			gallery_key Tab palette-trigger-focused
+			gallery_key Return palette-grouped
+			gallery_capture palette-grouped
+			gallery_key Down palette-moved
+			gallery_key Return palette-chosen
+			gallery_key Return palette-reopened
+			gallery_key s palette-ranked
+			gallery_capture palette-ranked
+			gallery_key BackSpace palette-cleared
+			gallery_key z palette-loading
+			gallery_capture palette-loading
+			gallery_key F6 palette-error
+			gallery_capture palette-error
+			gallery_key BackSpace palette-cleared
+			gallery_key q palette-empty
+			gallery_capture palette-empty
+			gallery_key Escape palette-dismissed
+			gallery_key Return palette-reopened-for-removal
+			gallery_key 71 palette-trigger-removed
+			gallery_key Escape palette-fallback-focused
+			gallery_key Tab combobox-focused
+			gallery_key b combobox-open
+			gallery_capture combobox-open
+			gallery_key Down combobox-moved
+			gallery_key Return combobox-chosen
+			gallery_capture combobox-chosen
+			gallery_key Down combobox-reopened
+			gallery_key Escape combobox-dismissed
+			xdotool key ctrl+a
+			gallery_key z combobox-empty
+			gallery_capture combobox-empty
+			gallery_key 71 combobox-fallback-focused
+			printf 'suite-live: %s / %s / base=%s verified palette and autocomplete keyboard paths, source states and fallback focus\n' "$policy" "$scheme" "$base"
 			xdotool mousemove --window "$window" 790 365 || trace_fail 'could not clear hover before toolbar captures'
 			xdotool key y || trace_fail 'could not show the wide toolbar'
 			read_event 'toolbar wide labels'
@@ -468,7 +504,7 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'toolbar menu dismissal'
 			[[ $event == toolbar-menu-closed ]] ||
 				trace_fail "unexpected toolbar menu dismissal: $event"
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, and status (800x380)', "$policy" "$scheme" "$base"
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette and autocomplete (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

@@ -37,8 +37,8 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 
 The package is ESM source that an app's bundler compiles. Its runtime
 dependencies are `@fontsource-variable/inter`, `@base-ui/react@1.9.0`
-and `react-resizable-panels@4.27.0`. Base UI and react-resizable-panels
-are exact pins imported through `./controls`. The legacy
+`cmdk@1.1.1` and `react-resizable-panels@4.27.0`. The three control
+dependencies are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
 React and React DOM ^19. The CSS, `./theme` and `./keymap` require no React.
@@ -144,6 +144,54 @@ at each dismissal. A visible close button defaults to “Close” and
 takes `closeLabel`. Outside presses dismiss by default;
 `disablePointerDismissal` keeps the modal open. The modal traps keyboard
 focus and blocks interaction with the underlying page while open.
+`actionsRef` exposes Base UI’s imperative close action to compositions.
+
+### Command palette and autocomplete
+
+[Phase 3, P3-S10](../plans/suite.md#phase-3--the-controls-large) implements
+the [controls design](../design/suite.md#controls). Both controls use
+the provider’s portal and the existing field, foreground, muted, hover,
+focus, border, background, radius, padding and height bridge aliases.
+
+- `CommandPalette` takes Dialog’s trigger, disclosure and focus-return
+  props. Each open starts with an empty input and puts focus there.
+  Arrow keys move the highlight, Enter or a click chooses an enabled
+  item, and Escape dismisses the dialog. The chosen item’s `run` callback
+  runs when the dialog closes. Supply `fallbackFocus` when an opener can
+  disappear. `title`, `searchLabel` and `placeholder` name the modal and
+  input. The kit Dialog owns the focus trap and cmdk supplies the list
+  and input navigation with filtering disabled.
+- Pass `commands` and a stable `sources` array in priority order. Each
+  `PaletteItem` has a stable `id`, `title` and `run`, with optional
+  `group`, `detail`, `hint` and `disabled`. The first occurrence of an
+  ID wins before filtering, starting with the app commands. Empty
+  queries keep groups in first appearance order and items in their
+  original order inside each group. A source’s title supplies its
+  default group. Nonempty queries produce one descending list, breaking
+  ties by source order and then item order.
+- A `PaletteSource` has a unique `id`, a `title` and a `query(request)`
+  callback. The request has a numeric `id` shared by all sources for
+  that query, its `sourceId`, trimmed `text`, and an `AbortSignal`.
+  Call `reply(items)` or `fail(message)` immediately or later. A current
+  reply replaces the source’s results, and an aborted request returns
+  false from either method. Changing the query or source list, closing
+  the palette, or unmounting it aborts the old requests. Waiting,
+  empty and failed sources announce their state. A thrown error or
+  rejected promise is treated as a failure.
+- `match` returns the MyGo ordered-subsequence score or `undefined`.
+  `filterCommands` matches titles and hints with a four-point hint
+  discount and groups empty queries. `rank` accepts a text projection
+  for arbitrary items, applies a positive limit after the stable sort
+  and preserves order on an empty query. The TypeScript and Go tests
+  read the same [ranking cases](../../testdata/palette-rank.json).
+- `Combobox` is a single-choice autocomplete. Supply a `label`, unique
+  option values and labels, the selected value (or `null`), and
+  `onValueChange`. Typing opens and filters the list by label. Arrows
+  move the highlight, Enter chooses it and Escape dismisses. Keyboard
+  selection and dismissal keep focus at the input. If the open control
+  is removed, `fallbackFocus` can point to a mounted focusable element.
+  The popup shows `emptyText` when no options match and skips disabled
+  choices during keyboard navigation.
 
 ### Key map and ShortcutHelp
 

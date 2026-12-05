@@ -27,9 +27,14 @@ const live = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url))
 
 const policies = ["frostmail", "lodge"];
 const schemes = ["light", "dark"];
+const paletteScenes = [
+  "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
+  "combobox-open", "combobox-chosen", "combobox-empty",
+];
 const scenes = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
+  ...paletteScenes,
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
@@ -37,7 +42,7 @@ function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-function fixture(t, { record = scenes, extraPng = false } = {}) {
+function fixture(t, { record = scenes, extraPng = false, omitFile } = {}) {
   const root = mkdtempSync(join(tmpdir(), "suite-gallery-evidence-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const source = join(root, "work");
@@ -49,6 +54,7 @@ function fixture(t, { record = scenes, extraPng = false } = {}) {
       for (const scene of scenes) {
         if (!record.includes(scene)) continue;
         const file = scene === "main" ? `${policy}-${scheme}.png` : `${policy}-${scheme}-${scene}.png`;
+        if (file === omitFile) continue;
         writeFileSync(join(source, file), `PNG ${file}\n`);
         lines.push(`capture\t${policy}\t${scheme}\t${scene}\t${file}`);
       }
@@ -422,6 +428,30 @@ status-reconnecting
 status-connecting
 status-reset-focused
 status-reset
+palette-ready
+palette-trigger-focused
+palette-grouped
+palette-moved
+palette-chosen
+palette-reopened
+palette-ranked
+palette-cleared
+palette-loading
+palette-error
+palette-cleared
+palette-empty
+palette-dismissed
+palette-reopened-for-removal
+palette-trigger-removed
+palette-fallback-focused
+combobox-focused
+combobox-open
+combobox-moved
+combobox-chosen
+combobox-reopened
+combobox-dismissed
+combobox-empty
+combobox-fallback-focused
 toolbar-wide-labels New Open Save Share Archive
 toolbar-narrow-labels New Open
 toolbar-menu-labels Save Share Archive
@@ -516,7 +546,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcards-and-rows-open\tfrostmail-light-cards-and-rows-open.png",
     "capture\tfrostmail\tlight\tshortcut-help-closed\tfrostmail-light-shortcut-help-closed.png",
     "capture\tfrostmail\tlight\tshortcut-help-open\tfrostmail-light-shortcut-help-open.png",
-    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+    ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`,
     ),
     "capture\tfrostmail\tlight\ttoolbar-wide\tfrostmail-light-toolbar-wide.png",
@@ -550,7 +580,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcards-and-rows-open\tfrostmail-dark-cards-and-rows-open.png",
     "capture\tfrostmail\tdark\tshortcut-help-closed\tfrostmail-dark-shortcut-help-closed.png",
     "capture\tfrostmail\tdark\tshortcut-help-open\tfrostmail-dark-shortcut-help-open.png",
-    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+    ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`,
     ),
     "capture\tfrostmail\tdark\ttoolbar-wide\tfrostmail-dark-toolbar-wide.png",
@@ -594,3 +624,13 @@ test("Status captures are required in the evidence manifest", (t) => {
     /missing evidence: frostmail\/light did not capture scene\(s\) status-connecting/,
   );
 });
+
+for (const scene of paletteScenes) {
+  test(`palette and combobox require the ${scene} capture`, (t) => {
+    const { captures, source } = fixture(t, { omitFile: `frostmail-light-${scene}.png` });
+    assert.throws(
+      () => validateEvidence(parseCaptures(readFileSync(captures, "utf8")), { source }),
+      { message: `missing evidence: frostmail/light did not capture scene(s) ${scene}` },
+    );
+  });
+}

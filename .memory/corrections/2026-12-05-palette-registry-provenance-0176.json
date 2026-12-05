@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Record immutable Base UI / Nova registry sources for CommandPalette and Combobox and describe each adaptation against the upstream parts.",
+  "evidence": "frostyard/frostui, palette owner review round 1 of head a65b96f03ad999c13349f61881a17fee355a8af8",
+  "promoted_to": "suite/web/test/rules.test.ts"
+}

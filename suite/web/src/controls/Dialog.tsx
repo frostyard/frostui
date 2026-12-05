@@ -5,7 +5,7 @@ import { type ModalContentProps, modalBackdrop, modalSurface, useModalFocus } fr
 import { useControlsPortalContainer } from "./portal.js";
 
 export type DialogProps = ModalContentProps &
-  Pick<DialogPrimitive.Root.Props, "open" | "defaultOpen" | "onOpenChange" | "disablePointerDismissal">;
+  Pick<DialogPrimitive.Root.Props, "open" | "defaultOpen" | "onOpenChange" | "disablePointerDismissal" | "actionsRef">;
 
 export function Dialog(props: DialogProps) {
   return (

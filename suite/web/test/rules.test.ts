@@ -56,6 +56,17 @@ describe("the sources", () => {
     }
   });
 
+  it("records immutable Base UI registry sources for CommandPalette and Combobox", () => {
+    const upstream = read("controls/UPSTREAM.md");
+    const pinnedRevision = upstream.match(/^revision `([a-f0-9]{40})`/m)?.[1];
+    expect(pinnedRevision).toBeDefined();
+    for (const id of ["command", "combobox"]) {
+      expect(upstream).toContain(
+        `https://github.com/shadcn-ui/ui/blob/${pinnedRevision}/apps/v4/registry/bases/base/ui/${id}.tsx`,
+      );
+    }
+  });
+
   it("pins its ESM runtime dependencies", () => {
     const pkg = JSON.parse(readRoot("package.json")) as {
       type?: string;
@@ -68,6 +79,7 @@ describe("the sources", () => {
     expect(pkg.dependencies).toEqual({
       "@base-ui/react": expect.stringMatching(/^\d+\.\d+\.\d+$/),
       "@fontsource-variable/inter": "5.3.0",
+      cmdk: "1.1.1",
       "react-resizable-panels": "4.27.0",
     });
     expect(pkg.peerDependencies).toEqual({ "lucide-react": "^1", react: "^19", "react-dom": "^19" });

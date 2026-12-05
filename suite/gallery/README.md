@@ -78,6 +78,12 @@ outline before capturing. Enter moves the persistent
 connection status from connected to offline, reconnecting and connecting.
 The last state also shows the connecting screen. Tab then reaches Reset
 and Enter returns to connected. The same scene opens at `?example=status`.
+F4 opens the palette and autocomplete example, also available as
+`?example=palette`. Trusted keys open, highlight, choose and dismiss in
+both controls. A deferred reply exposes the palette’s loading and error
+states, and an empty query result exposes its empty state. The sequence
+removes the palette trigger and the open autocomplete to check focus
+on the shared fallback button.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -126,11 +132,12 @@ The cards and rows view keeps `-cards-and-rows.png` and
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
 Status keeps `-status-connected.png`, `-status-offline.png`,
 `-status-reconnecting.png` and `-status-connecting.png`.
-Every policy and scheme pass must capture the Button, forms and Select
-scenes; a pass that produces no evidence fails the run. A scene added later
-records itself and needs no change to the check.
-The evidence check requires the Button, forms, Select, ShortcutHelp and
-Status captures for each policy and scheme.
+The palette keeps `-palette-grouped.png`, `-palette-ranked.png`, `-palette-loading.png`,
+`-palette-error.png` and `-palette-empty.png`. Autocomplete keeps
+`-combobox-open.png`, `-combobox-chosen.png` and `-combobox-empty.png`.
+A pass that produces no evidence fails. Each policy and scheme must
+capture the Button, forms, Select, ShortcutHelp, Status, palette and
+autocomplete scenes. The runner also records every Toolbar capture.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
