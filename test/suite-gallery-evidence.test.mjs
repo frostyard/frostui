@@ -643,3 +643,15 @@ for (const scene of paletteScenes) {
     );
   });
 }
+
+for (const scene of settingsScenes) {
+  test(`SettingsLayout requires the ${scene} capture`, (t) => {
+    const { captures, source } = fixture(t, { omitFile: `frostmail-light-${scene}.png` });
+    const message = `missing evidence: frostmail/light did not capture scene(s) ${scene}`;
+    assert.throws(
+      () => validateEvidence(parseCaptures(readFileSync(captures, "utf8")), { source }),
+      { message },
+      message,
+    );
+  });
+}

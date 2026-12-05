@@ -33,6 +33,7 @@ function Example({ initialPage }: { initialPage: string | null }) {
             {
               id: "alerts",
               title: "Alerts",
+              value: "Push",
               control: <Switch aria-label="Connection alerts" checked={alerts} onCheckedChange={setAlerts} />,
             },
           ],
@@ -83,6 +84,66 @@ describe("SettingsLayout", () => {
     search("unknown");
     expect(within(screen.getByRole("status")).getByText("No setting matches")).toBeTruthy();
     expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("requires every query word", () => {
+    render(<Example initialPage="general" />);
+    search("proxy");
+    expect(screen.getByText("Proxy")).toBeTruthy();
+
+    search("proxy unavailable");
+    expect(screen.queryByText("Proxy"), "a match for one word cannot satisfy a multiword query").toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("No setting matches");
+  });
+
+  it("restores the selected page for a whitespace-only query", () => {
+    render(<Example initialPage="network" />);
+    search("theme");
+    expect(screen.getByRole("heading", { level: 1, name: "General" })).toBeTruthy();
+
+    search("   ");
+    expect(screen.getByRole("status").textContent, "whitespace must not leave search active").toBe("");
+    expect(screen.getByRole("heading", { level: 1, name: "Network" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "General" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Network", current: true })).toBeTruthy();
+  });
+
+  it("keeps pages, groups and rows in their original order when several match", () => {
+    const rows = (...titles: string[]) => titles.map((title) => ({ id: title, title, keywords: "sync" }));
+    const pages: SettingsPage[] = [
+      {
+        id: "zulu",
+        title: "Zulu",
+        groups: [
+          { id: "remote", title: "Remote", settings: rows("Row Zebra", "Row Apple") },
+          { id: "local", title: "Local", settings: rows("Row Plum") },
+        ],
+      },
+      {
+        id: "alpha",
+        title: "Alpha",
+        groups: [{ id: "default", title: "Default", settings: rows("Row Pear") }],
+      },
+    ];
+    render(<SettingsLayout pages={pages} selectedId="alpha" onSelectionChange={() => {}} />);
+
+    search("sync");
+    expect(
+      screen.getAllByRole("heading").map((heading) => heading.textContent),
+      "matching pages and groups retain their supplied order",
+    ).toEqual(["Zulu", "Remote", "Local", "Alpha", "Default"]);
+    expect(
+      screen.getAllByText(/^Row /).map((row) => row.textContent),
+      "matching rows retain their supplied order",
+    ).toEqual(["Row Zebra", "Row Apple", "Row Plum", "Row Pear"]);
+  });
+
+  it("searches a value even when a control is supplied", () => {
+    render(<Example initialPage="general" />);
+    search("push");
+
+    expect(screen.queryByText("Alerts"), "a supplied control must not hide its value from search").toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Connection alerts" })).toBeTruthy();
   });
 
   it("matches page and group metadata and filters definition pairs", () => {

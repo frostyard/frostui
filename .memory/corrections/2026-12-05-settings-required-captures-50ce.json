@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite gallery evidence",
+  "correction": "Omit each required settings capture from a complete fixture and require a diagnostic naming the missing scene.",
+  "evidence": "frostyard/frostui, cross-review round 1 of head 8a9073ce3dcbef73e452c17cd0fab02c0c3d1939",
+  "promoted_to": "test/suite-gallery-evidence.test.mjs"
+}
