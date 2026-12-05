@@ -20,22 +20,53 @@ export interface ResizableProps {
 
 export function Resizable({ panes, orientation = "horizontal", onSizesChange, className }: ResizableProps) {
   const groupRef = useGroupRef();
+  const groupElement = useRef<HTMLDivElement>(null);
   const prefix = useId();
   const [revision, reconcile] = useReducer((revision: number) => revision + 1, 0);
   const panelId = (id: string) => `${prefix}-${encodeURIComponent(id)}`;
   const layout = Object.fromEntries(panes.map(({ id, size }) => [panelId(id), size]));
 
   const request = JSON.stringify([orientation, revision, panes.map(({ id, size, minSize }) => [id, size, minSize])]);
-  const lastRequest = useRef<string>(undefined);
+  const appliedRequest = useRef<string>(undefined);
+  const retryLayout = useRef<() => void>(undefined);
 
   useLayoutEffect(() => {
-    const group = groupRef.current;
-    if (!group || lastRequest.current === request) return;
-    lastRequest.current = request;
-    const current = group.getLayout();
-    if (panes.length && panes.every(({ id }) => current[panelId(id)] !== undefined)) {
+    if (appliedRequest.current === request) return;
+    const ids = Object.keys(layout);
+    if (ids.length === 0) return;
+
+    let cancelled = false;
+    let observer: ResizeObserver | undefined;
+    const apply = () => {
+      const group = groupRef.current;
+      if (cancelled || !group || appliedRequest.current === request) return;
+      const current = group.getLayout();
+      if (Object.keys(current).length !== ids.length || !ids.every((id) => Object.hasOwn(current, id))) {
+        // A hidden group can resume with the last reported layout, so its
+        // deduplicated layout callback might not fire when it becomes visible.
+        if (!observer && groupElement.current) {
+          observer = new ResizeObserver(schedule);
+          observer.observe(groupElement.current);
+        }
+        return;
+      }
+
       group.setLayout(layout);
-    }
+      appliedRequest.current = request;
+      retryLayout.current = undefined;
+      observer?.disconnect();
+    };
+
+    // Panel registration in 4.27.0 schedules a follow-up layout commit.
+    // Wait for it to publish the current pane set and minimums.
+    const schedule = () => queueMicrotask(apply);
+    retryLayout.current = schedule;
+    schedule();
+    return () => {
+      cancelled = true;
+      retryLayout.current = undefined;
+      observer?.disconnect();
+    };
   });
 
   return (
@@ -44,8 +75,10 @@ export function Resizable({ panes, orientation = "horizontal", onSizesChange, cl
       data-slot="resizable-panel-group"
       defaultLayout={layout}
       disableCursor
+      elementRef={groupElement}
       groupRef={groupRef}
       orientation={orientation}
+      onLayoutChange={() => retryLayout.current?.()}
       onLayoutChanged={(next, { isUserInteraction }) => {
         if (!isUserInteraction) return;
         const entries: [string, number][] = [];

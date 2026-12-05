@@ -52,8 +52,9 @@ The small parts view checks a loaded avatar, initials and visible progress
 fills. Enter activates Copy with focus retained. Tab reaches the code text
 and Shift+Tab returns to Copy.
 The panes and source list view opens with `p`. Home moves the focused
-separator to its minimum. Shift+Tab reaches Archive, and Enter selects
-it through the app callback while keeping focus on the row. Press `w`
+separator to its minimum. Shift+Tab skips disabled Archive and reaches
+Drafts. Enter selects it through the app callback while keeping focus on
+the row. Both layouts check that Archive is visible and dimmed. Press `w`
 for the stacked 400px-wide fixture inside the fixed native viewport.
 Both scenes sample the current row's fill before keeping the capture.
 Timeouts name the missing event and print the native logs.

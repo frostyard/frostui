@@ -3,7 +3,7 @@ import { useState } from "react";
 
 const sections = [
   { id: "library", label: "Library", items: [{ id: "inbox", label: "Inbox", count: 12 }, { id: "drafts", label: "Drafts", count: 0 }] },
-  { id: "saved", label: "Saved", items: [{ id: "archive", label: "Archive" }] },
+  { id: "saved", label: "Saved", items: [{ id: "archive", label: "Archive", disabled: true }] },
 ];
 const items = sections.flatMap((section) => section.items);
 
@@ -38,6 +38,7 @@ export function PanesSourceListExample({ narrow }) {
 export function checkPanesSourceListKeys({ showPanes, frames, monitor }) {
   const scene = () => document.querySelector(".panes-source-list");
   const handle = () => scene()?.querySelector("[role=separator]");
+  const row = (label) => scene()?.querySelector(`button[aria-label="${label}"]`);
   const focused = (element) => element === document.activeElement && element?.matches(":focus-visible");
 
   document.addEventListener("keydown", async (event) => {
@@ -49,6 +50,14 @@ export function checkPanesSourceListKeys({ showPanes, frames, monitor }) {
       handle().focus();
       await frames();
       const selected = scene().querySelector("[aria-current=true]");
+      const archive = row("Archive");
+      const archiveBox = archive?.getBoundingClientRect();
+      const sidebar = scene().querySelector("nav").getBoundingClientRect();
+      if (!archive?.disabled || Number(getComputedStyle(archive).opacity) >= 1 ||
+        archiveBox.height <= 0 || archiveBox.bottom > sidebar.bottom) {
+        monitor.report("invalid disabled source list row");
+        return;
+      }
       if (!selected || !focused(handle()) || handle().getAttribute("aria-valuenow") !== (narrow ? "67" : "44") ||
         handle().getAttribute("aria-orientation") !== (narrow ? "horizontal" : "vertical") ||
         scene().getBoundingClientRect().width !== (narrow ? 400 : 736)) {
@@ -64,13 +73,12 @@ export function checkPanesSourceListKeys({ showPanes, frames, monitor }) {
       monitor.report(handle().getAttribute("aria-valuenow") === "30" && focused(handle()) ? "panes-resized" : "invalid resize or focus");
     } else if (scene() && event.code === "Tab" && event.shiftKey) {
       await frames();
-      const archive = scene().querySelector('button[aria-label="Archive"]');
-      monitor.report(focused(archive) ? "panes-item-focused" : "invalid source list keyboard focus");
+      monitor.report(focused(row("Drafts")) ? "panes-item-focused" : "invalid source list keyboard focus");
     } else if (scene() && event.key === "Enter") {
       await frames();
-      const archive = scene().querySelector('button[aria-label="Archive"]');
+      const drafts = row("Drafts");
       const title = scene().querySelector(".pane-preview h3");
-      monitor.report(focused(archive) && archive.getAttribute("aria-current") === "true" && title.textContent === "Archive"
+      monitor.report(focused(drafts) && drafts.getAttribute("aria-current") === "true" && title.textContent === "Drafts"
         ? "panes-item-selected" : "invalid source list activation");
     }
   });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ControlsProvider, Resizable, SourceList } from "../src/controls/index.js";
@@ -16,9 +16,9 @@ const sections = [
   },
 ];
 
-function panes(left: number) {
+function panes(left: number, minSize = 30) {
   return [
-    { id: "sources", size: left, minSize: 30, children: "Sources", resizeLabel: "Resize sources" },
+    { id: "sources", size: left, minSize, children: "Sources", resizeLabel: "Resize sources" },
     { id: "detail", size: 100 - left, minSize: 25, children: "Detail", resizeLabel: "Resize detail" },
   ];
 }
@@ -39,7 +39,7 @@ function App({ size, report }: { size: number; report: (sizes: Record<string, nu
 describe("Panes and source list", () => {
   setupControlsHarness();
 
-  it("Resizable: keyboard resize and min sizes from props", () => {
+  it("Resizable: keyboard resize and min sizes from props", async () => {
     // Happy DOM has no layout. Give the two flexible panels measurable widths
     // so the actual library registers a laid-out group and handles the keys.
     const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
@@ -49,7 +49,7 @@ describe("Panes and source list", () => {
       const handle = screen.getByRole("separator", { name: "Resize sources" });
       expect(handle.getAttribute("aria-valuenow")).toBe("50");
       expect(report).not.toHaveBeenCalled();
-      rerender(<App size={60} report={report} />);
+      await act(async () => rerender(<App size={60} report={report} />));
       expect(handle.getAttribute("aria-valuenow"), "app size is applied after mount").toBe("60");
       expect(report).not.toHaveBeenCalled();
       handle.focus();
@@ -72,19 +72,159 @@ describe("Panes and source list", () => {
     }
   });
 
-  it("Resizable: a declined resize restores the app layout", () => {
+  it("Resizable: a declined resize restores the app layout", async () => {
     const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
     try {
       const request = vi.fn();
       const { unmount } = render(<Resizable panes={panes(50)} onSizesChange={request} />);
       const handle = screen.getByRole("separator", { name: "Resize sources" });
       for (let attempt = 0; attempt < 2; attempt++) {
-        fireEvent.keyDown(handle, { key: "Home" });
+        await act(async () => {
+          fireEvent.keyDown(handle, { key: "Home" });
+        });
         expect(handle.getAttribute("aria-valuenow"), "declined resize restores the app size").toBe("50");
       }
       expect(request.mock.calls).toEqual([[{ sources: 30, detail: 70 }], [{ sources: 30, detail: 70 }]]);
       unmount();
     } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("Resizable: applies app sizes after removal with surviving focus and state", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    try {
+      const report = vi.fn();
+      const editor = <input aria-label="Draft" defaultValue="Original" />;
+      const current = [
+        { id: "sources", size: 40, resizeLabel: "Resize sources", children: editor },
+        { id: "detail", size: 35, resizeLabel: "Resize detail", children: "Detail" },
+        { id: "preview", size: 25, resizeLabel: "Resize preview", children: "Preview" },
+      ] as const;
+      const { rerender } = render(<Resizable panes={current} onSizesChange={report} />);
+      const draft = screen.getByRole("textbox", { name: "Draft" }) as HTMLInputElement;
+      draft.focus();
+      fireEvent.change(draft, { target: { value: "In progress" } });
+
+      await expect(
+        act(async () =>
+          rerender(
+            <Resizable
+              panes={[
+                { ...current[0], size: 52 },
+                { ...current[1], size: 48 },
+              ]}
+              onSizesChange={report}
+            />,
+          ),
+        ),
+        "removing a pane applies the app layout without an invalid panel layout error",
+      ).resolves.toBeUndefined();
+      expect(screen.queryByText("Preview")).toBeNull();
+      expect(screen.getByRole("separator", { name: "Resize sources" }).getAttribute("aria-valuenow")).toBe("52");
+      expect(screen.getByRole("textbox", { name: "Draft" })).toBe(draft);
+      expect(document.activeElement).toBe(draft);
+      expect(draft.value).toBe("In progress");
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("Resizable: applies a new size with a lower minimum from the same render", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    try {
+      const report = vi.fn();
+      const { rerender } = render(<Resizable panes={panes(47, 40)} onSizesChange={report} />);
+      const handle = screen.getByRole("separator", { name: "Resize sources" });
+      handle.focus();
+
+      await act(async () => rerender(<Resizable panes={panes(20, 10)} onSizesChange={report} />));
+      expect(handle.getAttribute("aria-valuenow"), "applies the new size with the new minimum").toBe("20");
+      expect(handle.getAttribute("aria-valuemin")).toBe("10");
+      expect(document.activeElement).toBe(handle);
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("Resizable: reintroduced IDs take app sizes over the cached layout", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    try {
+      const report = vi.fn();
+      const { rerender } = render(<Resizable panes={panes(45)} onSizesChange={report} />);
+      await act(async () => rerender(<Resizable panes={panes(46)} onSizesChange={report} />));
+      expect(screen.getByRole("separator", { name: "Resize sources" }).getAttribute("aria-valuenow")).toBe("46");
+      await act(async () =>
+        rerender(
+          <Resizable
+            panes={panes(35).map((pane) => (pane.id === "detail" ? { ...pane, id: "other", children: "Other" } : pane))}
+            onSizesChange={report}
+          />,
+        ),
+      );
+      await act(async () => rerender(<Resizable panes={panes(52)} onSizesChange={report} />));
+
+      const handle = screen.getByRole("separator", { name: "Resize sources" });
+      expect(handle.getAttribute("aria-valuenow"), "applies the app size rather than the cached layout").toBe("52");
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("Resizable: retries an unmeasured layout even when the library restores the same cached size", async () => {
+    let measurable = true;
+    const width = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockImplementation(() => (measurable ? 200 : 0));
+    const measurements = new Map<ResizeObserver, () => void>();
+    // Happy DOM cannot deliver geometry changes. Emit a group measurement on demand.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class implements ResizeObserver {
+        constructor(onResize: ResizeObserverCallback) {
+          this.onResize = onResize;
+        }
+
+        private onResize: ResizeObserverCallback;
+
+        observe(target: Element) {
+          if (target.hasAttribute("data-group")) {
+            measurements.set(this, () => this.onResize([{ target } as ResizeObserverEntry], this));
+          }
+        }
+
+        unobserve() {
+          this.disconnect();
+        }
+
+        disconnect() {
+          measurements.delete(this);
+        }
+      },
+    );
+
+    try {
+      const report = vi.fn();
+      const { rerender, unmount } = render(<Resizable panes={panes(45)} onSizesChange={report} />);
+      await act(async () => rerender(<Resizable panes={panes(46)} onSizesChange={report} />));
+      measurable = false;
+      await act(async () => rerender(<Resizable panes={panes(52, 15)} onSizesChange={report} />));
+
+      measurable = true;
+      await act(async () => {
+        for (const measure of [...measurements.values()]) measure();
+      });
+      const handle = screen.getByRole("separator", { name: "Resize sources" });
+      expect(handle.getAttribute("aria-valuenow"), "applies the pending size when the group can be measured").toBe(
+        "52",
+      );
+      expect(report).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
       width.mockRestore();
     }
   });
