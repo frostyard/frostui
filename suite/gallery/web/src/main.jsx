@@ -10,6 +10,7 @@ import { checkFormKeys, Forms } from "./forms.jsx";
 import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx";
 import { waitForLayout } from "./readiness.js";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
+import { TabsSearchExample } from "./tabs-search.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
@@ -45,11 +46,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {tabsSearch ? <TabsSearchExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -235,7 +236,9 @@ document.addEventListener("keydown", async (event) => {
 
 await document.fonts.ready;
 await frames();
-if (new URLSearchParams(location.search).get("probe") !== "not-ready") {
+if (params.get("example") === "tabs-search") {
+  flushSync(() => root.render(<Gallery tabsSearch />));
+} else if (params.get("probe") !== "not-ready") {
   const event = await waitForLayout(
     () => ({
       width: innerWidth,

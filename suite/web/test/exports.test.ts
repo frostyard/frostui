@@ -18,6 +18,7 @@ const snapshot = JSON.parse(readFileSync(join(root, "test", "api-snapshot.json")
   exports: Record<string, string | { types: string; default: string }>;
   reactApi: Record<string, string>;
   packedFiles: string[];
+  controlsPackedFiles: string[];
 };
 
 /** declarationFiles returns every .d.ts below dir, keyed by its slash path. */
@@ -94,38 +95,6 @@ describe("the exports", () => {
   });
 
   it("ship the suite's 0.7.0 paths and the controls bridge files", () => {
-    expect(packedFiles()).toEqual(
-      [
-        ...snapshot.packedFiles,
-        "LICENSE",
-        "NOTICE",
-        "LICENSES/base-ui.txt",
-        "LICENSES/shadcn-ui.txt",
-        "src/controls.css",
-        "src/controls/UPSTREAM.md",
-        "src/controls/Alert.tsx",
-        "src/controls/Avatar.tsx",
-        "src/controls/Badge.tsx",
-        "src/controls/Button.tsx",
-        "src/controls/Choices.tsx",
-        "src/controls/CodeBlock.tsx",
-        "src/controls/ConfirmDialog.tsx",
-        "src/controls/Dialog.tsx",
-        "src/controls/Drawer.tsx",
-        "src/controls/Sheet.tsx",
-        "src/controls/modal.ts",
-        "src/controls/Field.tsx",
-        "src/controls/Menus.tsx",
-        "src/controls/Progress.tsx",
-        "src/controls/Select.tsx",
-        "src/controls/States.tsx",
-        "src/controls/TextEntry.tsx",
-        "src/controls/Toast.tsx",
-        "src/controls/Tooltip.tsx",
-        "src/controls/form-classes.ts",
-        "src/controls/portal.tsx",
-        "src/controls/index.tsx",
-      ].sort(),
-    );
+    expect(packedFiles()).toEqual([...snapshot.packedFiles, ...snapshot.controlsPackedFiles].sort());
   });
 });

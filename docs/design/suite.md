@@ -237,6 +237,11 @@ covers Empty, Loading, Problem, Spinner, Progress, Badge, Avatar and CodeBlock.
 Their gallery view shows both progress modes, a local avatar image and
 initials, and the keyboard Copy action with visible feedback.
 
+The [tabs and search contract](../specs/suite-web.md#tabs-and-search)
+covers Tabs, ToggleGroup and SearchField. The suite gallery's
+`?example=tabs-search` view shows arrow-activated tabs, single and
+multiple toggle groups and a controlled search field with a clear action.
+
 **The rules:**
 - **Joining:** a control used by 1 app only joins with that app's plan.
   Examples are a data table, a chart, a tree, a date picker, a diff view,

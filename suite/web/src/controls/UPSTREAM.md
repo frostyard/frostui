@@ -183,3 +183,22 @@ These registry IDs use style `base-nova` at the pinned revision above.
 - CodeBlock keeps the registry's preformatted text and native Copy action
   with polite feedback. It uses the kit Button, a scrollable keyboard
   focus target and visible failure feedback.
+
+## Tabs and search
+
+These registry IDs use style `base-nova` at the pinned revision above.
+
+| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui` |
+| --- | --- |
+| `tabs` | [`tabs.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/tabs.tsx) |
+| `toggle-group` | [`toggle-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/toggle-group.tsx) |
+| `input-group` | [`input-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/input-group.tsx) |
+
+- Tabs keeps the Base UI root, list, tab and panel parts with automatic
+  activation on arrow focus. ToggleGroup keeps the Base UI group and
+  toggle parts with its single and multiple selection modes. Both take
+  option records and use suite colors, density and focus outlines.
+- SearchField adapts the Input Group's input and inline-end action.
+  It uses the pinned Base UI Input for Field integration and a named kit
+  Button. Clearing uses the same value callback as typing and focuses
+  the input. The group uses the suite field and focus colors.
