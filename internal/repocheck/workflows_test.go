@@ -326,6 +326,214 @@ func checkMakeCIParts(makefile, workflow string) error {
 	return nil
 }
 
+// makefileVariable returns a simple Makefile assignment's value.
+func makefileVariable(makefile, name string) (string, bool) {
+	for _, line := range strings.Split(makefile, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		rest, ok := strings.CutPrefix(trimmed, name)
+		if !ok {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		switch {
+		case strings.HasPrefix(rest, "?="), strings.HasPrefix(rest, ":="):
+			return strings.TrimSpace(rest[2:]), true
+		case strings.HasPrefix(rest, "+="):
+			return strings.TrimSpace(rest[2:]), true
+		case strings.HasPrefix(rest, "="):
+			return strings.TrimSpace(rest[1:]), true
+		}
+	}
+	return "", false
+}
+
+// suiteCrossScope returns the modules and targets the hosted suite-cross
+// step must cover, and refuses a scope that drops the gallery or a target.
+func suiteCrossScope(makefile string) (modules, targets []string, err error) {
+	modulesValue, ok := makefileVariable(makefile, "SUITE_MODULES")
+	if !ok {
+		return nil, nil, fmt.Errorf("Makefile has no SUITE_MODULES assignment")
+	}
+	targetsValue, ok := makefileVariable(makefile, "SUITE_CROSS_TARGETS")
+	if !ok {
+		return nil, nil, fmt.Errorf("Makefile has no SUITE_CROSS_TARGETS assignment")
+	}
+	modules = strings.Fields(modulesValue)
+	targets = strings.Fields(targetsValue)
+	for _, want := range []string{"suite", "suite/gallery"} {
+		if !slices.Contains(modules, want) {
+			return nil, nil, fmt.Errorf("SUITE_MODULES must include %s, got %q", want, modules)
+		}
+	}
+	for _, want := range []string{"windows/amd64", "windows/arm64"} {
+		if !slices.Contains(targets, want) {
+			return nil, nil, fmt.Errorf("SUITE_CROSS_TARGETS must include %s, got %q", want, targets)
+		}
+	}
+	return modules, targets, nil
+}
+
+// envKeysAt reads the keys of an env mapping whose value follows an env:
+// key. It accepts block and flow mappings, quoted keys and space before the
+// colon, and fails closed on any other shape.
+func envKeysAt(lines []string, start, keyIndent int, value string) ([]string, error) {
+	code := yamlComment(value)
+	if code == "" {
+		var keys []string
+		for _, next := range lines[start+1:] {
+			if strings.TrimSpace(next) == "" || strings.HasPrefix(strings.TrimSpace(next), "#") {
+				continue
+			}
+			if len(next)-len(strings.TrimLeft(next, " ")) <= keyIndent {
+				break
+			}
+			entry := strings.TrimSpace(next)
+			key, _, ok := strings.Cut(entry, ":")
+			if !ok || strings.HasPrefix(entry, "- ") {
+				return nil, fmt.Errorf("unsupported env entry %q", entry)
+			}
+			keys = append(keys, strings.Trim(strings.TrimSpace(key), `"'`))
+		}
+		return keys, nil
+	}
+	if !strings.HasPrefix(code, "{") || !strings.HasSuffix(code, "}") {
+		return nil, fmt.Errorf("unsupported env shape %q", code)
+	}
+	var keys []string
+	for _, entry := range splitFlowEntries(strings.TrimSpace(code[1 : len(code)-1])) {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		key, _, ok := strings.Cut(entry, ":")
+		if !ok {
+			return nil, fmt.Errorf("unsupported env entry %q", entry)
+		}
+		keys = append(keys, strings.Trim(strings.TrimSpace(key), `"'`))
+	}
+	return keys, nil
+}
+
+// jobEnvKeys returns every env key a job sets, not only the native pins.
+func jobEnvKeys(body string) ([]string, error) {
+	lines := strings.Split(body, "\n")
+	var keys []string
+	for i, line := range lines {
+		if len(line)-len(strings.TrimLeft(line, " ")) != 4 {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || strings.Trim(strings.TrimSpace(name), `"'`) != "env" {
+			continue
+		}
+		found, err := envKeysAt(lines, i, 4, value)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, found...)
+	}
+	return keys, nil
+}
+
+// stepEnvKeys returns every env key a step sets.
+func stepEnvKeys(step string) ([]string, error) {
+	lines := strings.Split(step, "\n")
+	var keys []string
+	for i, line := range lines {
+		content, ok := stepEnvKey(line)
+		if !ok {
+			continue
+		}
+		name, value, ok := strings.Cut(content, ":")
+		if !ok || strings.Trim(strings.TrimSpace(name), `"'`) != "env" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if strings.HasPrefix(strings.TrimSpace(line), "- ") {
+			indent += 2
+		}
+		found, err := envKeysAt(lines, i, indent, value)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, found...)
+	}
+	return keys, nil
+}
+
+// rejectSuiteCrossEnv rejects env that would narrow the hosted cross gate.
+func rejectSuiteCrossEnv(keys []string) error {
+	for _, key := range keys {
+		switch strings.TrimSpace(key) {
+		case "SUITE_MODULES", "SUITE_CROSS_TARGETS":
+			return fmt.Errorf("must not override %s", key)
+		}
+	}
+	return nil
+}
+
+// checkHostedSuiteCross holds the actual hosted make suite-cross step to the
+// Makefile's full scope: not skipped, not masked, no env or argument
+// override that narrows the target or module set.
+func checkHostedSuiteCross(makefile, workflow string) error {
+	if _, _, err := suiteCrossScope(makefile); err != nil {
+		return err
+	}
+	jobs := workflowJobs(workflow)
+	body, ok := jobs["suite"]
+	if !ok {
+		return fmt.Errorf("ci.yml has no suite job")
+	}
+	if condition, ok := jobField(body, "if"); ok {
+		return fmt.Errorf("suite job must not have a condition, got %q", condition)
+	}
+	if _, ok := jobField(body, "continue-on-error"); ok {
+		return fmt.Errorf("suite job must not mask a failure with continue-on-error")
+	}
+	keys, err := jobEnvKeys(body)
+	if err != nil {
+		return fmt.Errorf("suite job env: %w", err)
+	}
+	if err := rejectSuiteCrossEnv(keys); err != nil {
+		return fmt.Errorf("suite job %w", err)
+	}
+	count := 0
+	for _, step := range workflowSteps(body) {
+		targets, err := jobMakeTargets(step)
+		if err != nil {
+			return fmt.Errorf("suite job: %w", err)
+		}
+		if !slices.Contains(targets, "suite-cross") {
+			continue
+		}
+		count++
+		if condition, ok := stepValue(step, "if"); ok {
+			return fmt.Errorf("suite-cross step must not have a condition, got %q", condition)
+		}
+		if _, ok := stepValue(step, "continue-on-error"); ok {
+			return fmt.Errorf("suite-cross step must not mask a failure with continue-on-error")
+		}
+		keys, err := stepEnvKeys(step)
+		if err != nil {
+			return fmt.Errorf("suite-cross step env: %w", err)
+		}
+		if err := rejectSuiteCrossEnv(keys); err != nil {
+			return fmt.Errorf("suite-cross step %w", err)
+		}
+		run, ok := stepValue(step, "run")
+		if !ok || strings.TrimSpace(run) != "make suite-cross" {
+			return fmt.Errorf("suite-cross step must run exactly make suite-cross, got %q", strings.TrimSpace(run))
+		}
+	}
+	if count != 1 {
+		return fmt.Errorf("suite job must run make suite-cross once, got %d", count)
+	}
+	return nil
+}
+
 // TestCIJobsRunEveryMakeCIPart keeps each prerequisite of make ci in exactly 1 job
 // of ci.yml, so no job runs a check it has not prepared (core baseline B12,
 // docs/design/suite.md, Versions and gates). Only an executable make
@@ -362,6 +570,58 @@ func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkMakeCIParts(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestHostedSuiteCross(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	modules, targets, err := suiteCrossScope(makefile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(modules, []string{"suite", "suite/gallery"}) {
+		t.Errorf("suite-cross modules = %q, want suite and suite/gallery", modules)
+	}
+	if !slices.Equal(targets, []string{"windows/amd64", "windows/arm64"}) {
+		t.Errorf("suite-cross targets = %q, want both Windows pairs", targets)
+	}
+	if err := checkHostedSuiteCross(makefile, readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHostedSuiteCrossFixtures(t *testing.T) {
+	const makefile = "SUITE_MODULES := suite suite/gallery\nSUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64\n"
+	const valid = "jobs:\n  suite:\n    runs-on: ubuntu-26.04\n    steps:\n" +
+		"      - run: make suite-check\n      - run: make suite-cross\n"
+	if err := checkHostedSuiteCross(makefile, valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, makefile, workflow, want string }{
+		{"missing gallery module", "SUITE_MODULES := suite\nSUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64\n", valid, "SUITE_MODULES must include suite/gallery"},
+		{"missing arm64 target", "SUITE_MODULES := suite suite/gallery\nSUITE_CROSS_TARGETS ?= windows/amd64\n", valid, "SUITE_CROSS_TARGETS must include windows/arm64"},
+		{"missing suite job", makefile, strings.Replace(valid, "  suite:", "  other:", 1), "no suite job"},
+		{"skipped job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    if: false\n", 1), "suite job must not have a condition"},
+		{"masked job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    continue-on-error: true\n", 1), "suite job must not mask"},
+		{"skipped step", makefile, strings.Replace(valid, "      - run: make suite-cross", "      - if: false\n        run: make suite-cross", 1), "suite-cross step must not have a condition"},
+		{"masked step", makefile, strings.Replace(valid, "      - run: make suite-cross", "      - continue-on-error: true\n        run: make suite-cross", 1), "suite-cross step must not mask"},
+		{"job env narrows targets", makefile, strings.Replace(valid, "    steps:\n", "    env:\n      SUITE_CROSS_TARGETS: windows/amd64\n    steps:\n", 1), "suite job must not override SUITE_CROSS_TARGETS"},
+		{"job env quoted key narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env:\n      \"SUITE_MODULES\" : suite\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
+		{"job env flow narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env: { 'SUITE_MODULES': suite }\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
+		{"job env unsupported shape", makefile, strings.Replace(valid, "    steps:\n", "    env: ${{ matrix.env }}\n    steps:\n", 1), "unsupported env shape"},
+		{"step env flow narrows targets", makefile, strings.Replace(valid, "      - run: make suite-cross", "      - env: { SUITE_CROSS_TARGETS: windows/amd64 }\n        run: make suite-cross", 1), "suite-cross step must not override SUITE_CROSS_TARGETS"},
+		{"step env block narrows modules", makefile, strings.Replace(valid, "      - run: make suite-cross", "      - env:\n          'SUITE_MODULES': suite\n        run: make suite-cross", 1), "suite-cross step must not override SUITE_MODULES"},
+		{"argument narrows modules", makefile, strings.Replace(valid, "run: make suite-cross", "run: make suite-cross SUITE_MODULES=suite", 1), "must run exactly make suite-cross"},
+		{"argument narrows targets", makefile, strings.Replace(valid, "run: make suite-cross", "run: make suite-cross SUITE_CROSS_TARGETS=windows/amd64", 1), "must run exactly make suite-cross"},
+		{"environment prefix narrows modules", makefile, strings.Replace(valid, "run: make suite-cross", "run: SUITE_MODULES=suite make suite-cross", 1), "unsupported way to run make"},
+		{"extra target", makefile, strings.Replace(valid, "run: make suite-cross", "run: make suite-cross suite-check", 1), "must run exactly make suite-cross"},
+		{"duplicate step", makefile, valid + "      - run: make suite-cross\n", "once, got 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkHostedSuiteCross(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkHostedSuiteCross gave %v, want an error containing %q", err, tc.want)
 			}
 		})
 	}

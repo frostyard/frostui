@@ -18,10 +18,17 @@ import { fileURLToPath } from "node:url";
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const nativeScript = "suite/gallery/native.sh";
 
-function run(
-  t,
-  { platform = "windows", arch = "amd64", cgo = "0", skip = "", output = "job output", prepare } = {},
-) {
+function run(t, options = {}) {
+  const {
+    platform = "windows",
+    arch = "amd64",
+    cgo = "0",
+    skip = "",
+    output = "job output",
+    prepare,
+  } = options;
+  const observedPlatform = options.observedPlatform ?? platform;
+  const observedArch = options.observedArch ?? arch;
   const root = mkdtempSync(join(tmpdir(), "suite-native-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const dir of ["bin", "suite/web", "suite/gallery/web", "suite/other"]) {
@@ -52,6 +59,9 @@ case "$1" in
     bgoarch=$ARCH
     bcgo=$CGO
     if [[ $SKIP == wrong-platform ]]; then bgoos=linux; bgoarch=amd64; fi
+    if [[ $SKIP == wrong-binary-arch ]]; then
+      if [[ $ARCH == amd64 ]]; then bgoarch=arm64; else bgoarch=amd64; fi
+    fi
     if [[ $SKIP == wrong-cgo ]]; then
       if [[ $CGO == 0 ]]; then bcgo=1; else bcgo=0; fi
     fi
@@ -63,6 +73,12 @@ case "$1" in
     ;;
   build)
     if [[ $SKIP != binary ]]; then printf 'binary' > "$6"; fi
+    ;;
+  vet)
+    if [[ $SKIP == go-vet ]]; then
+      printf 'fixture Go vet failed\\n' >&2
+      exit 1
+    fi
     ;;
   test)
     if [[ $SKIP == go-test ]]; then
@@ -101,8 +117,8 @@ fi
       PATH: join(root, "bin") + delimiter + process.env.PATH,
       CALLS: calls,
       FIXTURE: root,
-      TARGET: platform,
-      ARCH: arch,
+      TARGET: observedPlatform,
+      ARCH: observedArch,
       CGO: cgo,
       SKIP: skip,
       SUITE_NATIVE_GOOS: platform,
@@ -189,6 +205,27 @@ test("native suite gate rejects an executable built without the pinned CGO value
 
 test("native suite gate rejects a failing Go test", (t) => {
   assertFailure(run(t, { skip: "go-test" }), /go test failed in suite$/m);
+});
+
+test("native suite gate rejects a host OS that differs from the pinned target", (t) => {
+  const result = run(t, { platform: "windows", arch: "amd64", observedPlatform: "linux" });
+  assertFailure(result, /host GOOS is linux, want windows/);
+});
+
+test("native suite gate rejects a host GOARCH that differs from the pinned target", (t) => {
+  const result = run(t, { platform: "windows", arch: "amd64", observedArch: "arm64" });
+  assertFailure(result, /host GOARCH is arm64, want amd64/);
+});
+
+test("native suite gate rejects an executable built for another architecture", (t) => {
+  const result = run(t, { skip: "wrong-binary-arch" });
+  assertFailure(result, /gallery executable is not built for amd64/);
+});
+
+test("native suite gate stops on a failing Go vet before tests or builds", (t) => {
+  const result = run(t, { skip: "go-vet" });
+  assertFailure(result, /go vet failed in suite$/m);
+  assert.deepEqual(result.calls.filter(Boolean), ["suite go vet ./..."]);
 });
 
 for (const suffix of ["", "/", "/.", "/./"]) {
