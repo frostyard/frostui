@@ -8,6 +8,7 @@ import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.js
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
 import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx";
+import { checkPanesSourceListKeys, PanesSourceListExample } from "./panes-source-list.jsx";
 import { waitForLayout } from "./readiness.js";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { TabsSearchExample } from "./tabs-search.jsx";
@@ -50,11 +51,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, toolbar = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, panes, toolbar = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {toolbar ? <ToolbarExample /> : tabsSearch ? <TabsSearchExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {toolbar ? <ToolbarExample /> : tabsSearch ? <TabsSearchExample /> : panes ? <PanesSourceListExample key={panes} narrow={panes === "narrow"} /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -127,6 +128,11 @@ function registerKeyProbes() {
   });
   checkNotificationKeys({
     showNotifications: () => flushSync(() => root.render(<Gallery notifications />)),
+    frames,
+    monitor,
+  });
+  checkPanesSourceListKeys({
+    showPanes: (narrow) => flushSync(() => root.render(<Gallery panes={narrow ? "narrow" : "wide"} />)),
     frames,
     monitor,
   });
