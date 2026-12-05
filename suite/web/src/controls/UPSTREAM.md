@@ -238,9 +238,11 @@ package:
   that button alone shows none. The copy adds types and the provenance
   comment, and no other change.
 - `Toolbar` itself is the kit's: it draws the visible actions with the kit
-  Button, measures the drawn container, actions and overflow button on
-  resize, and reuses the kit's `DropdownMenu` for the suffix. It adds no
-  Base UI registry part.
+  Button, fits them to the container's content box, and measures the
+  actions in an intrinsic row that is clipped to zero and observed beside
+  the container, so a font metric change refits even at a fixed width. It
+  reuses the kit's `DropdownMenu` for the suffix and adds no Base UI
+  registry part.
 
 ## Resizable and SourceList
 

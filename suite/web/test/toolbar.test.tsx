@@ -1,26 +1,29 @@
 import { ControlsProvider, Toolbar } from "@frostyard/frostui/controls";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fitItems } from "../src/controls/toolbar-fit.js";
+import { contentWidth, fitItems } from "../src/controls/toolbar-fit.js";
 import { scanAccessibility, setupControlsHarness } from "./controls-harness.js";
 
 // Geometry is mocked, never measured: Happy DOM has no layout engine. Each
 // measuring button reports the width keyed by its `data-measure` value, and
 // the toolbar reports the container width the test sets.
-const actionWidths = [60, 70, 80, 90];
+let actionWidths = [60, 70, 80, 90];
 const overflowWidth = 100;
-const gap = 4;
+const gap = 10;
 let containerWidth = 0;
 const observers: FakeResizeObserver[] = [];
 
 class FakeResizeObserver {
   connected = true;
+  observed: Element[] = [];
   private readonly callback: ResizeObserverCallback;
   constructor(callback: ResizeObserverCallback) {
     this.callback = callback;
     observers.push(this);
   }
-  observe() {}
+  observe(target: Element) {
+    this.observed.push(target);
+  }
   unobserve() {}
   disconnect() {
     this.connected = false;
@@ -34,11 +37,26 @@ function box(width: number): DOMRect {
   return { x: 0, y: 0, width, height: 32, top: 0, left: 0, right: width, bottom: 32, toJSON: () => ({}) } as DOMRect;
 }
 
+function slot(element: Element | null): string | undefined {
+  return element instanceof HTMLElement ? element.dataset.slot : undefined;
+}
+
+/** Fire only the observers of one slot, as a real ResizeObserver reports. */
+function fireOn(target: string) {
+  act(() => {
+    for (const observer of observers) {
+      if (observer.observed.some((element) => slot(element) === target)) observer.fire();
+    }
+  });
+}
+
 function resize(width: number) {
   containerWidth = width;
-  act(() => {
-    for (const observer of observers) observer.fire();
-  });
+  fireOn("toolbar");
+}
+
+function refitFromMeasurement() {
+  fireOn("toolbar-measure-row");
 }
 
 const actions = [
@@ -70,6 +88,7 @@ beforeAll(() => {
 beforeEach(() => {
   observers.length = 0;
   containerWidth = 0;
+  actionWidths = [60, 70, 80, 90];
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this.dataset.slot === "toolbar") return box(containerWidth);
     const key = this.dataset.measure;
@@ -77,9 +96,10 @@ beforeEach(() => {
     if (key !== undefined) return box(actionWidths[Number(key)] ?? 0);
     return box(0);
   });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("fitItems", () => {
@@ -91,16 +111,15 @@ describe("fitItems", () => {
   });
 
   it("keeps every action when all of them and their gaps fit", () => {
-    expect(fitItems(312, widths, overflowWidth, gap)).toBe(4);
+    expect(fitItems(330, widths, overflowWidth, gap)).toBe(4);
   });
 
   it("keeps the longest leading run that fits beside the overflow button", () => {
     expect(fitItems(311, widths, overflowWidth, gap)).toBe(2);
-    expect(fitItems(238, widths, overflowWidth, gap)).toBe(2);
-    expect(fitItems(237, widths, overflowWidth, gap)).toBe(1);
-    expect(fitItems(164, widths, overflowWidth, gap)).toBe(1);
-    expect(fitItems(163, widths, overflowWidth, gap)).toBe(0);
-    expect(fitItems(50, widths, overflowWidth, gap)).toBe(0);
+    expect(fitItems(250, widths, overflowWidth, gap)).toBe(2);
+    expect(fitItems(249, widths, overflowWidth, gap)).toBe(1);
+    expect(fitItems(170, widths, overflowWidth, gap)).toBe(1);
+    expect(fitItems(169, widths, overflowWidth, gap)).toBe(0);
   });
 
   it("never adds an action when the container shrinks", () => {
@@ -113,8 +132,53 @@ describe("fitItems", () => {
   });
 });
 
+describe("contentWidth", () => {
+  const inset = { paddingLeft: "12px", paddingRight: "12px", borderLeftWidth: "2px", borderRightWidth: "2px" };
+  const none = { paddingLeft: "", paddingRight: "", borderLeftWidth: "", borderRightWidth: "" };
+
+  it("removes padding and borders from the border box", () => {
+    expect(contentWidth(340, inset)).toBe(312);
+  });
+
+  it("treats absent lengths as zero and never goes negative", () => {
+    expect(contentWidth(340, none)).toBe(340);
+    expect(contentWidth(10, inset)).toBe(0);
+  });
+});
+
 describe("toolbar", () => {
   setupControlsHarness();
+
+  it("measures the content box, so padding and borders remove actions that do not fit", () => {
+    containerWidth = 340;
+    const original = globalThis.getComputedStyle;
+    const computed: Record<string, string> = { ...insetStyle(), columnGap: "10px" };
+    vi.spyOn(globalThis, "getComputedStyle").mockImplementation((element: Element, pseudo?: string | null) => {
+      const style = original.call(globalThis, element, pseudo);
+      if (element instanceof HTMLElement && element.dataset.slot === "toolbar") {
+        return new Proxy(style, { get: (target, key) => computed[String(key)] ?? Reflect.get(target, key, target) });
+      }
+      return style;
+    });
+    renderToolbar();
+    // 340 outer - 28 of padding and border = 312: all four need 330, three with
+    // the overflow button need 340, and two with it need 250.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
+  });
+
+  it("refits at a fixed width when the shipped face widens the labels", () => {
+    renderToolbar();
+    resize(250);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "Open", "More actions"]);
+    // The container never changes size; only the intrinsic measurement row does.
+    const targets = observers.flatMap((observer) => observer.observed.map(slot));
+    expect(targets).toContain("toolbar");
+    expect(targets).toContain("toolbar-measure-row");
+
+    actionWidths = [90, 100, 110, 120];
+    refitFromMeasurement();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["New", "More actions"]);
+  });
 
   it("overflow menu keeps the order, labels and disabled state as the width shrinks", async () => {
     renderToolbar();
@@ -180,3 +244,7 @@ describe("toolbar", () => {
     await waitFor(async () => expect((await scanAccessibility()).violations).toEqual([]));
   });
 });
+
+function insetStyle(): Record<string, string> {
+  return { paddingLeft: "12px", paddingRight: "12px", borderLeftWidth: "2px", borderRightWidth: "2px" };
+}

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button.js";
 import { DropdownMenu, type MenuAction } from "./Menus.js";
-import { fitItems } from "./toolbar-fit.js";
+import { contentWidth, fitItems, pixels } from "./toolbar-fit.js";
 
 export type ToolbarAction = {
   id: string;
@@ -33,13 +33,16 @@ const GAP_FALLBACK = 10;
 export function Toolbar({ label, actions, overflowLabel = "More actions", className }: ToolbarProps) {
   const container = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
+  const measureRow = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState(actions.length);
 
   const recompute = useCallback((current: readonly ToolbarAction[]) => {
     const box = container.current;
     const layer = measure.current;
     if (!box || !layer) return;
-    const available = box.getBoundingClientRect().width;
+    const style = getComputedStyle(box);
+    // A className may add padding and border; only the content box holds actions.
+    const available = contentWidth(box.getBoundingClientRect().width, style);
     const widths: number[] = [];
     let overflowWidth = 0;
     for (const child of layer.querySelectorAll<HTMLElement>("[data-measure]")) {
@@ -48,7 +51,7 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
       if (key === "overflow") overflowWidth = width;
       else if (key !== undefined) widths[Number(key)] = width;
     }
-    const gap = Number.parseFloat(getComputedStyle(box).columnGap);
+    const gap = pixels(style.columnGap);
     const next = fitItems(available, widths, overflowWidth, Number.isFinite(gap) ? gap : GAP_FALLBACK);
     // The measured row and the props can differ for one render after a change.
     const fitted = Math.min(next, current.length);
@@ -62,6 +65,9 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
     if (!box || !Observer) return;
     const observer = new Observer(() => recompute(actions));
     observer.observe(box);
+    // The row's intrinsic size follows its buttons, so a font metric change at
+    // a fixed container width still refits the row.
+    if (measureRow.current) observer.observe(measureRow.current);
     return () => observer.disconnect();
   }, [recompute, actions]);
 
@@ -100,22 +106,24 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
         ref={measure}
         aria-hidden="true"
         data-slot="toolbar-measure"
-        className="pointer-events-none invisible absolute top-0 left-0 flex gap-ui-pad-x"
+        className="pointer-events-none invisible absolute top-0 left-0 h-0 w-0 overflow-hidden"
       >
-        {actions.map((action, index) => (
-          <Button
-            key={action.id}
-            data-measure={index}
-            tabIndex={-1}
-            variant={action.variant ?? "default"}
-            disabled={Boolean(action.disabled)}
-          >
-            {action.label}
+        <div ref={measureRow} data-slot="toolbar-measure-row" className="flex w-max gap-ui-pad-x">
+          {actions.map((action, index) => (
+            <Button
+              key={action.id}
+              data-measure={index}
+              tabIndex={-1}
+              variant={action.variant ?? "default"}
+              disabled={Boolean(action.disabled)}
+            >
+              {action.label}
+            </Button>
+          ))}
+          <Button data-measure="overflow" tabIndex={-1} variant="quiet">
+            {overflowLabel}
           </Button>
-        ))}
-        <Button data-measure="overflow" tabIndex={-1} variant="quiet">
-          {overflowLabel}
-        </Button>
+        </div>
       </div>
     </div>
   );

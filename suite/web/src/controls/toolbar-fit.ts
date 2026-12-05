@@ -19,3 +19,26 @@ export function fitItems(available: number, widths: readonly number[], overflowW
   }
   return 0;
 }
+
+/** pixels reads a computed CSS length, as 0 when it is absent or unreadable. */
+export function pixels(value: string | undefined): number {
+  const parsed = Number.parseFloat(value ?? "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * contentWidth is the width left for actions inside a border box: its
+ * measured width without its padding and borders. A className may add either,
+ * so the fit must use this instead of the box's outer width.
+ */
+export function contentWidth(
+  borderBox: number,
+  style: Pick<CSSStyleDeclaration, "paddingLeft" | "paddingRight" | "borderLeftWidth" | "borderRightWidth">,
+): number {
+  const inset =
+    pixels(style.paddingLeft) +
+    pixels(style.paddingRight) +
+    pixels(style.borderLeftWidth) +
+    pixels(style.borderRightWidth);
+  return Math.max(0, borderBox - inset);
+}
