@@ -34,7 +34,7 @@ export function Tabs({ tabs, className, "aria-label": label, "aria-labelledby": 
         aria-label={label}
         aria-labelledby={labelledBy}
         data-slot="tabs-list"
-        className="inline-flex w-fit shrink-0 gap-1 self-start rounded-ui-control border border-ui-border bg-ui-hover p-1 data-[orientation=vertical]:flex-col"
+        className="inline-flex w-fit shrink-0 gap-[calc(var(--ui-pad-x)/2)] self-start rounded-ui-control border border-ui-border bg-ui-hover p-[calc(var(--ui-pad-x)/2)] data-[orientation=vertical]:flex-col"
       >
         {tabs.map(({ value, label, disabled }) => (
           <TabsPrimitive.Tab

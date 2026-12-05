@@ -15,7 +15,10 @@ export function ToggleGroup({ options, className, ...props }: ToggleGroupProps) 
     <ToggleGroupPrimitive
       {...props}
       data-slot="toggle-group"
-      className={classes("flex w-fit flex-wrap gap-1 data-[orientation=vertical]:flex-col", className)}
+      className={classes(
+        "flex w-fit flex-wrap gap-[calc(var(--ui-pad-x)/2)] data-[orientation=vertical]:flex-col",
+        className,
+      )}
     >
       {options.map(({ value, label, disabled }) => (
         <TogglePrimitive

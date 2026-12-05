@@ -56,7 +56,10 @@ export function SearchField({
         className="h-ui-control-h min-w-0 flex-1 px-ui-pad-x text-sidebar-row outline-none placeholder:text-ui-muted [&::-webkit-search-cancel-button]:hidden"
       />
       {query !== "" && !readOnly && !disabled && (
-        <div data-slot="input-group-addon" className="shrink-0 px-1 group-has-[input:disabled]/search:hidden">
+        <div
+          data-slot="input-group-addon"
+          className="shrink-0 px-[calc(var(--ui-pad-x)/2)] group-has-[input:disabled]/search:hidden"
+        >
           <Button
             variant="icon"
             aria-label={clearLabel}
