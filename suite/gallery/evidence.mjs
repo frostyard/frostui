@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 export const SCHEMA_VERSION = 1;
 // The minimum a successful run must capture. A scene added later records
 // itself and needs no entry here.
-export const REQUIRED_SCENES = ["main", "forms", "select-open"];
+export const REQUIRED_SCENES = ["main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open"];
 export const REQUIRED_DISPLAY = [
   "os_id",
   "os_version_id",

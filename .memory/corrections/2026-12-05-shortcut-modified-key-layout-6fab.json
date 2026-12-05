@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web key map",
+  "correction": "Match an emitted symbol even when its layout uses Shift to produce it. Resolve an explicit Shift or Alt chord against the unmodified logical key only with a mapping for the app's current layout.",
+  "evidence": "p-wak-P3-S14, independent review round 1 of reviewed head 4f102621fb495a75cde62b38dc60ad8315852845. The browser supplies the layout- and modifier-dependent key glyph, so the published matcher missed the symbol and explicit modifier examples.",
+  "promoted_to": "suite/web/test/keymap.test.ts"
+}

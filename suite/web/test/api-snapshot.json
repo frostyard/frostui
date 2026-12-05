@@ -71,6 +71,7 @@
     "src/controls/SearchField.tsx",
     "src/controls/Select.tsx",
     "src/controls/Sheet.tsx",
+    "src/controls/ShortcutHelp.tsx",
     "src/controls/SourceList.tsx",
     "src/controls/States.tsx",
     "src/controls/Tabs.tsx",
@@ -83,5 +84,6 @@
     "src/controls/index.tsx",
     "src/controls/modal.ts",
     "src/controls/portal.tsx"
-  ]
+  ],
+  "keymapPackedFiles": ["src/keymap.ts"]
 }

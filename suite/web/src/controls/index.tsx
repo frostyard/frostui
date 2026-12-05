@@ -20,6 +20,7 @@ export { Resizable, type ResizablePane, type ResizableProps } from "./Resizable.
 export { SearchField, type SearchFieldProps } from "./SearchField.js";
 export { Select, type SelectProps } from "./Select.js";
 export { Sheet, type SheetProps } from "./Sheet.js";
+export { ShortcutHelp, type ShortcutHelpProps } from "./ShortcutHelp.js";
 export { SourceList, type SourceListItem, type SourceListProps, type SourceListSection } from "./SourceList.js";
 export { Empty, type EmptyProps, Loading, type LoadingProps, Problem, type ProblemProps, Spinner } from "./States.js";
 export { type Tab, Tabs, type TabsProps } from "./Tabs.js";

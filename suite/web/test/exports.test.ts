@@ -19,6 +19,7 @@ const snapshot = JSON.parse(readFileSync(join(root, "test", "api-snapshot.json")
   reactApi: Record<string, string>;
   packedFiles: string[];
   controlsPackedFiles: string[];
+  keymapPackedFiles: string[];
 };
 
 /** declarationFiles returns every .d.ts below dir, keyed by its slash path. */
@@ -84,6 +85,7 @@ describe("the exports", () => {
   it("keep every 0.7.0 export path", () => {
     expect(pkg.exports).toEqual({
       ...snapshot.exports,
+      "./keymap": { types: "./src/keymap.ts", default: "./src/keymap.ts" },
       "./controls.css": "./src/controls.css",
       "./controls": { types: "./src/controls/index.tsx", default: "./src/controls/index.tsx" },
     });
@@ -94,7 +96,9 @@ describe("the exports", () => {
     }
   });
 
-  it("ship the suite's 0.7.0 paths and the controls bridge files", () => {
-    expect(packedFiles()).toEqual([...snapshot.packedFiles, ...snapshot.controlsPackedFiles].sort());
+  it("ship the suite's 0.7.0 paths and the added controls and key map", () => {
+    expect(packedFiles()).toEqual(
+      [...snapshot.packedFiles, ...snapshot.controlsPackedFiles, ...snapshot.keymapPackedFiles].sort(),
+    );
   });
 });
