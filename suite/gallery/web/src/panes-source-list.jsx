@@ -9,7 +9,7 @@ const items = sections.flatMap((section) => section.items);
 
 export function PanesSourceListExample({ narrow }) {
   const [selectedId, setSelectedId] = useState("inbox");
-  const [sizes, setSizes] = useState(narrow ? { sources: 62, content: 38 } : { sources: 44, content: 56 });
+  const [sizes, setSizes] = useState(narrow ? { sources: 67, content: 33 } : { sources: 44, content: 56 });
   const selected = items.find(({ id }) => id === selectedId);
 
   return (
@@ -49,7 +49,7 @@ export function checkPanesSourceListKeys({ showPanes, frames, monitor }) {
       handle().focus();
       await frames();
       const selected = scene().querySelector("[aria-current=true]");
-      if (!selected || !focused(handle()) || handle().getAttribute("aria-valuenow") !== (narrow ? "62" : "44") ||
+      if (!selected || !focused(handle()) || handle().getAttribute("aria-valuenow") !== (narrow ? "67" : "44") ||
         handle().getAttribute("aria-orientation") !== (narrow ? "horizontal" : "vertical") ||
         scene().getBoundingClientRect().width !== (narrow ? 400 : 736)) {
         monitor.report("invalid panes layout or focus");
