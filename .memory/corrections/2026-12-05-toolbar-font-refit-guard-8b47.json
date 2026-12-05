@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "A Toolbar must observe its intrinsic measurement row as well as its container, because a shipped font face widens the action labels while a fixed-width container keeps its size.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, owner review of head 3effa312e660965496d6e0714db8783cb24d59de, point on the sole ResizeObserver target.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}

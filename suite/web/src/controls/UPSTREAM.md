@@ -234,6 +234,54 @@ These registry IDs use style `base-nova` at the pinned revision above.
   Button. Clearing uses the same value callback as typing and focuses
   the input. The group uses the suite field and focus colors.
 
+## Toolbar
+
+The only copy from Frostmail is `fitItems`, from [Frostmail's `fit.ts`](https://github.com/frostyard/frostmail/blob/58d3d67cf84c75abd08f993cec3326af67890262/cmd/frostmail-wails/frontend/src/features/toolbar/fit.ts)
+at that immutable commit. The function is already typed upstream; the copy
+in `suite/web/src/controls/toolbar-fit.ts` adds only its provenance comment
+and is otherwise unchanged. The other two functions in that file, `pixels`
+and `contentWidth`, are kit code written for this package and are not from
+Frostmail. Upstream's `fit.ts` exports `fitItems` and nothing else.
+Frostmail is frostyard's own work and MIT, the same license as this
+package:
+
+> MIT License
+>
+> Copyright (c) 2026 Brian Ketelsen
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+- `fitItems` keeps Frostmail's rule unchanged: an unmeasured container
+  shows every action, an overflowing one keeps the longest leading run
+  that fits beside the overflow button, and a container too narrow for
+  that button alone shows none. The copy adds the provenance comment, and
+  no other change.
+- `pixels`, which reads a computed CSS length, and `contentWidth`, which
+  removes padding and borders from a border box, are the kit's own sizing
+  helpers, guarded by `test/toolbar.test.tsx` beside the exact-copy check.
+- `Toolbar` itself is the kit's: it draws the visible actions with the kit
+  Button, fits them to the container's content box, and measures the
+  actions in an intrinsic row that is clipped to zero and observed beside
+  the container, so a font metric change refits even at a fixed width. It
+  reuses the kit's `DropdownMenu` for the suffix and adds no Base UI
+  registry part.
+
 ## Resizable and SourceList
 
 Both use style `base-nova` at the registry revision above.

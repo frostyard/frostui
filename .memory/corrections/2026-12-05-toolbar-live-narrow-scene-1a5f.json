@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite gallery live gate",
+  "correction": "A control that only works at a real width needs a real-window gallery scene: drive the drawn layout, assert the visible labels and the overflow menu's actual order, and keep wide, narrow and menu-open pictures per policy and scheme.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, cross-review round 2 of head 7e84f8c63a74149bd32ed0ff979420b02e90aba0 against the P3-S13 outcomes.",
+  "promoted_to": "suite/gallery/live.sh"
+}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "When widening removes an open overflow menu with its trigger, focus returns to the toolbar container through its fallback after Base UI's teardown, and never leaves another control to take focus from it.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, cross-review round 2 of head 7e84f8c63a74149bd32ed0ff979420b02e90aba0.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}

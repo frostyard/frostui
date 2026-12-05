@@ -242,6 +242,11 @@ covers Tabs, ToggleGroup and SearchField. The suite gallery's
 `?example=tabs-search` view shows arrow-activated tabs, single and
 multiple toggle groups and a controlled search field with a clear action.
 
+The [toolbar contract](../specs/suite-web.md#toolbar) covers `Toolbar`.
+It keeps the actions that fit and moves the rest, in order, into the
+browser menu; the gallery's `?example=toolbar` view narrows a live toolbar
+with a width slider so the overflow appears and restores.
+
 The [panes and source list contract](../specs/suite-web.md#resizable-and-sourcelist)
 uses the pinned react-resizable-panels group and shadcn Sidebar's
 section, row and badge structure. Apps own pane percentages and the current

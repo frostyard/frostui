@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "A menu-bearing toolbar needs a keys-only test that opens the overflow from the trigger, moves, chooses through the callback and dismisses with Escape, checking focus back on the trigger after both a selection and a dismissal.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, cross-review round 2 of head 7e84f8c63a74149bd32ed0ff979420b02e90aba0.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}

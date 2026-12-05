@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite web controls",
+  "correction": "Record only fitItems as the Frostmail copy in controls/UPSTREAM.md; pixels and contentWidth are kit code. Guard the copy by comparing it byte-for-byte with the pinned upstream fixture.",
+  "evidence": "frostyard/frostui feat/suite-toolbar, cross-review round 1 of head 9719f8d0c5fb2b08a6bc90427f7deca611a7a633, provenance point.",
+  "promoted_to": "suite/web/test/toolbar.test.tsx"
+}
