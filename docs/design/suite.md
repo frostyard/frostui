@@ -261,6 +261,11 @@ off, on and disabled states, command rows with a shortcut hint, and a
 closed and open disclosure. It also shows a disabled command row and a
 disabled disclosure, both outside the keyboard path.
 
+The [settings layout contract](../specs/suite-web.md#settingslayout) composes
+the source list, search field, cards and empty state. The app owns the
+selected page and the state of its setting controls. The gallery shows a
+selected page, a matching setting on another page and an empty search.
+
 The [Status controls contract](../specs/suite-web.md#status) covers
 StepList, ConnectionStatus, ConnectingScreen, StatusBar and StatusBarItem.
 The app supplies the step and connection states. The components display

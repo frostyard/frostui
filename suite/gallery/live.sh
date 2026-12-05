@@ -504,7 +504,20 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'toolbar menu dismissal'
 			[[ $event == toolbar-menu-closed ]] ||
 				trace_fail "unexpected toolbar menu dismissal: $event"
-			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette and autocomplete (800x380)\n' "$policy" "$scheme" "$base"
+			gallery_key F1 settings-ready
+			xdotool key Tab Tab || trace_fail 'could not reach the Network page'
+			gallery_key Return settings-page
+			gallery_capture settings-page
+			xdotool key shift+Tab shift+Tab || trace_fail 'could not return to settings search'
+			xdotool key S Y N C || trace_fail 'could not enter the whole-word settings query'
+			read_event 'settings results'
+			[[ $event == settings-results ]] || trace_fail "expected settings-results, got $event"
+			gallery_capture settings-results
+			gallery_key BackSpace settings-empty
+			gallery_capture settings-empty
+			xdotool key Tab || trace_fail 'could not reach Clear search'
+			gallery_key Return settings-cleared
+			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette, autocomplete and settings search (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true
 			app_pid=

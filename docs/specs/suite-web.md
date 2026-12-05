@@ -500,6 +500,36 @@ decorative icon `aria-hidden="true"` and size it to fit the control. The
 button height and the icon button's width follow `--control-h`, which is
 28px on a fine pointer and 44px on a coarse pointer.
 
+### SettingsLayout
+
+[P3-S12](../plans/suite.md#phase-3--the-controls-large) adds
+`SettingsLayout`, `SettingsLayoutProps`, `SettingsPage`, `SettingsGroup`
+and `Setting` to `./controls`. The layout uses the
+[controls styles](#controls-bridge) and composes the
+[shared controls](../design/suite.md#controls).
+
+Pass ordered `pages`, `selectedId` and `onSelectionChange(id)`. Page IDs
+are unique, and group and setting IDs are unique within their parent.
+A null or unknown selection displays the first page when present.
+Use Tab to reach the search, its Clear button when shown, and the page
+buttons. Enter or Space on a page button clears the query and calls
+`onSelectionChange`. Clear returns focus to the search and displays the
+selected page. Typing does not change the app's selection.
+
+Search matches all query words, in any order, ignoring case and treating
+punctuation as word boundaries. Whitespace alone shows the selected page.
+Matching a page's title or keywords shows its groups and optional body.
+Matching a group's title or note shows the whole group. Otherwise the
+group retains rows matching their title, subtitle, keywords or value, and
+definition pairs matching their label or value. Words can span fields of a
+single entry. Pages, groups and rows keep their original order. The empty
+state announces “No setting matches.”
+
+A row can display its string value or an app-supplied `control`. Its
+string value remains searchable with a control present. The app gives
+each control an accessible name and owns any state it needs to retain
+when that row is filtered out.
+
 ### Form controls
 
 [Phase 3, P3-S1](../plans/suite.md#phase-3--the-controls-large) adds these

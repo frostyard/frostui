@@ -31,10 +31,12 @@ const paletteScenes = [
   "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
   "combobox-open", "combobox-chosen", "combobox-empty",
 ];
+const settingsScenes = ["settings-page", "settings-results", "settings-empty"];
 const scenes = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
   ...paletteScenes,
+  ...settingsScenes,
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
@@ -456,6 +458,11 @@ toolbar-wide-labels New Open Save Share Archive
 toolbar-narrow-labels New Open
 toolbar-menu-labels Save Share Archive
 toolbar-menu-closed
+settings-ready
+settings-page
+settings-results
+settings-empty
+settings-cleared
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -552,6 +559,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\ttoolbar-wide\tfrostmail-light-toolbar-wide.png",
     "capture\tfrostmail\tlight\ttoolbar-narrow\tfrostmail-light-toolbar-narrow.png",
     "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
+    ...settingsScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -586,6 +594,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\ttoolbar-wide\tfrostmail-dark-toolbar-wide.png",
     "capture\tfrostmail\tdark\ttoolbar-narrow\tfrostmail-dark-toolbar-narrow.png",
     "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
+    ...settingsScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
   ]);
   const check = spawnSync(
     "node",

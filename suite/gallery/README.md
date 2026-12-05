@@ -84,6 +84,10 @@ both controls. A deferred reply exposes the palette’s loading and error
 states, and an empty query result exposes its empty state. The sequence
 removes the palette trigger and the open autocomplete to check focus
 on the shared fallback button.
+F1 opens the SettingsLayout scene, also available at `?example=settings`.
+Tab and Enter select Network. The gate returns to search, types an uppercase word to find Background sync on General, removes its final letter
+to check the empty state, and activates Clear to restore Network with
+focus back in search.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -129,6 +133,8 @@ The toolbar keeps `-toolbar-wide.png`, `-toolbar-narrow.png` and
 `-toolbar-menu.png`, the last with the overflow menu open on the narrow row.
 The cards and rows view keeps `-cards-and-rows.png` and
 `-cards-and-rows-open.png`.
+SettingsLayout keeps `-settings-page.png`, `-settings-results.png` and
+`-settings-empty.png`.
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
 Status keeps `-status-connected.png`, `-status-offline.png`,
 `-status-reconnecting.png` and `-status-connecting.png`.
@@ -136,8 +142,8 @@ The palette keeps `-palette-grouped.png`, `-palette-ranked.png`, `-palette-loadi
 `-palette-error.png` and `-palette-empty.png`. Autocomplete keeps
 `-combobox-open.png`, `-combobox-chosen.png` and `-combobox-empty.png`.
 A pass that produces no evidence fails. Each policy and scheme must
-capture the Button, forms, Select, ShortcutHelp, Status, palette and
-autocomplete scenes. The runner also records every Toolbar capture.
+capture the Button, forms, Select, ShortcutHelp, Status, palette,
+autocomplete and SettingsLayout scenes. The runner also records every Toolbar capture.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.

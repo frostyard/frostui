@@ -48,6 +48,13 @@ export { Resizable, type ResizablePane, type ResizableProps } from "./Resizable.
 export { CommandRow, type CommandRowProps, SwitchRow, type SwitchRowProps } from "./Rows.js";
 export { SearchField, type SearchFieldProps } from "./SearchField.js";
 export { Select, type SelectProps } from "./Select.js";
+export {
+  type Setting,
+  type SettingsGroup,
+  SettingsLayout,
+  type SettingsLayoutProps,
+  type SettingsPage,
+} from "./SettingsLayout.js";
 export { Sheet, type SheetProps } from "./Sheet.js";
 export { ShortcutHelp, type ShortcutHelpProps } from "./ShortcutHelp.js";
 export { SourceList, type SourceListItem, type SourceListProps, type SourceListSection } from "./SourceList.js";
