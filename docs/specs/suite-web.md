@@ -266,6 +266,17 @@ to `./controls`. They use the [controls styles](#controls-bridge).
 | `ToggleGroup` | Name the group and give it `options` with unique string values, visible labels and optional disabled state. By default only one item can be pressed through user interaction. Pass `multiple` to press items independently. Pressing a selected item unpresses it, and each button exposes `aria-pressed`. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Both value props are arrays of pressed option values. Supply at most one value in single mode. |
 | `SearchField` | A native search input in an input group with an inline clear button. Label it with `Field`, a native label, or an ARIA label. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Typing and clearing use the same callback, and Clear sends the empty string and focuses the input. The clear action is available for nonempty, editable values. Override `clearLabel` to localize “Clear search.” A ref points to the input. |
 
+### Toolbar
+
+[P3-S13](../plans/suite.md#phase-3--the-controls-large) adds `Toolbar`,
+`ToolbarAction` and `ToolbarProps` to `./controls`. It uses the
+[controls styles](#controls-bridge) and the [browser menus](#browser-menus)
+for its overflow.
+
+| Control | Contract |
+| --- | --- |
+| `Toolbar` | Name the row with `label` (`role="toolbar"`). Pass `actions` with a unique `id`, a visible `label`, an optional `variant` from the kit Button's default, primary, quiet and danger, optional `disabled`, and `onSelect(id)`. The toolbar fills its parent's width. Actions stay in the given order: the longest leading run that fits stays visible and every later action moves, with its label, disabled state and callback, into one overflow `DropdownMenu` named by `overflowLabel` ("More actions" by default). The menu shows exactly the suffix, in order. `Toolbar` measures the drawn container, actions and overflow button and recomputes on each size change, so growing the row restores actions in order and shrinking never adds one. The overflow rule is Frostmail's MIT `fitItems`, whose provenance is in [the source record](../../suite/web/src/controls/UPSTREAM.md). |
+
 ### Button
 
 Import `Button` from `@frostyard/frostui/controls` and opt in to the

@@ -1,0 +1,122 @@
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "./Button.js";
+import { DropdownMenu, type MenuAction } from "./Menus.js";
+import { fitItems } from "./toolbar-fit.js";
+
+export type ToolbarAction = {
+  id: string;
+  label: string;
+  /** The visible button's style; the overflow menu keeps the labels and state. */
+  variant?: "default" | "primary" | "quiet" | "danger" | undefined;
+  disabled?: boolean;
+  onSelect: (id: string) => void;
+};
+
+export type ToolbarProps = {
+  /** The toolbar's accessible name. */
+  label: string;
+  actions: readonly ToolbarAction[];
+  /** The overflow button's visible text, which also names its menu. */
+  overflowLabel?: string;
+  className?: string;
+};
+
+/** The suite padding token's value, used only when the computed gap is unreadable. */
+const GAP_FALLBACK = 10;
+
+/**
+ * A row of actions that fits its width: the longest leading run stays
+ * visible and the rest move, in order, into one overflow menu. Widths come
+ * from the drawn container and buttons on every resize, and the ported
+ * fit keeps its count from oscillating as the container grows or shrinks.
+ */
+export function Toolbar({ label, actions, overflowLabel = "More actions", className }: ToolbarProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(actions.length);
+
+  const recompute = useCallback((current: readonly ToolbarAction[]) => {
+    const box = container.current;
+    const layer = measure.current;
+    if (!box || !layer) return;
+    const available = box.getBoundingClientRect().width;
+    const widths: number[] = [];
+    let overflowWidth = 0;
+    for (const child of layer.querySelectorAll<HTMLElement>("[data-measure]")) {
+      const key = child.dataset.measure;
+      const width = child.getBoundingClientRect().width;
+      if (key === "overflow") overflowWidth = width;
+      else if (key !== undefined) widths[Number(key)] = width;
+    }
+    const gap = Number.parseFloat(getComputedStyle(box).columnGap);
+    const next = fitItems(available, widths, overflowWidth, Number.isFinite(gap) ? gap : GAP_FALLBACK);
+    // The measured row and the props can differ for one render after a change.
+    const fitted = Math.min(next, current.length);
+    setVisibleCount((shown) => (shown === fitted ? shown : fitted));
+  }, []);
+
+  useLayoutEffect(() => {
+    recompute(actions);
+    const box = container.current;
+    const Observer = box?.ownerDocument.defaultView?.ResizeObserver ?? globalThis.ResizeObserver;
+    if (!box || !Observer) return;
+    const observer = new Observer(() => recompute(actions));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [recompute, actions]);
+
+  const shown = actions.slice(0, visibleCount);
+  const overflowing: MenuAction[] = actions
+    .slice(visibleCount)
+    .map(({ id, label: text, disabled }) => ({ id, label: text, disabled: Boolean(disabled) }));
+
+  return (
+    <div
+      ref={container}
+      role="toolbar"
+      aria-label={label}
+      data-slot="toolbar"
+      className={["relative flex w-full min-w-0 items-center gap-ui-pad-x", className].filter(Boolean).join(" ")}
+    >
+      {shown.map((action) => (
+        <Button
+          key={action.id}
+          variant={action.variant ?? "default"}
+          disabled={Boolean(action.disabled)}
+          onClick={() => action.onSelect(action.id)}
+        >
+          {action.label}
+        </Button>
+      ))}
+      {overflowing.length > 0 && (
+        <DropdownMenu
+          label={overflowLabel}
+          trigger={<Button variant="quiet">{overflowLabel}</Button>}
+          items={overflowing}
+          onSelect={(id) => actions.find((action) => action.id === id)?.onSelect(id)}
+        />
+      )}
+      <div
+        ref={measure}
+        aria-hidden="true"
+        data-slot="toolbar-measure"
+        className="pointer-events-none invisible absolute top-0 left-0 flex gap-ui-pad-x"
+      >
+        {actions.map((action, index) => (
+          <Button
+            key={action.id}
+            data-measure={index}
+            tabIndex={-1}
+            variant={action.variant ?? "default"}
+            disabled={Boolean(action.disabled)}
+          >
+            {action.label}
+          </Button>
+        ))}
+        <Button data-measure="overflow" tabIndex={-1} variant="quiet">
+          {overflowLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}

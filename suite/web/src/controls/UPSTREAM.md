@@ -202,3 +202,42 @@ These registry IDs use style `base-nova` at the pinned revision above.
   It uses the pinned Base UI Input for Field integration and a named kit
   Button. Clearing uses the same value callback as typing and focuses
   the input. The group uses the suite field and focus colors.
+
+## Toolbar
+
+The overflow rule is [Frostmail's `fit.ts`](https://github.com/frostyard/frostmail/blob/58d3d67cf84c75abd08f993cec3326af67890262/cmd/frostmail-wails/frontend/src/features/toolbar/fit.ts),
+copied at that immutable commit as `suite/web/src/controls/toolbar-fit.ts`.
+Frostmail is frostyard's own work and MIT, the same license as this
+package:
+
+> MIT License
+>
+> Copyright (c) 2026 Brian Ketelsen
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+- `fitItems` keeps Frostmail's rule unchanged: an unmeasured container
+  shows every action, an overflowing one keeps the longest leading run
+  that fits beside the overflow button, and a container too narrow for
+  that button alone shows none. The copy adds types and the provenance
+  comment, and no other change.
+- `Toolbar` itself is the kit's: it draws the visible actions with the kit
+  Button, measures the drawn container, actions and overflow button on
+  resize, and reuses the kit's `DropdownMenu` for the suffix. It adds no
+  Base UI registry part.

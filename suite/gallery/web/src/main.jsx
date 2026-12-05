@@ -11,10 +11,13 @@ import { checkNotificationKeys, NotificationsExample } from "./notifications.jsx
 import { waitForLayout } from "./readiness.js";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { TabsSearchExample } from "./tabs-search.jsx";
+import { ToolbarExample } from "./toolbar.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
 const params = new URLSearchParams(location.search);
 const tabsSearch = params.get("example") === "tabs-search";
+const toolbar = params.get("example") === "toolbar";
+const standalone = tabsSearch || toolbar;
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
@@ -47,11 +50,11 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false }) {
+function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, toolbar = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>
-      {tabsSearch ? <TabsSearchExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
+      {toolbar ? <ToolbarExample /> : tabsSearch ? <TabsSearchExample /> : smallParts ? <SmallPartsExample /> : notifications ? <NotificationsExample /> : tooltip ? <TooltipExample showTrigger={showTooltipTrigger} /> : menus ? <BrowserMenus /> : confirmation ? <ConfirmExample /> : edges === "nested" ? <NestedDrawerExample /> : edges ? <EdgeSurfaces /> : modal === "nested" ? <NestedDialogExample /> : modal ? <DialogExample /> : forms ? <Forms hideSelect={hideSelect} /> : (
         <>
           <section aria-labelledby="states">
             <h2 id="states">Interaction states</h2>
@@ -76,7 +79,7 @@ function Gallery({ forms = false, hideSelect = false, modal = false, edges = fal
 }
 
 const root = createRoot(document.getElementById("root"));
-flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} />));
+flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} toolbar={toolbar} />));
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");
@@ -87,7 +90,7 @@ const focusCases = [
   { element: keyboardDanger, variant: "danger" },
 ];
 const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-if (!tabsSearch) registerKeyProbes();
+if (!standalone) registerKeyProbes();
 
 function registerKeyProbes() {
   checkFormKeys({
@@ -230,7 +233,7 @@ async function settle() {
   ].join(" "));
 }
 
-if (!tabsSearch) {
+if (!standalone) {
   document.addEventListener("focusin", reportFocus);
   document.addEventListener("focusin", settle);
   document.addEventListener("pointerover", settle);
@@ -244,7 +247,7 @@ if (!tabsSearch) {
 
 await document.fonts.ready;
 await frames();
-if (!tabsSearch && params.get("probe") !== "not-ready") {
+if (!standalone && params.get("probe") !== "not-ready") {
   const event = await waitForLayout(
     () => ({
       width: innerWidth,

@@ -74,11 +74,13 @@
     "src/controls/TextEntry.tsx",
     "src/controls/Toast.tsx",
     "src/controls/ToggleGroup.tsx",
+    "src/controls/Toolbar.tsx",
     "src/controls/Tooltip.tsx",
     "src/controls/UPSTREAM.md",
     "src/controls/form-classes.ts",
     "src/controls/index.tsx",
     "src/controls/modal.ts",
-    "src/controls/portal.tsx"
+    "src/controls/portal.tsx",
+    "src/controls/toolbar-fit.ts"
   ]
 }
