@@ -20,7 +20,13 @@ export interface KeyBinding {
   readonly scope?: KeyScope;
 }
 
-type KeyEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing">;
+/** The app's current layout, mapping event codes to unmodified key labels. */
+export interface KeyLayout {
+  get(code: string): string | undefined;
+}
+
+type KeyEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "isComposing"> &
+  Partial<Pick<KeyboardEvent, "code" | "keyCode">>;
 
 const modifierAliases = new Map<string, KeyModifier>([
   ["ctrl", "Ctrl"],
@@ -121,16 +127,38 @@ export function formatChord(source: string | KeyChord, platform: KeyPlatform): s
   return chordKeycaps(source, platform).join(" + ");
 }
 
-/** Match KeyboardEvent.key and the exact modifier flags for this platform. */
-export function matchesChord(event: KeyEvent, source: string | KeyChord, platform: KeyPlatform): boolean {
-  if (event.isComposing) return false;
+/** Match a logical key, using the app's current layout for explicitly shifted or Alt-modified glyphs. */
+export function matchesChord(
+  event: KeyEvent,
+  source: string | KeyChord,
+  platform: KeyPlatform,
+  layout?: KeyLayout,
+): boolean {
+  // The IME can own the boundary keydown even when isComposing is false.
+  if (event.isComposing || event.keyCode === 229) return false;
   const chord = normalizeChord(source, platform);
-  if (!chord || canonicalKey(event.key) !== chord.key) return false;
+  const key = canonicalKey(event.key);
+  if (!chord || key === null) return false;
+
+  const { modifiers } = chord;
+  if (
+    event.ctrlKey !== modifiers.includes("Ctrl") ||
+    event.altKey !== modifiers.includes("Alt") ||
+    event.metaKey !== modifiers.includes("Cmd")
+  ) {
+    return false;
+  }
+
+  const shift = modifiers.includes("Shift");
+  const shiftMatches = event.shiftKey === shift;
+  if (key === chord.key) {
+    // A symbol can need Shift on one layout and appear unshifted on another.
+    return shiftMatches || (!shift && /^[\p{P}\p{S}]$/u.test(key));
+  }
+
+  if (!shiftMatches || !(shift || event.altKey) || !event.code || !layout) return false;
   return (
-    event.ctrlKey === chord.modifiers.includes("Ctrl") &&
-    event.altKey === chord.modifiers.includes("Alt") &&
-    event.shiftKey === chord.modifiers.includes("Shift") &&
-    event.metaKey === chord.modifiers.includes("Cmd")
+    [...key].length === 1 && [...chord.key].length === 1 && canonicalKey(layout.get(event.code) ?? "") === chord.key
   );
 }
 
@@ -140,8 +168,9 @@ export function findBinding<T extends KeyBinding>(
   bindings: readonly T[],
   platform: KeyPlatform,
   scope: KeyScope,
+  layout?: KeyLayout,
 ): T | undefined {
   return bindings.find(
-    (binding) => (binding.scope ?? "window") === scope && matchesChord(event, binding.chord, platform),
+    (binding) => (binding.scope ?? "window") === scope && matchesChord(event, binding.chord, platform, layout),
   );
 }

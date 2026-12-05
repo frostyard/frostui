@@ -65,6 +65,47 @@ describe("keymap", () => {
     },
   );
 
+  it("matches the emitted question mark with or without Shift", () => {
+    const shifted = event("?", { code: "Slash", shiftKey: true });
+    expect(matchesChord(shifted, "?", "linux"), "shifted glyph must match its symbol binding").toBe(true);
+    expect(matchesChord(event("?", { code: "Minus" }), "?", "linux")).toBe(true);
+    expect(matchesChord(event("?", { shiftKey: true, altKey: true }), "?", "linux")).toBe(false);
+    expect(matchesChord(event("A", { shiftKey: true }), "A", "linux")).toBe(false);
+    expect(matchesChord(event("?", { code: "Slash" }), "Shift+?", "linux")).toBe(false);
+  });
+
+  it.each([
+    ["Shift+/", "linux", "?", "Slash", { shiftKey: true }, "/", "-"],
+    ["Mod+Shift+1", "linux", "!", "Digit1", { shiftKey: true, ctrlKey: true }, "1", "&"],
+    ["Mod+Shift+1", "macos", "!", "Digit1", { shiftKey: true, metaKey: true }, "1", "&"],
+    ["Alt+K", "macos", "˚", "KeyK", { altKey: true }, "k", "t"],
+  ] as const)("matches the layout key for %s on %s", (chord, platform, glyph, code, mods, baseKey, otherKey) => {
+    const binding = { id: "command", label: "Run command", group: "App", chord };
+    const shortcut = event(glyph, { code, ...mods });
+    const layout = new Map([[code, baseKey]]);
+    const otherLayout = new Map([[code, otherKey]]);
+    expect(
+      findBinding(shortcut, [binding], platform, "window", layout),
+      "explicit modifier chord must match the active layout's base key",
+    ).toBe(binding);
+    expect(findBinding(shortcut, [binding], platform, "window", otherLayout)).toBeUndefined();
+    expect(findBinding(shortcut, [binding], platform, "window")).toBeUndefined();
+    expect(findBinding(shortcut, [binding], platform, "editor", layout)).toBeUndefined();
+    expect(matchesChord(event(glyph, { code, ...mods, ctrlKey: !shortcut.ctrlKey }), chord, platform, layout)).toBe(
+      false,
+    );
+    expect(matchesChord(event("Dead", { code, ...mods }), chord, platform, layout)).toBe(false);
+  });
+
+  it("does not match Enter at an IME composition boundary", () => {
+    const enter = event("Enter", { code: "Enter", isComposing: false });
+    const imeEnter = Object.defineProperty(event("Enter", { code: "Enter", isComposing: false }), "keyCode", {
+      value: 229,
+    });
+    expect(matchesChord(imeEnter, "Enter", "linux"), "IME boundary Enter must not match").toBe(false);
+    expect(matchesChord(enter, "Enter", "linux")).toBe(true);
+  });
+
   it("no match during composition", () => {
     const chord = "Mod+K";
     const composing = event("k", { ctrlKey: true, isComposing: true });

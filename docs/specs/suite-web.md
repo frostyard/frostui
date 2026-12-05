@@ -172,10 +172,30 @@ focus and blocks interaction with the underlying page while open.
   returns the display labels, with uppercase single-character keys.
   `formatChord(chord, platform)` joins those labels with ` + `.
   An invalid chord has no labels and formats to an empty string.
-- `matchesChord(event, chord, platform)` compares the normalized
-  `KeyboardEvent.key` and requires an exact match of the four modifier
-  flags. It returns false during composition.
-  `findBinding(event, bindings, platform, scope)` returns the first match
+- `matchesChord(event, chord, platform, layout?)` compares normalized
+  `KeyboardEvent.key`, the logical key produced by the current layout and
+  modifiers. Ctrl, Alt and Cmd flags must match exactly. Shift must match
+  exactly for letters, digits, named keys, function keys and explicitly
+  shifted chords. A punctuation or symbol binding without explicit Shift
+  accepts either Shift state when the event produces that character.
+  For example, `?` matches a question mark on any layout.
+- Explicit Shift and Alt chords can also match the unmodified character
+  if those modifiers change the emitted glyph. For this case, the app
+  supplies the current `KeyLayout`, whose `get(code)` method translates a
+  physical event code to its unmodified key label. With a layout that maps
+  `Slash` to `/`, Shift producing `?` can match `Shift+/` as well as `?`.
+  A map for the current layout also lets `Mod+Shift+1` match an emitted
+  `!` and macOS `Alt+K` match an emitted `˚` when the unmodified labels
+  are `1` and `k`. Without that layout entry, only the emitted key can
+  match. The kit never infers a letter, digit or symbol from a physical
+  position. Dead keys and other events without a supported logical key
+  do not match. See [UI Events key semantics](https://www.w3.org/TR/uievents/#dom-keyboardevent-key).
+- Composition events never match. The matcher checks both `isComposing`
+  and the legacy `keyCode` value `229`, which input methods can report
+  on a boundary keydown even with `isComposing` false.
+  See [keydown events with IME](https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event#keydown_events_with_ime).
+- `findBinding(event, bindings, platform, scope, layout?)` uses those
+  same matching rules and returns the first match
   within the active scope or `undefined`. Each `KeyBinding` has `id`,
   `label`, `group`, `chord`, and optional `scope` (default `"window"`).
   With an active `"editor"` scope, window bindings are ineligible even
