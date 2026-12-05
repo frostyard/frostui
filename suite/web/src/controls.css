@@ -1,7 +1,9 @@
 /* Resolve the aliases again at each theme boundary, using its own tokens. */
 :where(:root, [data-theme]) {
   --ui-backdrop: var(--backdrop);
+  --ui-badge: var(--badge-bg);
   --ui-background: var(--bg-window);
+  --ui-code: var(--bg-code);
   --ui-foreground: var(--text-primary);
   --ui-primary: var(--accent);
   --ui-primary-foreground: var(--accent-contrast);
@@ -26,7 +28,9 @@
 
 @theme inline {
   --color-ui-backdrop: var(--ui-backdrop);
+  --color-ui-badge: var(--ui-badge);
   --color-ui-background: var(--ui-background);
+  --color-ui-code: var(--ui-code);
   --color-ui-foreground: var(--ui-foreground);
   --color-ui-primary: var(--ui-primary);
   --color-ui-primary-foreground: var(--ui-primary-foreground);

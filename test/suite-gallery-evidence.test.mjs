@@ -384,6 +384,10 @@ toast-dismiss-focused
 toast-expired
 alert-retry-focused
 alert-retried
+small-parts-ready 40 50 A1B2C3
+code-copied 40 50 A1B2C3
+code-focused
+copy-focused
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -461,6 +465,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tnotifications-alerts\tfrostmail-light-notifications-alerts.png",
     "capture\tfrostmail\tlight\ttoast-open\tfrostmail-light-toast-open.png",
     "capture\tfrostmail\tlight\tnotifications-retried\tfrostmail-light-notifications-retried.png",
+    "capture\tfrostmail\tlight\tsmall-parts\tfrostmail-light-small-parts.png",
+    "capture\tfrostmail\tlight\tcode-copied\tfrostmail-light-code-copied.png",
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -481,6 +487,8 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tnotifications-alerts\tfrostmail-dark-notifications-alerts.png",
     "capture\tfrostmail\tdark\ttoast-open\tfrostmail-dark-toast-open.png",
     "capture\tfrostmail\tdark\tnotifications-retried\tfrostmail-dark-notifications-retried.png",
+    "capture\tfrostmail\tdark\tsmall-parts\tfrostmail-dark-small-parts.png",
+    "capture\tfrostmail\tdark\tcode-copied\tfrostmail-dark-code-copied.png",
   ]);
   const check = spawnSync(
     "node",
