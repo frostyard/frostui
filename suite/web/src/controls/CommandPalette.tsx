@@ -194,7 +194,7 @@ function PaletteResults({
         placeholder={placeholder}
         className={`h-ui-control-h ${textEntry}`}
       />
-      <CommandList label="Commands" className="mt-ui-pad-x max-h-[min(14rem,45vh)] overflow-y-auto">
+      <CommandList label="Commands" className="mt-ui-pad-x max-h-[calc(var(--ui-control-h)*6)] overflow-y-auto">
         {query
           ? items.map(renderRow)
           : [...groupCommands(items)].map(([group, rows]) =>
