@@ -68,6 +68,12 @@ panel with `aria-expanded` and visible content, Space closes it and hides
 the panel, and Tab reaches the command row with visible focus. The view also
 checks that a disabled command row and a disabled disclosure are disabled,
 leave the tab order and stay inside the capture bounds.
+F3 opens the Status scene with all five step states and a fixed elapsed
+time. Tab reaches the next-state button, and the gate checks its painted
+outline before capturing. Enter moves the persistent
+connection status from connected to offline, reconnecting and connecting.
+The last state also shows the connecting screen. Tab then reaches Reset
+and Enter returns to connected. The same scene opens at `?example=status`.
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -112,8 +118,10 @@ with side-by-side and stacked panes respectively.
 The cards and rows view keeps `-cards-and-rows.png` and
 `-cards-and-rows-open.png`.
 ShortcutHelp keeps `-shortcut-help-closed.png` and `-shortcut-help-open.png`.
-The evidence check requires the Button, forms, Select and both ShortcutHelp
-scenes for each policy and scheme.
+Status keeps `-status-connected.png`, `-status-offline.png`,
+`-status-reconnecting.png` and `-status-connecting.png`.
+The evidence check requires the Button, forms, Select, ShortcutHelp and
+Status captures for each policy and scheme.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.

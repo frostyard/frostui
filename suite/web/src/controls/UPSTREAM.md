@@ -263,3 +263,10 @@ Kbd retains the native keycap and slot from the pinned Base UI / Nova
 The kit uses its code surface, border and control radius for the keycaps.
 ShortcutHelp composes those keycaps with the kit Dialog and lists the
 app's bindings by group.
+
+## Status
+
+StepList, ConnectionStatus, ConnectingScreen, StatusBar and StatusBarItem
+are Suite originals. They use native list, time and ARIA status semantics
+and the existing controls bridge. ConnectingScreen composes the kit's
+Loading state from the states and small parts above.

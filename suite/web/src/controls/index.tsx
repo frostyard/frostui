@@ -22,6 +22,13 @@ export {
   type ConfirmDialogProps,
   type ConfirmRequest,
 } from "./ConfirmDialog.js";
+export {
+  ConnectingScreen,
+  type ConnectingScreenProps,
+  type ConnectionState,
+  ConnectionStatus,
+  type ConnectionStatusProps,
+} from "./ConnectionStatus.js";
 export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
@@ -36,6 +43,8 @@ export { Sheet, type SheetProps } from "./Sheet.js";
 export { ShortcutHelp, type ShortcutHelpProps } from "./ShortcutHelp.js";
 export { SourceList, type SourceListItem, type SourceListProps, type SourceListSection } from "./SourceList.js";
 export { Empty, type EmptyProps, Loading, type LoadingProps, Problem, type ProblemProps, Spinner } from "./States.js";
+export { StatusBar, StatusBarItem, type StatusBarItemProps, type StatusBarProps } from "./StatusBar.js";
+export { type Step, StepList, type StepListProps, type StepState } from "./StepList.js";
 export { type Tab, Tabs, type TabsProps } from "./Tabs.js";
 export { Input, TextArea } from "./TextEntry.js";
 export { Toast, type ToastHandle, type ToastNotice, type ToastProps } from "./Toast.js";
