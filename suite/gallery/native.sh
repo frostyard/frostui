@@ -8,9 +8,20 @@ set -euo pipefail
 fail() { printf 'suite-native: %s\n' "$*" >&2; exit 1; }
 
 output_root=${1:?pass an output directory}
-# Reject an output path that is a symlink itself. An ancestor may be one:
-# macOS resolves /var to /private/var and Git Bash translates Windows paths.
-[[ -L $output_root ]] && fail "output directory must not be a symlink: $output_root"
+# Reject an output path that is a symlink itself. Drop harmless trailing
+# separators and final "." components first, since test -L misses a link
+# when the caller adds them. An ancestor may be a symlink: macOS resolves
+# /var to /private/var and Git Bash translates Windows paths.
+link_check=$output_root
+while :; do
+	case $link_check in
+	/) break ;;
+	*/) link_check=${link_check%/} ;;
+	*/.) link_check=${link_check%/.} ;;
+	*) break ;;
+	esac
+done
+[[ -L $link_check ]] && fail "output directory must not be a symlink: $output_root"
 [[ -e $output_root && ! -d $output_root ]] && fail "output path is not a directory: $output_root"
 mkdir -p -- "$output_root"
 [[ -d $output_root ]] || fail "cannot create output directory: $output_root"

@@ -92,7 +92,8 @@ fi
   if (prepare) prepare(root);
 
   const calls = join(root, "calls");
-  const result = spawnSync("bash", [nativeScript, join(root, output)], {
+  const outputPath = output.startsWith("/") ? output : `${root}/${output}`;
+  const result = spawnSync("bash", [nativeScript, outputPath], {
     cwd: root,
     encoding: "utf8",
     env: {
@@ -190,16 +191,18 @@ test("native suite gate rejects a failing Go test", (t) => {
   assertFailure(run(t, { skip: "go-test" }), /go test failed in suite$/m);
 });
 
-test("native suite gate rejects a symlinked output directory", (t) => {
-  const result = run(t, {
-    output: "linked output",
-    prepare(root) {
-      mkdirSync(join(root, "real output"));
-      symlinkSync(join(root, "real output"), join(root, "linked output"), "dir");
-    },
+for (const suffix of ["", "/", "/.", "/./"]) {
+  test(`native suite gate rejects a symlinked output directory with suffix ${JSON.stringify(suffix)}`, (t) => {
+    const result = run(t, {
+      output: `linked output${suffix}`,
+      prepare(root) {
+        mkdirSync(join(root, "real output"));
+        symlinkSync(join(root, "real output"), join(root, "linked output"), "dir");
+      },
+    });
+    assertFailure(result, /output directory must not be a symlink/);
   });
-  assertFailure(result, /output directory must not be a symlink/);
-});
+}
 
 test("native suite gate accepts an ancestor symlink such as macOS /var", (t) => {
   const result = run(t, {

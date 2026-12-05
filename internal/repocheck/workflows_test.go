@@ -3,8 +3,10 @@ package repocheck
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -481,8 +483,154 @@ func makeTargetRecipe(makefile, target string) string {
 	return strings.Join(recipe, "\n")
 }
 
+// nativeEnvKeys are the job env keys the native script reads.
+var nativeEnvKeys = []string{"CGO_ENABLED", "SUITE_NATIVE_GOOS", "SUITE_NATIVE_GOARCH"}
+
+// stepEnvKey returns a step key line's content at the step-key indent.
+func stepEnvKey(line string) (string, bool) {
+	switch {
+	case strings.HasPrefix(line, "      - "):
+		return strings.TrimPrefix(line, "      - "), true
+	case strings.HasPrefix(line, "        "):
+		return line[8:], true
+	}
+	return "", false
+}
+
+// yamlComment drops a trailing YAML comment outside quotes.
+func yamlComment(value string) string {
+	var quote byte
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			continue
+		}
+		if c == '#' && (i == 0 || value[i-1] == ' ' || value[i-1] == '\t') {
+			return strings.TrimSpace(value[:i])
+		}
+	}
+	return strings.TrimSpace(value)
+}
+
+// splitFlowEntries splits a flow mapping on commas outside quotes.
+func splitFlowEntries(inner string) []string {
+	var entries []string
+	var current strings.Builder
+	var quote byte
+	for i := 0; i < len(inner); i++ {
+		c := inner[i]
+		if quote != 0 {
+			current.WriteByte(c)
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '\'', '"':
+			quote = c
+			current.WriteByte(c)
+		case ',':
+			entries = append(entries, current.String())
+			current.Reset()
+		default:
+			current.WriteByte(c)
+		}
+	}
+	return append(entries, current.String())
+}
+
+func pinnedEnvOverride(key string) error {
+	key = strings.Trim(strings.TrimSpace(key), `"'`)
+	if slices.Contains(nativeEnvKeys, key) {
+		return fmt.Errorf("native step must not override pinned env %s", key)
+	}
+	return nil
+}
+
+// checkNativeStepEnv rejects a step env override of a pinned key, and any
+// step env shape this guard cannot parse. It fails closed rather than skip
+// an override it does not understand.
+func checkNativeStepEnv(step string) error {
+	lines := strings.Split(step, "\n")
+	for i, line := range lines {
+		content, ok := stepEnvKey(line)
+		if !ok {
+			continue
+		}
+		name, value, ok := strings.Cut(content, ":")
+		if !ok || strings.Trim(strings.TrimSpace(name), `"'`) != "env" {
+			continue
+		}
+		code := yamlComment(value)
+		if code == "" {
+			indent := len(line) - len(strings.TrimLeft(line, " "))
+			for _, next := range lines[i+1:] {
+				if strings.TrimSpace(next) == "" || strings.HasPrefix(strings.TrimSpace(next), "#") {
+					continue
+				}
+				if len(next)-len(strings.TrimLeft(next, " ")) <= indent {
+					break
+				}
+				entry := strings.TrimSpace(next)
+				key, rest, ok := strings.Cut(entry, ":")
+				if !ok || strings.HasPrefix(entry, "- ") {
+					return fmt.Errorf("unsupported native step env entry %q", entry)
+				}
+				if err := pinnedEnvOverride(key); err != nil {
+					return err
+				}
+				if yamlComment(rest) == "" {
+					return fmt.Errorf("unsupported native step env entry %q", entry)
+				}
+			}
+			return nil
+		}
+		if !strings.HasPrefix(code, "{") || !strings.HasSuffix(code, "}") {
+			return fmt.Errorf("unsupported native step env shape %q", code)
+		}
+		for _, entry := range splitFlowEntries(strings.TrimSpace(code[1 : len(code)-1])) {
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
+				continue
+			}
+			key, rest, ok := strings.Cut(entry, ":")
+			if !ok {
+				return fmt.Errorf("unsupported native step env entry %q", entry)
+			}
+			if err := pinnedEnvOverride(key); err != nil {
+				return err
+			}
+			if yamlComment(rest) == "" {
+				return fmt.Errorf("unsupported native step env entry %q", entry)
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+// makeRecipeText joins and normalizes a target's recipe, so the guard can
+// match the supported command shape instead of separate substrings.
+func makeRecipeText(makefile, target string) string {
+	var parts []string
+	for _, line := range strings.Split(makeTargetRecipe(makefile, target), "\n") {
+		line = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), "\\"))
+		parts = append(parts, line)
+	}
+	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
+}
+
 // checkSuiteCrossVetLoop keeps the gallery in suite-cross through
-// SUITE_MODULES, so the local Windows vet loop cannot silently drop it.
+// SUITE_MODULES, and holds the loop to the supported shape: every target,
+// every module, one real vet and failure propagation.
 func checkSuiteCrossVetLoop(makefile string) error {
 	var modules []string
 	for _, line := range strings.Split(makefile, "\n") {
@@ -494,12 +642,28 @@ func checkSuiteCrossVetLoop(makefile string) error {
 	if !slices.Contains(modules, "suite") || !slices.Contains(modules, "suite/gallery") {
 		return fmt.Errorf("SUITE_MODULES must include suite and suite/gallery, got %q", modules)
 	}
-	recipe := makeTargetRecipe(makefile, "suite-cross")
-	if !strings.Contains(recipe, "for module in $(SUITE_MODULES); do") {
-		return fmt.Errorf("suite-cross must loop over $(SUITE_MODULES), got %q", recipe)
+	text := makeRecipeText(makefile, "suite-cross")
+	if strings.Contains(text, "continue") {
+		return fmt.Errorf("suite-cross must not skip a module with continue: %q", text)
 	}
-	if !strings.Contains(recipe, "vet ./...") {
-		return fmt.Errorf("suite-cross must vet every SUITE_MODULES module, got %q", recipe)
+	if strings.Count(text, "$(GOCMD) vet ./...") != 1 || strings.Count(text, "vet ./...") != 1 {
+		return fmt.Errorf("suite-cross must vet every SUITE_MODULES module once with $(GOCMD), got %q", text)
+	}
+	for _, want := range []string{
+		"for target in $(SUITE_CROSS_TARGETS); do",
+		"for module in $(SUITE_MODULES); do",
+		"(cd $$module &&",
+		"CGO_ENABLED=0 $(GOCMD) vet ./...",
+		"|| exit 1",
+	} {
+		if !strings.Contains(text, want) {
+			return fmt.Errorf("suite-cross must keep %q, got %q", want, text)
+		}
+	}
+	moduleLoop := strings.Index(text, "for module in $(SUITE_MODULES); do")
+	vet := strings.Index(text, "$(GOCMD) vet ./...")
+	if moduleLoop < 0 || vet < moduleLoop {
+		return fmt.Errorf("suite-cross must vet inside the SUITE_MODULES loop, got %q", text)
 	}
 	return nil
 }
@@ -539,6 +703,9 @@ func checkSuiteNativeJobs(makefile, workflow string) error {
 				continue
 			}
 			count++
+			if err := checkNativeStepEnv(step); err != nil {
+				return fmt.Errorf("%s: %w", job, err)
+			}
 			if shell, ok := stepValue(step, "shell"); !ok || shell != "bash" {
 				return fmt.Errorf("%s must run the native gate in bash, got %q", job, shell)
 			}
@@ -581,8 +748,12 @@ func TestSuiteNativeJobsFixtures(t *testing.T) {
 	const modules = "SUITE_MODULES := suite suite/gallery\n"
 	makefile := modules + `
 suite-cross:
-	@for module in $(SUITE_MODULES); do \
-		(cd $$module && go vet ./...) || exit 1; \
+	@for target in $(SUITE_CROSS_TARGETS); do \
+		goos=$${target%/*}; goarch=$${target#*/}; \
+		for module in $(SUITE_MODULES); do \
+			echo "==> suite-cross: $$goos/$$goarch $$module"; \
+			(cd $$module && GOOS=$$goos GOARCH=$$goarch CGO_ENABLED=0 $(GOCMD) vet ./...) || exit 1; \
+		done; \
 	done
 `
 	valid := "jobs:\n" +
@@ -590,6 +761,15 @@ suite-cross:
 		nativeJobText("suite-macos", "macos-26", "darwin", "arm64", "1")
 	if err := checkSuiteNativeJobs(makefile, valid); err != nil {
 		t.Fatal(err)
+	}
+	for _, stepEnv := range []string{
+		"        env:\n          FOO: bar\n          BAZ: \"qux\"\n        shell: bash",
+		"        env: { FOO: bar, BAZ: \"a,b\" }\n        shell: bash",
+	} {
+		withEnv := strings.Replace(valid, "        shell: bash", stepEnv, 1)
+		if err := checkSuiteNativeJobs(makefile, withEnv); err != nil {
+			t.Fatalf("a non-pinned step env was rejected: %v", err)
+		}
 	}
 	for _, tc := range []struct{ name, makefile, workflow, want string }{
 		{"missing gallery module", "SUITE_MODULES := suite\n" + makefile[len(modules):], valid, "SUITE_MODULES"},
@@ -604,14 +784,87 @@ suite-cross:
 		{"step condition", makefile, strings.Replace(valid, "        shell: bash", "        if: false\n        shell: bash", 1), "suite-windows must not have a step condition"},
 		{"masked step failure", makefile, strings.Replace(valid, "        shell: bash", "        continue-on-error: true\n        shell: bash", 1), "suite-windows must not mask the native gate"},
 		{"wrong step shell", makefile, strings.Replace(valid, "        shell: bash", "        shell: sh", 1), "suite-windows must run the native gate in bash"},
-		{"suite-cross exclusion", strings.Replace(makefile, "for module in $(SUITE_MODULES); do", "for module in suite; do", 1), valid, "suite-cross must loop over $(SUITE_MODULES)"},
-		{"suite-cross without vet", strings.Replace(makefile, "go vet ./...", "go build ./...", 1), valid, "suite-cross must vet every SUITE_MODULES module"},
+		{"step CGO override", makefile, strings.Replace(valid, "        shell: bash", "        env:\n          CGO_ENABLED: \"1\"\n        shell: bash", 1), "must not override pinned env CGO_ENABLED"},
+		{"step GOOS empty override", makefile, strings.Replace(valid, "        shell: bash", "        env:\n          SUITE_NATIVE_GOOS: \"\"\n        shell: bash", 1), "must not override pinned env SUITE_NATIVE_GOOS"},
+		{"step flow override", makefile, strings.Replace(valid, "        shell: bash", "        env: { CGO_ENABLED: \"1\" }\n        shell: bash", 1), "must not override pinned env CGO_ENABLED"},
+		{"step quoted key override", makefile, strings.Replace(valid, "        shell: bash", "        env:\n          \"SUITE_NATIVE_GOARCH\": \"amd64\"\n        shell: bash", 1), "must not override pinned env SUITE_NATIVE_GOARCH"},
+		{"unsupported step env shape", makefile, strings.Replace(valid, "        shell: bash", "        env: ${{ matrix.env }}\n        shell: bash", 1), "unsupported native step env shape"},
+		{"suite-cross exclusion", strings.Replace(makefile, "for module in $(SUITE_MODULES); do", "for module in suite; do", 1), valid, "suite-cross must keep"},
+		{"suite-cross without vet", strings.Replace(makefile, "$(GOCMD) vet ./...", "$(GOCMD) build ./...", 1), valid, "suite-cross must vet every SUITE_MODULES module once"},
+		{"suite-cross echoed vet", strings.Replace(makefile, "CGO_ENABLED=0 $(GOCMD) vet ./...", "CGO_ENABLED=0 echo $(GOCMD) vet ./...", 1), valid, "suite-cross must keep"},
+		{"suite-cross early continue", strings.Replace(makefile, "(cd $$module &&", "continue; (cd $$module &&", 1), valid, "suite-cross must not skip a module with continue"},
+		{"suite-cross swallowed failure", strings.Replace(makefile, "|| exit 1", "|| true", 1), valid, "suite-cross must keep"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkSuiteNativeJobs(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("checkSuiteNativeJobs gave %v, want an error containing %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestSuiteCrossVetRunsEveryModule runs the real recipe with a mocked go:
+// both modules are vetted for both targets, and one failing vet fails make.
+func TestSuiteCrossVetRunsEveryModule(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("js/wasm has no make to run; the suite-cross loop is checked on a native host")
+	}
+	root := repoRoot(t)
+	dir := t.TempDir()
+	stub := filepath.Join(dir, "go-stub")
+	calls := filepath.Join(dir, "calls")
+	script := `#!/bin/sh
+printf '%s/%s|%s|%s\n' "$GOOS" "$GOARCH" "$PWD" "$*" >> "$CALLS"
+if [ -n "$FAIL_MODULE" ]; then
+  case "$PWD" in */"$FAIL_MODULE") exit 1 ;; esac
+fi
+exit 0
+`
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(failModule string) (string, error) {
+		if err := os.Remove(calls); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("make", "--no-print-directory", "suite-cross", "GOCMD="+stub)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "CALLS="+calls, "FAIL_MODULE="+failModule)
+		out, err := cmd.CombinedOutput()
+		data, readErr := os.ReadFile(calls)
+		if readErr != nil && !os.IsNotExist(readErr) {
+			t.Fatal(readErr)
+		}
+		return string(data) + string(out), err
+	}
+	log, err := run("")
+	if err != nil {
+		t.Fatalf("suite-cross failed with a passing stub: %v\n%s", err, log)
+	}
+	var callsOut []string
+	for _, line := range strings.Split(strings.TrimSpace(log), "\n") {
+		if strings.Contains(line, "|") && strings.Contains(line, "vet ./...") {
+			callsOut = append(callsOut, line)
+		}
+	}
+	if len(callsOut) != 4 {
+		t.Fatalf("suite-cross vetted %d module/target pairs, want 4:\n%s", len(callsOut), log)
+	}
+	for _, target := range []string{"windows/amd64", "windows/arm64"} {
+		for _, module := range []string{"suite", "suite/gallery"} {
+			found := false
+			for _, line := range callsOut {
+				if strings.HasPrefix(line, target+"|"+filepath.Join(root, module)+"|vet ./...") {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("suite-cross did not vet %s for %s:\n%s", module, target, log)
+			}
+		}
+	}
+	if _, err := run("suite/gallery"); err == nil {
+		t.Fatal("suite-cross passed although suite/gallery's vet failed")
 	}
 }
 
