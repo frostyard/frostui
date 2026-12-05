@@ -58,10 +58,24 @@ export function checkSettingsKeys({ showSettings, frames, monitor }) {
     if (!event.isTrusted) return;
     if (event.key === "F1") {
       event.preventDefault();
-      showSettings();
-      search()?.focus();
+      if (!scene()) {
+        showSettings();
+        search()?.focus();
+        await frames();
+        report(focused(search()) && currentPage() === "General" && heading() === "General", "settings-ready");
+        return;
+      }
+
       await frames();
-      report(focused(search()) && currentPage() === "General" && heading() === "General", "settings-ready");
+      const query = search()?.value;
+      if (focused(search()) && query === "SYNC") {
+        report(heading() === "General" && content()?.textContent.includes("Background sync") &&
+          !content()?.textContent.includes("Color scheme"), "settings-results");
+      } else if (focused(search()) && query === "SYN") {
+        report(!heading() && content()?.querySelector("[role=status]")?.textContent === "No setting matches", "settings-empty");
+      } else {
+        monitor.report(`invalid settings search: value=${JSON.stringify(query)}, focus=${document.activeElement?.outerHTML}`);
+      }
     } else if (scene() && event.key === "Enter") {
       const target = document.activeElement;
       if (target?.getAttribute("aria-label") === "Network") {
@@ -71,19 +85,6 @@ export function checkSettingsKeys({ showSettings, frames, monitor }) {
         await frames();
         report(focused(search()) && !search()?.value && currentPage() === "Network" && heading() === "Network", "settings-cleared");
       }
-    }
-  });
-
-  document.addEventListener("keyup", async (event) => {
-    if (!event.isTrusted || !focused(search())) return;
-    const query = search()?.value;
-    if (event.key === "C" && query === "SYNC") {
-      await frames();
-      report(heading() === "General" && content().textContent.includes("Background sync") &&
-        !content().textContent.includes("Color scheme"), "settings-results");
-    } else if (event.key === "Backspace" && query === "SYN") {
-      await frames();
-      report(!heading() && content()?.querySelector("[role=status]")?.textContent === "No setting matches", "settings-empty");
     }
   });
 }

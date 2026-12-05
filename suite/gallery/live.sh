@@ -509,11 +509,11 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Return settings-page
 			gallery_capture settings-page
 			xdotool key shift+Tab shift+Tab || trace_fail 'could not return to settings search'
-			xdotool key S Y N C || trace_fail 'could not enter the whole-word settings query'
-			read_event 'settings results'
-			[[ $event == settings-results ]] || trace_fail "expected settings-results, got $event"
+			xdotool key shift+s shift+y shift+n shift+c || trace_fail 'could not enter the whole-word settings query'
+			gallery_key F1 settings-results
 			gallery_capture settings-results
-			gallery_key BackSpace settings-empty
+			xdotool key BackSpace || trace_fail 'could not shorten the settings query'
+			gallery_key F1 settings-empty
 			gallery_capture settings-empty
 			xdotool key Tab || trace_fail 'could not reach Clear search'
 			gallery_key Return settings-cleared

@@ -116,7 +116,7 @@ export function SettingsLayout({ pages, selectedId, onSelectionChange, className
     <div
       data-slot="settings-layout"
       className={classes(
-        "grid min-h-0 min-w-0 grid-cols-1 overflow-hidden rounded-ui-control border border-ui-border text-sidebar-row text-ui-foreground sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
+        "grid min-h-0 min-w-0 grid-cols-1 overflow-hidden rounded-ui-control border border-ui-border text-sidebar-row text-ui-foreground sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]",
         className,
       )}
     >
