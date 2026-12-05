@@ -51,6 +51,12 @@ open past its original duration. It tabs to Retry and activates the inline alert
 The small parts view checks a loaded avatar, initials and visible progress
 fills. Enter activates Copy with focus retained. Tab reaches the code text
 and Shift+Tab returns to Copy.
+The panes and source list view opens with `p`. Home moves the focused
+separator to its minimum. Shift+Tab skips disabled Archive and reaches
+Drafts. Enter selects it through the app callback while keeping focus on
+the row. Both layouts check that Archive is visible and dimmed. Press `w`
+for the stacked 400px-wide fixture inside the fixed native viewport.
+Both scenes sample the current row's fill before keeping the capture.
 The cards and rows view checks the switch's role and label, Space turning it
 off, and the disclosure trigger's focus and closed state. Enter opens the
 panel with `aria-expanded` and visible content, Space closes it and hides
@@ -94,6 +100,8 @@ and `-confirm-error.png`. The browser menu captures use `-menus-closed.png`,
 The notifications view keeps `-notifications-alerts.png`, `-toast-open.png`
 and `-notifications-retried.png`.
 The small parts view keeps `-small-parts.png` and `-code-copied.png`.
+The panes and source list keep `-panes-wide.png` and `-panes-narrow.png`,
+with side-by-side and stacked panes respectively.
 The cards and rows view keeps `-cards-and-rows.png` and
 `-cards-and-rows-open.png`.
 Every policy and scheme pass must capture the Button, forms and Select

@@ -35,8 +35,9 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
 The package is ESM source that an app's bundler compiles. Its runtime
-dependencies are `@fontsource-variable/inter` and the pinned
-`@base-ui/react@1.9.0`. Only `./controls` imports Base UI. The legacy
+dependencies are `@fontsource-variable/inter`, `@base-ui/react@1.9.0`
+and `react-resizable-panels@4.27.0`. Base UI and react-resizable-panels
+are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
 React and React DOM ^19. The CSS and `./theme` require no React.
@@ -78,6 +79,8 @@ starts the bridge with released look tokens under
 | `--ui-border` | `--separator` | `--color-ui-border` |
 | `--ui-field` | `--text-tertiary` | `--color-ui-field` |
 | `--ui-muted` | `--text-secondary` | `--color-ui-muted` |
+| `--ui-sidebar` | `--bg-sidebar` | `--color-ui-sidebar` |
+| `--ui-sidebar-selection` | `--selection-sidebar` | `--color-ui-sidebar-selection` |
 | `--ui-hover` | `--selection-inactive` | `--color-ui-hover` |
 | `--ui-control-h` | `--control-h` | `--spacing-ui-control-h` |
 | `--ui-row-h` | `--row-h` | `--spacing-ui-row-h` |
@@ -265,6 +268,36 @@ to `./controls`. They use the [controls styles](#controls-bridge).
 | `Tabs` | Pass `tabs` with unique string `value`, visible `label`, panel `content` and optional `disabled`. Name the tab list with `aria-label` or `aria-labelledby`. Arrow keys move focus and activate the focused enabled tab. A disabled tab can receive arrow focus and leaves selection unchanged. Tabs are horizontal by default and use Up/Down in vertical orientation. Use `defaultValue` to set the initial tab or `value` and `onValueChange` to control it. With no initial value the first enabled tab opens. Pass `null` for no active tab. |
 | `ToggleGroup` | Name the group and give it `options` with unique string values, visible labels and optional disabled state. By default only one item can be pressed through user interaction. Pass `multiple` to press items independently. Pressing a selected item unpresses it, and each button exposes `aria-pressed`. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Both value props are arrays of pressed option values. Supply at most one value in single mode. |
 | `SearchField` | A native search input in an input group with an inline clear button. Label it with `Field`, a native label, or an ARIA label. Use `defaultValue` or the controlled pair `value` and `onValueChange`. Typing and clearing use the same callback, and Clear sends the empty string and focuses the input. The clear action is available for nonempty, editable values. Override `clearLabel` to localize “Clear search.” A ref points to the input. |
+
+### Resizable and SourceList
+
+Import these controls from `@frostyard/frostui/controls` and include the
+[controls styles](#controls-bridge).
+
+- **Resizable.** Give the group a sized parent and pass `panes` in visual
+  order. Each pane has a unique, stable `id`, `children`, a `size` and
+  optional `minSize` in percent, and a `resizeLabel` for its following handle.
+  Sizes are finite percentages totaling 100. Minimums default to zero and
+  together may total at most 100. Leave space for a pane's content in the
+  assigned size. The default orientation is horizontal (side by side).
+  Pass `orientation="vertical"` for stacked panes. Tab focuses the named
+  separators. The corresponding arrow keys adjust the size, and Home and
+  End move toward the permitted extremes.
+- **Size ownership.** Apply an app's size changes through `panes`, including
+  after mount. `onSizesChange` receives percentages keyed by pane ID after
+  a user keyboard resize or when a pointer drag ends. The callback respects
+  both panes' minimums. Feed the sizes into the next render to keep them.
+  A declined request restores the supplied sizes. Mounting or applying app
+  sizes emits no request. The dependency uses element styles for flex sizing
+  and touch handling. Cursor and focus styles come from the suite stylesheet.
+- **SourceList.** Pass a navigation `label` and `sections` with stable IDs,
+  visible labels and ordered `items`. Each item has a visible `label`, a
+  stable `id` unique across the list, and optional `count` and `disabled`.
+  The count, including zero, is displayed and described separately from the
+  button name. Tab and Shift+Tab move between enabled rows. Enter and Space
+  request the focused row through `onSelectionChange(id)`. Only the supplied
+  `selectedId` controls the current row. Use `null` for no selection. A
+  change of the current row leaves focus where the user placed it.
 
 ### Cards and rows
 

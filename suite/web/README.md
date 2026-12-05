@@ -211,9 +211,11 @@ applyScheme(document.documentElement, null); // back to the system's scheme
    `#2c6380` in the light and `#47b8ef` in the dark, with
    `--accent-contrast` and `--focus-ring` moving with it. A change of an
    accent value is a minor release before 1.0 and says so in the changelog.
-6. **Runtime dependencies are Inter and Base UI.** Only `./controls`
-   imports Base UI. React, lucide-react and react-dom are optional peers
-   of this package.
+6. **Runtime dependencies are `@fontsource-variable/inter`, Base UI and
+   react-resizable-panels.**
+   Only `./controls` imports the exact pins `@base-ui/react@1.9.0` and
+   `react-resizable-panels@4.27.0`. React, lucide-react and react-dom are
+   optional peers of this package.
 7. **Every app bundles its own copy.** lodge serves each app's web build
    from disk, and no daemon serves a shared stylesheet
    ([ADR-0007](https://github.com/frostyard/lodge/blob/main/docs/adr/0007-lodge-serves-every-apps-web-build-from-disk.md)).
