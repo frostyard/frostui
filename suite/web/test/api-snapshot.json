@@ -51,6 +51,8 @@
   "controlsPackedFiles": [
     "LICENSE",
     "LICENSES/base-ui.txt",
+    "LICENSES/cmdk-dependencies.txt",
+    "LICENSES/cmdk.txt",
     "LICENSES/react-resizable-panels.txt",
     "LICENSES/shadcn-ui.txt",
     "NOTICE",
@@ -63,6 +65,8 @@
     "src/controls/Choices.tsx",
     "src/controls/CodeBlock.tsx",
     "src/controls/Collapsible.tsx",
+    "src/controls/Combobox.tsx",
+    "src/controls/CommandPalette.tsx",
     "src/controls/ConfirmDialog.tsx",
     "src/controls/ConnectionStatus.tsx",
     "src/controls/Dialog.tsx",
@@ -88,6 +92,7 @@
     "src/controls/UPSTREAM.md",
     "src/controls/form-classes.ts",
     "src/controls/index.tsx",
+    "src/controls/match.ts",
     "src/controls/modal.ts",
     "src/controls/portal.tsx"
   ],

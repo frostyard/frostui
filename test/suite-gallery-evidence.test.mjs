@@ -30,6 +30,8 @@ const schemes = ["light", "dark"];
 const scenes = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
+  "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
+  "combobox-open", "combobox-chosen", "combobox-empty",
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
@@ -422,6 +424,30 @@ status-reconnecting
 status-connecting
 status-reset-focused
 status-reset
+palette-ready
+palette-trigger-focused
+palette-grouped
+palette-moved
+palette-chosen
+palette-reopened
+palette-ranked
+palette-cleared
+palette-loading
+palette-error
+palette-cleared
+palette-empty
+palette-dismissed
+palette-reopened-for-removal
+palette-trigger-removed
+palette-fallback-focused
+combobox-focused
+combobox-open
+combobox-moved
+combobox-chosen
+combobox-reopened
+combobox-dismissed
+combobox-empty
+combobox-fallback-focused
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -512,7 +538,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\tcards-and-rows-open\tfrostmail-light-cards-and-rows-open.png",
     "capture\tfrostmail\tlight\tshortcut-help-closed\tfrostmail-light-shortcut-help-closed.png",
     "capture\tfrostmail\tlight\tshortcut-help-open\tfrostmail-light-shortcut-help-open.png",
-    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+    ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`,
     ),
     "run\tfrostmail\tdark",
@@ -543,7 +569,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\tcards-and-rows-open\tfrostmail-dark-cards-and-rows-open.png",
     "capture\tfrostmail\tdark\tshortcut-help-closed\tfrostmail-dark-shortcut-help-closed.png",
     "capture\tfrostmail\tdark\tshortcut-help-open\tfrostmail-dark-shortcut-help-open.png",
-    ...scenes.filter((scene) => scene.startsWith("status-")).map(
+    ...scenes.filter((scene) => /^(status|palette|combobox)-/.test(scene)).map(
       (scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`,
     ),
   ]);

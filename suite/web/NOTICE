@@ -1,3 +1,7 @@
+The optional controls bundle uses cmdk, under the MIT license in
+LICENSES/cmdk.txt. Its bundled dependencies are listed with their notices
+in LICENSES/cmdk-dependencies.txt.
+
 The optional controls bundle uses react-resizable-panels, under the MIT
 license in LICENSES/react-resizable-panels.txt.
 

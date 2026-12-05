@@ -35,6 +35,8 @@ export const SCHEMA_VERSION = 1;
 export const REQUIRED_SCENES = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
+  "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
+  "combobox-open", "combobox-chosen", "combobox-empty",
 ];
 export const REQUIRED_DISPLAY = [
   "os_id",

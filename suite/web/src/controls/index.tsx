@@ -16,6 +16,14 @@ export {
 export { Checkbox, type Choice, RadioGroup, type RadioGroupProps, Switch } from "./Choices.js";
 export { CodeBlock, type CodeBlockProps } from "./CodeBlock.js";
 export { Collapsible, type CollapsibleProps } from "./Collapsible.js";
+export { Combobox, type ComboboxProps } from "./Combobox.js";
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+  type PaletteItem,
+  type PaletteQuery,
+  type PaletteSource,
+} from "./CommandPalette.js";
 export {
   ConfirmDialog,
   type ConfirmDialogHandle,
@@ -33,6 +41,7 @@ export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
 export { ContextMenu, type ContextMenuProps, DropdownMenu, type DropdownMenuProps, type MenuAction } from "./Menus.js";
+export { filterCommands, match, rank } from "./match.js";
 export { Progress, type ProgressProps } from "./Progress.js";
 export { ControlsProvider, useControlsPortalContainer } from "./portal.js";
 export { Resizable, type ResizablePane, type ResizableProps } from "./Resizable.js";
