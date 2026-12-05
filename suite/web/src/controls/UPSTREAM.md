@@ -188,11 +188,11 @@ These registry IDs use style `base-nova` at the pinned revision above.
 
 These registry IDs use style `base-nova` at the pinned revision above.
 
-| Registry ID | Immutable source under `apps/v4/registry/bases/base/ui` |
-| --- | --- |
-| `tabs` | [`tabs.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/tabs.tsx) |
+| Registry ID    | Immutable source under `apps/v4/registry/bases/base/ui`                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tabs`         | [`tabs.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/tabs.tsx)                 |
 | `toggle-group` | [`toggle-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/toggle-group.tsx) |
-| `input-group` | [`input-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/input-group.tsx) |
+| `input-group`  | [`input-group.tsx`](https://github.com/shadcn-ui/ui/blob/4057453399be6b9737a1645da46a78acc415c93a/apps/v4/registry/bases/base/ui/input-group.tsx)   |
 
 - Tabs keeps the Base UI root, list, tab and panel parts with automatic
   activation on arrow focus. ToggleGroup keeps the Base UI group and
