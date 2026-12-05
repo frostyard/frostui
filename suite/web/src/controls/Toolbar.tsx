@@ -37,6 +37,7 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
   const [visibleCount, setVisibleCount] = useState(actions.length);
   const [menuOpen, setMenuOpen] = useState(false);
   const hadOverflow = useRef(false);
+  const focusBeforeRemoval = useRef<Element | null>(null);
 
   const recompute = useCallback((current: readonly ToolbarAction[]) => {
     const box = container.current;
@@ -78,6 +79,15 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
     .slice(visibleCount)
     .map(({ id, label: text, disabled }) => ({ id, label: text, disabled: Boolean(disabled) }));
 
+  // Record an outside owner before the commit lets Base UI's teardown restore
+  // focus into the row; the frame below may not see it any more.
+  if (hadOverflow.current && overflowing.length === 0 && menuOpen) {
+    const active = container.current?.ownerDocument.activeElement ?? null;
+    const inToolbar = active instanceof HTMLElement && Boolean(container.current?.contains(active));
+    const inMenu = active instanceof HTMLElement && Boolean(active.closest('[data-slot="dropdown-menu-content"]'));
+    focusBeforeRemoval.current = active && !inToolbar && !inMenu ? active : null;
+  }
+
   // A widening row drops the whole overflow menu. Return focus to the toolbar
   // only when the menu or its gone trigger held it, never from another control.
   useLayoutEffect(() => {
@@ -90,9 +100,18 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
     // next frame and only from the toolbar or the page body, never another control.
     const win = box.ownerDocument.defaultView ?? globalThis;
     const claim = () => {
-      const active = box.ownerDocument.activeElement;
-      const inToolbar = active instanceof win.HTMLElement && box.contains(active);
-      if (!active || active === box.ownerDocument.body || inToolbar) box.focus();
+      const doc = box.ownerDocument;
+      const active = doc.activeElement;
+      const outside = focusBeforeRemoval.current;
+      if (outside instanceof win.HTMLElement && outside.isConnected) {
+        // Keep the outside owner unless focus has deliberately moved elsewhere.
+        const moved = Boolean(active && active !== outside && active !== doc.body && !box.contains(active));
+        if (!moved) outside.focus();
+      } else {
+        const inToolbar = active instanceof win.HTMLElement && box.contains(active);
+        if (!active || active === doc.body || inToolbar) box.focus();
+      }
+      focusBeforeRemoval.current = null;
       setMenuOpen(false);
     };
     const frame = win.requestAnimationFrame(claim);

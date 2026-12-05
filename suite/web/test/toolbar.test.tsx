@@ -318,6 +318,13 @@ describe("toolbar", () => {
     const outside = document.createElement("button");
     outside.textContent = "Outside";
     document.body.append(outside);
+    // Hold the fallback frame so the assertion runs after teardown and the claim.
+    const pending: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      pending.push(callback);
+      return pending.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     try {
       renderToolbar();
       resize(250);
@@ -325,10 +332,20 @@ describe("toolbar", () => {
       await screen.findByRole("menu", { name: "More actions" });
       outside.focus();
       expect(document.activeElement).toBe(outside);
+
       resize(400);
+      // Base UI restores focus in a microtask; the toolbar claims on its frame.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(document.activeElement).not.toBe(outside);
+      act(() => {
+        for (const callback of pending.splice(0)) callback(0);
+      });
       expect(document.activeElement).toBe(outside);
     } finally {
       outside.remove();
+      raf.mockRestore();
     }
   });
 
