@@ -52,8 +52,8 @@ type TrayCallbacks struct {
 
 // NotificationCallbacks supplies the app's notification identity and click handling.
 type NotificationCallbacks struct {
-	AppID string
-	Click func(id string)
+	AppID func(id string) string
+	Click func(appID, id string)
 }
 
 // Role defines a kind of window.
