@@ -92,6 +92,8 @@
     "src/controls/Dialog.tsx",
     "src/controls/Drawer.tsx",
     "src/controls/Field.tsx",
+    "src/controls/JobCard.tsx",
+    "src/controls/JobsSource.ts",
     "src/controls/Menus.tsx",
     "src/controls/PaneWorkspace.tsx",
     "src/controls/Progress.tsx",

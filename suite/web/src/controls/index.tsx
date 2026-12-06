@@ -43,6 +43,17 @@ export { DesktopProvider, type DesktopProviderProps, useChrome, useDesktop } fro
 export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
+export { JobCard, type JobCardProps } from "./JobCard.js";
+export {
+  type JobStatus,
+  type JobsEvent,
+  type JobsSnapshot,
+  JobsSource,
+  type JobsState,
+  type JobsTransport,
+  type JobView,
+  jobsEventName,
+} from "./JobsSource.js";
 export { ContextMenu, type ContextMenuProps, DropdownMenu, type DropdownMenuProps, type MenuAction } from "./Menus.js";
 export { filterCommands, match, rank } from "./match.js";
 export { PaneWorkspace, type PaneWorkspacePane, type PaneWorkspaceProps } from "./PaneWorkspace.js";

@@ -595,6 +595,13 @@ The console view and the status bar draw them. The app passes its
 `app.Event.Emit` method to `jobs.WailsEmitter`. The jobs package calls
 that function with the event name and a single payload.
 
+For [P4-S5](../plans/suite.md#phase-4--the-shells-medium), the
+[Go queue](../specs/suite.md#jobs) can run headless through the same app
+callback. On the page, [JobsSource](../specs/suite-web.md#jobs) registers
+its event listener before requesting the snapshot, then uses the sequence
+to apply later updates. The app can show job progress in `JobCard` and
+pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
+
 ### Versions and gates
 
 - **1 tag, `suite/vX.Y.Z`, for both halves.**

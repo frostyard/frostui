@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite API pin",
+  "correction": "Read LF and CRLF API pins equivalently so a Windows checkout does not report matching declarations as removed and added.",
+  "evidence": "frostyard/frostui#213, suite-windows failed TestSuiteExportedAPIIsUnchanged at ade31643ea9d954e8de89987942874a130e479f1: https://github.com/frostyard/frostui/actions/runs/47661872009/job/146120998142. TestSuiteAPIPinLineEndings reproduces the mismatch.",
+  "promoted_to": "suite/api_test.go"
+}

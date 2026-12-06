@@ -25,6 +25,8 @@ Wails v3, released with the web package in `suite/web` under 1 tag
 [`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells and the
 [`Wizard`](docs/specs/suite-web.md#wizard) for app-owned pages, navigation
 decisions and running-step close policy.
+The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
+console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.

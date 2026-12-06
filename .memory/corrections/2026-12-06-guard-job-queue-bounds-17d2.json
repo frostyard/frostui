@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite job queue",
+  "correction": "Assert wrapped console order, increasing line IDs after clear, default console capacity, terminal history capacity, and the lifetime of the unstoppable stop state.",
+  "evidence": "frostyard/frostui feat/suite-jobs, independent cross-review round 1 and blind lens addendum, reviewed head 3edbf83201f18eb6b60a4236e782b1e26ba9749d.",
+  "promoted_to": "suite/jobs/jobs_test.go"
+}
