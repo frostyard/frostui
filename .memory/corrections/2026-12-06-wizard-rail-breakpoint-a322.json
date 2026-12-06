@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite Wizard frame",
+  "correction": "Assert that the Wizard body switches to one grid column in its container query at frame widths of 599px or less.",
+  "evidence": "frostyard/frostui feat/suite-wizard-frame, review round 1 addendum blocker B3 at head 7efc7424010bcec20366783826344af4d886d87a. The Wizard tests did not guard the documented 599px rail stacking rule.",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}

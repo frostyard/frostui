@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { setupControlsHarness } from "./controls-harness.js";
+import { blocks, read } from "./css.js";
 
 setupControlsHarness();
 
@@ -62,6 +63,23 @@ function Setup() {
     </DesktopProvider>
   );
 }
+
+it("Wizard: the TitleBar holds the window title separately from the page heading", () => {
+  renderWizard({ windowTitle: "Device setup", title: "Connection details" });
+  const heading = screen.getByRole("heading", { name: "Connection details" });
+  const titleBar = heading.closest('[data-slot="wizard"]')?.querySelector('[data-slot="title-bar"]');
+  expect(titleBar?.textContent).toBe("Device setup");
+  expect(titleBar?.contains(heading)).toBe(false);
+});
+
+it("Wizard: the rail stacks above the page at frame widths of 599px or less", () => {
+  const narrowBody = blocks(
+    read("controls.css"),
+    /@container\s*\(\s*width\s*<=\s*599px\s*\)\s*\{\s*\.frostui-wizard-body\s*\{/,
+  );
+  expect(narrowBody).toHaveLength(1);
+  expect(narrowBody[0]).toMatch(/(?:^|;)\s*grid-template-columns:\s*minmax\(\s*0\s*,\s*1fr\s*\)\s*;/);
+});
 
 it("Wizard: Back keeps entered values", () => {
   render(<Setup />);

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite Wizard frame",
+  "correction": "Assert that the supplied Wizard window title renders inside TitleBar, with the page heading outside the title bar.",
+  "evidence": "frostyard/frostui feat/suite-wizard-frame, review round 1 addendum blocker B2 at head 7efc7424010bcec20366783826344af4d886d87a. The Wizard tests did not independently guard the TitleBar window title.",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}
