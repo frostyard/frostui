@@ -43,6 +43,7 @@ export { Drawer, type DrawerProps } from "./Drawer.js";
 export { Field, type FieldProps } from "./Field.js";
 export { ContextMenu, type ContextMenuProps, DropdownMenu, type DropdownMenuProps, type MenuAction } from "./Menus.js";
 export { filterCommands, match, rank } from "./match.js";
+export { PaneWorkspace, type PaneWorkspacePane, type PaneWorkspaceProps } from "./PaneWorkspace.js";
 export { Progress, type ProgressProps } from "./Progress.js";
 export { ControlsProvider, useControlsPortalContainer } from "./portal.js";
 export { Resizable, type ResizablePane, type ResizableProps } from "./Resizable.js";

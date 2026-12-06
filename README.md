@@ -27,7 +27,10 @@ file explorer, a conversation view and a notice. It shares no code with
 
 `suite/` holds the [Wails kit](docs/design/suite.md) and its
 [web package](suite/web/README.md), which supplies the shared look,
-React controls and a browser desktop adapter.
+React controls and a browser desktop adapter. Its
+[`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) shell combines a
+title-bar toolbar with a resizable sidebar and panes that open as sheets
+in narrow windows.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes

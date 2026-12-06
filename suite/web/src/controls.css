@@ -121,6 +121,45 @@
   user-select: auto;
 }
 
+.frostui-pane-workspace {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-pane-workspace > .frostui-title-bar > [data-slot="title-bar-content"],
+.frostui-pane-workspace-triggers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-pad-x);
+  min-inline-size: 0;
+}
+
+.frostui-pane-workspace-triggers > button {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--ui-control-h);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.frostui-pane-workspace-layout {
+  flex: 1;
+}
+
+.frostui-pane-workspace-sidebar,
+.frostui-pane-workspace-pane {
+  block-size: 100%;
+  overflow: auto;
+}
+
+.frostui-pane-workspace-sidebar {
+  background: var(--ui-sidebar);
+}
+
 :where(.frostui-resizable) {
   min-block-size: 0;
   min-inline-size: 0;
