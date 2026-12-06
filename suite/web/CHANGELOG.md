@@ -17,6 +17,10 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
 - `PaneWorkspace` adds a title-bar toolbar with an app-owned sidebar and
   resizable panes. In narrow windows, the toolbar opens the sidebar and
   panes as named sheets that return focus to their own buttons.
+- `Wizard` shows app-owned pages and steps, awaits the app's Next and
+  Cancel decisions, and shows its validation refusal reason. Running
+  steps disable footer actions and refuse Desktop close requests with
+  the app's supplied reason.
 
 ## 0.10.0 (2026-12-06)
 

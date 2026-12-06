@@ -32,8 +32,8 @@ React controls and a browser desktop adapter. Its
 title-bar toolbar with a resizable sidebar and panes that open as sheets
 in narrow windows. Its [`CommandCenter`](docs/specs/suite-web.md#commandcenter)
 combines a page rail, command palette, optional console and status bar.
-Its [`Wizard`](docs/specs/suite-web.md#wizard) frame shows app-owned
-steps, pages and navigation.
+Its [`Wizard`](docs/specs/suite-web.md#wizard) shows app-owned steps and pages,
+awaits the app's Next and Cancel decisions, and guards window close while a step runs.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes
