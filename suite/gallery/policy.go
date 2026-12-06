@@ -61,7 +61,8 @@ func lodgeFrame(assets http.Handler, origin, query string, events io.Writer) htt
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><title>Suite Gallery</title>
 <style>html,body{width:100%%;height:100%%;margin:0;overflow:hidden}iframe{display:block;width:100%%;height:100%%;border:0}</style>
-<iframe title="Suite Gallery" src="%s?%s"></iframe></html>`, appPath, html.EscapeString(query))
+<script src="%sassets/lodge-events.js"></script>
+<iframe title="Suite Gallery" src="%s?%s"></iframe></html>`, appPath, appPath, html.EscapeString(query))
 	})
 	return mux
 }

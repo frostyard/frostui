@@ -30,8 +30,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SCHEMA_VERSION = 1;
-// The minimum a successful run must capture. A scene added later records
-// itself and needs no entry here.
+// The minimum a successful run must capture. Optional scenes are still recorded.
 export const REQUIRED_SCENES = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
@@ -39,6 +38,8 @@ export const REQUIRED_SCENES = [
   "combobox-open", "combobox-chosen", "combobox-empty",
   "settings-page", "settings-results", "settings-empty",
   "tabs-search-initial", "tabs-search-archived", "tabs-search-grid", "tabs-search-file-types", "tabs-search-cleared",
+  "command-center-job", "command-center-recovered",
+  "wizard-page-1", "wizard-page-2", "wizard-page-3", "wizard-page-4", "pane-workspace",
 ];
 export const REQUIRED_DISPLAY = [
   "os_id",
