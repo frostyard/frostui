@@ -141,7 +141,32 @@ controls to the kit's, are plans and work of their own.
 | P3-S13 | frostyard/frostui | **`Toolbar`**, which fits its width (from Frostmail's `fit.ts`). Actions that do not fit go into a menu. | `Toolbar: actions overflow into a menu as the width shrinks`, `Toolbar: the overflow menu keeps their order`. | S | P3-S4 |
 | P3-S14 | frostyard/frostui | **The key map**, `keymap.ts`:<br>- a pure API that parses, normalizes, formats and matches chords;<br>- `Mod` is Cmd on macOS and Ctrl elsewhere;<br>- named keys and function keys;<br>- scopes, where an editor scope and an input method's composition never fire;<br>- a `ShortcutHelp` dialog over Kbd.<br>Apps install their own handlers. | `keymap: Mod formats as Cmd on macOS and Ctrl elsewhere`, `keymap: no match during composition`, `keymap: an editor scope wins over the window's`, and `ShortcutHelp: lists the app's bindings by group`. | M | P3-S2 |
 | P3-S15 | frostyard/frostui | **Status:**<br>- StepList, with steps waiting, running, done, failed and skipped, and timers;<br>- ConnectionStatus and a connecting screen;<br>- StatusBar items. | `StepList: a running step shows its elapsed time` (fake clock), and `ConnectionStatus: offline and reconnecting are announced`. | M | P3-S6 |
-| P3-S16 | frostyard/frostui | Version PR for 0.10.0, then ask Brian to tag `suite/v0.10.0`. | The tag check passes for `suite/v0.10.0`. | S | P3-S1, P3-S3, P3-S5, P3-S8, P3-S10, P3-S12, P3-S13, P3-S14, P3-S15 |
+| P3-S17 | frostyard/frostui | Add the existing Tabs and search example to the hosted Xvfb tour through a key probe registered in `registerKeyProbes`. The tour must reach the same controls as `?example=tabs-search`. Implement the five captures and checks below. | The coverage PR links the successful hosted `suite-live` artifact for its reviewed head. Inspect the manifest and 20 new PNGs, five for each Frostmail/Lodge and light/dark combination. At the current baseline this gives 200 PNGs. The per-scene omission tests and missing-acknowledgement test below pass. | S | P3-S7 |
+| P3-S16 | frostyard/frostui | Version PR for 0.10.0, then ask Brian to tag `suite/v0.10.0`. | The tag check passes for `suite/v0.10.0`. | S | P3-S1, P3-S3, P3-S5, P3-S8, P3-S10, P3-S12, P3-S13, P3-S14, P3-S15, P3-S17 |
+
+**P3-S17 gallery checks.** In `suite/gallery/live.sh`, send real keyboard
+input with `gallery_key`. For each row, the page probe checks the live
+state before acknowledging with the scene ID. The runner waits for that
+acknowledgement before capturing the named scene.
+
+| Scene ID | Keyboard action and state the page must confirm |
+| --- | --- |
+| `tabs-search-initial` | Open the example. Current is the active tab and its panel is visible. Only List and Documents are pressed in their respective groups. The search value is `report`. |
+| `tabs-search-archived` | From Current, press Right. Archived has focus, is selected and displays its associated panel. |
+| `tabs-search-grid` | Use the keyboard to select Grid in Layout. Grid is the only pressed item. |
+| `tabs-search-file-types` | Use the keyboard to add Images in File types. Documents and Images are both pressed. |
+| `tabs-search-cleared` | Activate Clear with the keyboard. The search value is empty and `document.activeElement` is the search input. |
+
+Add all five IDs to `REQUIRED_SCENES` in `suite/gallery/evidence.mjs` and
+to the tour's expected capture list in `test/suite-gallery-evidence.test.mjs`.
+For each ID, the test `Tabs and search requires the <scene> capture`
+omits that PNG from one otherwise complete policy/scheme pair and
+requires verification to fail naming the pair and scene. The test
+`the live runner rejects a missing Tabs and search Clear acknowledgement`
+supplies a focus mismatch in place of `tabs-search-cleared` and requires
+the runner to fail at that step. Link the hosted pictures and manifest in
+the PR body. Use the hosted archive for this step and defer the tracked
+Linux picture refresh to the [gallery guide's separate procedure](../../suite/gallery/README.md).
 
 ## Phase 4 — The shells (medium)
 

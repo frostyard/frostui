@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-05",
+  "scope": "suite gallery plans",
+  "correction": "Specify a page acknowledgement for the observable keyboard state and a runner test that catches its absence.",
+  "evidence": "frostyard/frostui#189, cross-review of 8ae6c70 found that a screenshot could not establish which element held focus after Clear.",
+  "promoted_to": "AGENTS.md"
+}
