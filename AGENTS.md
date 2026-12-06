@@ -20,7 +20,10 @@ on [NSGo](https://github.com/nsgo-dev/nsgo)
 Wails v3, released with the web package in `suite/web` under 1 tag
 ([ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
 [design](docs/design/suite.md), [spec](docs/specs/suite.md),
-[plan](docs/plans/suite.md)). The modules share no code. In this file "the
+[plan](docs/plans/suite.md)). The web package includes the
+[`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) and
+[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells.
+The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
 
@@ -221,6 +224,13 @@ targeted test that fails without the fix (preferred), or an `AGENTS.md` rule
 when no test can catch it. The same PR adds 1 record file under
 `.memory/corrections/` (name `<date>-pr-<N>-<words>.json`; `evidence`: the PR
 and the review; `promoted_to`: the test or the rule). See `.memory/README.md`.
+
+**CommandCenter fit.** For changes to narrow CommandCenter layout, measure
+actual browser bounds at 316–332 CSS pixels, around 410 CSS pixels with
+three right caption buttons, and on both sides of the compact-to-field
+transition. Check that the brand and palette stay visible, the console
+and main menu are reachable and fully inside the title-bar content, and
+neither overlaps the caption buttons. Happy DOM has no layout engine.
 
 **Risk paths.** `.github/risk-paths.json` is a level list (schema version 2):
 every glob carries a level, and a PR that touches one gets that level label from

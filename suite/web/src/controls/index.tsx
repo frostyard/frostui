@@ -17,6 +17,7 @@ export { Checkbox, type Choice, RadioGroup, type RadioGroupProps, Switch } from 
 export { CodeBlock, type CodeBlockProps } from "./CodeBlock.js";
 export { Collapsible, type CollapsibleProps } from "./Collapsible.js";
 export { Combobox, type ComboboxProps } from "./Combobox.js";
+export { CommandCenter, type CommandCenterProps } from "./CommandCenter.js";
 export {
   CommandPalette,
   type CommandPaletteProps,
@@ -37,6 +38,7 @@ export {
   ConnectionStatus,
   type ConnectionStatusProps,
 } from "./ConnectionStatus.js";
+export { type ConsoleLevel, type ConsoleLine, ConsoleView, type ConsoleViewProps } from "./ConsoleView.js";
 export { DesktopProvider, type DesktopProviderProps, useChrome, useDesktop } from "./DesktopProvider.js";
 export { Dialog, type DialogProps } from "./Dialog.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";

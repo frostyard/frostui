@@ -32,6 +32,11 @@ without caption buttons. See the
 sidebar and panes in wide windows, and named sheet buttons in narrow ones.
 See the [PaneWorkspace contract](../../docs/specs/suite-web.md#paneworkspace).
 
+`CommandCenter` combines a title bar, command palette, page rail and
+status bar with an optional resizable `ConsoleView` for app-supplied
+output. See the [CommandCenter contract](../../docs/specs/suite-web.md#commandcenter)
+and the [ConsoleView contract](../../docs/specs/suite-web.md#consoleview).
+
 ## How an app takes it
 
 Pin it to a suite release, a frostui tag `suite/vX.Y.Z`, as a pnpm git

@@ -146,6 +146,79 @@ live. A pane mounts inline in wide mode or inside its opened sheet in
 narrow mode. Switching mode closes the sheets and remounts pane content
 as it is presented. Keep any state that must survive this change in the app.
 
+### CommandCenter
+
+`CommandCenter` and `CommandCenterProps` are exported from `./controls`.
+The shell implements [P4-S4](../plans/suite.md#phase-4--the-shells-medium)
+and the [suite shell design](../design/suite.md#shells). Mount it under
+`DesktopProvider` and `ControlsProvider`, import `controls.css`, and give
+the shell a sized layout. An optional `className` styles its root.
+
+- The [TitleBar](#titlebar) holds `brand`, the palette trigger, optional
+  `actions` ([Toolbar props](#toolbar)), an optional console toggle and
+  `menu` (the main menu's label, items and selection callback), in that
+  order. The shell supplies the menu trigger and open state.
+- `palette` takes [CommandPalette](#command-palette-and-autocomplete)
+  content and labels. The shell owns the trigger, open state and fallback
+  focus. `paletteLabel` names both forms of the trigger and defaults to
+  “Search or run a command.” Below 180 CSS pixels of room after the brand
+  and trailing controls, the field becomes an icon button in the same
+  position. Both forms use the same button, tooltip and
+  `aria-keyshortcuts`. Closing the palette returns focus to this button.
+  [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md) gives
+  the fitting rule.
+- `rail` takes [SourceList](#resizable-and-sourcelist) props, including
+  page counts and app-owned selection. `railFooter` is optional content
+  below the rail. `children` is the page in the main landmark. `status`
+  takes [StatusBar](#status) props.
+- Pass `console` with [ConsoleView](#consoleview) props to enable a
+  console below the page in a vertical [Resizable](#resizable-and-sourcelist)
+  group. It starts closed and takes 30% of the split on first open.
+  The shell retains its last size. The page stays mounted, and each
+  open mounts a fresh console view over the app's current lines.
+  `consoleResizeLabel` names the keyboard-operable separator. The console's
+  close button returns focus to its top-bar toggle, as does a shortcut
+  that closes it while focus is inside the console.
+- The shell handles window keydowns. `shortcuts.palette` defaults to
+  `Ctrl+K` and `shortcuts.console` to `Ctrl+J`. Either accepts chord
+  text or a `KeyChord`. An invalid chord has no key binding. If the
+  chords overlap, the palette wins. Matching and hints use the
+  [key map](#key-map-and-shortcuthelp). `shortcuts.platform` defaults
+  to the desktop chrome's platform, with browsers treated as `other`.
+  Apps may pass that platform and an optional `shortcuts.layout`.
+  Editable controls and app editor scopes marked with
+  `data-shortcut-editor` keep their keys, following
+  [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md).
+  Modal content, already handled events, repeats and IME composition
+  also keep their keys. A window event is canceled only when a shell
+  shortcut runs.
+
+### ConsoleView
+
+`ConsoleView`, `ConsoleViewProps`, `ConsoleLine` and `ConsoleLevel` are
+exported from `./controls`. Use it inside [CommandCenter](#commandcenter)
+or in its own sized container. It accepts app-owned `lines`, oldest
+first, with unique stable string or numeric IDs. A line has a `level` and
+`text` and may have a `source` and an app-formatted `time`.
+
+- The levels are `debug`, `output`, `info`, `command`, `dry-run`,
+  `warn` and `error`. The view starts with all levels offered and all
+  except Debug selected. `offeredLevels` restricts the choices and
+  the levels eligible to show. A line must match both a selected level
+  and the trimmed, case-insensitive text query against its text or source.
+- Follow starts on and scrolls to the newest shown line when that line
+  changes. Turning Follow back on goes to the end immediately. The output
+  region is keyboard-scrollable.
+- Copy sends only the shown lines, in order, to `onCopy(text)` or the
+  browser clipboard. Each line includes the optional time, the display
+  level, the optional source in brackets, the original text and a
+  trailing newline. Copy success or failure is announced.
+  Clear calls `onClear()` for all app-owned output, even with filters
+  applied. The app publishes the resulting lines.
+- `title`, `subtitle`, `emptyNote` and `className` customize the pane.
+  An optional `onClose` adds a close button. The view's line contract
+  works with app data and is independent of the jobs transport.
+
 ### Controls bridge
 
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
@@ -809,6 +882,14 @@ rule to fail for both unnamed buttons and pass for both named buttons.
 modifiers, named and function keys, composition, and editor precedence.
 `test/shortcut-help.test.tsx` checks grouped keycaps, the named dialog in
 the controls portal, Escape dismissal and focus return.
+
+`test/CommandCenter.test.tsx` exercises both default and rebound
+shortcuts, editor and IME ownership, the field and compact triggers,
+and focus return from the palette and console.
+`test/ConsoleView.test.tsx` exercises combined filtering, follow,
+copy and app-owned clear. The tests scan the open palette and the
+console with axe. The command-center gallery tour is part of
+[P4-S8](../plans/suite.md#phase-4--the-shells-medium).
 
 `test/status.test.tsx` uses a fake clock for StepList's elapsed time and
 timer cleanup, checks ConnectionStatus updates in the same live region,
