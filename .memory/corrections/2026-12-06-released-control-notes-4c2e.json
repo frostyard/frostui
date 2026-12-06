@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite release-notes plans",
+  "correction": "Check changes to controls from the previous release when reconciling a release-notes inventory.",
+  "evidence": "Pre-PR review of frostyard/frostui plan commit 47869b88. The inventory named new tokens but missed the existing Button's keyboard focus change in frostyard/frostui#162.",
+  "promoted_to": "AGENTS.md"
+}
