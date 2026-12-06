@@ -248,14 +248,33 @@ func node(fset *token.FileSet, n any) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-// apiLines splits a pinned API file into its lines: an empty file pins
-// nothing.
+// apiLines reads LF and CRLF pins alike. An empty file pins nothing.
 func apiLines(data string) []string {
-	text := strings.TrimSuffix(data, "\n")
+	text := strings.TrimSuffix(strings.ReplaceAll(data, "\r\n", "\n"), "\n")
 	if text == "" {
 		return nil
 	}
 	return strings.Split(text, "\n")
+}
+
+func TestSuiteAPIPinLineEndings(t *testing.T) {
+	want := []string{"func suite.Exported()", "type suite/jobs.Queue struct"}
+	for _, tc := range []struct {
+		name string
+		pin  string
+		want []string
+	}{
+		{"LF", "func suite.Exported()\ntype suite/jobs.Queue struct\n", want},
+		{"CRLF", "func suite.Exported()\r\ntype suite/jobs.Queue struct\r\n", want},
+		{"empty", "", nil},
+		{"blank CRLF", "\r\n", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := apiLines(tc.pin); !slices.Equal(got, tc.want) {
+				t.Fatalf("apiLines = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }
 
 // compareAPI returns the pinned lines gone and the lines gained.
