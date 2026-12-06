@@ -15,7 +15,7 @@ browser adapter that runs independently of this Go module.
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Direct requirements | none yet; the first part to move in adds Wails v3 and godbus, and no other |
+| Direct requirements | None for the jobs queue. Wails v3 and godbus are the only permitted direct requirements. Each becomes direct with its first import in the suite module. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
 | Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
 | API pin | `suite/api.txt`, including `suite/jobs` |
@@ -41,12 +41,12 @@ default). `ClearConsole` removes them and leaves line IDs increasing.
 
 The queue serializes state changes and delivers events in sequence order.
 `Snapshot`, each event and each idle callback get independent state copies.
-`Emitter`, `Done` and `OnIdle` run outside the queue lock. The app passes
-`jobs.WailsEmitter(app.Event.Emit)` to send an `Event` as Wails event data
-under `jobs.EventName` (`suite:jobs`). It supplies a page binding that returns
-`Queue.Snapshot()`. The snapshot's sequence includes all earlier updates;
-subsequent events advance it by one. An event replaces state, appends lines
-or clears the console. The [web source](suite-web.md#jobs) uses the same format.
+`Emitter`, `Done` and `OnIdle` run outside the queue lock. The Wails adapter
+in [rule 2](#rules) publishes under `jobs.EventName` (`suite:jobs`). The app
+supplies a page binding that returns `Queue.Snapshot()`. The snapshot's
+sequence includes all earlier updates. Subsequent events advance it by one.
+An event replaces state, appends lines or clears the console. The
+[web source](suite-web.md#jobs) uses the same format.
 
 ### The imports
 
@@ -90,9 +90,17 @@ with a JSON parser, not a text pattern.
    the standard library, Wails v3, godbus and its own packages
    (`TestKitImportsOnlyWailsAndGodbus`). The walk skips `testdata`, `vendor`,
    a nested module and `node_modules`, and reads a build-tagged file.
-2. go.mod requires no module until the first part moves in; that part adds
-   Wails v3 and godbus as the only direct requirements
-   (`TestModuleRequiresNothingYet`).
+2. `suite/jobs` takes the app's `app.Event.Emit` callback through
+   `jobs.WailsEmitter`. The callback has the Wails v3 method signature
+   `func(string, ...any) bool`. Pass the job event as one data argument
+   so the page receives the payload directly. Wails returns true when
+   a hook cancels the event. The jobs step keeps `suite/go.mod`
+   free of requirements, as checked by `TestModuleRequiresNothingYet`.
+   When suite code first imports an allowed module, the same PR updates
+   the manifest and its guard to match the direct requirements used at
+   that revision. Dependencies marked indirect by `go mod tidy` are
+   accounted for separately. Imports in the nested gallery module count
+   only toward the gallery's own manifest.
 3. `suite/api.txt` pins every export in every package, one declaration per
    line, sorted, each qualified by its package's path from the module root
    (`suite`, `suite/desktop`), so 2 packages cannot collide; test

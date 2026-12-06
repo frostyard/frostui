@@ -116,18 +116,27 @@ func TestPanicIsTheJobsError(t *testing.T) {
 	}
 }
 
+func TestWailsEmitterForwardsJobEvent(t *testing.T) {
+	event := jobs.Event{Sequence: 7, Lines: []jobs.Line{{ID: 1, Level: jobs.LevelInfo, Text: "started"}}}
+	calls := 0
+	emit := jobs.WailsEmitter(func(name string, data ...any) bool {
+		calls++
+		if name != "suite:jobs" || !reflect.DeepEqual(data, []any{event}) {
+			t.Errorf("Wails event = %q, %v", name, data)
+		}
+		return true
+	})
+	emit(event)
+	if calls != 1 {
+		t.Fatalf("Wails callback ran %d times, want 1", calls)
+	}
+}
+
 func TestSnapshotThenSequencedEvents(t *testing.T) {
 	events := make(chan jobs.Event, 32)
 	progress := make(chan *jobs.Progress)
 	release := make(chan struct{})
-	q := jobs.New(jobs.Options{LineLimit: 3, Emitter: jobs.WailsEmitter(func(name string, data ...any) bool {
-		if name != jobs.EventName || len(data) != 1 {
-			t.Errorf("Wails event = %q, %v", name, data)
-			return false
-		}
-		events <- data[0].(jobs.Event)
-		return false
-	})})
+	q := jobs.New(jobs.Options{LineLimit: 3, Emitter: func(event jobs.Event) { events <- event }})
 	first := q.Snapshot()
 	if first.Sequence != 0 || len(first.Lines) != 0 || first.LineLimit != 3 {
 		t.Fatalf("initial snapshot = %+v", first)

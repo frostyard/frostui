@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite gallery live gate",
+  "correction": "Assert the Wizard keyboard sequence in the runner's key log and reject mismatched Wizard focus acknowledgements. Deleting the Wizard block must fail the runner tests.",
+  "evidence": "frostyard/frostui feat/suite-wizard-frame, review round 1 blocker B1 at head 06caebdb24509d93d5c39b02f1b9e0c732b7d359. Removing the Wizard block left all 30 mock evidence tests passing.",
+  "promoted_to": "test/suite-gallery-evidence.test.mjs"
+}

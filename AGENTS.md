@@ -22,7 +22,9 @@ Wails v3, released with the web package in `suite/web` under 1 tag
 [design](docs/design/suite.md), [spec](docs/specs/suite.md),
 [plan](docs/plans/suite.md)). The web package includes the
 [`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) and
-[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells.
+[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells and the
+[`Wizard`](docs/specs/suite-web.md#wizard) for app-owned pages, navigation
+decisions and running-step close policy.
 The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
 console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
 The modules share no code. In this file "the
@@ -133,9 +135,12 @@ its skills there (core ADR-0026); start a repo-local one from
   (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
   suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
   and none of them imports the suite. The gallery is a separate module
-  outside that walk; it directly requires Wails v3 only, and its own code
-  imports the standard library and Wails. go.mod requires nothing today; the
-  first part to move in adds Wails v3 and godbus, and no other. Guards:
+  outside that walk. Record its direct imports in `suite/gallery/go.mod`.
+  In `suite/go.mod`, add Wails v3
+  or godbus as a direct requirement only with the first suite import of
+  that module. When the dependency policy changes, check both the guard's
+  failure message and its comment against the spec. The jobs adapter takes
+  the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
   `TestModuleRequiresNothingYet`). The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`
@@ -319,8 +324,8 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-  `suite/go.mod` requires nothing today; the first part to move in adds
-  Wails v3 and godbus, which frostyard does not own.
+  `suite/go.mod` has no requirements at the jobs step. The suite may
+  directly require Wails v3 and godbus as it starts using each one.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
   frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's

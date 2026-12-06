@@ -40,7 +40,7 @@ TypeScript and take the look only.
 
 | Path | What |
 | --- | --- |
-| `suite/go.mod` | The module. It directly requires Wails v3 and godbus only. |
+| `suite/go.mod` | The module adds Wails v3 and godbus separately, when its code first imports each dependency. |
 | `suite/desktop/` | The windows and their frame, title bar facts, menus, dialogs, tray, single instance, kept size, quit, page policy and opener. |
 | `suite/bridge/` | The line bridge from a window to a daemon. |
 | `suite/jobs/` | The serial job queue and the console log, for the command center. |
@@ -369,11 +369,14 @@ right click.
   lines by level and text together, follows new lines when enabled,
   copies the shown lines and asks the app to clear its output.
 
-- **The wizard frame**: a step rail, a page header, a footer with Back
-  and Next, step dots and a hero. The app validates each page. A window
-  can refuse to close while a step runs (see the quit and close rules).
-  The app owns the values, Cancel asks the app, and a running step
-  disables Back, Next and Cancel.
+- [**Wizard**](../specs/suite-web.md#wizard) has a step rail, a page
+  header, a Back, Next and Cancel footer, step dots and a hero. The app
+  owns the page, values and navigation
+  ([P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium)).
+  Next awaits app validation and shows its refusal reason. Cancel awaits
+  the app's decision. A running step disables all three footer actions and
+  makes the wizard refuse Desktop close requests with the app's reason
+  (see the quit and close rules).
   The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
   in Firn: no close, power off, full screen.
 
@@ -575,19 +578,29 @@ that the app's dialer returns.
 
 ### Jobs
 
-[`suite/jobs`](../specs/suite.md#jobs) brings the MyGo kit's
-[job queue](frostui.md#job-queue) to the suite in
-[P4-S5](../plans/suite.md#phase-4--the-shells-medium). Jobs run serially,
-with batch accounting, cancellation that spares an unstoppable job, panic
-recovery and a bounded console ring. The app supplies the emitter.
-`jobs.WailsEmitter(app.Event.Emit)` sends Wails events through the app's
-method, keeping the queue usable in headless tests.
+`jobs` is the Go side of the command center's queue, with the MyGo kit's
+[job queue](frostui.md#job-queue) semantics:
+- jobs run one at a time, in order;
+- batches are counted;
+- `CancelAll` keeps an unstoppable job running;
+- a panic is recovered as the job's error;
+- a console ring buffer holds lines with levels.
 
-The [web jobs controls](../specs/suite-web.md#jobs) subscribe before taking
-a snapshot. `JobsSource` uses the snapshot's sequence to order later updates
-and asks again when the stream skips one. The app can render a job with
-`JobCard`, use the console lines with `ConsoleView`, and show the batch's
-progress in its status bar. P4-S8 covers the live gallery tour.
+It sends its state and lines to the page as events:
+- a page that opens gets a snapshot first;
+- each event after it carries a sequence number;
+- a page that sees a gap asks for a snapshot again.
+
+The console view and the status bar draw them. The app passes its
+`app.Event.Emit` method to `jobs.WailsEmitter`. The jobs package calls
+that function with the event name and a single payload.
+
+For [P4-S5](../plans/suite.md#phase-4--the-shells-medium), the
+[Go queue](../specs/suite.md#jobs) can run headless through the same app
+callback. On the page, [JobsSource](../specs/suite-web.md#jobs) registers
+its event listener before requesting the snapshot, then uses the sequence
+to apply later updates. The app can show job progress in `JobCard` and
+pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
 
 ### Versions and gates
 

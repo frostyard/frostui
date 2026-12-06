@@ -20,6 +20,7 @@ import { checkStatusKeys, StatusExample } from "./status.jsx";
 import { checkTabsSearchKeys, TabsSearchExample } from "./tabs-search.jsx";
 import { checkToolbarKeys, ToolbarExample } from "./toolbar.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
+import { checkWizardFrameKeys, WizardFrameExample } from "./wizard-frame.jsx";
 
 const params = new URLSearchParams(location.search);
 const tabsSearch = params.get("example") === "tabs-search";
@@ -187,6 +188,13 @@ function registerKeyProbes() {
   });
   checkPaletteKeys({
     showPalette: (options) => flushSync(() => root.render(<Gallery palette={options} />)),
+    frames,
+    monitor,
+  });
+  checkWizardFrameKeys({
+    showWizardFrame: () => flushSync(() => root.render(
+      <DesktopProvider desktop={desktop}><WizardFrameExample /></DesktopProvider>
+    )),
     frames,
     monitor,
   });

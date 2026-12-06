@@ -4,7 +4,8 @@ What `suite/web/` exports, and the rules an app that consumes it must keep.
 Its consumers: frostmail, frostnotes, frostmarks, Porter and lodge's shell,
 each of which bundles its own copy at build time.
 
-Rationale: [ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
+Rationale: [the suite's Wails kit ADR](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+and [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
 it fits: [the suite design](../design/suite.md).
 
 **Status:** version 0.8.0, written on 2026-12-03. The
@@ -192,6 +193,51 @@ the shell a sized layout. An optional `className` styles its root.
   Modal content, already handled events, repeats and IME composition
   also keep their keys. A window event is canceled only when a shell
   shortcut runs.
+
+### Wizard
+
+[`Wizard`](../design/suite.md#shells) implements the frame and behavior in
+[P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium). Import it,
+`WizardProps` and `WizardDecision` from `./controls`, load `controls.css`,
+and mount it under `DesktopProvider`. An optional `className` styles the root.
+
+Pass `windowTitle` for [TitleBar](#titlebar), `title` and optional
+`description` for the page heading, and optional `hero` content above
+the page's children. Supply meaningful alternative text for any
+informative image in the hero.
+
+Pass ordered [`StepList`](#status) steps with unique stable IDs and the
+app's step states. `activeStepId` matches one step's ID and marks its
+dot as the current step. The rail and dots are read-only. The app
+supplies localized `labels.steps` and `labels.progress` for the lists,
+and `labels.back`, `labels.next` and `labels.cancel` for the footer.
+The rail stacks above the page at frame widths of 599 CSS pixels or
+less. The body scrolls between the title bar and footer in a sized
+layout.
+
+The app supplies the active page as children and keeps entered values
+in its own state so it can restore them when going back. Native buttons
+follow the page content in Back, Next, Cancel order. The frame renders the
+app's next props when the app changes pages.
+
+- Back calls `onBack`. Next calls `onNext` after optional `canAdvance()`
+  allows it. An app-supplied validation reason is displayed and announced
+  on the current page. The next validation attempt or a page or running
+  state change clears it.
+- Cancel calls `onCancel` after optional `canCancel()` allows it. Each guard
+  returns or resolves to a `WizardDecision`, either `{ kind: "allow" }` or
+  `{ kind: "refuse", reason?: string }`. A thrown or rejected guard leaves
+  the app on its page. With no guard the corresponding action runs
+  directly. The app supplies localized text for any validation reason.
+- While any step has state `"running"`, or while a guard is pending, all
+  three footer buttons are disabled. Changing `activeStepId` or entering
+  or leaving the running state invalidates a pending answer. Unmounting
+  discards it.
+- For each [Desktop close request](#desktop), the wizard answers the
+  request's ID. It refuses while any step is running, passing the app's
+  localized `runningReason` when supplied. It allows close while idle,
+  including when a navigation guard is pending. Mount one close policy
+  per adapter.
 
 ### ConsoleView
 
@@ -915,6 +961,12 @@ and focus return from the palette and console.
 copy and app-owned clear. The tests scan the open palette and the
 console with axe. The command-center gallery tour is part of
 [P4-S8](../plans/suite.md#phase-4--the-shells-medium).
+
+`test/Wizard.test.tsx` exercises app-owned page changes and preserved
+input, footer tab-order markup, rail states, validation and cancellation
+answers, running-state guards and matched browser close replies.
+The Linux gallery gate uses a single-page fixture and sends native Tab
+and Shift+Tab keys to check focus across the footer in both schemes.
 
 `test/status.test.tsx` uses a fake clock for StepList's elapsed time and
 timer cleanup, checks ConnectionStatus updates in the same live region,
