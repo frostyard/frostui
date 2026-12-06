@@ -146,13 +146,14 @@ func moduleRequireProblems(gomod []byte) []string {
 		problems = append(problems, fmt.Sprintf("go.mod does not declare module %s:\n%s", suiteModule, text))
 	}
 	if strings.Contains(text, "\nrequire ") || strings.Contains(text, "require (") {
-		problems = append(problems, fmt.Sprintf("go.mod requires a module directly, want none until the first part moves in:\n%s", text))
+		problems = append(problems, fmt.Sprintf("go.mod contains a require directive, which the jobs stage rejects:\n%s", text))
 	}
 	return problems
 }
 
-// TestModuleRequiresNothingYet keeps go.mod dependency-free until the first
-// part moves in: that part adds Wails v3 and godbus, and no other.
+// TestModuleRequiresNothingYet rejects all require directives at the jobs
+// stage. Each allowed dependency becomes direct with its first real import
+// in the suite module.
 func TestModuleRequiresNothingYet(t *testing.T) {
 	data, err := os.ReadFile("go.mod")
 	if err != nil {
