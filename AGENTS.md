@@ -20,7 +20,10 @@ on [NSGo](https://github.com/nsgo-dev/nsgo)
 Wails v3, released with the web package in `suite/web` under 1 tag
 ([ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
 [design](docs/design/suite.md), [spec](docs/specs/suite.md),
-[plan](docs/plans/suite.md)). The modules share no code. In this file "the
+[plan](docs/plans/suite.md)). The web package includes the
+[`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) and
+[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells.
+The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
 

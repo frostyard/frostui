@@ -30,7 +30,8 @@ file explorer, a conversation view and a notice. It shares no code with
 React controls and a browser desktop adapter. Its
 [`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) shell combines a
 title-bar toolbar with a resizable sidebar and panes that open as sheets
-in narrow windows.
+in narrow windows. Its [`CommandCenter`](docs/specs/suite-web.md#commandcenter)
+combines a page rail, command palette, optional console and status bar.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes

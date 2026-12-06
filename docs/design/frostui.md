@@ -34,6 +34,10 @@ The picture is `examples/commandcenter` drawn by its snapshot test
 
 ### The command-center shell
 
+For Wails apps, the suite web package provides
+[`CommandCenter`](suite.md#shells) with the same frame and a filtered
+console over app-supplied lines.
+
 `Shell` (`shell.go`) is the window: a top bar (brand, a field that opens the
 command palette, the app's buttons, a main menu), a left rail of pages with
 counts and a footer, the page area (scrolled, padded, at most 1320 DIPs

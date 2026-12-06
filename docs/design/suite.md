@@ -302,9 +302,8 @@ four connection states with the same step list and status bar.
   - `Mod` means Cmd on macOS and Ctrl elsewhere.
   - It never fires inside an editor scope or an input method's
     composition.
-  - An app keeps its own bindings and installs its own handlers.
-  - The command center's Ctrl+K and Ctrl+J are its defaults, which an app
-    can change.
+  - Apps install handlers for their own bindings. The command center
+    handles its two window bindings and allows an app to rebind them.
 - **Tests:** the [web controls harness](../specs/suite-web.md#web-controls-verification).
   - Vitest on happy-dom, with fake timers and reduced motion.
   - Axe's rules include portal content, with a fixture that must fail.
@@ -353,17 +352,22 @@ right click.
   and each pane, including the sidebar, opens as a named sheet from its own
   button. Dismissing a sheet returns focus to that button. This is
   Frostmail's layout, built in [P4-S3](../plans/suite.md#phase-4--the-shells-medium).
-- **The command center**: the web form of the MyGo kit's
-  [command-center shell](frostui.md#the-command-center-shell):
-  - a top bar with the brand, a field that opens the palette, the app's
-    actions and a main menu;
-  - a rail of pages with counts and a footer, and the page area;
-  - a console split under the page, and a status bar.
+- [**CommandCenter**](../specs/suite-web.md#commandcenter) is the web form
+  of the MyGo kit's [command-center shell](frostui.md#the-command-center-shell),
+  built in [P4-S4](../plans/suite.md#phase-4--the-shells-medium). The top bar
+  wraps the brand, palette field, app actions, optional console toggle
+  and main menu in `TitleBar`. A rail of pages with counts and a footer
+  sits next to the page and its optional vertical console split. The
+  status bar sits under both.
 
-  Ctrl K opens the palette and Ctrl J the console. The palette field
-  gives way in a narrow window, as
-  [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)
-  describes.
+  Ctrl+K opens the palette and Ctrl+J toggles the console. The app
+  can rebind both using the key map. When the room left by the brand
+  and trailing controls drops below 180 CSS pixels, the palette field
+  becomes a named icon button in the same position
+  ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)).
+  [ConsoleView](../specs/suite-web.md#consoleview) filters app-supplied
+  lines by level and text together, follows new lines when enabled,
+  copies the shown lines and asks the app to clear its output.
 
 - **The wizard frame**: a step rail, a page header, a footer with Back
   and Next, step dots and a hero. The app validates each page. A window
