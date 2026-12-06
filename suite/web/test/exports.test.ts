@@ -24,6 +24,8 @@ const snapshot = JSON.parse(readFileSync(join(root, "test", "api-snapshot.json")
   packedFiles: string[];
   controlsPackedFiles: string[];
   keymapPackedFiles: string[];
+  desktopExport: { types: string; default: string };
+  desktopPackedFiles: string[];
 };
 
 /** declarationFiles returns every .d.ts below dir, keyed by its slash path. */
@@ -90,6 +92,7 @@ describe("the exports", () => {
     expect(pkg.exports).toEqual({
       ...snapshot.exports,
       "./keymap": { types: "./src/keymap.ts", default: "./src/keymap.ts" },
+      "./desktop": snapshot.desktopExport,
       "./controls.css": "./src/controls.css",
       "./controls": { types: "./src/controls/index.tsx", default: "./src/controls/index.tsx" },
     });
@@ -100,9 +103,14 @@ describe("the exports", () => {
     }
   });
 
-  it("ship the suite's 0.7.0 paths and the added controls and key map", () => {
+  it("ship the suite's 0.7.0 paths and the added controls, key map and desktop adapter", () => {
     expect(packedFiles()).toEqual(
-      [...snapshot.packedFiles, ...snapshot.controlsPackedFiles, ...snapshot.keymapPackedFiles].sort(),
+      [
+        ...snapshot.packedFiles,
+        ...snapshot.controlsPackedFiles,
+        ...snapshot.keymapPackedFiles,
+        ...snapshot.desktopPackedFiles,
+      ].sort(),
     );
   });
 

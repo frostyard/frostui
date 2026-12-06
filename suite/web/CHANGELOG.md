@@ -6,6 +6,15 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
+**Pending for 0.11.0**
+
+### Added
+
+- The framework-free `./desktop` entry point provides the browser desktop
+  adapter, including app-owned confirmation and typed close requests.
+  `DesktopProvider`, `useDesktop` and `useChrome` are available from
+  `./controls`.
+
 ## 0.10.0 (2026-12-06)
 
 ### Added

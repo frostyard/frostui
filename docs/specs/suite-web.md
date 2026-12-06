@@ -32,6 +32,7 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/fonts.css` | `src/fonts.css` | no |
 | `@frostyard/frostui/theme` | `src/theme.ts` | no |
 | `@frostyard/frostui/keymap` | `src/keymap.ts` | no |
+| `@frostyard/frostui/desktop` | `src/desktop/index.ts` | no |
 | `@frostyard/frostui/react` | `src/react/index.ts` | yes |
 | `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
@@ -41,7 +42,7 @@ dependencies are `@fontsource-variable/inter`, `@base-ui/react@1.9.0`
 dependencies are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
-React and React DOM ^19. The CSS, `./theme` and `./keymap` require no React.
+React and React DOM ^19. The CSS, `./theme`, `./keymap` and `./desktop` require no React.
 
 `test/exports.test.ts` holds the export contract:
 
@@ -56,7 +57,49 @@ React and React DOM ^19. The CSS, `./theme` and `./keymap` require no React.
   `LICENSES/base-ui.txt`. P2-S4 adds `src/controls/Button.tsx`. P3-S1 adds the form controls
   and their shared styles and portal implementation under `src/controls/`.
   The package-file snapshot tracks subsequent controls in `controlsPackedFiles`
-  and the standalone key map in `keymapPackedFiles`.
+  and the standalone entry points in `keymapPackedFiles` and `desktopPackedFiles`.
+
+### Desktop
+
+[Phase 4, P4-S1](../plans/suite.md#phase-4--the-shells-medium) implements
+the browser side of the [desktop design](../design/suite.md#desktop-integration).
+The public `./desktop` subpath exports `Desktop`, its request, answer and
+chrome types, and `createBrowserDesktop(options?)`. It uses plain
+TypeScript and has no React or Wails runtime imports.
+
+| Desktop member | Contract |
+| --- | --- |
+| `isDesktop()` | Returns false in a browser or embedded frame. |
+| `chrome()`, `onChromeChange(listener)` | Read a snapshot and subscribe to changes. The snapshot keeps its identity until the chrome changes, and a listener reads the updated snapshot. The subscription returns an unsubscribe function. |
+| `window(command)` | Accepts `minimize`, `toggleMaximize`, `close` and `windowMenu` (with a viewport point). Each command is a no-op in a browser. |
+| `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser always answers `null`, so the app can show `DropdownMenu`. |
+| `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. Answer `"affirm"` only after the app's confirmation callback resolves true, and `"cancel"` when it resolves false or is absent. |
+| `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
+
+`Chrome` has a platform, ordered `layout.left` and `layout.right` button
+lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
+The browser snapshot has empty button lists, a null double-click action
+and no window menu.
+
+The `BrowserDesktop` returned by `createBrowserDesktop` also exposes
+`requestClose(kind)` to exercise page policy in a browser fixture.
+It delivers `titleBar`, `compositor`, `dependent`, `appQuit` or
+`systemQuit` requests with IDs that increase on each adapter instance.
+Each promise resolves with the first answer for its ID. Unknown and
+already answered IDs are ignored. A request with no listener, or one
+still pending after the last listener unsubscribes, resolves with a
+refusal. Otherwise, the browser fixture waits for the page's answer.
+The result is available to the fixture without closing the browser.
+
+In `./controls`, `DesktopProvider` accepts an injected `desktop` or
+creates a browser adapter. `useDesktop()` reads the nearest provider,
+and `useChrome()` reads its current chrome and follows changes, replacing
+its subscription when the adapter changes. For the default browser adapter,
+the app mounts its own `ConfirmDialog` under `ControlsProvider` and supplies
+its ref as `confirmDialog`. The dialog keeps Cancel as its initial focus
+and Escape cancels. The app decides what to do with the answer. An absent
+host yields `"cancel"`. The gallery injects fixed Linux layouts through
+the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
 
 ### Controls bridge
 
@@ -749,6 +792,12 @@ preload helpers. It inspects parsed modules and imports from the main
 and worker builds and checks all emitted files. TypeScript and Biome
 check the fixture with the suite sources. Build output
 stays in memory. Vite and axe-core are development dependencies.
+
+The desktop bundle test builds a fixture through the public `./desktop`
+subpath and runs its emitted browser entry to check the default adapter.
+It audits resolution before tree shaking, parsed modules, and emitted
+chunk imports. The test exercises split, externalized and tree-shaken
+runtime imports.
 
 ## How an app consumes it
 

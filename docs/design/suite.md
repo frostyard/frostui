@@ -444,26 +444,22 @@ variables. An app passes its options:
 - the tray's menu, its count and its click, and a notification's IDs and
   click, each as a callback.
 
-**Page.** `./desktop` is framework-free TypeScript, with `@wailsio/runtime`
-as an optional peer. It exports the `Desktop` type and 2 adapters:
-- **the browser adapter**, used in a browser or lodge's frame: no window
-  buttons, nothing for a window command, null for a popup menu so that the
-  caller shows `DropdownMenu`, and the app's `ConfirmDialog` for `ask`;
-- **the Wails adapter**, which loads the runtime only inside a Wails
-  window, so a page that takes only the look or the controls never loads
-  it.
+**Page.** `./desktop` is framework-free TypeScript. Its
+[web contract](../specs/suite-web.md#desktop) and
+[Phase 4](../plans/suite.md#phase-4--the-shells-medium) cover `Desktop`,
+chrome snapshots and changes, window commands, popup menus, typed
+confirmation, and close requests and answers. The browser adapter gives
+the page an empty button layout, ignores window commands, returns null
+for a popup menu so the caller can show `DropdownMenu`, and uses the app's
+`ConfirmDialog` for questions and warnings.
 
-`Desktop` holds:
-- `isDesktop()`;
-- the calls by name;
-- `chrome` and its changes;
-- `popupMenu`, `print`, the dialogs, the window's commands and events;
-- close requests, each with its ID and kind, and the page's answer.
+`./controls` holds `DesktopProvider` and its `useDesktop` and `useChrome`
+hooks. The provider defaults to the browser adapter, and the gallery
+can inject fixture chrome for a shell through that provider.
 
-It uses no state library. `./controls` holds `DesktopProvider`, which picks
-the adapter, and the `useDesktop` and `useChrome` hooks over it. The
-shells draw from the provider, so the gallery can give them fixture
-chromes. `./react` stays frozen.
+[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
+adds the Wails adapter, the rest of the desktop service calls and
+`@wailsio/runtime` as an optional peer loaded inside Wails windows.
 
 **What each platform does:**
 
