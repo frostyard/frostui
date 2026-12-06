@@ -381,6 +381,7 @@
 
 .frostui-command-center-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ui-pad-x);
   padding-block: calc(var(--ui-pad-x) / 2);
@@ -396,7 +397,7 @@
 
 .frostui-command-center-palette {
   display: flex;
-  flex: 1;
+  flex: 1 1 var(--ui-control-h);
   justify-content: center;
   min-inline-size: var(--ui-control-h);
 }
@@ -421,12 +422,17 @@
 .frostui-command-center-actions {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: calc(var(--ui-pad-x) / 2);
+  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
 .frostui-command-center-actions > [data-slot="toolbar"] {
   inline-size: clamp(8rem, 26cqi, 18rem);
+  max-inline-size: 100%;
 }
 
 .frostui-command-center-actions > [data-slot="toolbar"] > [aria-haspopup="menu"] {
@@ -434,22 +440,6 @@
   max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@container (width < 300px) {
-  .frostui-command-center-top {
-    flex-wrap: wrap;
-  }
-
-  .frostui-command-center-palette {
-    max-inline-size: 179px;
-  }
-
-  .frostui-command-center-actions {
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
 }
 
 .frostui-command-center-body {

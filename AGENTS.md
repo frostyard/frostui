@@ -225,6 +225,13 @@ when no test can catch it. The same PR adds 1 record file under
 `.memory/corrections/` (name `<date>-pr-<N>-<words>.json`; `evidence`: the PR
 and the review; `promoted_to`: the test or the rule). See `.memory/README.md`.
 
+**CommandCenter fit.** For changes to narrow CommandCenter layout, measure
+actual browser bounds at 316–332 CSS pixels, around 410 CSS pixels with
+three right caption buttons, and on both sides of the compact-to-field
+transition. Check that the brand and palette stay visible, the console
+and main menu are reachable and fully inside the title-bar content, and
+neither overlaps the caption buttons. Happy DOM has no layout engine.
+
 **Risk paths.** `.github/risk-paths.json` is a level list (schema version 2):
 every glob carries a level, and a PR that touches one gets that level label from
 `.github/workflows/risk-paths.yml` (`level:L1` read every line, `level:L2` read

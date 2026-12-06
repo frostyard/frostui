@@ -79,6 +79,7 @@ export function CommandCenter({
   const [compact, setCompact] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const paletteSlot = useRef<HTMLDivElement>(null);
+  const trailing = useRef<HTMLDivElement>(null);
   const paletteTrigger = useRef<HTMLButtonElement>(null);
   const consoleButton = useRef<HTMLButtonElement>(null);
   const consolePane = useRef<HTMLDivElement>(null);
@@ -88,12 +89,21 @@ export function CommandCenter({
 
   useLayoutEffect(() => {
     const slot = paletteSlot.current;
-    if (!slot) return;
-    // The flex slot measures the actual room after the brand and trailing controls.
-    const measureRoom = () => setCompact(slot.getBoundingClientRect().width < 180);
+    const actions = trailing.current;
+    const bar = slot?.parentElement;
+    if (!slot || !actions || !bar) return;
+    const measureRoom = () => {
+      const paletteBox = slot.getBoundingClientRect();
+      const actionsBox = actions.getBoundingClientRect();
+      // Keep the trigger compact when the trailing controls have wrapped.
+      const wrapped = actionsBox.height > 0 && actionsBox.top >= paletteBox.bottom;
+      setCompact(wrapped || paletteBox.width < 180);
+    };
     measureRoom();
     const observer = new ResizeObserver(measureRoom);
     observer.observe(slot);
+    observer.observe(actions);
+    observer.observe(bar);
     return () => observer.disconnect();
   }, []);
 
@@ -158,7 +168,7 @@ export function CommandCenter({
               }}
             />
           </div>
-          <div className="frostui-command-center-actions">
+          <div ref={trailing} className="frostui-command-center-actions">
             {actions && <Toolbar {...actions} />}
             {hasConsole && (
               <Tooltip

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite web layout",
+  "correction": "Wrap CommandCenter trailing controls from their actual available width. Check browser bounds at narrow widths with and without right caption buttons and across the compact-to-field transition.",
+  "evidence": "frostyard/frostui feat/suite-command-center, cross-review round 1 and owner acceptance of head 047f6f72f4e6ed0f16e4b106a8a76f22ed899d4e.",
+  "promoted_to": "AGENTS.md"
+}

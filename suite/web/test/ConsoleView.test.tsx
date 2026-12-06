@@ -91,3 +91,42 @@ it("ConsoleView: copies shown lines and clears all app-owned output", async () =
   expect(copyButton.disabled).toBe(true);
   expect(clearButton.disabled).toBe(true);
 });
+
+it("ConsoleView: excludes unoffered levels even when selected by default", () => {
+  render(<ConsoleView lines={lines} offeredLevels={["error"]} onClear={() => {}} />);
+  const choices = screen.getByRole("group", { name: "Levels" });
+  expect(within(choices).getAllByRole("button")).toEqual([within(choices).getByRole("button", { name: "Error" })]);
+  expect(shown()).toEqual(["09:20:01ErrorPermission denied", "09:20:02ErrorDisk full"]);
+});
+
+it("ConsoleView: announces a rejected app copy", async () => {
+  const onCopy = vi.fn().mockRejectedValue(new Error("Clipboard access denied"));
+  render(<ConsoleView lines={lines.slice(0, 1)} onClear={() => {}} onCopy={onCopy} />);
+  fireEvent.click(screen.getByRole("button", { name: "Copy shown lines" }));
+  expect(onCopy).toHaveBeenCalledExactlyOnceWith("09:20:00  Command  sync files\n");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Could not copy Console"));
+});
+
+it("ConsoleView: uses the window clipboard when the app supplies no copy handler", async () => {
+  const writeText = vi.spyOn(window.navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  try {
+    render(<ConsoleView lines={lines} offeredLevels={["error"]} onClear={() => {}} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter lines" }), { target: { value: "sync" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy shown lines" }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("09:20:01  Error  [Sync] Permission denied\n");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Console copied"));
+  } finally {
+    writeText.mockRestore();
+  }
+});
+
+it("ConsoleView: announces when the window clipboard is unavailable", async () => {
+  const clipboard = vi.spyOn(window.navigator, "clipboard", "get").mockReturnValue(undefined as unknown as Clipboard);
+  try {
+    render(<ConsoleView lines={lines.slice(0, 1)} onClear={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy shown lines" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Could not copy Console"));
+  } finally {
+    clipboard.mockRestore();
+  }
+});
