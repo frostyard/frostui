@@ -142,7 +142,8 @@ controls to the kit's, are plans and work of their own.
 | P3-S14 | frostyard/frostui | **The key map**, `keymap.ts`:<br>- a pure API that parses, normalizes, formats and matches chords;<br>- `Mod` is Cmd on macOS and Ctrl elsewhere;<br>- named keys and function keys;<br>- scopes, where an editor scope and an input method's composition never fire;<br>- a `ShortcutHelp` dialog over Kbd.<br>Apps install their own handlers. | `keymap: Mod formats as Cmd on macOS and Ctrl elsewhere`, `keymap: no match during composition`, `keymap: an editor scope wins over the window's`, and `ShortcutHelp: lists the app's bindings by group`. | M | P3-S2 |
 | P3-S15 | frostyard/frostui | **Status:**<br>- StepList, with steps waiting, running, done, failed and skipped, and timers;<br>- ConnectionStatus and a connecting screen;<br>- StatusBar items. | `StepList: a running step shows its elapsed time` (fake clock), and `ConnectionStatus: offline and reconnecting are announced`. | M | P3-S6 |
 | P3-S17 | frostyard/frostui | Add the existing Tabs and search example to the hosted Xvfb tour through a key probe registered in `registerKeyProbes`. The tour must reach the same controls as `?example=tabs-search`. Implement the five captures and checks below. | The coverage PR links the successful hosted `suite-live` artifact for its reviewed head. Inspect the manifest and 20 new PNGs, five for each Frostmail/Lodge and light/dark combination. At the current baseline this gives 200 PNGs. The per-scene omission tests and missing-acknowledgement test below pass. | S | P3-S7 |
-| P3-S16 | frostyard/frostui | Version PR for 0.10.0, then ask Brian to tag `suite/v0.10.0`. | The tag check passes for `suite/v0.10.0`. | S | P3-S1, P3-S3, P3-S5, P3-S8, P3-S10, P3-S12, P3-S13, P3-S14, P3-S15, P3-S17 |
+| P3-S18 | frostyard/frostui | Complete the pending 0.10.0 release notes in `suite/web/CHANGELOG.md`. Reconcile them against the previous tag using the release-notes checks below. Add a regression test and a correction record for the omission. | The PR links each user-facing change to its merged PR, accounts for the release range, and demonstrates that the disclosure test fails on the old panes-only entry and passes on the completed entry. The package is still 0.9.0 and the heading is still pending. | S | P3-S1, P3-S3, P3-S5, P3-S8, P3-S10, P3-S12, P3-S13, P3-S14, P3-S15, P3-S17 |
+| P3-S16 | frostyard/frostui | Version PR for 0.10.0, then ask Brian to tag `suite/v0.10.0`. | The tag check passes for `suite/v0.10.0`. | S | P3-S1, P3-S3, P3-S5, P3-S8, P3-S10, P3-S12, P3-S13, P3-S14, P3-S15, P3-S17, P3-S18 |
 
 **P3-S17 gallery checks.** In `suite/gallery/live.sh`, send real keyboard
 input with `gallery_key`. For each row, the page probe checks the live
@@ -167,6 +168,35 @@ supplies a focus mismatch in place of `tabs-search-cleared` and requires
 the runner to fail at that step. Link the hosted pictures and manifest in
 the PR body. Use the hosted archive for this step and defer the tracked
 Linux picture refresh to the [gallery guide's separate procedure](../../suite/gallery/README.md).
+
+**P3-S18 release-notes checks.** Compare `suite/v0.9.0` with the main
+commit used for the notes PR. In the PR body, record both revisions and
+map the merged Phase 3 work to changelog entries. Group related changes
+for readers. Identify any internal-only changes in the PR body. Check
+both the Go and web package surfaces.
+
+- Cover the forms, dialogs and confirmation, menus and tooltips, toasts
+  and alerts, states and small parts, tabs and search, panes and source
+  list, palette and autocomplete, cards and rows, settings, toolbar,
+  shortcuts and status controls. Link their merged PRs in the notes.
+- Check the public exports, including `./keymap`, and name the three new
+  design tokens: `--focus-ring-width`, `--focus-ring-offset` and
+  `--radius-menu-row`. Describe what changed for consumers.
+- Check the manifest, lockfile, `NOTICE` and shipped `LICENSES/` files.
+  Distinguish install dependencies from opt-in imports. Cover cmdk
+  1.1.1, its bundled dependency notices, and react-resizable-panels
+  4.27.0 with its license. Verify each notice path against the package.
+- In the style of `TestSuite090ChangelogDisclosesBaseUI`, check the
+  0.10.0 section specifically. The guard must work with both the pending
+  heading and the final release heading used by P3-S16. Demonstrate
+  that removing the cmdk dependency notice from an otherwise complete
+  entry fails the test. Record the review finding and the guard in
+  `.memory/corrections/`.
+
+After P3-S18 merges, update the existing P3-S16 branch from main.
+Preserve the reviewed notes when promoting the heading. Check that the
+version PR diff against its updated base contains only the package
+version and top heading changes before resuming release review.
 
 ## Phase 4 — The shells (medium)
 
