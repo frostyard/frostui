@@ -21,6 +21,13 @@ React apps can read the adapter with `DesktopProvider`, `useDesktop` and
 `ConfirmDialog` to the provider. See the
 [desktop contract](../../docs/specs/suite-web.md#desktop).
 
+`TitleBar` from `./controls` wraps a title or toolbar inside
+`DesktopProvider`. It follows the desktop's button layout and window
+gestures. Import `@frostyard/frostui/controls.css` for the title bar's
+styles and drag region. In a browser, the title bar shows the app's content
+without caption buttons. See the
+[TitleBar contract](../../docs/specs/suite-web.md#titlebar).
+
 ## How an app takes it
 
 Pin it to a suite release, a frostui tag `suite/vX.Y.Z`, as a pnpm git

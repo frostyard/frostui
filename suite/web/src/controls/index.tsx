@@ -64,6 +64,7 @@ export { StatusBar, StatusBarItem, type StatusBarItemProps, type StatusBarProps 
 export { type Step, StepList, type StepListProps, type StepState } from "./StepList.js";
 export { type Tab, Tabs, type TabsProps } from "./Tabs.js";
 export { Input, TextArea } from "./TextEntry.js";
+export { TitleBar, type TitleBarProps } from "./TitleBar.js";
 export { Toast, type ToastHandle, type ToastNotice, type ToastProps } from "./Toast.js";
 export { ToggleGroup, type ToggleGroupProps } from "./ToggleGroup.js";
 export { Toolbar, type ToolbarAction, type ToolbarProps } from "./Toolbar.js";

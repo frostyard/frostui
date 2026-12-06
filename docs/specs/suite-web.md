@@ -101,6 +101,23 @@ and Escape cancels. The app decides what to do with the answer. An absent
 host yields `"cancel"`. The gallery injects fixed Linux layouts through
 the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
 
+### TitleBar
+
+[`TitleBar`](../design/suite.md#shells) implements
+[P4-S2](../plans/suite.md#phase-4--the-shells-medium) in `./controls`.
+It wraps a title or toolbar passed as children and reads the current chrome
+from its `DesktopProvider`. It draws the left and right lists in order,
+using physical sides. Maximize becomes Restore while maximized. Each
+caption button sends its window command through the adapter. Browser chrome
+has no caption buttons or window gestures.
+
+The desktop bar is a window drag surface through the inherited
+`--wails-draggable` CSS property in `./controls.css`. A primary double
+click on its passive surface sends the action in `chrome.doubleClick`
+when present. Window buttons, links, form controls, and focusable or
+editable content stay interactive and outside both gestures. App-defined
+controls can mark a subtree with `data-title-bar-no-drag`.
+
 ### Controls bridge
 
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
