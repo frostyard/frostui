@@ -242,6 +242,10 @@ func TestPipelineStepsAreOneElementEach(t *testing.T) {
 		}
 	}
 	// The run's bar is outside every step and still named for a reader.
+	// The steps' drawn parts sit under an ElementsHidden ancestor on
+	// purpose, so only the step's own name is read; the bar is the
+	// opposite: a named element a reader reaches on its own, so nothing
+	// above it may hide it.
 	outside := 0
 	for _, bar := range app.Query("role:progressbar") {
 		if withinView(bar, app.Find("label:Running, web. 0.12.0")) || withinView(bar, app.Find("label:Failed, maild. 0.12.0. exit status 1")) {
@@ -251,6 +255,15 @@ func TestPipelineStepsAreOneElementEach(t *testing.T) {
 		if bar.Props.Label != "Overall progress" || bar.Props.TestID != "pipeline-progress" || bar.Props.ElementsHidden {
 			t.Errorf("the bar outside the steps is %q (id %q, hidden %v), want the run's named progress",
 				bar.Props.Label, bar.Props.TestID, bar.Props.ElementsHidden)
+		}
+		// The bar's own flag is not enough: a hidden ancestor would hide
+		// it too, so walk its whole parent chain, up to and including the
+		// app's root, the last view with no parent.
+		for p := bar.Parent; p != nil; p = p.Parent {
+			if p.Props.ElementsHidden {
+				t.Errorf("the overall progress bar sits under a hidden ancestor (kind %v, id %q), so a reader cannot reach it",
+					p.Kind, p.Props.TestID)
+			}
 		}
 	}
 	if outside != 1 {
