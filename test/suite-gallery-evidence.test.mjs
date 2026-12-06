@@ -35,12 +35,22 @@ const settingsScenes = ["settings-page", "settings-results", "settings-empty"];
 const tabsSearchScenes = [
   "tabs-search-initial", "tabs-search-archived", "tabs-search-grid", "tabs-search-file-types", "tabs-search-cleared",
 ];
+const shellScenes = [
+  "command-center-job", "command-center-recovered",
+  "wizard-page-1", "wizard-page-2", "wizard-page-3", "wizard-page-4", "pane-workspace",
+];
+const shellKeys = ["1", "ctrl+j", "Return", "Return", "Return", "2", "Return", "Return", "Return", "3"];
+const shellAcknowledgements = [
+  "command-center-ready", "command-center-console-ready", "command-center-job", "command-center-recovered",
+  "command-center-complete", "wizard-page-1", "wizard-page-2", "wizard-page-3", "wizard-page-4", "pane-workspace",
+];
 const scenes = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
   ...paletteScenes,
   ...settingsScenes,
   ...tabsSearchScenes,
+  ...shellScenes,
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
@@ -122,7 +132,7 @@ test("a capture of every scene for both policies and schemes makes a complete ma
   assert.equal(built.schema_version, SCHEMA_VERSION);
   assert.equal(built.captures.length, policies.length * schemes.length * scenes.length);
   for (const capture of built.captures) {
-    assert.match(capture.file, /^pictures\/[a-z-]+\.png$/);
+    assert.match(capture.file, /^pictures\/[a-z0-9-]+\.png$/);
     assert.equal(capture.sha256, sha256(readFileSync(join(artifact, capture.file), "utf8")));
     assert.equal(capture.size, "800x380");
   }
@@ -284,6 +294,7 @@ function runSession(t, {
   shortcutTab = "shortcut-help-tab",
   tabsSearchClear = "tabs-search-cleared",
   wizardBack = "wizard-back",
+  omitAcknowledgement,
 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-live-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -291,6 +302,9 @@ function runSession(t, {
   mkdirSync(bin);
   const writeCommand = (file, body) =>
     writeFileSync(join(bin, file), `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
+
+  const acknowledgements = shellAcknowledgements.filter((stage) => stage !== omitAcknowledgement);
+  if (omitAcknowledgement === shellAcknowledgements.at(-1)) acknowledgements.push("tour-ended");
 
   writeCommand("openbox", "while :; do sleep 1; done");
   const gallery = join(dir, "gallery");
@@ -492,6 +506,7 @@ wizard-next
 wizard-cancel
 wizard-reverse-next
 wizard-reverse-back
+${acknowledgements.join("\n")}
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -554,6 +569,8 @@ test("a passing gallery run records every captured scene for the evidence check"
   assert.deepEqual(shortcutPaths, Array.from({ length: 4 }, () => shortcutKeys), "runner must drive the ShortcutHelp keyboard path");
   const wizardPaths = keys.flatMap((key, index) => key === "x" ? [keys.slice(index, index + wizardKeys.length)] : []);
   assert.deepEqual(wizardPaths, Array.from({ length: 4 }, () => wizardKeys), "runner must drive the Wizard keyboard path");
+  const shellPaths = keys.flatMap((key, index) => key === "1" ? [keys.slice(index, index + shellKeys.length)] : []);
+  assert.deepEqual(shellPaths, Array.from({ length: 4 }, () => shellKeys), "runner must drive the shell tours");
   const lines = readFileSync(result.captures, "utf8").trim().split("\n");
   assert.deepEqual(lines, [
     "run\tfrostmail\tlight",
@@ -592,6 +609,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
     ...settingsScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
     ...tabsSearchScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
+    ...shellScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -628,6 +646,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
     ...settingsScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
     ...tabsSearchScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
+    ...shellScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
   ]);
   const check = spawnSync(
     "node",
@@ -710,5 +729,24 @@ for (const scene of tabsSearchScenes) {
       { message },
       message,
     );
+  });
+}
+
+for (const scene of shellScenes) {
+  test(`shell tours require the ${scene} capture`, (t) => {
+    const { captures, source } = fixture(t, { omitFile: `frostmail-light-${scene}.png` });
+    assert.throws(
+      () => validateEvidence(parseCaptures(readFileSync(captures, "utf8")), { source }),
+      { message: `missing evidence: frostmail/light did not capture scene(s) ${scene}` },
+    );
+  });
+}
+
+for (const [index, stage] of shellAcknowledgements.entries()) {
+  test(`the live runner rejects a missing ${stage} acknowledgement`, (t) => {
+    const result = runSession(t, { omitAcknowledgement: stage });
+    assert.equal(result.status, 1, result.stderr);
+    const received = shellAcknowledgements[index + 1] ?? "tour-ended";
+    assert.ok(result.stderr.includes(`expected ${stage}, got ${received}`), result.stderr);
   });
 }

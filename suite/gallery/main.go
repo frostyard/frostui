@@ -12,6 +12,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/frostyard/frostui/suite/jobs"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -58,9 +60,12 @@ func run() error {
 	if *eventPath != "" {
 		query.Set("capture", "1")
 	}
-	assets := http.FileServer(http.Dir(*dist))
+	demo := &galleryJobs{}
+	distFS := os.DirFS(*dist)
+	assets := demo.routes(http.FileServer(http.FS(distFS)))
 	options := application.Options{Name: windowTitle, Assets: application.AssetOptions{DisableLogging: true}}
 	start := "/?" + query.Encode()
+	var serveLodge func()
 	switch *policy {
 	case "frostmail":
 		options.Assets.Handler = galleryAssets(assets, frostmailPolicy, eventWriter)
@@ -70,18 +75,27 @@ func run() error {
 			return err
 		}
 		origin := "http://" + listener.Addr().String()
+		mux := http.NewServeMux()
+		mux.Handle("GET /wails/runtime.js", application.BundledAssetFileServer(distFS))
+		mux.Handle("/", lodgeFrame(assets, origin, query.Encode(), eventWriter))
 		server := &http.Server{
-			Handler:           lodgeFrame(assets, origin, query.Encode(), eventWriter),
+			Handler:           mux,
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		defer func() { _ = server.Close() }()
-		go func() { _ = server.Serve(listener) }()
+		defer func() { _ = listener.Close() }()
+		serveLodge = func() { go func() { _ = server.Serve(listener) }() }
 		start = origin + "/"
 	default:
 		return errors.New("policy must be frostmail or lodge")
 	}
 
 	app := application.New(options)
+	demo.queue = jobs.New(jobs.Options{Emitter: jobs.WailsEmitter(app.Event.Emit)})
+	defer demo.queue.CancelAll()
+	if serveLodge != nil {
+		serveLodge()
+	}
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: windowTitle, URL: start, Width: 800, Height: 380,
 		Frameless: true, DisableResize: true, Zoom: 1,

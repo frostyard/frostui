@@ -14,6 +14,7 @@ import { checkPaletteKeys, PaletteExample } from "./palette.jsx";
 import { checkPanesSourceListKeys, PanesSourceListExample } from "./panes-source-list.jsx";
 import { waitForLayout } from "./readiness.js";
 import { checkSettingsKeys, SettingsExample } from "./settings-layout.jsx";
+import { checkShellTourKeys } from "./shell-tours.jsx";
 import { checkShortcutHelpKeys, ShortcutHelpExample } from "./shortcut-help.jsx";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { checkStatusKeys, StatusExample } from "./status.jsx";
@@ -195,6 +196,14 @@ function registerKeyProbes() {
     showWizardFrame: () => flushSync(() => root.render(
       <DesktopProvider desktop={desktop}><WizardFrameExample /></DesktopProvider>
     )),
+    frames,
+    monitor,
+  });
+  checkShellTourKeys({
+    show: (tour) => flushSync(() => root.render(
+      <DesktopProvider desktop={desktop}><ControlsProvider>{tour}</ControlsProvider></DesktopProvider>
+    )),
+    capture: params.has("capture"),
     frames,
     monitor,
   });

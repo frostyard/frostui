@@ -206,7 +206,7 @@ if [[ ${1:-} == --session ]]; then
 			read_event 'post-capture verification'
 			[[ $event == verified ]] || trace_fail "expected verified, got $event"
 			gallery_key() {
-				xdotool key "$1" || trace_fail "could not send form key $1"
+				xdotool key "$1" || trace_fail "could not send gallery key $1"
 				read_event "$2"
 				[[ $event == "$2" ]] || trace_fail "expected $2, got $event"
 			}
@@ -543,6 +543,23 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key shift+Tab wizard-reverse-next
 			gallery_key shift+Tab wizard-reverse-back
 			printf 'suite-live: %s / %s / base=%s Wizard: keyboard moves through the footer (input → Back → Next → Cancel → Next → Back)\n' "$policy" "$scheme" "$base"
+			gallery_key 1 command-center-ready
+			gallery_key ctrl+j command-center-console-ready
+			gallery_key Return command-center-job
+			gallery_capture command-center-job
+			gallery_key Return command-center-recovered
+			gallery_capture command-center-recovered
+			gallery_key Return command-center-complete
+			printf 'suite-live: %s / %s / base=%s CommandCenter verified Go queue console and 25%% status over Wails events, then recovered a dropped line and 75%% status from a fresh Go snapshot\n' "$policy" "$scheme" "$base"
+			gallery_key 2 wizard-page-1
+			gallery_capture wizard-page-1
+			for page in 2 3 4; do
+				gallery_key Return "wizard-page-$page"
+				gallery_capture "wizard-page-$page"
+			done
+			gallery_key 3 pane-workspace
+			gallery_capture pane-workspace
+			printf 'suite-live: %s / %s / base=%s verified all four Wizard pages and the PaneWorkspace files, preview and details\n' "$policy" "$scheme" "$base"
 			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette, autocomplete and settings search (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true

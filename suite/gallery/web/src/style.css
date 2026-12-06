@@ -72,3 +72,12 @@ section { margin-top: 17px; }
 }
 .status-connection { text-align: center; }
 #status-example [data-slot="connecting-screen"] * { animation-play-state: paused; }
+
+.gallery-shell { height: 100vh; }
+.gallery-command-page { display: grid; gap: 8px; }
+.gallery-shell :is(.frostui-console-view, .frostui-console-output) { margin: 0; }
+.gallery-shell .frostui-pane-workspace-pane { margin: 0; }
+.gallery-wizard-field { display: grid; gap: 5px; max-width: 300px; }
+.gallery-wizard-field input { padding: 5px 8px; border: 1px solid var(--separator); border-radius: var(--radius-control); }
+.gallery-wizard-review > div { display: grid; grid-template-columns: 8em 1fr; padding-block: 5px; }
+.gallery-wizard-review dd { color: var(--text-secondary); margin: 0; }

@@ -88,6 +88,23 @@ F1 opens the SettingsLayout scene, also available at `?example=settings`.
 Tab and Enter select Network. The gate returns to search, types an uppercase word to find Background sync on General, removes its final letter
 to check the empty state, and activates Clear to restore Network with
 focus back in search.
+Press `1` to open the [CommandCenter](../../docs/specs/suite-web.md#commandcenter). Ctrl+J opens the console, and
+Run index job starts the serial Go queue. The live runner checks the Go
+line “Scanned 12 project files” in the rendered console and “Scanning
+files (25%)” in the status bar after the initial snapshot and Wails
+events. Continue indexing emits another Go line followed by progress.
+The capture probe drops that line's Wails event. It requires the next
+sequence to expose the gap, a fresh Go snapshot request and application,
+and “Indexed 12 project files” in the console with “Writing index (75%)”
+in the status bar. Finish job checks that the queue reports completion.
+
+Press `2` to open the [Wizard](../../docs/specs/suite-web.md#wizard). Next traverses Name the project, Choose a
+location, Set up indexing, and Review the project. The runner checks each
+rendered page and its current progress marker before capture. Press `3`
+for the [PaneWorkspace](../../docs/specs/suite-web.md#paneworkspace). Its capture checks the selected
+Overview.md file, its rendered preview and details, and the three
+side-by-side panes.
+
 Timeouts name the missing event and print the native logs.
 On a regular run the temporary build, display and captures are cleaned up.
 
@@ -106,6 +123,9 @@ All gallery resources are local.
   scripts and styles are served under its `assets/` directory. Both
   `content` and `remoteImages` are false. The policy includes Lodge's
   local WebSocket source, but the gallery makes no socket connection.
+  Wails delivers events to the top window, so the iframe subscribes
+  through the same-origin parent. The snapshot and job actions stay
+  under the app prefix and its CSP.
 
 To reproduce the failure proofs, run
 `SUITE_LIVE_POLICY=lodge SUITE_LIVE_PROBE=csp make suite-live` to try a
@@ -141,9 +161,12 @@ Status keeps `-status-connected.png`, `-status-offline.png`,
 The palette keeps `-palette-grouped.png`, `-palette-ranked.png`, `-palette-loading.png`,
 `-palette-error.png` and `-palette-empty.png`. Autocomplete keeps
 `-combobox-open.png`, `-combobox-chosen.png` and `-combobox-empty.png`.
-A pass that produces no evidence fails. Each policy and scheme must
-capture the Button, forms, Select, ShortcutHelp, Status, palette,
-autocomplete and SettingsLayout scenes. The runner also records every Toolbar capture.
+The shell tours keep `-command-center-job.png`, `-command-center-recovered.png`,
+`-wizard-page-{1,2,3,4}.png` and `-pane-workspace.png` for each CSP and scheme.
+A pass that produces no evidence fails. The required capture set includes
+the Button, forms, Select, ShortcutHelp, Status, palette, autocomplete,
+SettingsLayout, Tabs and search, and the shell tours. The runner also
+records every Toolbar capture.
 
 Refresh the kept pictures deliberately with
 `SUITE_LIVE_PICTURES="$PWD/suite/gallery/pictures/linux" make suite-live`.
