@@ -28,7 +28,8 @@ decisions and running-step close policy.
 The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
 console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
 The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
-windows, single-instance argument forwarding and kept window size.
+windows, single-instance argument forwarding, kept window size and asset
+content policy.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
@@ -78,10 +79,10 @@ it again in that module's directory.
   job runs `make ci-legacy`: `make verify`, the corrections check against
   `BASE`, `make test-wasm`, `make race` and `make cross` (build and vet every
   `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
-  The `suite` job runs `make suite-check` (web checks, then tidy, vet, lint
-  and race tests in the suite modules) and `make suite-cross` (vet for
-  windows/amd64 and windows/arm64). The `suite-live` job runs the real-window
-  gallery gate. Run `make ci BASE=origin/main` before you push.
+  The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
+  race tests in the suite modules and a production-tag desktop race run)
+  and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
+  `suite-live` job runs the real-window gallery gate. Run `make ci BASE=origin/main` before you push.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop sink shutdown",
+  "correction": "Hold an observer in a connection read during shutdown. Assert that shutdown closes the listener and the accepted socket, unblocks the read, and waits for the callback to finish.",
+  "evidence": "p-wak-P5-S2, feat/desktop-page-policy-opener, cross-review round 1 on head 50158a550a7ac651672f6e295e528c8b4a30e2bd, B1, suite/desktop/sink_test.go.",
+  "promoted_to": "suite/desktop/sink_test.go"
+}

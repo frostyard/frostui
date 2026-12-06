@@ -139,6 +139,10 @@ func (d *Desktop) windowOptions(entry *roleWindow, page string) application.Webv
 
 // Wails calls this before it runs the new window.
 func (d *Desktop) windowCreated(window application.Window) {
+	if d.attach != nil {
+		d.attach(window, d.policy)
+	}
+
 	d.mu.Lock()
 	entry := d.opened[window.Name()]
 	d.mu.Unlock()

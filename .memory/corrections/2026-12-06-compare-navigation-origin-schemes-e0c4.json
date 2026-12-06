@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop navigation policy",
+  "correction": "Test the Wails and Windows production origins. Hold host and effective port constant across differing schemes so the scheme comparison is independently required.",
+  "evidence": "p-wak-P5-S2, feat/desktop-page-policy-opener, cross-review round 1 on head 50158a550a7ac651672f6e295e528c8b4a30e2bd, B3, suite/desktop/policy_test.go.",
+  "promoted_to": "suite/desktop/policy_test.go"
+}

@@ -133,6 +133,31 @@
       "why": "supply chain: the gallery frontend's install settings"
     },
     {
+      "glob": "suite/desktop/desktop.go",
+      "level": "L2",
+      "why": "auth: startup enforces the platform proof and owns the network sink"
+    },
+    {
+      "glob": "suite/desktop/windows.go",
+      "level": "L2",
+      "why": "auth: the window creation hook receives the page policy"
+    },
+    {
+      "glob": "suite/desktop/policy.go",
+      "level": "L2",
+      "why": "auth: the asset, route, navigation and new-window policies"
+    },
+    {
+      "glob": "suite/desktop/opener.go",
+      "level": "L2",
+      "why": "auth: the scheme allow-list and user press check for system dispatch"
+    },
+    {
+      "glob": "suite/desktop/sink.go",
+      "level": "L2",
+      "why": "auth: the loopback listener ends web view proxy connections"
+    },
+    {
       "glob": "suite/gallery/policy.go",
       "level": "L2",
       "why": "auth: the gallery's asset routing and enforced content policy headers"

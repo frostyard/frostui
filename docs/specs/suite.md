@@ -61,6 +61,29 @@ participants and timeout, tray menu, count and click, and notification
 identity and click. [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
 wires those inputs to the later close and desktop services.
 
+The development URL requires a build without the `production` tag.
+`AdditionalCSP` adds an enforced policy alongside the app-source content
+security policy (CSP). Both apply to each asset response. `AppRoutes`
+mounts handlers at exact paths or subtrees, each with its own CSP. Mark a
+route `Untrusted` when it serves content from outside the app.
+`desktop.New` currently refuses those routes on every platform while
+native policy proof is pending.
+
+Outside development-URL mode, `desktop.New` starts a loopback sink before
+window creation. It closes connections without replying or forwarding.
+Startup fails if it cannot listen, and the listener closes on shutdown.
+Tests can set `Options.SinkObserver` to read each accepted connection
+before it closes. The callback receives an `io.Reader` and may run
+concurrently for several connections. It should return after reading the
+bytes it needs. Shutdown closes any connections still open and waits for
+callbacks to return.
+The window policy admits the exact app origin and, in development-URL
+mode, the configured development origin. It refuses new windows and
+allows a completed press to dispatch `http`, `https`, `mailto` and the
+schemes named in `OpenSchemes` to the system handler. Native attachment
+of the window policy and proxy is scheduled per platform in the
+[desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large).
+
 ### Jobs
 
 `jobs.New(options)` makes a serial FIFO queue. `Enqueue` adds values to the
@@ -164,8 +187,9 @@ with a JSON parser, not a text pattern.
    `TestBumpSuiteDerivesTheNextVersion`).
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
    lint and `CGO_ENABLED=1 go test -race ./...` in both `SUITE_MODULES`
-   modules (`suite` and `suite/gallery`). `make suite-cross` vets them for
-   windows/amd64 and windows/arm64. The `suite` job runs both. The
+   modules (`suite` and `suite/gallery`). It also runs the desktop race
+   tests with the `production` tag. `make suite-cross` vets both modules for
+   windows/amd64 and windows/arm64. The `suite` job runs both checks. The
    `suite-live` job runs `make suite-live` for the real-window gallery.
    `make suite-ci` runs all three suite targets locally. The explicit
    `CGO_ENABLED=1` beats the Makefile's file-wide 0, which makes `-race`

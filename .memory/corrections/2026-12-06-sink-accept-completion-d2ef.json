@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop sink shutdown",
+  "correction": "Pause an accepted connection before observer registration and assert that shutdown waits for the accept loop and the observer callback to finish.",
+  "evidence": "p-wak-P5-S2, feat/desktop-page-policy-opener, cross-review round 2 B5 on head d9d9f707ba27fa5c30c09739e57ff5cffb61ce1b, suite/desktop/sink.go:83.",
+  "promoted_to": "suite/desktop/sink_test.go"
+}

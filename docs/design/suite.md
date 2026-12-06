@@ -389,8 +389,11 @@ neither shell, and would need one only if frostnotes gets a desktop window.
 The [desktop core](../specs/suite.md#desktop) implements
 [P5-S1](../plans/suite.md#phase-5--linuxs-desktop-large): application
 identity, role windows, single-instance forwarding and kept window size.
-The same phase schedules the page policy, native frame, service bindings,
-tray and notifications, close and quit rules, and bridge.
+P5-S2 adds the asset policy, the window-policy decisions, the opener and
+the loopback sink. All platforms refuse untrusted app routes while native
+policy attachment and proof are pending. The same phase schedules Linux's
+native frame and policy attachment, service bindings, tray and
+notifications, close and quit rules, and bridge.
 
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments
@@ -525,7 +528,7 @@ exports nothing.
 **Page policy.** The kit holds it, and an app adds to it, never removes
 from it:
 - **CSP:** every page gets the app's content security policy. It loads
-  nothing from the network unless the app adds a source.
+  from app sources. Additional policies constrain the resulting page further.
 - **Navigation:** the web view's navigation policy keeps a window on the
   app's own origin, and on the development URL only in a development
   build.
@@ -545,8 +548,8 @@ from it:
   `preconnect` hint, before any rule above is asked; the sink ends those
   connections on the machine. `desktop.New` opens it before any window
   and returns an error when it cannot, except with a development URL. No
-  option takes a web view off it. A test gives it an observer, which
-  records what each connection asked.
+  option takes a web view off it. Tests set `Options.SinkObserver` to read
+  what each connection asked. The listener owns and closes the connection.
 - **On WebView2,** a request of a web view that is not the app's own is
   answered in the app, with a 403 and no body, since WebView2 sends a
   refused navigation's request. The app's origin, the empty pages a frame
@@ -653,7 +656,7 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   | Local target | What it runs | In `make suite-ci` | CI job |
   | --- | --- | --- | --- |
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
-  | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
+  | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), plus the production-tag desktop race tests, on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |

@@ -198,8 +198,8 @@ suite-web-check:
 
 # suite-check is the suite's credential-free Go and web gate: the web
 # package, then tidy, vet, the pinned lint and the race tests in each module
-# of SUITE_MODULES, on Linux with cgo (ADR-0015 decision 6). It is what make
-# bump-suite runs before a tag.
+# of SUITE_MODULES, on Linux with cgo, plus the desktop production-tag
+# tests (ADR-0015 decision 6). make bump-suite runs it before a tag.
 suite-check: suite-web-check
 	$(MAKE) --no-print-directory lint-version-check
 	@for module in $(SUITE_MODULES); do \
@@ -209,6 +209,8 @@ suite-check: suite-web-check
 		(cd $$module && CGO_ENABLED=1 golangci-lint run) || exit 1; \
 		(cd $$module && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race ./...) || exit 1; \
 	done
+	@echo "==> suite-check: suite/desktop (production)"
+	cd suite && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race -tags production ./desktop
 	@echo "==> suite-check passed"
 
 # The live gate runs in its own hosted job. Serialize the local suite checks

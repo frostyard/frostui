@@ -5,9 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,9 +24,20 @@ type Options struct {
 	Description string
 	Assets      application.AssetOptions
 	CSD         bool
-	// DevelopmentURL replaces the built-in asset URL when set.
+	// DevelopmentURL replaces the built-in asset URL in a development build.
 	DevelopmentURL string
 	WebKit         WebKitWorkarounds
+	// AdditionalCSP is enforced alongside the app-source CSP.
+	AdditionalCSP string
+	// AppRoutes mounts policy-bearing routes on the Wails asset server.
+	AppRoutes []AppRoute
+	// OpenSchemes adds schemes to the system opener's default allow-list.
+	OpenSchemes []string
+	// SinkObserver lets tests read accepted connections before the sink closes
+	// them. Calls may run concurrently. Each call should return after reading
+	// the bytes it needs. Shutdown closes the connections and waits for calls
+	// to return. Development URL mode opens no sink.
+	SinkObserver func(io.Reader)
 	// WindowStatePath is the caller-chosen path for the role with KeepSize.
 	WindowStatePath string
 	Roles           []Role
@@ -87,6 +101,9 @@ type Desktop struct {
 	options Options
 	roles   map[string]roleConfig
 	keeper  *windowKeeper
+	policy  windowPolicy
+	attach  func(application.Window, windowPolicy)
+	sink    *connectionSink
 
 	mu     sync.Mutex
 	nextID uint64
@@ -97,19 +114,76 @@ type Desktop struct {
 
 // New constructs the process's Wails application. Call it before App.Run.
 func New(options Options) (*Desktop, error) {
+	return startDesktop(options, nativePagePlatform(), openSink, (*Desktop).startWails)
+}
+
+func startDesktop(
+	options Options,
+	platform pagePlatform,
+	listen func(func(io.Reader)) (*connectionSink, error),
+	start func(*Desktop) error,
+) (*Desktop, error) {
 	d, err := newDesktop(options)
 	if err != nil {
 		return nil, err
 	}
+	d.options.AppRoutes, err = prepareRoutes(options.AppRoutes, platform)
+	if err != nil {
+		return nil, err
+	}
+	if strings.ContainsAny(options.AdditionalCSP, "\r\n") {
+		return nil, errors.New("additional CSP must be a valid header value")
+	}
+	d.policy.opener, err = newOpener(options.OpenSchemes)
+	if err != nil {
+		return nil, err
+	}
+	d.policy.appOrigin, err = url.Parse(platform.origin)
+	if err != nil {
+		return nil, fmt.Errorf("parse platform origin: %w", err)
+	}
+	d.attach = platform.attach
+	if options.DevelopmentURL != "" {
+		if !developmentBuild {
+			return nil, errors.New("development URL requires a development build")
+		}
+		d.policy.devOrigin, _ = url.Parse(options.DevelopmentURL)
+	} else {
+		d.sink, err = listen(options.SinkObserver)
+		if err != nil {
+			return nil, fmt.Errorf("open desktop network sink: %w", err)
+		}
+		d.policy.proxy = d.sink.proxy()
+	}
+
+	started := false
+	defer func() {
+		if !started && d.sink != nil {
+			d.sink.close()
+		}
+	}()
+	if err := start(d); err != nil {
+		return nil, err
+	}
+	started = true
+	return d, nil
+}
+
+func (d *Desktop) startWails() error {
 	if application.Get() != nil {
-		return nil, errors.New("a Wails application already exists")
+		return errors.New("a Wails application already exists")
 	}
 	if runtime.GOOS == "linux" {
-		if err := options.WebKit.apply(os.Setenv); err != nil {
-			return nil, err
+		if err := d.options.WebKit.apply(os.Setenv); err != nil {
+			return err
 		}
 	}
-	d.app = application.New(wailsOptions(options))
+	d.app = application.New(d.wailsConfiguration())
+	if d.sink != nil {
+		// Wails cancels this context even if App.Run fails before shutdown.
+		context.AfterFunc(d.app.Context(), d.sink.close)
+	}
+	d.policy.opener.launch = d.app.Browser.OpenURL
 	d.invoke = application.InvokeSync
 	d.app.Window.OnCreate(d.windowCreated)
 	d.create = func(options application.WebviewWindowOptions) application.Window {
@@ -119,7 +193,26 @@ func New(options Options) (*Desktop, error) {
 		d.keeper.warn = func(err error) { d.app.Logger.Warn("keeping window size", "err", err) }
 		d.app.OnShutdown(d.keeper.flush)
 	}
-	return d, nil
+	return nil
+}
+
+func (d *Desktop) wailsConfiguration() application.Options {
+	options := wailsOptions(d.options)
+	options.Assets.Middleware = application.ChainMiddleware(
+		func(next http.Handler) http.Handler {
+			return policyMiddleware(next, d.options.AdditionalCSP, d.options.AppRoutes)
+		},
+		func(next http.Handler) http.Handler {
+			if middleware := d.options.Assets.Middleware; middleware != nil {
+				return middleware(next)
+			}
+			return next
+		},
+	)
+	if d.sink != nil {
+		options.OnShutdown = d.sink.close
+	}
+	return options
 }
 
 // App returns the Wails application for registering app services and running it.
@@ -139,7 +232,8 @@ func newDesktop(options Options) (*Desktop, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse development URL: %w", err)
 		}
-		if (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" {
+		if (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" ||
+			base.User != nil || strings.Contains(options.DevelopmentURL, "\\") {
 			return nil, errors.New("development URL must be an absolute HTTP or HTTPS URL")
 		}
 		basePage = options.DevelopmentURL
