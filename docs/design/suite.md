@@ -334,17 +334,18 @@ four connection states with the same step list and status bar.
 
 ### Shells
 
-Every shell starts with the **title bar**, which draws the desktop's facts
-from `./desktop`'s `chrome`:
+Every shell starts with [`TitleBar`](../specs/suite-web.md#titlebar) from
+`./controls`, which draws the desktop's facts from `./desktop`'s `chrome`:
 - the window buttons, on the side and in the order that the desktop's
   decoration layout names. On Windows they are its caption buttons at
   the right; on macOS, its traffic lights at the left, which the system
   draws;
 - a double click acts as the desktop says;
-- on Linux, a right click shows the compositor's window menu;
 - the bar is a drag region except over its controls.
 
 In a browser or lodge's frame, the title bar draws no window buttons.
+The Linux desktop integration provides the compositor's window menu on
+right click.
 
 - **The pane workspace**: the title bar is the toolbar. It has a sidebar
   and panes with splitters, which turn into sheets in a narrow window.

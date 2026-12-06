@@ -4,6 +4,11 @@ import { blocks, declarations, merge, read, readRoot, sources, union } from "./c
 const stylesheet = read("controls.css");
 const aliases = merge(blocks(stylesheet, /:where\(:root, \[data-theme\]\)\s*\{/));
 const utilities = merge(blocks(stylesheet, /@theme inline\s*\{/));
+const bridge = declarations(stylesheet);
+// Wails reads this scoped TitleBar property for drag hit-testing. The bridge
+// checks below still cover every other custom property in controls.css.
+const windowDrag = bridge.get("--wails-draggable");
+bridge.delete("--wails-draggable");
 const copies = sources()
   .filter((name) => name.startsWith("controls/") && /\.(?:css|[jt]sx?)$/.test(name))
   .map((name) => ({ name, source: read(name) }));
@@ -173,7 +178,6 @@ describe("controls bridge", () => {
   it("bridge: existing utilities keep their meaning", () => {
     const lookTheme = declarations(read("theme.css"));
     const lookTokens = declarations(read("tokens.css"));
-    const bridge = declarations(stylesheet);
     expect(union(lookTheme, bridge).get("--color-primary")).toBe("var(--text-primary)");
     expect(union(lookTokens, bridge).get("--accent")).toBe(lookTokens.get("--accent"));
     expect(lookTokens.has("--accent")).toBe(true);
@@ -191,7 +195,8 @@ describe("controls bridge", () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows).toHaveLength(aliases.size);
     expect(rows).toHaveLength(utilities.size);
-    expect(declarations(stylesheet)).toEqual(union(aliases, utilities));
+    expect(windowDrag).toBe("no-drag");
+    expect(bridge).toEqual(union(aliases, utilities));
     expect(new Map(rows.map(([, alias, token]) => [alias, `var(${token})`]))).toEqual(aliases);
     expect(new Map(rows.map(([, alias, , utility]) => [utility, `var(${alias})`]))).toEqual(utilities);
     for (const [, , token] of rows) {

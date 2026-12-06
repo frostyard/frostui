@@ -52,6 +52,75 @@
   --radius-ui-menu-row: var(--ui-menu-row);
 }
 
+.frostui-title-bar {
+  display: flex;
+  align-items: stretch;
+  min-block-size: var(--ui-control-h);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-title-bar [data-slot="title-bar-content"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline: var(--ui-pad-x);
+}
+
+.frostui-title-bar [data-slot="title-bar-buttons"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* Chrome describes physical sides and button order, even in RTL apps. */
+.frostui-title-bar:dir(rtl),
+.frostui-title-bar [data-slot="title-bar-buttons"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button] {
+  align-self: stretch;
+  width: 46px;
+  height: auto;
+  border-radius: 0;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button="close"]:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.frostui-title-bar:not([data-platform="browser"]) {
+  --wails-draggable: drag;
+  user-select: none;
+}
+
+/* Let the bar receive presses on passive content, including inline title text. */
+.frostui-title-bar:not([data-platform="browser"]) [data-slot="title-bar-content"] {
+  pointer-events: none;
+}
+
+/* Keep these exclusions in sync with TitleBar's double-click filter. */
+.frostui-title-bar:not([data-platform="browser"])
+  :where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    label,
+    summary,
+    [contenteditable]:not([contenteditable="false"]),
+    [tabindex],
+    [data-title-bar-no-drag]
+  ) {
+  --wails-draggable: no-drag;
+  pointer-events: auto;
+  user-select: auto;
+}
+
 :where(.frostui-resizable) {
   min-block-size: 0;
   min-inline-size: 0;
