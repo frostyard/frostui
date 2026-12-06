@@ -77,15 +77,12 @@ func TestWindowStateKeepsResizeAndMaximiseDuringCreation(t *testing.T) {
 		WindowStatePath: path,
 	})
 	watchKeeper(t, d.keeper)
-	create := d.create
-	d.create = func(options application.WebviewWindowOptions) application.Window {
-		window := create(options).(*fakeWindow)
+	afterFixtureCreation(d, func(window *fakeWindow) {
 		window.width, window.height = 1250, 840
 		window.emit(events.Common.WindowDidResize)
 		window.width, window.height, window.maximised = 1920, 1080, true
 		window.emit(events.Common.WindowMaximise)
-		return window
-	}
+	})
 	window := openFixture(t, d, "workspace", "", nil)
 	window.Close()
 	assertStateFile(t, path, 1250, 840, true)

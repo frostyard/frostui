@@ -113,16 +113,17 @@ func TestBridgeRegistrationGateway(t *testing.T) {
 
 	// Submit an actual Wails open from the foreign window first. Its close
 	// frame marks handler completion, so the assertion needs no scheduling guess.
-	unowned := gatewayPage{ctx, assets, foreign.ID(), name + "-foreign"}
+	gateway := gatewayPage{ctx: ctx, assets: assets, session: name}
+	unowned := gateway.forWindow(foreign, "foreign")
 	unowned.send(t, "1", name, "")
 	unowned.waitFor(t, 2)
 	if dialCount.Load() != 0 {
 		t.Fatal("a foreign Wails window reached the dialer")
 	}
 
-	page := gatewayPage{ctx, assets, owner.ID(), name + "-owner"}
+	page := gateway.forWindow(owner, "owner")
 	page.send(t, "1", name, "")
-	if kind := page.firstFrame(t); kind != 1 {
+	if kind := page.poll(t)[0]; kind != 1 {
 		t.Fatalf("registered stream name was refused: frame kind %d", kind)
 	}
 	select {
@@ -162,22 +163,25 @@ func TestBridgeGatewayWaitsForWindowConfirmation(t *testing.T) {
 			t.Fatal(err)
 		}
 		var earlyOwner, foreign application.Window
+		var ownerPage, foreignPage gatewayPage
+		gateway := gatewayPage{ctx: t.Context(), assets: assets, session: name}
 		bridgeCreationHook = func(window application.Window) {
 			if earlyOwner != nil {
 				return
 			}
 			earlyOwner = window
 			foreign = d.App().Window.NewWithOptions(application.WebviewWindowOptions{Name: window.Name()})
-			ownerPage := gatewayPage{t.Context(), assets, window.ID(), name + "-owner"}
-			foreignPage := gatewayPage{t.Context(), assets, foreign.ID(), name + "-foreign"}
-			canceledPage := gatewayPage{t.Context(), assets, window.ID(), name + "-canceled"}
-			for _, page := range []gatewayPage{ownerPage, foreignPage, canceledPage} {
+			ownerPage = gateway.forWindow(window, "owner")
+			foreignPage = gateway.forWindow(foreign, "foreign")
+			canceledPage := gateway.forWindow(window, "canceled")
+			startupPages := []gatewayPage{ownerPage, foreignPage, canceledPage}
+			for _, page := range startupPages {
 				pprof.Do(t.Context(), pprof.Labels("bridge-startup-handler", page.session), func(context.Context) {
 					page.send(t, "1", name, "")
 				})
 			}
 			synctest.Wait()
-			for _, page := range []gatewayPage{ownerPage, foreignPage, canceledPage} {
+			for _, page := range startupPages {
 				if !hasStartupHandler(t, page) {
 					t.Errorf("startup stream %s returned before window confirmation", page.session)
 				}
@@ -202,12 +206,8 @@ func TestBridgeGatewayWaitsForWindowConfirmation(t *testing.T) {
 		if owner != earlyOwner || len(dials) != 1 || <-dials != owner {
 			t.Fatal("only the exact confirmed window should dial")
 		}
-		for _, page := range []gatewayPage{
-			{t.Context(), assets, owner.ID(), name + "-owner"},
-			{t.Context(), assets, foreign.ID(), name + "-foreign"},
-		} {
-			page.waitFor(t, 2)
-		}
+		ownerPage.waitFor(t, 2)
+		foreignPage.waitFor(t, 2)
 	})
 }
 
@@ -232,6 +232,12 @@ type gatewayPage struct {
 	session string
 }
 
+func (page gatewayPage) forWindow(window application.Window, role string) gatewayPage {
+	page.window = window.ID()
+	page.session += "-" + role
+	return page
+}
+
 func (page gatewayPage) request(method, path, body string) *http.Request {
 	req := httptest.NewRequestWithContext(page.ctx, method, "/wails/stream/"+path, strings.NewReader(body))
 	req.Header.Set("X-Wails-Window-Id", strconv.FormatUint(uint64(page.window), 10))
@@ -251,11 +257,6 @@ func (page gatewayPage) send(t *testing.T, kind, name, body string) {
 	if rw.Code != http.StatusNoContent {
 		t.Fatalf("Wails stream send returned HTTP %d: %s", rw.Code, rw.Body)
 	}
-}
-
-func (page gatewayPage) firstFrame(t *testing.T) byte {
-	t.Helper()
-	return page.poll(t)[0]
 }
 
 func (page gatewayPage) waitFor(t *testing.T, kind byte) {

@@ -69,6 +69,16 @@ func fixtureDesktop(t *testing.T, options Options) *Desktop {
 	return d
 }
 
+func afterFixtureCreation(d *Desktop, callback func(*fakeWindow)) func() {
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options).(*fakeWindow)
+		callback(window)
+		return window
+	}
+	return func() { d.create = create }
+}
+
 func openFixture(t *testing.T, d *Desktop, role, key string, data any) *fakeWindow {
 	t.Helper()
 	window, err := d.Open(role, key, data)
@@ -122,17 +132,14 @@ func TestBridgeWindowContextFollowsDesktopLifecycle(t *testing.T) {
 	appLifetime, shutDown := context.WithCancel(t.Context())
 	defer shutDown()
 	d.lifetime = appLifetime
-	create := d.create
-	d.create = func(options application.WebviewWindowOptions) application.Window {
-		window := create(options)
-		if window.(*fakeWindow).listeners[events.Common.WindowClosing] == nil {
+	afterFixtureCreation(d, func(window *fakeWindow) {
+		if window.listeners[events.Common.WindowClosing] == nil {
 			t.Error("window creation hook did not attach close handling before the page can run")
 		}
 		if _, ok := d.WindowContext(window); ok {
 			t.Error("the context was published before exact creation was confirmed")
 		}
-		return window
-	}
+	})
 	first := openFixture(t, d, "editor", "first", nil)
 	second := openFixture(t, d, "editor", "second", nil)
 	firstCtx, firstOK := d.WindowContext(first)
@@ -242,30 +249,24 @@ func TestAwaitWindowContextHonorsCallerCancellation(t *testing.T) {
 		d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}}})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		create := d.create
-		d.create = func(options application.WebviewWindowOptions) application.Window {
-			window := create(options)
-			result := make(chan bool, 1)
+		afterFixtureCreation(d, func(window *fakeWindow) {
+			var returned, admitted bool
 			go func() {
 				owner, ok := d.AwaitWindowContext(ctx, window)
-				result <- ok || owner != nil
+				admitted, returned = ok || owner != nil, true
 			}()
 			synctest.Wait()
-			if len(result) != 0 {
+			if returned {
 				t.Error("AwaitWindowContext returned before cancellation or confirmation")
 			}
 			cancel()
 			synctest.Wait()
-			select {
-			case admitted := <-result:
-				if admitted {
-					t.Error("canceled caller was admitted while creation was pending")
-				}
-			default:
+			if !returned {
 				t.Error("canceled caller remained blocked on window creation")
+			} else if admitted {
+				t.Error("canceled caller was admitted while creation was pending")
 			}
-			return window
-		}
+		})
 		window := openFixture(t, d, "editor", "", nil)
 		if owner, ok := d.AwaitWindowContext(ctx, window); ok || owner != nil {
 			t.Error("already-canceled caller was admitted after confirmation")
@@ -277,14 +278,9 @@ func TestAwaitWindowContextHonorsCallerCancellation(t *testing.T) {
 func TestBridgeOwnerCloseDuringCreation(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}, {Name: "dependent", ClosesWith: "editor"}}})
 	dependent := openFixture(t, d, "dependent", "", nil)
-	create := d.create
-	d.create = func(options application.WebviewWindowOptions) application.Window {
-		window := create(options).(*fakeWindow)
-		window.Close()
-		return window
-	}
+	restore := afterFixtureCreation(d, (*fakeWindow).Close)
 	closed := openFixture(t, d, "editor", "", nil)
-	d.create = create
+	restore()
 	if again := openFixture(t, d, "editor", "", nil); again == closed {
 		t.Error("closing the role during creation left the singleton registered")
 	}

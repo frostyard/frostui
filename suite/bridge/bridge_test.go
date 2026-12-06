@@ -89,71 +89,77 @@ func requirePeerClosed(t *testing.T, peer net.Conn) {
 	}
 }
 
+func testPipe(t *testing.T) (net.Conn, net.Conn) {
+	t.Helper()
+	transport, peer := net.Pipe()
+	t.Cleanup(func() { transport.Close() })
+	t.Cleanup(func() { peer.Close() })
+	return transport, peer
+}
+
+func runStreamCase(t *testing.T, name string, test func(*testing.T)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) { synctest.Test(t, test) })
+}
+
 func TestBridgeClosesWithWindow(t *testing.T) {
-	t.Run("while copying", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
+	runStreamCase(t, "while copying", func(t *testing.T) {
+		page := newTestStream(t)
+		owner, closeWindow := context.WithCancel(t.Context())
+		defer closeWindow()
+		transport, peer := testPipe(t)
+		dialed := make(chan context.Context, 1)
+		returned := startTestStream(page, map[application.Window]context.Context{page.window: owner}, 8,
+			func(ctx context.Context, _ application.Window) (net.Conn, error) {
+				dialed <- ctx
+				return transport, nil
+			})
+		dialContext := <-dialed
+
+		// Leave the page-to-daemon pump blocked on a write and the
+		// daemon-to-page pump blocked on a send when the window closes.
+		page.in <- []byte("request")
+		go func() { _, _ = io.WriteString(peer, "reply\n") }()
+		synctest.Wait()
+		closeWindow()
+		requireReturned(t, returned, "window close left the bridge pumps running")
+		if dialContext.Err() != context.Canceled || page.Context().Err() != context.Canceled {
+			t.Fatal("window close did not cancel the dial context and stream")
+		}
+		requirePeerClosed(t, peer)
+	})
+	for _, end := range []string{"window", "stream"} {
+		runStreamCase(t, "during dial/"+end, func(t *testing.T) {
 			page := newTestStream(t)
 			owner, closeWindow := context.WithCancel(t.Context())
 			defer closeWindow()
-			transport, peer := net.Pipe()
-			defer peer.Close()
-			dialed := make(chan context.Context, 1)
+			dialed := make(chan struct{})
 			returned := startTestStream(page, map[application.Window]context.Context{page.window: owner}, 8,
 				func(ctx context.Context, _ application.Window) (net.Conn, error) {
-					dialed <- ctx
-					return transport, nil
+					close(dialed)
+					<-ctx.Done()
+					return nil, ctx.Err()
 				})
-			dialContext := <-dialed
-
-			// Leave the page-to-daemon pump blocked on a write and the
-			// daemon-to-page pump blocked on a send when the window closes.
-			page.in <- []byte("request")
-			go func() { _, _ = io.WriteString(peer, "reply\n") }()
-			synctest.Wait()
-			closeWindow()
-			requireReturned(t, returned, "window close left the bridge pumps running")
-			if dialContext.Err() != context.Canceled || page.Context().Err() != context.Canceled {
-				t.Fatal("window close did not cancel the dial context and stream")
+			<-dialed
+			if end == "window" {
+				closeWindow()
+			} else {
+				page.Close()
 			}
-			requirePeerClosed(t, peer)
-		})
-	})
-	for _, end := range []string{"window", "stream"} {
-		t.Run("during dial/"+end, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				page := newTestStream(t)
-				owner, closeWindow := context.WithCancel(t.Context())
-				defer closeWindow()
-				dialed := make(chan struct{})
-				returned := startTestStream(page, map[application.Window]context.Context{page.window: owner}, 8,
-					func(ctx context.Context, _ application.Window) (net.Conn, error) {
-						close(dialed)
-						<-ctx.Done()
-						return nil, ctx.Err()
-					})
-				<-dialed
-				if end == "window" {
-					closeWindow()
-				} else {
-					page.Close()
-				}
-				requireReturned(t, returned, "close did not cancel the pending dial")
-			})
+			requireReturned(t, returned, "close did not cancel the pending dial")
 		})
 	}
-	t.Run("unknown window", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			page := newTestStream(t)
-			dials := 0
-			returned := startTestStream(page, nil, 8, func(context.Context, application.Window) (net.Conn, error) {
-				dials++
-				return nil, errors.New("unknown window")
-			})
-			requireReturned(t, returned, "unknown window kept its stream open")
-			if dials != 0 {
-				t.Fatalf("unknown window caused %d dials", dials)
-			}
+	runStreamCase(t, "unknown window", func(t *testing.T) {
+		page := newTestStream(t)
+		dials := 0
+		returned := startTestStream(page, nil, 8, func(context.Context, application.Window) (net.Conn, error) {
+			dials++
+			return nil, errors.New("unknown window")
 		})
+		requireReturned(t, returned, "unknown window kept its stream open")
+		if dials != 0 {
+			t.Fatalf("unknown window caused %d dials", dials)
+		}
 	})
 }
 
@@ -168,30 +174,27 @@ func TestBridgeRefusesOverlongLine(t *testing.T) {
 		{name: "embedded LF", frame: []byte("a\nb"), fromPage: true},
 		{name: "unterminated daemon line", frame: []byte("1234")},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				page := newTestStream(t)
-				transport, peer := net.Pipe()
-				defer peer.Close()
-				returned := startTestStream(page, map[application.Window]context.Context{page.window: t.Context()}, 4,
-					func(context.Context, application.Window) (net.Conn, error) {
-						return transport, nil
-					})
-				if tc.fromPage {
-					page.in <- tc.frame
-				} else {
-					go func() {
-						_, _ = peer.Write(tc.frame)
-						if tc.name == "unterminated daemon line" {
-							_ = peer.Close()
-						}
-					}()
-				}
-				requireReturned(t, returned, "invalid line did not terminate the bridge")
-				if tc.name != "unterminated daemon line" {
-					requirePeerClosed(t, peer)
-				}
-			})
+		runStreamCase(t, tc.name, func(t *testing.T) {
+			page := newTestStream(t)
+			transport, peer := testPipe(t)
+			returned := startTestStream(page, map[application.Window]context.Context{page.window: t.Context()}, 4,
+				func(context.Context, application.Window) (net.Conn, error) {
+					return transport, nil
+				})
+			if tc.fromPage {
+				page.in <- tc.frame
+			} else {
+				go func() {
+					_, _ = peer.Write(tc.frame)
+					if tc.name == "unterminated daemon line" {
+						_ = peer.Close()
+					}
+				}()
+			}
+			requireReturned(t, returned, "invalid line did not terminate the bridge")
+			if tc.name != "unterminated daemon line" {
+				requirePeerClosed(t, peer)
+			}
 		})
 	}
 }
@@ -208,10 +211,8 @@ func TestBridgeIsolatesWindows(t *testing.T) {
 			a.window: context.WithValue(ownerA, ownerKey{}, "a"),
 			b.window: context.WithValue(ownerB, ownerKey{}, "b"),
 		}
-		transportA, peerA := net.Pipe()
-		defer peerA.Close()
-		transportB, peerB := net.Pipe()
-		defer peerB.Close()
+		transportA, peerA := testPipe(t)
+		transportB, peerB := testPipe(t)
 		dialed := make(chan string, 2)
 		dial := func(ctx context.Context, window application.Window) (net.Conn, error) {
 			owner, _ := ctx.Value(ownerKey{}).(string)
@@ -263,33 +264,29 @@ func exchange(t *testing.T, page *testStream, peer net.Conn, payload []byte) {
 
 func TestBridgeDoesNotReconnect(t *testing.T) {
 	for _, drop := range []string{"dial fails", "daemon closes", "stream closes"} {
-		t.Run(drop, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				page := newTestStream(t)
-				transport, peer := net.Pipe()
-				defer transport.Close()
-				defer peer.Close()
-				dials := 0
-				returned := startTestStream(page, map[application.Window]context.Context{page.window: t.Context()}, 4,
-					func(context.Context, application.Window) (net.Conn, error) {
-						dials++
-						if drop == "dial fails" || dials != 1 {
-							return nil, errors.New("daemon unavailable")
-						}
-						return transport, nil
-					})
-				synctest.Wait()
-				switch drop {
-				case "daemon closes":
-					peer.Close()
-				case "stream closes":
-					page.Close()
-				}
-				requireReturned(t, returned, "bridge did not return after disconnect")
-				if dials != 1 {
-					t.Fatalf("bridge dialed %d times, want exactly one", dials)
-				}
-			})
+		runStreamCase(t, drop, func(t *testing.T) {
+			page := newTestStream(t)
+			transport, peer := testPipe(t)
+			dials := 0
+			returned := startTestStream(page, map[application.Window]context.Context{page.window: t.Context()}, 4,
+				func(context.Context, application.Window) (net.Conn, error) {
+					dials++
+					if drop == "dial fails" || dials != 1 {
+						return nil, errors.New("daemon unavailable")
+					}
+					return transport, nil
+				})
+			synctest.Wait()
+			switch drop {
+			case "daemon closes":
+				peer.Close()
+			case "stream closes":
+				page.Close()
+			}
+			requireReturned(t, returned, "bridge did not return after disconnect")
+			if dials != 1 {
+				t.Fatalf("bridge dialed %d times, want exactly one", dials)
+			}
 		})
 	}
 }
@@ -380,8 +377,7 @@ func TestBridgeJoinsBothPumps(t *testing.T) {
 		bound, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
 		page := newTestStream(t)
-		transport, peer := net.Pipe()
-		defer peer.Close()
+		transport, _ := testPipe(t)
 		held := &heldReadConn{
 			Conn: transport, ctx: bound, started: make(chan struct{}),
 			released: make(chan struct{}), closed: make(chan struct{}),
