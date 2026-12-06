@@ -15,7 +15,7 @@ browser adapter that runs independently of this Go module.
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Direct requirements | none yet; the first part to move in adds Wails v3 and godbus, and no other |
+| Direct requirements | None for the jobs queue. Wails v3 and godbus are the only permitted direct requirements. Each becomes direct with its first import in the suite module. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
 | Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
 | API pin | `suite/api.txt`, empty until the module exports something |
@@ -62,9 +62,15 @@ with a JSON parser, not a text pattern.
    the standard library, Wails v3, godbus and its own packages
    (`TestKitImportsOnlyWailsAndGodbus`). The walk skips `testdata`, `vendor`,
    a nested module and `node_modules`, and reads a build-tagged file.
-2. go.mod requires no module until the first part moves in; that part adds
-   Wails v3 and godbus as the only direct requirements
-   (`TestModuleRequiresNothingYet`).
+2. `suite/jobs` takes the app's `app.Event.Emit` callback through
+   `jobs.WailsEmitter`. The callback has the Wails v3 method signature
+   `func(string, ...any) bool`. The jobs step keeps `suite/go.mod`
+   free of requirements, as checked by `TestModuleRequiresNothingYet`.
+   When suite code first imports an allowed module, the same PR updates
+   the manifest and its guard to match the direct requirements used at
+   that revision. Dependencies marked indirect by `go mod tidy` are
+   accounted for separately. Imports in the nested gallery module count
+   only toward the gallery's own manifest.
 3. `suite/api.txt` pins every export in every package, one declaration per
    line, sorted, each qualified by its package's path from the module root
    (`suite`, `suite/desktop`), so 2 packages cannot collide; test

@@ -40,7 +40,7 @@ TypeScript and take the look only.
 
 | Path | What |
 | --- | --- |
-| `suite/go.mod` | The module. It directly requires Wails v3 and godbus only. |
+| `suite/go.mod` | The module adds Wails v3 and godbus separately, when its code first imports each dependency. |
 | `suite/desktop/` | The windows and their frame, title bar facts, menus, dialogs, tray, single instance, kept size, quit, page policy and opener. |
 | `suite/bridge/` | The line bridge from a window to a daemon. |
 | `suite/jobs/` | The serial job queue and the console log, for the command center. |
@@ -591,7 +591,9 @@ It sends its state and lines to the page as events:
 - each event after it carries a sequence number;
 - a page that sees a gap asks for a snapshot again.
 
-The console view and the status bar draw them.
+The console view and the status bar draw them. The app passes its
+`app.Event.Emit` method to `jobs.WailsEmitter`. This lets the jobs package
+send Wails events using Go's built-in function types.
 
 ### Versions and gates
 

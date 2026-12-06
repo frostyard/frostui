@@ -134,8 +134,9 @@ its skills there (core ADR-0026); start a repo-local one from
   suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
   and none of them imports the suite. The gallery is a separate module
   outside that walk; it directly requires Wails v3 only, and its own code
-  imports the standard library and Wails. go.mod requires nothing today; the
-  first part to move in adds Wails v3 and godbus, and no other. Guards:
+  imports the standard library and Wails. In `suite/go.mod`, add Wails v3
+  or godbus as a direct requirement only with the first suite import of
+  that module. The jobs adapter takes the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
   `TestModuleRequiresNothingYet`). The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`
@@ -319,8 +320,8 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-  `suite/go.mod` requires nothing today; the first part to move in adds
-  Wails v3 and godbus, which frostyard does not own.
+  `suite/go.mod` has no requirements at the jobs step. The suite may
+  directly require Wails v3 and godbus as it starts using each one.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
   frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's
