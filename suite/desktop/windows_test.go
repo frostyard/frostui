@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"slices"
@@ -118,11 +119,17 @@ func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
 
 func TestBridgeWindowContextFollowsDesktopLifecycle(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", Many: true}}})
+	appLifetime, shutDown := context.WithCancel(t.Context())
+	defer shutDown()
+	d.lifetime = appLifetime
 	create := d.create
 	d.create = func(options application.WebviewWindowOptions) application.Window {
 		window := create(options)
-		if _, ok := d.WindowContext(window); !ok {
-			t.Error("window creation hook did not publish its context before the page can run")
+		if window.(*fakeWindow).listeners[events.Common.WindowClosing] == nil {
+			t.Error("window creation hook did not attach close handling before the page can run")
+		}
+		if _, ok := d.WindowContext(window); ok {
+			t.Error("the context was published before exact creation was confirmed")
 		}
 		return window
 	}
@@ -151,11 +158,76 @@ func TestBridgeWindowContextFollowsDesktopLifecycle(t *testing.T) {
 		t.Fatal("desktop close hook canceled the surviving window")
 	}
 	reopened := openFixture(t, d, "editor", "first", nil)
-	if reopenedCtx, ok := d.WindowContext(reopened); !ok || reopenedCtx == firstCtx {
+	reopenedCtx, ok := d.WindowContext(reopened)
+	if !ok || reopenedCtx == firstCtx {
 		t.Fatal("reopened role window did not receive a fresh context")
+	}
+	shutDown()
+	if secondCtx.Err() != context.Canceled || reopenedCtx.Err() != context.Canceled {
+		t.Fatal("app shutdown did not cancel both live role contexts")
+	}
+	if _, ok := d.WindowContext(second); ok {
+		t.Fatal("a window accepted streams after app shutdown")
 	}
 	second.Close()
 	reopened.Close()
+}
+
+type marshalRoleData func()
+
+func (m marshalRoleData) MarshalJSON() ([]byte, error) {
+	m()
+	return []byte(`{"key":"value"}`), nil
+}
+
+func TestBridgeWindowContextRejectsNameCollision(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}}})
+		foreign := &fakeWindow{options: application.WebviewWindowOptions{Name: "role-1"}}
+		concurrent := &fakeWindow{options: foreign.options}
+		var attached []application.Window
+		d.attach = func(w application.Window, _ windowPolicy) { attached = append(attached, w) }
+		create := d.create
+		var startupOwner context.Context
+		var concurrentOwner context.Context
+		d.create = func(options application.WebviewWindowOptions) application.Window {
+			d.windowCreated(concurrent)
+			go func() { concurrentOwner, _ = d.AwaitWindowContext(t.Context(), concurrent) }()
+			window := create(options)
+			go func() { startupOwner, _ = d.AwaitWindowContext(t.Context(), window) }()
+			synctest.Wait()
+			if startupOwner != nil {
+				t.Error("the startup stream got an owner before window creation was confirmed")
+			}
+			return window
+		}
+		window := openFixture(t, d, "editor", "", marshalRoleData(func() {
+			d.windowCreated(foreign)
+			if _, ok := d.WindowContext(foreign); ok {
+				t.Error("a same-name window gained ownership during role-data encoding")
+			}
+		}))
+		synctest.Wait()
+		ctx, ok := d.WindowContext(window)
+		if !ok || window.Name() != foreign.Name() || startupOwner != ctx {
+			t.Fatal("the exact window did not own the context for its startup stream")
+		}
+		if concurrentOwner != nil {
+			t.Fatal("a same-name window gained ownership during native creation")
+		}
+		if !slices.Equal(attached, []application.Window{foreign, concurrent, window}) {
+			t.Fatal("the creation hook did not attach policy to every window")
+		}
+		foreign.Close()
+		concurrent.Close()
+		if ctx.Err() != nil {
+			t.Fatal("closing the same-name window canceled the actual role owner")
+		}
+		window.Close()
+		if ctx.Err() != context.Canceled {
+			t.Fatal("the actual role owner did not cancel on close")
+		}
+	})
 }
 
 func TestClosesWith(t *testing.T) {

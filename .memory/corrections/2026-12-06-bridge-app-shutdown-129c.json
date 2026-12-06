@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "desktop lifetime",
+  "correction": "Cancel the desktop app lifetime while role windows are still open and assert their contexts cancel independently of the window close hook.",
+  "evidence": "frostyard/frostui branch feat/suite-bridge-p5-s7, branch review round 1 of head bd4bb42ffb7db29df7d271350570077e86fa9c76",
+  "promoted_to": "suite/desktop/windows_test.go"
+}

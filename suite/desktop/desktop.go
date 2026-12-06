@@ -97,13 +97,14 @@ type roleConfig struct {
 
 // Desktop owns the role windows of one Wails application.
 type Desktop struct {
-	app     *application.App
-	options Options
-	roles   map[string]roleConfig
-	keeper  *windowKeeper
-	policy  windowPolicy
-	attach  func(application.Window, windowPolicy)
-	sink    *connectionSink
+	app      *application.App
+	options  Options
+	roles    map[string]roleConfig
+	keeper   *windowKeeper
+	policy   windowPolicy
+	attach   func(application.Window, windowPolicy)
+	sink     *connectionSink
+	lifetime context.Context
 
 	mu     sync.Mutex
 	nextID uint64
@@ -178,7 +179,13 @@ func (d *Desktop) startWails() error {
 			return err
 		}
 	}
-	d.app = application.New(d.wailsConfiguration())
+	d.initializeWails(application.New(d.wailsConfiguration()))
+	return nil
+}
+
+func (d *Desktop) initializeWails(app *application.App) {
+	d.app = app
+	d.lifetime = app.Context()
 	if d.sink != nil {
 		// Wails cancels this context even if App.Run fails before shutdown.
 		context.AfterFunc(d.app.Context(), d.sink.close)
@@ -193,7 +200,6 @@ func (d *Desktop) startWails() error {
 		d.keeper.warn = func(err error) { d.app.Logger.Warn("keeping window size", "err", err) }
 		d.app.OnShutdown(d.keeper.flush)
 	}
-	return nil
 }
 
 func (d *Desktop) wailsConfiguration() application.Options {
@@ -269,7 +275,7 @@ func newDesktop(options Options) (*Desktop, error) {
 			return nil, fmt.Errorf("role %q closes with unknown role %q", role.Name, role.ClosesWith)
 		}
 	}
-	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow)}
+	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow), lifetime: context.Background()}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
 	}

@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io"
 	"net"
+	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -62,7 +64,7 @@ func startTestStream(p *testStream, owners map[application.Window]context.Contex
 	go func() {
 		defer close(returned)
 		defer p.Close() // Wails closes its stream whenever the handler returns.
-		serve(p, func(window application.Window) (context.Context, bool) {
+		serve(p, func(_ context.Context, window application.Window) (context.Context, bool) {
 			ctx, ok := owners[window]
 			return ctx, ok
 		}, limit, dial)
@@ -292,19 +294,98 @@ func TestBridgeDoesNotReconnect(t *testing.T) {
 	}
 }
 
-func TestReadLineBoundsFragmentsAndKeepsTheirBytes(t *testing.T) {
-	full := bytes.Repeat([]byte{'x'}, 4096)
-	reader := bufio.NewReader(bytes.NewReader(append(bytes.Clone(full), []byte("\nnext\n")...)))
-	first, ok := readLine(reader, len(full))
-	if !ok || !bytes.Equal(first, full) {
-		t.Fatal("line at the limit was refused")
+func TestReadLineChecksAggregateLength(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		size, max  int
+		wantAccept bool
+	}{
+		{"over aggregate limit", 4100, 4098, false},
+		{"over limit before first refill", 4100, 100, false},
+		{"exactly at aggregate limit", 4100, 4100, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			payload := strings.Repeat("x", tc.size)
+			reader := bufio.NewReaderSize(strings.NewReader(payload+"\n"), 4096)
+			got, ok := readLine(reader, tc.max)
+			if ok && !tc.wantAccept {
+				t.Fatalf("accepted a %d-byte line with a maximum of %d", len(got), tc.max)
+			}
+			if tc.wantAccept && (!ok || string(got) != payload) {
+				t.Fatalf("line at the %d-byte limit was not returned intact", tc.max)
+			}
+		})
 	}
-	next, ok := readLine(reader, len(full))
-	if !ok || string(next) != "next" || !bytes.Equal(first, full) {
-		t.Fatal("reading another line changed the first delivered frame")
+}
+
+func TestReadLineOwnsFramesAcrossRefills(t *testing.T) {
+	var input strings.Builder
+	var want []string
+	for index := range 200 {
+		line := strings.Repeat(string(rune('!'+index%90)), 47)
+		want = append(want, line)
+		input.WriteString(line + "\n")
 	}
-	reader = bufio.NewReader(bytes.NewReader(full))
-	if _, ok := readLine(reader, len(full)-1); ok {
-		t.Fatal("accepted a fragment beyond the limit without a delimiter")
+	reader := bufio.NewReaderSize(strings.NewReader(input.String()), 4096)
+	frames := make([][]byte, 0, len(want))
+	for range want {
+		line, ok := readLine(reader, 47)
+		if !ok {
+			t.Fatal("short frame was refused")
+		}
+		frames = append(frames, line)
 	}
+	for index, line := range frames {
+		if string(line) != want[index] {
+			t.Fatalf("retained frame %d changed after a reader refill", index)
+		}
+	}
+}
+
+type heldReadConn struct {
+	net.Conn
+	started, released, closed chan struct{}
+	ctx                       context.Context
+}
+
+func (conn *heldReadConn) Read([]byte) (int, error) {
+	close(conn.started)
+	select {
+	case <-conn.released:
+		return 0, io.EOF
+	case <-conn.ctx.Done():
+		return 0, conn.ctx.Err()
+	}
+}
+
+func (conn *heldReadConn) Close() error {
+	close(conn.closed)
+	return conn.Conn.Close()
+}
+
+func TestBridgeJoinsBothPumps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bound, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		page := newTestStream(t)
+		transport, peer := net.Pipe()
+		defer peer.Close()
+		held := &heldReadConn{
+			Conn: transport, ctx: bound, started: make(chan struct{}),
+			released: make(chan struct{}), closed: make(chan struct{}),
+		}
+		returned := startTestStream(page, map[application.Window]context.Context{page.window: t.Context()}, 8,
+			func(context.Context, application.Window) (net.Conn, error) { return held, nil })
+		<-held.started
+		page.Close()
+		<-held.closed
+		synctest.Wait()
+		select {
+		case <-returned:
+			t.Error("serve returned while the daemon read pump was still active")
+		default:
+		}
+		close(held.released)
+		requireReturned(t, returned, "serve did not return after the held pump was released")
+	})
 }

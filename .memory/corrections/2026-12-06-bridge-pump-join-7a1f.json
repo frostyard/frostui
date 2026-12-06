@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "bridge lifetime",
+  "correction": "Hold one copy pump after transport close, then assert the handler waits for it to return.",
+  "evidence": "frostyard/frostui branch feat/suite-bridge-p5-s7, branch review round 1 of head bd4bb42ffb7db29df7d271350570077e86fa9c76",
+  "promoted_to": "suite/bridge/bridge_test.go"
+}

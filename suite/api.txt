@@ -90,6 +90,7 @@ func suite/desktop.New(Options) (*Desktop, error)
 func suite/jobs.New(Options) *Queue
 func suite/jobs.WailsEmitter(func(name string, data ...any) bool) Emitter
 method (*Desktop) suite/desktop.App() *application.App
+method (*Desktop) suite/desktop.AwaitWindowContext(context.Context, application.Window) (context.Context, bool)
 method (*Desktop) suite/desktop.Open(string, string, any) (application.Window, error)
 method (*Desktop) suite/desktop.WindowContext(application.Window) (context.Context, bool)
 method (*Progress) suite/jobs.Log(Level, string, ...any)

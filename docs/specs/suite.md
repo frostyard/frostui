@@ -45,9 +45,13 @@ instance without waiting on its own creation. When an owner role's window
 closes, each open window whose role names that owner in `ClosesWith`
 closes as well.
 
-`Desktop.WindowContext(window)` returns the lifetime context of the exact
-role window, from Wails' creation hook through window close or app shutdown.
-It returns false for a nil, foreign or closed window.
+`Desktop.WindowContext(window)` returns the lifetime context once Wails
+returns the exact window created by `Open`. It returns false for a nil,
+foreign, still opening or closed window. `Desktop.AwaitWindowContext(ctx,
+window)` lets a stream arriving during native creation wait for that
+confirmation. It returns false if the caller, window or app is canceled,
+or if the window is unowned. The window creation hook attaches policy
+and event handlers before the page runs.
 
 One singleton role can set `KeepSize`. When the app supplies
 `WindowStatePath`, the kit reads and writes `width`, `height` and

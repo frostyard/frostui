@@ -70,6 +70,27 @@ func TestCloseFlushesWindowState(t *testing.T) {
 	assertStateFile(t, path, 1250, 840, true)
 }
 
+func TestWindowStateKeepsResizeAndMaximiseDuringCreation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	d := fixtureDesktop(t, Options{
+		Roles:           []Role{{Name: "workspace", KeepSize: true}},
+		WindowStatePath: path,
+	})
+	watchKeeper(t, d.keeper)
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options).(*fakeWindow)
+		window.width, window.height = 1250, 840
+		window.emit(events.Common.WindowDidResize)
+		window.width, window.height, window.maximised = 1920, 1080, true
+		window.emit(events.Common.WindowMaximise)
+		return window
+	}
+	window := openFixture(t, d, "workspace", "", nil)
+	window.Close()
+	assertStateFile(t, path, 1250, 840, true)
+}
+
 func TestWindowStateSize(t *testing.T) {
 	role := Role{Name: "workspace", Width: 1200, Height: 780, MinWidth: 800, MinHeight: 500, KeepSize: true}
 	for _, tc := range []struct {

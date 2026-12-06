@@ -34,7 +34,7 @@ func Register(d *desktop.Desktop, name string, maxLineBytes int, dial Dialer) er
 		return errors.New("bridge requires a running or initialized desktop")
 	}
 	d.App().HandleStream(name, func(c *application.StreamConn) {
-		serve(c, d.WindowContext, maxLineBytes, dial)
+		serve(c, d.AwaitWindowContext, maxLineBytes, dial)
 	})
 	return nil
 }
@@ -47,16 +47,16 @@ type stream interface {
 	Close() error
 }
 
-func serve(page stream, windowContext func(application.Window) (context.Context, bool), maxLineBytes int, dial Dialer) {
+func serve(page stream, windowContext func(context.Context, application.Window) (context.Context, bool), maxLineBytes int, dial Dialer) {
 	// Returning from the Wails handler closes the stream even before dialing.
 	window := page.Window()
-	owner, ok := windowContext(window)
+	pageContext := page.Context()
+	owner, ok := windowContext(pageContext, window)
 	if !ok {
 		return
 	}
 	ctx, cancel := context.WithCancel(owner)
 	defer cancel()
-	pageContext := page.Context()
 	stop := context.AfterFunc(pageContext, cancel)
 	defer stop()
 	if ctx.Err() != nil || pageContext.Err() != nil {
