@@ -1,6 +1,7 @@
 package desktop_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -9,11 +10,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/frostyard/frostui/suite/bridge"
@@ -42,10 +45,16 @@ var bridgeFixture = sync.OnceValues(func() (*desktop.Desktop, http.Handler) {
 	if err != nil {
 		panic(err)
 	}
+	d.App().Window.OnCreate(func(window application.Window) {
+		if bridgeCreationHook != nil {
+			bridgeCreationHook(window)
+		}
+	})
 	return d, transport.handler
 })
 
 var bridgePageID atomic.Uint64
+var bridgeCreationHook func(application.Window)
 
 func TestBridgeRegistrationGateway(t *testing.T) {
 	d, assets := bridgeFixture()
@@ -135,6 +144,83 @@ func TestBridgeRegistrationGateway(t *testing.T) {
 		t.Fatalf("gateway ignored the configured line limit: read %d bytes, %v", n, err)
 	}
 	page.waitFor(t, 2)
+}
+
+func TestBridgeGatewayWaitsForWindowConfirmation(t *testing.T) {
+	d, assets := bridgeFixture()
+	name := fmt.Sprintf("bridge-startup-%d", bridgePageID.Add(1))
+	// Start Wails' long-lived session reaper outside the test bubble.
+	warmup := gatewayPage{t.Context(), assets, 0, name + "-warmup"}
+	warmup.send(t, "1", name+"-unregistered", "")
+	warmup.poll(t)
+	synctest.Test(t, func(t *testing.T) {
+		dials := make(chan application.Window, 3)
+		if err := bridge.Register(d, name, 4, func(_ context.Context, w application.Window) (net.Conn, error) {
+			dials <- w
+			return nil, io.EOF
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var earlyOwner, foreign application.Window
+		bridgeCreationHook = func(window application.Window) {
+			if earlyOwner != nil {
+				return
+			}
+			earlyOwner = window
+			foreign = d.App().Window.NewWithOptions(application.WebviewWindowOptions{Name: window.Name()})
+			ownerPage := gatewayPage{t.Context(), assets, window.ID(), name + "-owner"}
+			foreignPage := gatewayPage{t.Context(), assets, foreign.ID(), name + "-foreign"}
+			canceledPage := gatewayPage{t.Context(), assets, window.ID(), name + "-canceled"}
+			for _, page := range []gatewayPage{ownerPage, foreignPage, canceledPage} {
+				pprof.Do(t.Context(), pprof.Labels("bridge-startup-handler", page.session), func(context.Context) {
+					page.send(t, "1", name, "")
+				})
+			}
+			synctest.Wait()
+			for _, page := range []gatewayPage{ownerPage, foreignPage, canceledPage} {
+				if !hasStartupHandler(t, page) {
+					t.Errorf("startup stream %s returned before window confirmation", page.session)
+				}
+			}
+			canceledPage.send(t, "2", "", "")
+			synctest.Wait()
+			if hasStartupHandler(t, canceledPage) {
+				t.Error("closed Wails stream remained in the admission wait")
+			}
+			if len(dials) != 0 {
+				t.Error("a stream dialed before window confirmation")
+			}
+		}
+		defer func() { bridgeCreationHook = nil }()
+		owner, err := d.Open("editor", name, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.App().Window.Remove(owner.ID())
+		defer d.App().Window.Remove(foreign.ID())
+		synctest.Wait()
+		if owner != earlyOwner || len(dials) != 1 || <-dials != owner {
+			t.Fatal("only the exact confirmed window should dial")
+		}
+		for _, page := range []gatewayPage{
+			{t.Context(), assets, owner.ID(), name + "-owner"},
+			{t.Context(), assets, foreign.ID(), name + "-foreign"},
+		} {
+			page.waitFor(t, 2)
+		}
+	})
+}
+
+func hasStartupHandler(t *testing.T, page gatewayPage) bool {
+	t.Helper()
+	// The real Wails handler inherits the label from the open request. This
+	// observes whether it exited even when a peer close suppresses a reply.
+	var goroutines bytes.Buffer
+	if err := pprof.Lookup("goroutine").WriteTo(&goroutines, 1); err != nil {
+		t.Fatal(err)
+	}
+	label := fmt.Sprintf(`"bridge-startup-handler":%q`, page.session)
+	return strings.Contains(goroutines.String(), label)
 }
 
 // gatewayPage exercises the pinned Wails desktop stream protocol through the

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "bridge framing",
+  "correction": "Count bytes read from a delimiter-free daemon line and assert rejection within one reader buffer beyond the configured limit.",
+  "evidence": "frostyard/frostui branch feat/suite-bridge-p5-s7, branch review round 2 of head c4ff49465b2b982898cac4fb32f2a12abcdcaf5f",
+  "promoted_to": "suite/bridge/bridge_test.go"
+}

@@ -318,6 +318,18 @@ func TestReadLineChecksAggregateLength(t *testing.T) {
 	}
 }
 
+func TestReadLineBoundsUnterminatedInput(t *testing.T) {
+	const limit, bufferSize = 100, 4096
+	const inputSize = 3 * bufferSize
+	input := &io.LimitedReader{R: strings.NewReader(strings.Repeat("x", inputSize)), N: inputSize}
+	if _, ok := readLine(bufio.NewReaderSize(input, bufferSize), limit); ok {
+		t.Fatal("accepted a line without LF")
+	}
+	if consumed := inputSize - input.N; consumed > limit+bufferSize {
+		t.Fatalf("read %d bytes before rejecting an unterminated line, want at most %d", consumed, limit+bufferSize)
+	}
+}
+
 func TestReadLineOwnsFramesAcrossRefills(t *testing.T) {
 	var input strings.Builder
 	var want []string

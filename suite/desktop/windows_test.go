@@ -182,8 +182,9 @@ func (m marshalRoleData) MarshalJSON() ([]byte, error) {
 
 func TestBridgeWindowContextRejectsNameCollision(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}}})
-		foreign := &fakeWindow{options: application.WebviewWindowOptions{Name: "role-1"}}
+		d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}, {Name: "dependent", ClosesWith: "editor"}}})
+		dependent := openFixture(t, d, "dependent", "", nil)
+		foreign := &fakeWindow{options: application.WebviewWindowOptions{Name: "role-2"}}
 		concurrent := &fakeWindow{options: foreign.options}
 		var attached []application.Window
 		d.attach = func(w application.Window, _ windowPolicy) { attached = append(attached, w) }
@@ -223,11 +224,73 @@ func TestBridgeWindowContextRejectsNameCollision(t *testing.T) {
 		if ctx.Err() != nil {
 			t.Fatal("closing the same-name window canceled the actual role owner")
 		}
+		if again := openFixture(t, d, "editor", "", nil); again != window {
+			t.Error("closing the same-name candidate evicted the actual role owner")
+		}
+		if dependent.closes != 0 {
+			t.Error("closing the same-name candidate also closed the dependent")
+		}
 		window.Close()
 		if ctx.Err() != context.Canceled {
 			t.Fatal("the actual role owner did not cancel on close")
 		}
 	})
+}
+
+func TestAwaitWindowContextHonorsCallerCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}}})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		create := d.create
+		d.create = func(options application.WebviewWindowOptions) application.Window {
+			window := create(options)
+			result := make(chan bool, 1)
+			go func() {
+				owner, ok := d.AwaitWindowContext(ctx, window)
+				result <- ok || owner != nil
+			}()
+			synctest.Wait()
+			if len(result) != 0 {
+				t.Error("AwaitWindowContext returned before cancellation or confirmation")
+			}
+			cancel()
+			synctest.Wait()
+			select {
+			case admitted := <-result:
+				if admitted {
+					t.Error("canceled caller was admitted while creation was pending")
+				}
+			default:
+				t.Error("canceled caller remained blocked on window creation")
+			}
+			return window
+		}
+		window := openFixture(t, d, "editor", "", nil)
+		if owner, ok := d.AwaitWindowContext(ctx, window); ok || owner != nil {
+			t.Error("already-canceled caller was admitted after confirmation")
+		}
+		window.Close()
+	})
+}
+
+func TestBridgeOwnerCloseDuringCreation(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor"}, {Name: "dependent", ClosesWith: "editor"}}})
+	dependent := openFixture(t, d, "dependent", "", nil)
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options).(*fakeWindow)
+		window.Close()
+		return window
+	}
+	closed := openFixture(t, d, "editor", "", nil)
+	d.create = create
+	if again := openFixture(t, d, "editor", "", nil); again == closed {
+		t.Error("closing the role during creation left the singleton registered")
+	}
+	if dependent.closes != 1 {
+		t.Errorf("closing the role during creation closed its dependent %d times, want 1", dependent.closes)
+	}
 }
 
 func TestClosesWith(t *testing.T) {
