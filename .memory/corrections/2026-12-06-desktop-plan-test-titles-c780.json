@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite web desktop tests",
+  "correction": "Keep the four P4-S1 test titles exact, including straight apostrophes, so Vitest name filters select every planned case.",
+  "evidence": "frostyard/frostui feat/suite-browser-desktop, cross-review round 1 of head 826b99bcc206edaaec148be3a4c6a9cea58ff1e4 against the P4-S1 outcomes.",
+  "promoted_to": "suite/web/test/desktop-plan.test.ts"
+}

@@ -63,7 +63,7 @@ function OpenDialog({
 describe("browser confirmation", () => {
   setupControlsHarness();
 
-  it("desktop: ask in a browser uses the app’s dialog and never affirms itself", async () => {
+  it("desktop: ask in a browser uses the app's dialog and never affirms itself", async () => {
     const host = createRef<ConfirmDialogHandle>();
     let answer: ReturnType<Desktop["ask"]> | undefined;
     const settled = vi.fn();
@@ -146,7 +146,7 @@ function Layout() {
   );
 }
 
-it("useChrome: follows the provider’s changes", () => {
+it("useChrome: follows the provider's changes", () => {
   const browser = createBrowserDesktop().chrome();
   const linux: Chrome = { ...browser, platform: "linux", layout: { left: [], right: ["close"] } };
   const windows: Chrome = {
