@@ -44,6 +44,8 @@ const scenes = [
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
+const wizardKeys = ["x", "Tab", "Tab", "Tab", "Tab", "shift+Tab", "shift+Tab"];
+
 function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
 }
@@ -278,7 +280,11 @@ test("identity is local without GitHub and carries the run identity with it", ()
   assert.equal(hosted.generated_utc, "2026-12-04T18:00:00Z");
 });
 
-function runSession(t, { shortcutTab = "shortcut-help-tab", tabsSearchClear = "tabs-search-cleared" } = {}) {
+function runSession(t, {
+  shortcutTab = "shortcut-help-tab",
+  tabsSearchClear = "tabs-search-cleared",
+  wizardBack = "wizard-back",
+} = {}) {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-live-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -481,7 +487,7 @@ tabs-search-clear-focused
 ${tabsSearchClear}
 wizard-frame-ready
 wizard-input
-wizard-back
+${wizardBack}
 wizard-next
 wizard-cancel
 wizard-reverse-next
@@ -546,6 +552,8 @@ test("a passing gallery run records every captured scene for the evidence check"
   const keys = readFileSync(join(result.dir, "key-calls"), "utf8").trim().split("\n");
   const shortcutPaths = keys.flatMap((key, index) => key === "F2" ? [keys.slice(index, index + shortcutKeys.length)] : []);
   assert.deepEqual(shortcutPaths, Array.from({ length: 4 }, () => shortcutKeys), "runner must drive the ShortcutHelp keyboard path");
+  const wizardPaths = keys.flatMap((key, index) => key === "x" ? [keys.slice(index, index + wizardKeys.length)] : []);
+  assert.deepEqual(wizardPaths, Array.from({ length: 4 }, () => wizardKeys), "runner must drive the Wizard keyboard path");
   const lines = readFileSync(result.captures, "utf8").trim().split("\n");
   assert.deepEqual(lines, [
     "run\tfrostmail\tlight",
@@ -647,6 +655,12 @@ test("the live runner rejects a missing Tabs and search Clear acknowledgement", 
   const result = runSession(t, { tabsSearchClear: "tabs-search-focus-mismatch" });
   assert.equal(result.status, 1, "runner must reject a missing Tabs and search Clear acknowledgement");
   assert.match(result.stderr, /expected tabs-search-cleared, got tabs-search-focus-mismatch/);
+});
+
+test("the live runner rejects a mismatched Wizard focus acknowledgement", (t) => {
+  const result = runSession(t, { wizardBack: "wizard-focus-outside" });
+  assert.equal(result.status, 1, "runner must reject a mismatched Wizard focus acknowledgement");
+  assert.match(result.stderr, /suite-live: frostmail\/light: expected wizard-back, got wizard-focus-outside/);
 });
 
 test("ShortcutHelp captures are required in the evidence manifest", (t) => {
