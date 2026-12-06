@@ -1,0 +1,323 @@
+package desktop
+
+import (
+	"errors"
+	"net/url"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+type fakeWindow struct {
+	application.Window
+	options       application.WebviewWindowOptions
+	listeners     map[events.WindowEventType]func(*application.WindowEvent)
+	raised        []string
+	closes        int
+	width, height int
+	maximised     bool
+}
+
+func (w *fakeWindow) Name() string { return w.options.Name }
+func (w *fakeWindow) Show() application.Window {
+	w.raised = append(w.raised, "show")
+	return w
+}
+func (w *fakeWindow) UnMinimise() { w.raised = append(w.raised, "unminimise") }
+func (w *fakeWindow) Focus()      { w.raised = append(w.raised, "focus") }
+func (w *fakeWindow) Close() {
+	w.closes++
+	w.emit(events.Common.WindowClosing)
+}
+
+func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }
+func (w *fakeWindow) IsMaximised() bool { return w.maximised }
+
+func (w *fakeWindow) emit(event events.WindowEventType) {
+	if listener := w.listeners[event]; listener != nil {
+		listener(nil)
+	}
+}
+
+func (w *fakeWindow) OnWindowEvent(event events.WindowEventType, fn func(*application.WindowEvent)) func() {
+	if w.listeners == nil {
+		w.listeners = make(map[events.WindowEventType]func(*application.WindowEvent))
+	}
+	w.listeners[event] = fn
+	return func() { delete(w.listeners, event) }
+}
+
+func fixtureDesktop(t *testing.T, options Options) *Desktop {
+	t.Helper()
+	options.ID = "org.example.fixture"
+	d, err := newDesktop(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.invoke = func(fn func()) { fn() }
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := &fakeWindow{options: options}
+		d.windowCreated(window)
+		return window
+	}
+	return d
+}
+
+func openFixture(t *testing.T, d *Desktop, role, key string, data any) *fakeWindow {
+	t.Helper()
+	window, err := d.Open(role, key, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return window.(*fakeWindow)
+}
+
+func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
+	d := fixtureDesktop(t, Options{
+		CSD: true,
+		Roles: []Role{
+			{Name: "editor", Title: "Editor", Width: 960, Height: 640, MinWidth: 600, MinHeight: 400},
+			{Name: "preview", Many: true},
+		},
+	})
+	editor := openFixture(t, d, "editor", "a", nil)
+	if again := openFixture(t, d, "editor", "b", "later"); editor != again {
+		t.Fatal("singleton role opened a second window")
+	}
+	if !slices.Equal(editor.raised, []string{"unminimise", "show", "focus"}) {
+		t.Fatalf("raising a singleton did %v", editor.raised)
+	}
+	o := editor.options
+	if o.Title != "Editor" || o.Width != 960 || o.Height != 640 || o.MinWidth != 600 || o.MinHeight != 400 || !o.Frameless || o.URL != "/" {
+		t.Fatalf("role options did not reach the window: %+v", o)
+	}
+
+	first := openFixture(t, d, "preview", "1", nil)
+	if again := openFixture(t, d, "preview", "1", nil); first != again {
+		t.Fatal("named instance opened a second window")
+	}
+	second := openFixture(t, d, "preview", "2", nil)
+	if first == second || first.Name() == second.Name() {
+		t.Fatal("different keys did not open distinct windows")
+	}
+	anonymous := openFixture(t, d, "preview", "", nil)
+	another := openFixture(t, d, "preview", "", nil)
+	if anonymous == another {
+		t.Fatal("anonymous instances did not open distinct windows")
+	}
+	editor.Close()
+	if reopened := openFixture(t, d, "editor", "", nil); editor == reopened {
+		t.Fatal("closed singleton was raised instead of reopened")
+	}
+}
+
+func TestClosesWith(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner"},
+		{Name: "dependent", Many: true, ClosesWith: "owner"},
+		{Name: "independent"},
+	}})
+	owner := openFixture(t, d, "owner", "", nil)
+	first := openFixture(t, d, "dependent", "a", nil)
+	second := openFixture(t, d, "dependent", "b", nil)
+	independent := openFixture(t, d, "independent", "", nil)
+	first.Close()
+	if owner.closes != 0 || second.closes != 0 {
+		t.Fatal("closing a dependent also closed its owner or sibling")
+	}
+	first = openFixture(t, d, "dependent", "a", nil)
+	owner.Close()
+	if first.closes != 1 || second.closes != 1 || independent.closes != 0 {
+		t.Fatalf("dependent close counts: first %d, second %d, independent %d", first.closes, second.closes, independent.closes)
+	}
+	if reopened := openFixture(t, d, "dependent", "b", nil); reopened == second {
+		t.Fatal("dependent window is still registered after it closed")
+	}
+}
+
+func TestOpenFromCreationCallback(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner", Title: "Owner"},
+		{Name: "companion", ClosesWith: "owner"},
+	}})
+	create := d.create
+	var companion application.Window
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		if !d.mu.TryLock() {
+			t.Error("registry lock held across the creation callback")
+			return &fakeWindow{options: options}
+		}
+		d.mu.Unlock()
+
+		window := create(options) // Wails invokes the kit's OnCreate hook first.
+		if options.Title == "Owner" {
+			match, err := d.Open("owner", "different key", nil)
+			if match != nil || !errors.Is(err, ErrWindowOpening) {
+				t.Errorf("reentrant request for the pending owner returned %v, %v", match, err)
+			}
+			companion, err = d.Open("companion", "", nil)
+			if err != nil || companion == nil {
+				t.Errorf("inline companion open returned %v, %v", companion, err)
+			}
+		}
+		return window
+	}
+	owner := openFixture(t, d, "owner", "", nil)
+	if companion == nil {
+		t.Fatal("creation callback did not open a companion")
+	}
+	owner.Close()
+	if companion.(*fakeWindow).closes != 1 {
+		t.Fatal("the companion did not close with its owner")
+	}
+}
+
+func TestOpenWhileMatchingWindowIsPending(t *testing.T) {
+	for _, tc := range []struct {
+		name, secondKey string
+		many            bool
+	}{
+		{"singleton", "different", false},
+		{"keyed", "same", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", Many: tc.many}}})
+				create := d.create
+				entered, resume := make(chan struct{}), make(chan struct{})
+				var creations atomic.Int32
+				d.create = func(options application.WebviewWindowOptions) application.Window {
+					window := create(options)
+					if creations.Add(1) == 1 {
+						close(entered)
+						<-resume
+					}
+					return window
+				}
+				var first application.Window
+				var firstErr error
+				go func() { first, firstErr = d.Open("editor", "same", nil) }()
+				<-entered
+				got, err := d.Open("editor", tc.secondKey, nil)
+				close(resume)
+				synctest.Wait()
+
+				if got != nil || !errors.Is(err, ErrWindowOpening) || creations.Load() != 1 {
+					t.Fatalf("matching call during creation returned %v, %v after %d creations", got, err, creations.Load())
+				}
+				if firstErr != nil || first == nil {
+					t.Fatalf("original open returned %v, %v", first, firstErr)
+				}
+				if again := openFixture(t, d, "editor", tc.secondKey, nil); again != first {
+					t.Fatal("matching call did not raise the completed window")
+				}
+			})
+		})
+	}
+}
+
+func TestClosesWithPendingDependent(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner"},
+		{Name: "dependent", ClosesWith: "owner"},
+	}})
+	owner := openFixture(t, d, "owner", "", nil)
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options)
+		owner.Close()
+		return window
+	}
+	dependent := openFixture(t, d, "dependent", "", nil)
+	if dependent.closes != 1 {
+		t.Fatalf("dependent closed %d times after creation, want 1", dependent.closes)
+	}
+}
+
+func TestRoleURL(t *testing.T) {
+	d := fixtureDesktop(t, Options{DevelopmentURL: "http://localhost:1234/dev?theme=dark#view", Roles: []Role{{Name: "preview"}}})
+	window := openFixture(t, d, "preview", "", map[string]string{"selection": `<tag>"a&b"`})
+	got, err := url.Parse(window.options.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Scheme != "http" || got.Host != "localhost:1234" || got.Path != "/dev" || got.Fragment != "view" ||
+		got.Query().Get("theme") != "dark" || got.Query().Get("role") != `{"selection":"\u003ctag\u003e\"a\u0026b\""}` ||
+		strings.ContainsAny(window.options.URL, `<>"`) {
+		t.Fatalf("role URL = %q", window.options.URL)
+	}
+	if window.options.Frameless {
+		t.Fatal("native decoration was disabled without the CSD option")
+	}
+	if _, err := roleURL("/", make(chan int)); err == nil {
+		t.Fatal("unsupported role data was accepted")
+	}
+}
+
+func TestRolePaths(t *testing.T) {
+	for _, tc := range []struct {
+		name, dev, defaultPage, origin, firstPath string
+	}{
+		{"embedded", "", "/", "", "/first"},
+		{"development", "HTTP://localhost:1234/dev/index?theme=dark#view",
+			"HTTP://localhost:1234/dev/index?theme=dark#view", "http://localhost:1234", "/dev/first"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := fixtureDesktop(t, Options{DevelopmentURL: tc.dev, Roles: []Role{
+				{Name: "default", Many: true},
+				{Name: "first", Many: true, Path: "first?role=old&theme=light#panel"},
+				{Name: "second", Path: "/second?role=old&theme=light#panel"},
+			}})
+			for _, payload := range []any{nil, struct{}{}} {
+				if got := openFixture(t, d, "default", "", payload).options.URL; got != tc.defaultPage {
+					t.Errorf("omitted role path = %q, want exact base %q", got, tc.defaultPage)
+				}
+			}
+			if got, want := openFixture(t, d, "first", "", nil).options.URL,
+				tc.origin+tc.firstPath+"?role=old&theme=light#panel"; got != want {
+				t.Errorf("role page without payload = %q, want %q", got, want)
+			}
+			for _, role := range []struct{ name, path string }{{"first", tc.firstPath}, {"second", "/second"}} {
+				got := openFixture(t, d, role.name, "", map[string]int{"id": 7}).options.URL
+				want := tc.origin + role.path + "?role=%7B%22id%22%3A7%7D&theme=light#panel"
+				if got != want {
+					t.Errorf("role %q page = %q, want %q", role.name, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestRejectInvalidRolePaths(t *testing.T) {
+	for _, mode := range []struct{ name, dev string }{
+		{"embedded", ""},
+		{"development", "http://localhost:1234/dev/index?theme=dark"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, target := range []struct{ name, path string }{
+				{"absolute", "http://localhost:1234/same-origin"},
+				{"cross-origin", "https://outside.example/page"},
+				{"network-path", "//outside.example/page"},
+				{"opaque", "javascript:void(0)"},
+				{"backslash", "/%5coutside.example/page"},
+				{"encoded-network-path", "/%2foutside.example/page"},
+				{"bad-escape", "/%zz"},
+			} {
+				t.Run(target.name, func(t *testing.T) {
+					_, err := newDesktop(Options{
+						ID: "org.example.fixture", DevelopmentURL: mode.dev,
+						Roles: []Role{{Name: "editor", Path: target.path}},
+					})
+					if err == nil || !strings.Contains(err.Error(), `role "editor"`) {
+						t.Fatalf("invalid role path %q: got %v, want an error naming the role", target.path, err)
+					}
+				})
+			}
+		})
+	}
+}

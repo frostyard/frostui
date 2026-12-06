@@ -40,7 +40,7 @@ TypeScript and take the look only.
 
 | Path | What |
 | --- | --- |
-| `suite/go.mod` | The module adds Wails v3 and godbus separately, when its code first imports each dependency. |
+| `suite/go.mod` | Wails v3 is direct for the desktop core. Godbus is indirect until suite code first imports it. |
 | `suite/desktop/` | The windows and their frame, title bar facts, menus, dialogs, tray, single instance, kept size, quit, page policy and opener. |
 | `suite/bridge/` | The line bridge from a window to a daemon. |
 | `suite/jobs/` | The serial job queue and the console log, for the command center. |
@@ -386,6 +386,12 @@ neither shell, and would need one only if frostnotes gets a desktop window.
 
 ### Desktop integration
 
+The [desktop core](../specs/suite.md#desktop) implements
+[P5-S1](../plans/suite.md#phase-5--linuxs-desktop-large): application
+identity, role windows, single-instance forwarding and kept window size.
+The same phase schedules the page policy, native frame, service bindings,
+tray and notifications, close and quit rules, and bridge.
+
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments
   handed to the first;
@@ -440,8 +446,8 @@ An app binds its own service beside it for its own methods. A test holds
 the names in the Go service and in `./desktop` together, as Frostmail's
 `shell_test.go` does today.
 
-**Options, not environment.** The kit reads no app's environment
-variables. An app passes its options:
+**Options.** The kit reads no app's environment variables. An app passes
+its options:
 - its ID and labels;
 - whether the client-side frame is on;
 - a development URL. With it set, the app runs with no sink (see the page

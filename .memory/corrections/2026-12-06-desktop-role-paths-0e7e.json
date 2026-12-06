@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop",
+  "correction": "Check that app-relative role paths resolve independently against the asset or development base, preserve the role payload, and reject invalid or cross-origin targets.",
+  "evidence": "frostyard/frostui feat/suite-desktop-core, owner review round 1 role-path decision for reviewed head cde8c0677d0cb60ca5cd3c642f12c9e863028e4d.",
+  "promoted_to": "suite/desktop/windows_test.go"
+}

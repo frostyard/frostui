@@ -137,24 +137,48 @@ func UnexpectedExport() {}
 	}
 }
 
-// moduleRequireProblems checks go.mod's module line and direct requirements,
-// reading LF and CRLF alike: a Windows checkout may end lines with CRLF.
+// moduleRequireProblems checks the module line and Wails as the one direct
+// requirement. Transitive dependencies may appear with // indirect.
 func moduleRequireProblems(gomod []byte) []string {
 	text := strings.ReplaceAll(string(gomod), "\r\n", "\n")
 	var problems []string
 	if !strings.HasPrefix(text, "module "+suiteModule+"\n") {
-		problems = append(problems, fmt.Sprintf("go.mod does not declare module %s:\n%s", suiteModule, text))
+		problems = append(problems, fmt.Sprintf("go.mod does not declare module %s", suiteModule))
 	}
-	if strings.Contains(text, "\nrequire ") || strings.Contains(text, "require (") {
-		problems = append(problems, fmt.Sprintf("go.mod contains a require directive, which the jobs stage rejects:\n%s", text))
+
+	var direct []string
+	inBlock := false
+	for _, line := range strings.Split(text, "\n") {
+		spec, comment, _ := strings.Cut(line, "//")
+		fields := strings.Fields(spec)
+		switch {
+		case len(fields) == 0:
+			continue
+		case fields[0] == "require":
+			fields = fields[1:]
+			if len(fields) == 1 && fields[0] == "(" {
+				inBlock = true
+				continue
+			}
+		case inBlock && fields[0] == ")":
+			inBlock = false
+			continue
+		case !inBlock:
+			continue
+		}
+		if len(fields) == 2 && strings.TrimSpace(comment) != "indirect" {
+			direct = append(direct, fields[0])
+		}
+	}
+	if len(direct) != 1 || direct[0] != wailsModule {
+		problems = append(problems, fmt.Sprintf("go.mod requires %q directly; the desktop core requires only %s directly", direct, wailsModule))
 	}
 	return problems
 }
 
-// TestModuleRequiresNothingYet rejects all require directives at the jobs
-// stage. Each allowed dependency becomes direct with its first real import
-// in the suite module.
-func TestModuleRequiresNothingYet(t *testing.T) {
+// TestModuleRequiresOnlyWails keeps the desktop core's sole direct
+// requirement. Godbus becomes direct with the suite's first godbus import.
+func TestModuleRequiresOnlyWails(t *testing.T) {
 	data, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatal(err)
@@ -164,18 +188,20 @@ func TestModuleRequiresNothingYet(t *testing.T) {
 	}
 }
 
-// TestModuleRequireProblemsFixture proves the parser reports a wrong module
-// or a direct requirement in LF and in CRLF text, and accepts either ending
-// for the module's own go.mod.
 func TestModuleRequireProblemsFixture(t *testing.T) {
-	module := "module " + suiteModule + "\n\ngo 1.27.4\n"
+	module := "module " + suiteModule + "\n\ngo 1.27.4\n\n"
+	wails := "require " + wailsModule + " v3.0.0\n"
+	block := "require (\n\t" + wailsModule + " v3.0.0\n\t" + godbusModule + " v5.2.2"
 	for text, want := range map[string]int{
-		module:                                   0,
-		strings.ReplaceAll(module, "\n", "\r\n"): 0,
-		"module example.org/other\n":             1,
-		"module example.org/other\r\n":           1,
-		module + "\nrequire github.com/wailsapp/wails/v3 v3.0.0\n": 1,
-		"module " + suiteModule + "\r\n\r\nrequire (\r\n)\r\n":     1,
+		module + wails: 0,
+		strings.ReplaceAll(module+wails, "\n", "\r\n"):            0,
+		module + block + " // indirect\n)\n":                      0,
+		module + block + "\n)\n":                                  1,
+		"module example.org/other\n" + wails:                      1,
+		"module example.org/other\r\n" + wails:                    1,
+		module:                                                    1,
+		module + "require " + godbusModule + " v5.2.2\n":          1,
+		module + wails + "require example.org/elsewhere v1.0.0\n": 1,
 	} {
 		if got := len(moduleRequireProblems([]byte(text))); got != want {
 			t.Errorf("moduleRequireProblems(%q) reported %d problems, want %d", text, got, want)

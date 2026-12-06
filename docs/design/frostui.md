@@ -38,6 +38,8 @@ For Wails apps, the suite web package provides
 [`CommandCenter`](suite.md#shells) with the same frame and a filtered
 console over app-supplied lines. Apps can use the suite's
 [Go queue and page stream](suite.md#jobs) to supply those lines and show job progress.
+The suite’s [Go desktop core](suite.md#desktop-integration) owns role
+windows, single-instance launch forwarding and kept window size.
 
 `Shell` (`shell.go`) is the window: a top bar (brand, a field that opens the
 command palette, the app's buttons, a main menu), a left rail of pages with
