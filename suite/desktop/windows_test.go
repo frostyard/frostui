@@ -89,7 +89,9 @@ func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
 	if first == second || first.Name() == second.Name() {
 		t.Fatal("different keys did not open distinct windows")
 	}
-	if openFixture(t, d, "preview", "", nil) == openFixture(t, d, "preview", "", nil) {
+	anonymous := openFixture(t, d, "preview", "", nil)
+	another := openFixture(t, d, "preview", "", nil)
+	if anonymous == another {
 		t.Fatal("anonymous instances did not open distinct windows")
 	}
 	editor.Close()
