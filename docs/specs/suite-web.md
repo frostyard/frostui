@@ -4,7 +4,8 @@ What `suite/web/` exports, and the rules an app that consumes it must keep.
 Its consumers: frostmail, frostnotes, frostmarks, Porter and lodge's shell,
 each of which bundles its own copy at build time.
 
-Rationale: [ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
+Rationale: [the suite's Wails kit ADR](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+and [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
 it fits: [the suite design](../design/suite.md).
 
 **Status:** version 0.8.0, written on 2026-12-03. The
@@ -100,6 +101,169 @@ its ref as `confirmDialog`. The dialog keeps Cancel as its initial focus
 and Escape cancels. The app decides what to do with the answer. An absent
 host yields `"cancel"`. The gallery injects fixed Linux layouts through
 the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
+
+### TitleBar
+
+[`TitleBar`](../design/suite.md#shells) implements
+[P4-S2](../plans/suite.md#phase-4--the-shells-medium) in `./controls`.
+It wraps a title or toolbar passed as children and reads the current chrome
+from its `DesktopProvider`. It draws the left and right lists in order,
+using physical sides. Maximize becomes Restore while maximized. Each
+caption button sends its window command through the adapter. Browser chrome
+has no caption buttons or window gestures.
+
+The desktop bar is a window drag surface through the inherited
+`--wails-draggable` CSS property in `./controls.css`. A primary double
+click on its passive surface sends the action in `chrome.doubleClick`
+when present. Window buttons, links, form controls, and focusable or
+editable content stay interactive and outside both gestures. App-defined
+controls can mark a subtree with `data-title-bar-no-drag`.
+
+### PaneWorkspace
+
+[`PaneWorkspace`](../design/suite.md#shells) implements
+[P4-S3](../plans/suite.md#phase-4--the-shells-medium) in `./controls` and
+exports its `PaneWorkspaceProps` and `PaneWorkspacePane` types there.
+Mount it under `DesktopProvider` and `ControlsProvider`, import
+`controls.css`, and place it in a sized layout so the split group can fill
+the workspace below the title bar. An optional `className` styles its root.
+
+Pass app-owned `toolbar` content for [TitleBar](#titlebar), a `sidebar` and
+an ordered list of `panes`. The sidebar and each pane use a
+`PaneWorkspacePane`, which adds a localized `label` to the
+[ResizablePane contract](#resizable-and-sourcelist). Use unique stable IDs
+across the sidebar and panes, and include the sidebar's percentage in the
+total of 100. The app supplies the contents, such as a `SourceList` in the
+sidebar. Above 599 px the sidebar and panes appear inline in one horizontal
+`Resizable` group, starting with the sidebar. The app owns sizes, minimums,
+resize labels and `onSizesChange` as it does with `Resizable`.
+
+At 599 px and below, the title bar keeps the app toolbar and adds a
+button for the sidebar and each pane. The pane's `label` names its
+button and [Sheet](#sheet-and-drawer), and the app supplies the localized
+`closeLabel` used in each sheet. Sheet dismissal returns focus to its own
+button. The same window query as [`./theme`](#theme) switches presentation
+live. A pane mounts inline in wide mode or inside its opened sheet in
+narrow mode. Switching mode closes the sheets and remounts pane content
+as it is presented. Keep any state that must survive this change in the app.
+
+### CommandCenter
+
+`CommandCenter` and `CommandCenterProps` are exported from `./controls`.
+The shell implements [P4-S4](../plans/suite.md#phase-4--the-shells-medium)
+and the [suite shell design](../design/suite.md#shells). Mount it under
+`DesktopProvider` and `ControlsProvider`, import `controls.css`, and give
+the shell a sized layout. An optional `className` styles its root.
+
+- The [TitleBar](#titlebar) holds `brand`, the palette trigger, optional
+  `actions` ([Toolbar props](#toolbar)), an optional console toggle and
+  `menu` (the main menu's label, items and selection callback), in that
+  order. The shell supplies the menu trigger and open state.
+- `palette` takes [CommandPalette](#command-palette-and-autocomplete)
+  content and labels. The shell owns the trigger, open state and fallback
+  focus. `paletteLabel` names both forms of the trigger and defaults to
+  “Search or run a command.” Below 180 CSS pixels of room after the brand
+  and trailing controls, the field becomes an icon button in the same
+  position. Both forms use the same button, tooltip and
+  `aria-keyshortcuts`. Closing the palette returns focus to this button.
+  [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md) gives
+  the fitting rule.
+- `rail` takes [SourceList](#resizable-and-sourcelist) props, including
+  page counts and app-owned selection. `railFooter` is optional content
+  below the rail. `children` is the page in the main landmark. `status`
+  takes [StatusBar](#status) props.
+- Pass `console` with [ConsoleView](#consoleview) props to enable a
+  console below the page in a vertical [Resizable](#resizable-and-sourcelist)
+  group. It starts closed and takes 30% of the split on first open.
+  The shell retains its last size. The page stays mounted, and each
+  open mounts a fresh console view over the app's current lines.
+  `consoleResizeLabel` names the keyboard-operable separator. The console's
+  close button returns focus to its top-bar toggle, as does a shortcut
+  that closes it while focus is inside the console.
+- The shell handles window keydowns. `shortcuts.palette` defaults to
+  `Ctrl+K` and `shortcuts.console` to `Ctrl+J`. Either accepts chord
+  text or a `KeyChord`. An invalid chord has no key binding. If the
+  chords overlap, the palette wins. Matching and hints use the
+  [key map](#key-map-and-shortcuthelp). `shortcuts.platform` defaults
+  to the desktop chrome's platform, with browsers treated as `other`.
+  Apps may pass that platform and an optional `shortcuts.layout`.
+  Editable controls and app editor scopes marked with
+  `data-shortcut-editor` keep their keys, following
+  [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md).
+  Modal content, already handled events, repeats and IME composition
+  also keep their keys. A window event is canceled only when a shell
+  shortcut runs.
+
+### Wizard
+
+[`Wizard`](../design/suite.md#shells) implements the frame and behavior in
+[P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium). Import it,
+`WizardProps` and `WizardDecision` from `./controls`, load `controls.css`,
+and mount it under `DesktopProvider`. An optional `className` styles the root.
+
+Pass `windowTitle` for [TitleBar](#titlebar), `title` and optional
+`description` for the page heading, and optional `hero` content above
+the page's children. Supply meaningful alternative text for any
+informative image in the hero.
+
+Pass ordered [`StepList`](#status) steps with unique stable IDs and the
+app's step states. `activeStepId` matches one step's ID and marks its
+dot as the current step. The rail and dots are read-only. The app
+supplies localized `labels.steps` and `labels.progress` for the lists,
+and `labels.back`, `labels.next` and `labels.cancel` for the footer.
+The rail stacks above the page at frame widths of 599 CSS pixels or
+less. The body scrolls between the title bar and footer in a sized
+layout.
+
+The app supplies the active page as children and keeps entered values
+in its own state so it can restore them when going back. Native buttons
+follow the page content in Back, Next, Cancel order. The frame renders the
+app's next props when the app changes pages.
+
+- Back calls `onBack`. Next calls `onNext` after optional `canAdvance()`
+  allows it. An app-supplied validation reason is displayed and announced
+  on the current page. The next validation attempt or a page or running
+  state change clears it.
+- Cancel calls `onCancel` after optional `canCancel()` allows it. Each guard
+  returns or resolves to a `WizardDecision`, either `{ kind: "allow" }` or
+  `{ kind: "refuse", reason?: string }`. A thrown or rejected guard leaves
+  the app on its page. With no guard the corresponding action runs
+  directly. The app supplies localized text for any validation reason.
+- While any step has state `"running"`, or while a guard is pending, all
+  three footer buttons are disabled. Changing `activeStepId` or entering
+  or leaving the running state invalidates a pending answer. Unmounting
+  discards it.
+- For each [Desktop close request](#desktop), the wizard answers the
+  request's ID. It refuses while any step is running, passing the app's
+  localized `runningReason` when supplied. It allows close while idle,
+  including when a navigation guard is pending. Mount one close policy
+  per adapter.
+
+### ConsoleView
+
+`ConsoleView`, `ConsoleViewProps`, `ConsoleLine` and `ConsoleLevel` are
+exported from `./controls`. Use it inside [CommandCenter](#commandcenter)
+or in its own sized container. It accepts app-owned `lines`, oldest
+first, with unique stable string or numeric IDs. A line has a `level` and
+`text` and may have a `source` and an app-formatted `time`.
+
+- The levels are `debug`, `output`, `info`, `command`, `dry-run`,
+  `warn` and `error`. The view starts with all levels offered and all
+  except Debug selected. `offeredLevels` restricts the choices and
+  the levels eligible to show. A line must match both a selected level
+  and the trimmed, case-insensitive text query against its text or source.
+- Follow starts on and scrolls to the newest shown line when that line
+  changes. Turning Follow back on goes to the end immediately. The output
+  region is keyboard-scrollable.
+- Copy sends only the shown lines, in order, to `onCopy(text)` or the
+  browser clipboard. Each line includes the optional time, the display
+  level, the optional source in brackets, the original text and a
+  trailing newline. Copy success or failure is announced.
+  Clear calls `onClear()` for all app-owned output, even with filters
+  applied. The app publishes the resulting lines.
+- `title`, `subtitle`, `emptyNote` and `className` customize the pane.
+  An optional `onClose` adds a close button. The view's line contract
+  works with app data and is independent of the jobs transport.
 
 ### Controls bridge
 
@@ -764,6 +928,20 @@ rule to fail for both unnamed buttons and pass for both named buttons.
 modifiers, named and function keys, composition, and editor precedence.
 `test/shortcut-help.test.tsx` checks grouped keycaps, the named dialog in
 the controls portal, Escape dismissal and focus return.
+
+`test/CommandCenter.test.tsx` exercises both default and rebound
+shortcuts, editor and IME ownership, the field and compact triggers,
+and focus return from the palette and console.
+`test/ConsoleView.test.tsx` exercises combined filtering, follow,
+copy and app-owned clear. The tests scan the open palette and the
+console with axe. The command-center gallery tour is part of
+[P4-S8](../plans/suite.md#phase-4--the-shells-medium).
+
+`test/Wizard.test.tsx` exercises app-owned page changes and preserved
+input, footer tab-order markup, rail states, validation and cancellation
+answers, running-state guards and matched browser close replies.
+The Linux gallery gate uses a single-page fixture and sends native Tab
+and Shift+Tab keys to check focus across the footer in both schemes.
 
 `test/status.test.tsx` uses a fake clock for StepList's elapsed time and
 timer cleanup, checks ConnectionStatus updates in the same live region,

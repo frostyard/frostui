@@ -40,7 +40,7 @@ TypeScript and take the look only.
 
 | Path | What |
 | --- | --- |
-| `suite/go.mod` | The module. It directly requires Wails v3 and godbus only. |
+| `suite/go.mod` | The module adds Wails v3 and godbus separately, when its code first imports each dependency. |
 | `suite/desktop/` | The windows and their frame, title bar facts, menus, dialogs, tray, single instance, kept size, quit, page policy and opener. |
 | `suite/bridge/` | The line bridge from a window to a daemon. |
 | `suite/jobs/` | The serial job queue and the console log, for the command center. |
@@ -251,7 +251,7 @@ The [panes and source list contract](../specs/suite-web.md#resizable-and-sourcel
 uses the pinned react-resizable-panels group and shadcn Sidebar's
 section, row and badge structure. Apps own pane percentages and the current
 source. The gallery uses the same controls for a wide side-by-side layout
-and a narrow stacked layout. PaneWorkspace composes those controls in Phase 4.
+and a narrow stacked layout.
 
 The [cards and rows contract](../specs/suite-web.md#cards-and-rows)
 covers Card, PageHeader, SectionHeader, KeyValues, SwitchRow, CommandRow
@@ -302,9 +302,8 @@ four connection states with the same step list and status bar.
   - `Mod` means Cmd on macOS and Ctrl elsewhere.
   - It never fires inside an editor scope or an input method's
     composition.
-  - An app keeps its own bindings and installs its own handlers.
-  - The command center's Ctrl+K and Ctrl+J are its defaults, which an app
-    can change.
+  - Apps install handlers for their own bindings. The command center
+    handles its two window bindings and allows an app to rebind them.
 - **Tests:** the [web controls harness](../specs/suite-web.md#web-controls-verification).
   - Vitest on happy-dom, with fake timers and reduced motion.
   - Axe's rules include portal content, with a fixture that must fail.
@@ -334,38 +333,50 @@ four connection states with the same step list and status bar.
 
 ### Shells
 
-Every shell starts with the **title bar**, which draws the desktop's facts
-from `./desktop`'s `chrome`:
+Every shell starts with [`TitleBar`](../specs/suite-web.md#titlebar) from
+`./controls`, which draws the desktop's facts from `./desktop`'s `chrome`:
 - the window buttons, on the side and in the order that the desktop's
   decoration layout names. On Windows they are its caption buttons at
   the right; on macOS, its traffic lights at the left, which the system
   draws;
 - a double click acts as the desktop says;
-- on Linux, a right click shows the compositor's window menu;
 - the bar is a drag region except over its controls.
 
 In a browser or lodge's frame, the title bar draws no window buttons.
+The Linux desktop integration provides the compositor's window menu on
+right click.
 
-- **The pane workspace**: the title bar is the toolbar. It has a sidebar
-  and panes with splitters, which turn into sheets in a narrow window.
-  This is Frostmail's layout.
-- **The command center**: the web form of the MyGo kit's
-  [command-center shell](frostui.md#the-command-center-shell):
-  - a top bar with the brand, a field that opens the palette, the app's
-    actions and a main menu;
-  - a rail of pages with counts and a footer, and the page area;
-  - a console split under the page, and a status bar.
+- [**PaneWorkspace**](../specs/suite-web.md#paneworkspace) places the app
+  toolbar in `TitleBar` and the app's sidebar and panes in a horizontal
+  `Resizable` group. At 599 px or below, the title bar keeps the app toolbar
+  and each pane, including the sidebar, opens as a named sheet from its own
+  button. Dismissing a sheet returns focus to that button. This is
+  Frostmail's layout, built in [P4-S3](../plans/suite.md#phase-4--the-shells-medium).
+- [**CommandCenter**](../specs/suite-web.md#commandcenter) is the web form
+  of the MyGo kit's [command-center shell](frostui.md#the-command-center-shell),
+  built in [P4-S4](../plans/suite.md#phase-4--the-shells-medium). The top bar
+  wraps the brand, palette field, app actions, optional console toggle
+  and main menu in `TitleBar`. A rail of pages with counts and a footer
+  sits next to the page and its optional vertical console split. The
+  status bar sits under both.
 
-  Ctrl K opens the palette and Ctrl J the console. The palette field
-  gives way in a narrow window, as
-  [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)
-  describes.
+  Ctrl+K opens the palette and Ctrl+J toggles the console. The app
+  can rebind both using the key map. When the room left by the brand
+  and trailing controls drops below 180 CSS pixels, the palette field
+  becomes a named icon button in the same position
+  ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)).
+  [ConsoleView](../specs/suite-web.md#consoleview) filters app-supplied
+  lines by level and text together, follows new lines when enabled,
+  copies the shown lines and asks the app to clear its output.
 
-- **The wizard frame**: a step rail, a page header, a footer with Back
-  and Next, step dots and a hero. The app validates each page. A window
-  can refuse to close while a step runs (see the quit and close rules).
-  The app owns the values, Cancel asks the app, and a running step
-  disables Back, Next and Cancel.
+- [**Wizard**](../specs/suite-web.md#wizard) has a step rail, a page
+  header, a Back, Next and Cancel footer, step dots and a hero. The app
+  owns the page, values and navigation
+  ([P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium)).
+  Next awaits app validation and shows its refusal reason. Cancel awaits
+  the app's decision. A running step disables all three footer actions and
+  makes the wizard refuse Desktop close requests with the app's reason
+  (see the quit and close rules).
   The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
   in Firn: no close, power off, full screen.
 
@@ -580,7 +591,9 @@ It sends its state and lines to the page as events:
 - each event after it carries a sequence number;
 - a page that sees a gap asks for a snapshot again.
 
-The console view and the status bar draw them.
+The console view and the status bar draw them. The app passes its
+`app.Event.Emit` method to `jobs.WailsEmitter`. The jobs package calls
+that function with the event name and a single payload.
 
 ### Versions and gates
 

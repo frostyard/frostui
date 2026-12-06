@@ -52,6 +52,114 @@
   --radius-ui-menu-row: var(--ui-menu-row);
 }
 
+.frostui-title-bar {
+  display: flex;
+  align-items: stretch;
+  min-block-size: var(--ui-control-h);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-title-bar [data-slot="title-bar-content"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline: var(--ui-pad-x);
+}
+
+.frostui-title-bar [data-slot="title-bar-buttons"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* Chrome describes physical sides and button order, even in RTL apps. */
+.frostui-title-bar:dir(rtl),
+.frostui-title-bar [data-slot="title-bar-buttons"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button] {
+  align-self: stretch;
+  width: 46px;
+  height: auto;
+  border-radius: 0;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button="close"]:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.frostui-title-bar:not([data-platform="browser"]) {
+  --wails-draggable: drag;
+  user-select: none;
+}
+
+/* Let the bar receive presses on passive content, including inline title text. */
+.frostui-title-bar:not([data-platform="browser"]) [data-slot="title-bar-content"] {
+  pointer-events: none;
+}
+
+/* Keep these exclusions in sync with TitleBar's double-click filter. */
+.frostui-title-bar:not([data-platform="browser"])
+  :where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    label,
+    summary,
+    [contenteditable]:not([contenteditable="false"]),
+    [tabindex],
+    [data-title-bar-no-drag]
+  ) {
+  --wails-draggable: no-drag;
+  pointer-events: auto;
+  user-select: auto;
+}
+
+.frostui-pane-workspace {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-pane-workspace > .frostui-title-bar > [data-slot="title-bar-content"],
+.frostui-pane-workspace-triggers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-pad-x);
+  min-inline-size: 0;
+}
+
+.frostui-pane-workspace-triggers > button {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--ui-control-h);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.frostui-pane-workspace-layout {
+  flex: 1;
+}
+
+.frostui-pane-workspace-sidebar,
+.frostui-pane-workspace-pane {
+  block-size: 100%;
+  overflow: auto;
+}
+
+.frostui-pane-workspace-sidebar {
+  background: var(--ui-sidebar);
+}
+
 :where(.frostui-resizable) {
   min-block-size: 0;
   min-inline-size: 0;
@@ -256,4 +364,287 @@
   border-radius: var(--ui-control);
   background: var(--ui-sidebar);
   color: var(--ui-foreground);
+}
+
+.frostui-command-center {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-command-center > .frostui-title-bar > [data-slot="title-bar-content"] {
+  container-type: inline-size;
+}
+
+.frostui-command-center-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-pad-x);
+  padding-block: calc(var(--ui-pad-x) / 2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.frostui-command-center-brand {
+  flex: none;
+  max-inline-size: 25%;
+  overflow-wrap: anywhere;
+}
+
+.frostui-command-center-palette {
+  display: flex;
+  flex: 1 1 var(--ui-control-h);
+  justify-content: center;
+  min-inline-size: var(--ui-control-h);
+}
+
+.frostui-command-center-palette > .frostui-command-center-field {
+  inline-size: min(100%, 25rem);
+  min-inline-size: 0;
+}
+
+.frostui-command-center-field-label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+}
+
+.frostui-command-center-field > kbd {
+  color: var(--ui-muted);
+}
+
+.frostui-command-center-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(var(--ui-pad-x) / 2);
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.frostui-command-center-actions > [data-slot="toolbar"] {
+  inline-size: clamp(8rem, 26cqi, 18rem);
+  max-inline-size: 100%;
+}
+
+.frostui-command-center-actions > [data-slot="toolbar"] > [aria-haspopup="menu"] {
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.frostui-command-center-body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-block: 1px solid var(--ui-border);
+}
+
+.frostui-command-center-rail {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  inline-size: min(14rem, 35%);
+  min-inline-size: 0;
+  background: var(--ui-sidebar);
+  border-inline-end: 1px solid var(--ui-border);
+}
+
+.frostui-command-center-rail > nav {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.frostui-command-center-rail-footer {
+  padding: var(--ui-pad-x);
+  overflow-wrap: anywhere;
+}
+
+.frostui-command-center-split {
+  flex: 1;
+}
+
+.frostui-command-center-page,
+.frostui-command-center-console {
+  block-size: 100%;
+  overflow: auto;
+}
+
+.frostui-wizard {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-wizard-body {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  border-block: 1px solid var(--ui-border);
+}
+
+.frostui-wizard-rail {
+  background: var(--ui-sidebar);
+  border-inline-end: 1px solid var(--ui-border);
+  padding-block: var(--ui-pad-x);
+}
+
+.frostui-wizard-page {
+  display: grid;
+  align-content: start;
+  gap: var(--ui-pad-x);
+  padding: var(--ui-pad-x);
+  overflow-wrap: anywhere;
+}
+
+.frostui-wizard-hero {
+  padding: var(--ui-pad-x);
+  border-radius: var(--ui-control);
+  background: var(--ui-sidebar);
+}
+
+.frostui-wizard-hero :where(img, svg, video) {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.frostui-wizard-footer,
+.frostui-wizard-actions,
+.frostui-wizard-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-pad-x);
+}
+
+.frostui-wizard-footer {
+  justify-content: space-between;
+  padding: var(--ui-pad-x);
+}
+
+.frostui-wizard-dots {
+  gap: calc(var(--ui-pad-x) / 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frostui-wizard-dots > li {
+  box-sizing: border-box;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: 1px solid var(--ui-muted);
+  border-radius: 50%;
+}
+
+.frostui-wizard-dots > [aria-current="step"] {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+}
+
+.frostui-wizard-actions > button {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--ui-control-h);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (width <= 599px) {
+  .frostui-wizard-body {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .frostui-wizard-rail {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--ui-border);
+  }
+}
+
+.frostui-console-view {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-inline-size: 0;
+  background: var(--ui-code);
+  color: var(--ui-foreground);
+}
+
+.frostui-console-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ui-pad-x) / 2);
+  padding: var(--ui-pad-x);
+  border-block-end: 1px solid var(--ui-border);
+}
+
+.frostui-console-filter {
+  flex: 1 1 10rem;
+  max-inline-size: 16rem;
+}
+
+.frostui-console-output {
+  flex: 1 0 3rem;
+  overflow: auto;
+}
+
+.frostui-console-output:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ui-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.frostui-console-lines {
+  margin: 0;
+  padding: calc(var(--ui-pad-x) / 2) var(--ui-pad-x);
+  list-style: none;
+  font-family: ui-monospace, monospace;
+}
+
+.frostui-console-lines > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-pad-x);
+}
+
+.frostui-console-level {
+  flex: 0 0 7ch;
+}
+
+.frostui-console-lines > :is([data-level="info"], [data-level="command"]) > .frostui-console-level {
+  color: var(--ui-primary);
+}
+
+.frostui-console-lines > :is([data-level="dry-run"], [data-level="warn"]) > .frostui-console-level {
+  background-color: var(--warning);
+  color: var(--warning-contrast);
+}
+
+.frostui-console-lines > [data-level="error"] > .frostui-console-level {
+  color: var(--ui-destructive);
+}
+
+.frostui-console-text {
+  min-inline-size: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

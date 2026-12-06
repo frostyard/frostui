@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite web tests",
+  "correction": "Prove a selected-by-default level is excluded when unoffered. Assert the exact browser clipboard payload and the failure announcement for rejected app copy and unavailable browser clipboard.",
+  "evidence": "frostyard/frostui feat/suite-command-center, cross-review round 1 and owner acceptance of head 047f6f72f4e6ed0f16e4b106a8a76f22ed899d4e.",
+  "promoted_to": "suite/web/test/ConsoleView.test.tsx"
+}

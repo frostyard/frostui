@@ -21,6 +21,22 @@ React apps can read the adapter with `DesktopProvider`, `useDesktop` and
 `ConfirmDialog` to the provider. See the
 [desktop contract](../../docs/specs/suite-web.md#desktop).
 
+`TitleBar` from `./controls` wraps a title or toolbar inside
+`DesktopProvider`. It follows the desktop's button layout and window
+gestures. Import `@frostyard/frostui/controls.css` for the title bar's
+styles and drag region. In a browser, the title bar shows the app's content
+without caption buttons. See the
+[TitleBar contract](../../docs/specs/suite-web.md#titlebar).
+
+`PaneWorkspace` uses the title bar as the app toolbar. It shows a resizable
+sidebar and panes in wide windows, and named sheet buttons in narrow ones.
+See the [PaneWorkspace contract](../../docs/specs/suite-web.md#paneworkspace).
+
+`CommandCenter` combines a title bar, command palette, page rail and
+status bar with an optional resizable `ConsoleView` for app-supplied
+output. See the [CommandCenter contract](../../docs/specs/suite-web.md#commandcenter)
+and the [ConsoleView contract](../../docs/specs/suite-web.md#consoleview).
+
 ## How an app takes it
 
 Pin it to a suite release, a frostui tag `suite/vX.Y.Z`, as a pnpm git

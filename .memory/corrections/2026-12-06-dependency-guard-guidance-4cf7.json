@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite dependency policy",
+  "correction": "Check the manifest guard's comment and failure message when revising the rule for the first direct dependency.",
+  "evidence": "Owner review of 6a9241f found that suite/imports_test.go still described the first feature as the point to add dependencies. The jobs feature uses the app's event callback.",
+  "promoted_to": "AGENTS.md"
+}

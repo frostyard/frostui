@@ -1,14 +1,9 @@
 import { createBrowserDesktop } from "@frostyard/frostui/desktop";
-
-const layouts = new Map([
-  ["close-only", { left: [], right: ["close"] }],
-  ["right", { left: [], right: ["minimize", "maximize", "close"] }],
-  ["left", { left: ["close", "minimize", "maximize"], right: [] }],
-]);
+import { chromeLayouts } from "../../../testdata/chrome-layouts.ts";
 
 export function fixtureDesktop(name) {
-  const layout = layouts.get(name);
-  if (!layout) return undefined;
+  if (!Object.hasOwn(chromeLayouts, name)) return undefined;
+  const layout = chromeLayouts[name];
   const browser = createBrowserDesktop();
   const chrome = { platform: "linux", layout, maximized: false, doubleClick: "toggleMaximize", windowMenu: true };
   return { ...browser, chrome: () => chrome };
