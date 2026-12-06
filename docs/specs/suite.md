@@ -3,7 +3,7 @@
 This contract governs `github.com/frostyard/frostui/suite`, the Go side of
 the kit for frostyard's apps on Wails v3
 ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)):
-its module boundary, imports, exported API and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
+its module boundary, imports, exported API, job queue and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
 consume the module through their go.mod ([the design](../design/suite.md)).
 The web package's [desktop contract](suite-web.md#desktop) includes a
 browser adapter that runs independently of this Go module.
@@ -18,7 +18,35 @@ browser adapter that runs independently of this Go module.
 | Direct requirements | none yet; the first part to move in adds Wails v3 and godbus, and no other |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
 | Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
-| API pin | `suite/api.txt`, empty until the module exports something |
+| API pin | `suite/api.txt`, including `suite/jobs` |
+
+### Jobs
+
+`jobs.New(options)` makes a serial FIFO queue. `Enqueue` adds values to the
+batch already running or creates a new batch. `State.Batch` is in enqueue
+order and `BatchDone` counts all terminal results, including cancellation.
+`Current` holds the running job ID or zero. When the batch drains, it resets
+and `OnIdle` receives the completed batch. `History` keeps the last 200
+terminal jobs, oldest first by completion. A running job's `Done` callback
+can enqueue work in the same batch before the next job starts.
+
+`CancelAll` drops pending jobs with `context.Canceled`. It cancels the
+running job's context unless `Unstoppable` is set, in which case `Stopping`
+remains true until that job returns. In both cases, the running job's own
+result determines the terminal state. A recovered `Run` panic becomes a
+failed job's error. `Progress.Set` reports the fraction and status and
+`Progress.Log` appends leveled lines under the job's source. Late reports
+are ignored. The console keeps the newest `LineLimit` lines (1000 by
+default). `ClearConsole` removes them and leaves line IDs increasing.
+
+The queue serializes state changes and delivers events in sequence order.
+`Snapshot`, each event and each idle callback get independent state copies.
+`Emitter`, `Done` and `OnIdle` run outside the queue lock. The app passes
+`jobs.WailsEmitter(app.Event.Emit)` to send an `Event` as Wails event data
+under `jobs.EventName` (`suite:jobs`). It supplies a page binding that returns
+`Queue.Snapshot()`. The snapshot's sequence includes all earlier updates;
+subsequent events advance it by one. An event replaces state, appends lines
+or clears the console. The [web source](suite-web.md#jobs) uses the same format.
 
 ### The imports
 

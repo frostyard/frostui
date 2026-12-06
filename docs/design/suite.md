@@ -575,20 +575,19 @@ that the app's dialer returns.
 
 ### Jobs
 
-`jobs` is the Go side of the command center's queue, with the MyGo kit's
-[job queue](frostui.md#job-queue) semantics:
-- jobs run one at a time, in order;
-- batches are counted;
-- `CancelAll` keeps an unstoppable job running;
-- a panic is recovered as the job's error;
-- a console ring buffer holds lines with levels.
+[`suite/jobs`](../specs/suite.md#jobs) brings the MyGo kit's
+[job queue](frostui.md#job-queue) to the suite in
+[P4-S5](../plans/suite.md#phase-4--the-shells-medium). Jobs run serially,
+with batch accounting, cancellation that spares an unstoppable job, panic
+recovery and a bounded console ring. The app supplies the emitter.
+`jobs.WailsEmitter(app.Event.Emit)` sends Wails events through the app's
+method, keeping the queue usable in headless tests.
 
-It sends its state and lines to the page as events:
-- a page that opens gets a snapshot first;
-- each event after it carries a sequence number;
-- a page that sees a gap asks for a snapshot again.
-
-The console view and the status bar draw them.
+The [web jobs controls](../specs/suite-web.md#jobs) subscribe before taking
+a snapshot. `JobsSource` uses the snapshot's sequence to order later updates
+and asks again when the stream skips one. The app can render a job with
+`JobCard`, use the console lines with `ConsoleView`, and show the batch's
+progress in its status bar. P4-S8 covers the live gallery tour.
 
 ### Versions and gates
 

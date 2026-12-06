@@ -219,6 +219,31 @@ first, with unique stable string or numeric IDs. A line has a `level` and
   An optional `onClose` adds a close button. The view's line contract
   works with app data and is independent of the jobs transport.
 
+### Jobs
+
+`JobsSource`, `jobsEventName`, `JobCard` and their types are exported from
+`./controls`. Create the source with a `JobsTransport` that reads a
+[Go queue snapshot](suite.md#jobs) and subscribes to `jobsEventName`
+(`suite:jobs`). For Wails, the app passes the event's `data` to the source
+and implements `snapshot()` with its own binding.
+
+- `source.subscribe(publish, onError?)` registers the event listener before
+  requesting the snapshot. It publishes that snapshot first and then each
+  contiguous update. On a sequence gap it asks for another snapshot and
+  applies buffered updates newer than the response in order. It ignores
+  duplicate and superseded events and retains only the newest console lines
+  up to the snapshot's `lineLimit`.
+- Each call has its own subscription. Its returned function can be called
+  repeatedly to unsubscribe, and late events and replies for that subscription
+  are ignored. An older reply cannot roll state back. A failed snapshot read
+  reaches `onError` if supplied, and new stream events can trigger recovery.
+- A snapshot's `lines` can be passed directly to [ConsoleView](#consoleview).
+  Use the queue's clear binding for `onClear`.
+- `JobCard` takes a `JobView` and an optional `className`. Its group is
+  labelled by the job title, with visible state, status and any error.
+  A running job has a named progress bar showing its percent complete.
+  Unknown progress (`fraction: -1`) is indeterminate.
+
 ### Controls bridge
 
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)

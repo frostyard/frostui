@@ -1,0 +1,68 @@
+const suite/jobs.Canceled Status
+const suite/jobs.Done Status
+const suite/jobs.EventName = "suite:jobs"
+const suite/jobs.Failed Status
+const suite/jobs.LevelCommand Level
+const suite/jobs.LevelDebug Level
+const suite/jobs.LevelDryRun Level
+const suite/jobs.LevelError Level
+const suite/jobs.LevelInfo Level
+const suite/jobs.LevelOutput Level
+const suite/jobs.LevelWarn Level
+const suite/jobs.Queued Status
+const suite/jobs.Running Status
+field suite/jobs.Event.Clear bool
+field suite/jobs.Event.Lines []Line
+field suite/jobs.Event.Sequence uint64
+field suite/jobs.Event.State *State
+field suite/jobs.Job.Done func(error)
+field suite/jobs.Job.Key string
+field suite/jobs.Job.Run func(context.Context, *Progress) error
+field suite/jobs.Job.Source string
+field suite/jobs.Job.Title string
+field suite/jobs.Job.Unstoppable bool
+field suite/jobs.JobView.Error string
+field suite/jobs.JobView.Fraction float64
+field suite/jobs.JobView.ID uint64
+field suite/jobs.JobView.Key string
+field suite/jobs.JobView.Source string
+field suite/jobs.JobView.State Status
+field suite/jobs.JobView.Status string
+field suite/jobs.JobView.Title string
+field suite/jobs.JobView.Unstoppable bool
+field suite/jobs.Line.ID uint64
+field suite/jobs.Line.Level Level
+field suite/jobs.Line.Source string
+field suite/jobs.Line.Text string
+field suite/jobs.Options.Emitter Emitter
+field suite/jobs.Options.LineLimit int
+field suite/jobs.Options.OnIdle func([]JobView)
+field suite/jobs.Snapshot.LineLimit int
+field suite/jobs.Snapshot.Lines []Line
+field suite/jobs.Snapshot.Sequence uint64
+field suite/jobs.Snapshot.State State
+field suite/jobs.State.Batch []JobView
+field suite/jobs.State.BatchDone int
+field suite/jobs.State.Current uint64
+field suite/jobs.State.History []JobView
+field suite/jobs.State.Stopping bool
+func suite/jobs.New(Options) *Queue
+func suite/jobs.WailsEmitter(func(name string, data ...any) bool) Emitter
+method (*Progress) suite/jobs.Log(Level, string, ...any)
+method (*Progress) suite/jobs.Set(float64, string)
+method (*Queue) suite/jobs.CancelAll()
+method (*Queue) suite/jobs.ClearConsole()
+method (*Queue) suite/jobs.Enqueue(...Job)
+method (*Queue) suite/jobs.Snapshot() Snapshot
+type suite/jobs.Emitter func(Event)
+type suite/jobs.Event struct
+type suite/jobs.Job struct
+type suite/jobs.JobView struct
+type suite/jobs.Level string
+type suite/jobs.Line struct
+type suite/jobs.Options struct
+type suite/jobs.Progress struct
+type suite/jobs.Queue struct
+type suite/jobs.Snapshot struct
+type suite/jobs.State struct
+type suite/jobs.Status string

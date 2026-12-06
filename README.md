@@ -32,6 +32,8 @@ React controls and a browser desktop adapter. Its
 title-bar toolbar with a resizable sidebar and panes that open as sheets
 in narrow windows. Its [`CommandCenter`](docs/specs/suite-web.md#commandcenter)
 combines a page rail, command palette, optional console and status bar.
+Apps can feed that console and the web [job card](docs/specs/suite-web.md#jobs)
+from the suite's [serial Go queue](docs/specs/suite.md#jobs).
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes
