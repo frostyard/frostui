@@ -535,6 +535,14 @@ if [[ ${1:-} == --session ]]; then
 			gallery_key Return tabs-search-cleared
 			gallery_capture tabs-search-cleared
 			printf 'suite-live: %s / %s / base=%s verified Tabs and search keyboard captures\n' "$policy" "$scheme" "$base"
+			gallery_key x wizard-frame-ready
+			gallery_key Tab wizard-input
+			gallery_key Tab wizard-back
+			gallery_key Tab wizard-next
+			gallery_key Tab wizard-cancel
+			gallery_key shift+Tab wizard-reverse-next
+			gallery_key shift+Tab wizard-reverse-back
+			printf 'suite-live: %s / %s / base=%s Wizard: keyboard moves through the footer (input → Back → Next → Cancel → Next → Back)\n' "$policy" "$scheme" "$base"
 			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette, autocomplete and settings search (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true

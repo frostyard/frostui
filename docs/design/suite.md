@@ -369,10 +369,13 @@ right click.
   lines by level and text together, follows new lines when enabled,
   copies the shown lines and asks the app to clear its output.
 
-- **The wizard frame**: a step rail, a page header, a footer with Back
-  and Next, step dots and a hero. The app validates each page. A window
+- [**Wizard**](../specs/suite-web.md#wizard) has a step rail, a page
+  header, a Back, Next and Cancel footer, step dots and a hero. The app
+  owns the page, values and navigation in
+  [P4-S6](../plans/suite.md#phase-4--the-shells-medium). In P4-S7 the app
+  validates each page. A window
   can refuse to close while a step runs (see the quit and close rules).
-  The app owns the values, Cancel asks the app, and a running step
+  Cancel asks the app, and a running step
   disables Back, Next and Cancel.
   The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
   in Firn: no close, power off, full screen.

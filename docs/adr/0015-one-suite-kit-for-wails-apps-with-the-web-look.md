@@ -194,7 +194,7 @@
 
 ## References
 
-- Shapes: [design/suite.md](../design/suite.md)
+- Shapes: [the suite design](../design/suite.md) and [the web package spec](../specs/suite-web.md)
 - Builds on: [ADR-0004](0004-extract-the-ui-kit-into-its-own-module.md),
   [ADR-0005](0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md),
   [ADR-0008](0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md),

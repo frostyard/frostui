@@ -22,7 +22,8 @@ Wails v3, released with the web package in `suite/web` under 1 tag
 [design](docs/design/suite.md), [spec](docs/specs/suite.md),
 [plan](docs/plans/suite.md)). The web package includes the
 [`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) and
-[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells.
+[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells and the
+[`Wizard`](docs/specs/suite-web.md#wizard) frame.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
