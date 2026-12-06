@@ -64,7 +64,9 @@ with a JSON parser, not a text pattern.
    a nested module and `node_modules`, and reads a build-tagged file.
 2. `suite/jobs` takes the app's `app.Event.Emit` callback through
    `jobs.WailsEmitter`. The callback has the Wails v3 method signature
-   `func(string, ...any) bool`. The jobs step keeps `suite/go.mod`
+   `func(string, ...any) bool`. Pass the job event as one data argument
+   so the page receives the payload directly. Wails returns true when
+   a hook cancels the event. The jobs step keeps `suite/go.mod`
    free of requirements, as checked by `TestModuleRequiresNothingYet`.
    When suite code first imports an allowed module, the same PR updates
    the manifest and its guard to match the direct requirements used at

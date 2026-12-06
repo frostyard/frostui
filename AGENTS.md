@@ -133,10 +133,12 @@ its skills there (core ADR-0026); start a repo-local one from
   (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
   suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
   and none of them imports the suite. The gallery is a separate module
-  outside that walk; it directly requires Wails v3 only, and its own code
-  imports the standard library and Wails. In `suite/go.mod`, add Wails v3
+  outside that walk. Record its direct imports in `suite/gallery/go.mod`.
+  In `suite/go.mod`, add Wails v3
   or godbus as a direct requirement only with the first suite import of
-  that module. The jobs adapter takes the app's event callback. Guards:
+  that module. When the dependency policy changes, check both the guard's
+  failure message and its comment against the spec. The jobs adapter takes
+  the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
   `TestModuleRequiresNothingYet`). The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`

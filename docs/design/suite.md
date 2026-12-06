@@ -592,8 +592,8 @@ It sends its state and lines to the page as events:
 - a page that sees a gap asks for a snapshot again.
 
 The console view and the status bar draw them. The app passes its
-`app.Event.Emit` method to `jobs.WailsEmitter`. This lets the jobs package
-send Wails events using Go's built-in function types.
+`app.Event.Emit` method to `jobs.WailsEmitter`. The jobs package calls
+that function with the event name and a single payload.
 
 ### Versions and gates
 
