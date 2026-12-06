@@ -656,7 +656,7 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   | Local target | What it runs | In `make suite-ci` | CI job |
   | --- | --- | --- | --- |
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
-  | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), on Linux with cgo | yes | `suite` |
+  | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), plus the production-tag desktop race tests, on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |

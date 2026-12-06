@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop CI",
+  "correction": "Run desktop race tests with the production tag in make suite-check so the development URL rejection is exercised alongside the regular build.",
+  "evidence": "p-wak-P5-S2, feat/desktop-page-policy-opener, cross-review round 1 on head 50158a550a7ac651672f6e295e528c8b4a30e2bd, B4, Makefile suite-check.",
+  "promoted_to": "Makefile"
+}

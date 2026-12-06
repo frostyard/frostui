@@ -73,15 +73,18 @@ func TestPolicyAddsNeverRemoves(t *testing.T) {
 
 func TestAppRouteKeepsItsPolicy(t *testing.T) {
 	const routeCSP = "default-src 'none'; sandbox"
+	const exactCSP = "default-src 'none'"
+	const assetCSP = appCSP + ", frame-src 'none'"
+	routeHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Del(cspHeader)
+		http.Error(w, r.URL.Path, http.StatusGone)
+	})
 	d := startPolicyFixture(t, Options{
 		AdditionalCSP: "frame-src 'none'",
-		AppRoutes: []AppRoute{{
-			Path: "/parts/", CSP: routeCSP, Untrusted: true,
-			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Del(cspHeader)
-				http.Error(w, r.URL.Path, http.StatusGone)
-			}),
-		}},
+		AppRoutes: []AppRoute{
+			{Path: "/parts/", CSP: routeCSP, Untrusted: true, Handler: routeHandler},
+			{Path: "/notice", CSP: exactCSP, Handler: routeHandler},
+		},
 	}, pagePlatform{origin: "https://app.test", proven: true})
 
 	h := d.wailsConfiguration().Assets.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -92,8 +95,11 @@ func TestAppRouteKeepsItsPolicy(t *testing.T) {
 		status             int
 	}{
 		{"/parts/file", routeCSP, "/parts/file\n", http.StatusGone},
-		{"/parts", appCSP + ", frame-src 'none'", "asset", http.StatusOK},
-		{"/parts-other/file", appCSP + ", frame-src 'none'", "asset", http.StatusOK},
+		{"/parts", assetCSP, "asset", http.StatusOK},
+		{"/parts-other/file", assetCSP, "asset", http.StatusOK},
+		{"/notice", exactCSP, "/notice\n", http.StatusGone},
+		{"/noticeboard", assetCSP, "asset", http.StatusOK},
+		{"/notice/child", assetCSP, "asset", http.StatusOK},
 	} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
@@ -102,6 +108,21 @@ func TestAppRouteKeepsItsPolicy(t *testing.T) {
 		}
 		if rec.Code != tc.status || rec.Body.String() != tc.body {
 			t.Errorf("%s got %d %q, want %d %q", tc.path, rec.Code, rec.Body.String(), tc.status, tc.body)
+		}
+	}
+}
+
+func TestAppRouteRequiresCSP(t *testing.T) {
+	for _, csp := range []string{"", " \t"} {
+		options := Options{ID: "org.example.fixture", AppRoutes: []AppRoute{
+			{Path: "/notice", CSP: csp, Handler: http.NotFoundHandler()},
+		}}
+		listen := func(func(io.Reader)) (*connectionSink, error) {
+			return nil, errors.New("listener reached")
+		}
+		_, err := startDesktop(options, nativePagePlatform(), listen, func(*Desktop) error { return nil })
+		if err == nil || !strings.Contains(err.Error(), "requires a handler and a valid CSP header") {
+			t.Errorf("startup did not reject a route with empty CSP %q: %v", csp, err)
 		}
 	}
 }
@@ -126,9 +147,14 @@ func TestUntrustedRoutesRefusedWithoutPolicy(t *testing.T) {
 
 func windowPolicyFixture(t *testing.T, options Options) windowPolicy {
 	t.Helper()
+	return windowPolicyAtOrigin(t, options, "https://app.test")
+}
+
+func windowPolicyAtOrigin(t *testing.T, options Options, origin string) windowPolicy {
+	t.Helper()
 	var p windowPolicy
 	var attached bool
-	platform := pagePlatform{origin: "https://app.test", attach: func(_ application.Window, policy windowPolicy) {
+	platform := pagePlatform{origin: origin, attach: func(_ application.Window, policy windowPolicy) {
 		attached, p = true, policy
 	}}
 	options.Roles = []Role{{Name: "test", Path: "/index.html"}}
@@ -152,7 +178,7 @@ func TestNavigationStaysOnAppOrigin(t *testing.T) {
 		check(p, target, true)
 	}
 	for _, target := range []string{
-		"https://app.test:444/", "http://app.test/", "https://app.test.example.test/",
+		"https://app.test:444/", "http://app.test/", "http://app.test:443/", "https://app.test.example.test/",
 		"https://user@app.test/", "https://app.test./", "//app.test/", "/inside", "about:blank",
 		"http://127.0.0.1:4321/app",
 	} {
@@ -163,6 +189,32 @@ func TestNavigationStaysOnAppOrigin(t *testing.T) {
 		check(p, "http://127.0.0.1:4321/other?q=one", true)
 		check(p, "http://127.0.0.1:4322/app", false)
 		check(p, "https://app.test/index.html", true)
+	}
+}
+
+func TestNavigationUsesProductionAppOrigins(t *testing.T) {
+	for _, fixture := range []struct {
+		name, origin, inside string
+		outside              []string
+	}{
+		{"wails", "wails://localhost", "wails://localhost/page?q=a#b", []string{
+			"wails://wails.localhost/", "wails://localhost:80/", "http://localhost/",
+		}},
+		{"windows", "http://wails.localhost", "http://wails.localhost:80/page?q=a#b", []string{
+			"http://localhost/", "http://wails.localhost:81/", "https://wails.localhost:80/",
+		}},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			p := windowPolicyAtOrigin(t, Options{}, fixture.origin)
+			if !p.allowNavigation(fixture.inside) {
+				t.Errorf("production origin refused its own page %q", fixture.inside)
+			}
+			for _, target := range fixture.outside {
+				if p.allowNavigation(target) {
+					t.Errorf("production origin allowed wrong-origin navigation to %q", target)
+				}
+			}
+		})
 	}
 }
 

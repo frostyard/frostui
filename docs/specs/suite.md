@@ -187,8 +187,9 @@ with a JSON parser, not a text pattern.
    `TestBumpSuiteDerivesTheNextVersion`).
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
    lint and `CGO_ENABLED=1 go test -race ./...` in both `SUITE_MODULES`
-   modules (`suite` and `suite/gallery`). `make suite-cross` vets them for
-   windows/amd64 and windows/arm64. The `suite` job runs both. The
+   modules (`suite` and `suite/gallery`). It also runs the desktop race
+   tests with the `production` tag. `make suite-cross` vets both modules for
+   windows/amd64 and windows/arm64. The `suite` job runs both checks. The
    `suite-live` job runs `make suite-live` for the real-window gallery.
    `make suite-ci` runs all three suite targets locally. The explicit
    `CGO_ENABLED=1` beats the Makefile's file-wide 0, which makes `-race`

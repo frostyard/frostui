@@ -6,7 +6,9 @@ import (
 	"io"
 	"net"
 	"net/url"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -66,6 +68,123 @@ func TestNewPassesSinkObserver(t *testing.T) {
 	default:
 		t.Fatal("configured sink observer did not receive the connection")
 	}
+}
+
+// The accepted socket uses an in-memory pipe so synctest can tell when
+// both reads and the shutdown goroutine have reached their blocking points.
+type sinkFixtureListener struct {
+	accepted chan net.Conn
+	closed   chan struct{}
+	stop     sync.Once
+}
+
+func (l *sinkFixtureListener) Accept() (net.Conn, error) {
+	select {
+	case conn := <-l.accepted:
+		return conn, nil
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *sinkFixtureListener) Close() error {
+	l.stop.Do(func() { close(l.closed) })
+	return nil
+}
+
+func (*sinkFixtureListener) Addr() net.Addr { return nil }
+
+func TestSinkShutdownClosesConnectionsAndWaitsForObservers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, peer := net.Pipe()
+		defer server.Close()
+		defer peer.Close()
+		listener := &sinkFixtureListener{accepted: make(chan net.Conn, 1), closed: make(chan struct{})}
+		defer listener.Close()
+		listener.accepted <- server
+		sink := &connectionSink{
+			listener: listener, stop: make(chan struct{}), done: make(chan struct{}),
+			active: make(map[net.Conn]struct{}),
+		}
+		reading := make(chan struct{})
+		observerRead := make(chan error, 1)
+		peerRead := make(chan error, 1)
+		releaseObserver := make(chan struct{}, 1)
+		defer close(releaseObserver)
+		observerFinished := make(chan struct{})
+		shutdownFinished := make(chan struct{})
+
+		go sink.accept(func(r io.Reader) {
+			close(reading)
+			var data [1]byte
+			_, err := r.Read(data[:])
+			observerRead <- err
+			<-releaseObserver
+			close(observerFinished)
+		})
+		go func() {
+			var data [1]byte
+			_, err := peer.Read(data[:])
+			peerRead <- err
+		}()
+		synctest.Wait()
+		select {
+		case <-reading:
+		default:
+			t.Fatal("observer never started reading")
+		}
+		select {
+		case err := <-observerRead:
+			t.Fatalf("observer read returned before shutdown: %v", err)
+		default:
+		}
+
+		shutdown := (&Desktop{sink: sink}).wailsConfiguration().OnShutdown
+		go func() {
+			shutdown()
+			close(shutdownFinished)
+		}()
+		synctest.Wait()
+		select {
+		case <-listener.closed:
+		default:
+			t.Fatal("shutdown left the sink listener open")
+		}
+		select {
+		case err := <-peerRead:
+			if !errors.Is(err, io.EOF) {
+				t.Fatalf("peer read returned %v, want EOF from socket close", err)
+			}
+		default:
+			t.Fatal("shutdown left the accepted socket open")
+		}
+		select {
+		case err := <-observerRead:
+			if !errors.Is(err, io.ErrClosedPipe) {
+				t.Fatalf("observer read returned %v, want a closed pipe", err)
+			}
+		default:
+			t.Fatal("shutdown did not unblock the observer read")
+		}
+		select {
+		case <-shutdownFinished:
+			t.Fatal("shutdown returned before the observer finished")
+		default:
+		}
+
+		releaseObserver <- struct{}{}
+		synctest.Wait()
+		select {
+		case <-observerFinished:
+		default:
+			t.Fatal("observer did not finish after being released")
+		}
+		select {
+		case <-shutdownFinished:
+		default:
+			t.Fatal("shutdown did not finish after the observer returned")
+		}
+	})
 }
 
 func sinkAddress(proxy string) (string, error) {
@@ -146,6 +265,10 @@ func TestDevelopmentURLOpensNoSink(t *testing.T) {
 		if err == nil {
 			t.Fatal("production build accepted a development URL")
 		}
+		if err.Error() != "development URL requires a development build" {
+			t.Fatalf("production build returned the wrong development URL error: %v", err)
+		}
+		t.Log("production build refused the development URL before opening a sink")
 		return
 	}
 	if err != nil || d.sink != nil || d.policy.proxy != "" || d.wailsConfiguration().OnShutdown != nil {
