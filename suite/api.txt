@@ -11,8 +11,14 @@ const suite/jobs.LevelOutput Level
 const suite/jobs.LevelWarn Level
 const suite/jobs.Queued Status
 const suite/jobs.Running Status
+field suite/desktop.AppRoute.CSP string
+field suite/desktop.AppRoute.Handler http.Handler
+field suite/desktop.AppRoute.Path string
+field suite/desktop.AppRoute.Untrusted bool
 field suite/desktop.NotificationCallbacks.AppID func(id string) string
 field suite/desktop.NotificationCallbacks.Click func(appID, id string)
+field suite/desktop.Options.AdditionalCSP string
+field suite/desktop.Options.AppRoutes []AppRoute
 field suite/desktop.Options.Assets application.AssetOptions
 field suite/desktop.Options.CSD bool
 field suite/desktop.Options.Description string
@@ -21,6 +27,7 @@ field suite/desktop.Options.ID string
 field suite/desktop.Options.Name string
 field suite/desktop.Options.Notifications NotificationCallbacks
 field suite/desktop.Options.OnSecondLaunch func([]string)
+field suite/desktop.Options.OpenSchemes []string
 field suite/desktop.Options.QuitParticipants map[string]func(context.Context) bool
 field suite/desktop.Options.QuitTimeout time.Duration
 field suite/desktop.Options.Roles []Role
@@ -88,6 +95,7 @@ method (*Queue) suite/jobs.CancelAll()
 method (*Queue) suite/jobs.ClearConsole()
 method (*Queue) suite/jobs.Enqueue(...Job)
 method (*Queue) suite/jobs.Snapshot() Snapshot
+type suite/desktop.AppRoute struct
 type suite/desktop.Desktop struct
 type suite/desktop.NotificationCallbacks struct
 type suite/desktop.Options struct

@@ -28,7 +28,8 @@ decisions and running-step close policy.
 The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
 console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
 The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
-windows, single-instance argument forwarding and kept window size.
+windows, single-instance argument forwarding, kept window size and asset
+content policy.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.

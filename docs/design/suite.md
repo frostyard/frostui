@@ -389,8 +389,11 @@ neither shell, and would need one only if frostnotes gets a desktop window.
 The [desktop core](../specs/suite.md#desktop) implements
 [P5-S1](../plans/suite.md#phase-5--linuxs-desktop-large): application
 identity, role windows, single-instance forwarding and kept window size.
-The same phase schedules the page policy, native frame, service bindings,
-tray and notifications, close and quit rules, and bridge.
+P5-S2 adds the asset policy, the window-policy decisions, the opener and
+the loopback sink. All platforms refuse untrusted app routes while native
+policy attachment and proof are pending. The same phase schedules Linux's
+native frame and policy attachment, service bindings, tray and
+notifications, close and quit rules, and bridge.
 
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments
@@ -525,7 +528,7 @@ exports nothing.
 **Page policy.** The kit holds it, and an app adds to it, never removes
 from it:
 - **CSP:** every page gets the app's content security policy. It loads
-  nothing from the network unless the app adds a source.
+  from app sources. Additional policies constrain the resulting page further.
 - **Navigation:** the web view's navigation policy keeps a window on the
   app's own origin, and on the development URL only in a development
   build.
