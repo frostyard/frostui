@@ -70,17 +70,19 @@ func TestNewPassesSinkObserver(t *testing.T) {
 	}
 }
 
-// The accepted socket uses an in-memory pipe so synctest can tell when
-// both reads and the shutdown goroutine have reached their blocking points.
+// The listener can accept a connection and pause before handing it to
+// the accept loop for observer registration.
 type sinkFixtureListener struct {
-	accepted chan net.Conn
-	closed   chan struct{}
-	stop     sync.Once
+	accepted       chan net.Conn
+	returnAccepted <-chan struct{}
+	closed         chan struct{}
+	stop           sync.Once
 }
 
 func (l *sinkFixtureListener) Accept() (net.Conn, error) {
 	select {
 	case conn := <-l.accepted:
+		<-l.returnAccepted
 		return conn, nil
 	case <-l.closed:
 		return nil, net.ErrClosed
@@ -95,54 +97,56 @@ func (l *sinkFixtureListener) Close() error {
 func (*sinkFixtureListener) Addr() net.Addr { return nil }
 
 func TestSinkShutdownClosesConnectionsAndWaitsForObservers(t *testing.T) {
+	t.Run("observer reading", func(t *testing.T) { testSinkShutdown(t, false) })
+	t.Run("observer registration pending", func(t *testing.T) { testSinkShutdown(t, true) })
+}
+
+func testSinkShutdown(t *testing.T, pending bool) {
+	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		server, peer := net.Pipe()
 		defer server.Close()
 		defer peer.Close()
-		listener := &sinkFixtureListener{accepted: make(chan net.Conn, 1), closed: make(chan struct{})}
+		returnAccepted := make(chan struct{}, 1)
+		defer close(returnAccepted)
+		listener := &sinkFixtureListener{accepted: make(chan net.Conn), returnAccepted: returnAccepted, closed: make(chan struct{})}
 		defer listener.Close()
-		listener.accepted <- server
 		sink := &connectionSink{
 			listener: listener, stop: make(chan struct{}), done: make(chan struct{}),
 			active: make(map[net.Conn]struct{}),
 		}
-		reading := make(chan struct{})
-		observerRead := make(chan error, 1)
-		peerRead := make(chan error, 1)
 		releaseObserver := make(chan struct{}, 1)
 		defer close(releaseObserver)
-		observerFinished := make(chan struct{})
-		shutdownFinished := make(chan struct{})
 
+		// Each Wait synchronizes with the state set before the reads,
+		// callback, and shutdown block or return.
+		var reading, readReturned, observerFinished, shutdownFinished bool
+		var observerErr, peerErr error
 		go sink.accept(func(r io.Reader) {
-			close(reading)
+			reading = true
 			var data [1]byte
-			_, err := r.Read(data[:])
-			observerRead <- err
+			_, observerErr = r.Read(data[:])
+			readReturned = true
 			<-releaseObserver
-			close(observerFinished)
+			observerFinished = true
 		})
 		go func() {
 			var data [1]byte
-			_, err := peer.Read(data[:])
-			peerRead <- err
+			_, peerErr = peer.Read(data[:])
 		}()
-		synctest.Wait()
-		select {
-		case <-reading:
-		default:
-			t.Fatal("observer never started reading")
+		listener.accepted <- server
+		if !pending {
+			returnAccepted <- struct{}{}
 		}
-		select {
-		case err := <-observerRead:
-			t.Fatalf("observer read returned before shutdown: %v", err)
-		default:
+		synctest.Wait()
+		if wantReading := !pending; reading != wantReading || readReturned {
+			t.Fatalf("before shutdown, observer reading=%v, want %v, read returned=%v (%v)", reading, wantReading, readReturned, observerErr)
 		}
 
 		shutdown := (&Desktop{sink: sink}).wailsConfiguration().OnShutdown
 		go func() {
 			shutdown()
-			close(shutdownFinished)
+			shutdownFinished = true
 		}()
 		synctest.Wait()
 		select {
@@ -150,39 +154,26 @@ func TestSinkShutdownClosesConnectionsAndWaitsForObservers(t *testing.T) {
 		default:
 			t.Fatal("shutdown left the sink listener open")
 		}
-		select {
-		case err := <-peerRead:
-			if !errors.Is(err, io.EOF) {
-				t.Fatalf("peer read returned %v, want EOF from socket close", err)
+		if pending {
+			if shutdownFinished {
+				t.Fatal("shutdown returned with observer registration pending")
 			}
-		default:
-			t.Fatal("shutdown left the accepted socket open")
+			returnAccepted <- struct{}{}
+			synctest.Wait()
 		}
-		select {
-		case err := <-observerRead:
-			if !errors.Is(err, io.ErrClosedPipe) {
-				t.Fatalf("observer read returned %v, want a closed pipe", err)
-			}
-		default:
-			t.Fatal("shutdown did not unblock the observer read")
+		if !errors.Is(peerErr, io.EOF) {
+			t.Fatalf("shutdown left the accepted socket open or peer read did not return EOF: %v", peerErr)
 		}
-		select {
-		case <-shutdownFinished:
+		if !readReturned || !errors.Is(observerErr, io.ErrClosedPipe) {
+			t.Fatalf("shutdown did not unblock the observer read with a closed pipe: %v", observerErr)
+		}
+		if shutdownFinished {
 			t.Fatal("shutdown returned before the observer finished")
-		default:
 		}
-
 		releaseObserver <- struct{}{}
 		synctest.Wait()
-		select {
-		case <-observerFinished:
-		default:
-			t.Fatal("observer did not finish after being released")
-		}
-		select {
-		case <-shutdownFinished:
-		default:
-			t.Fatal("shutdown did not finish after the observer returned")
+		if !observerFinished || !shutdownFinished {
+			t.Fatalf("after releasing the callback, observer finished=%v, shutdown finished=%v", observerFinished, shutdownFinished)
 		}
 	})
 }
