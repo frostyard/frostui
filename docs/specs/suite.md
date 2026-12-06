@@ -36,8 +36,11 @@ an empty object leave the URL alone. The role supplies the title, starting
 dimensions and minimum dimensions. A singleton role opens once. A role
 with `Many` opens a separate window per key, or a fresh window on every
 open with an empty key. Reopening an existing window raises it and retains
-its original page data. When an owner role's window closes, each open
-window whose role names that owner in `ClosesWith` closes as well.
+its original page data. A matching request during creation returns
+`ErrWindowOpening`, allowing a Wails creation callback to open a different
+instance without waiting on its own creation. When an owner role's window
+closes, each open window whose role names that owner in `ClosesWith`
+closes as well.
 
 One singleton role can set `KeepSize`. When the app supplies
 `WindowStatePath`, the kit reads and writes `width`, `height` and

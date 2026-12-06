@@ -105,3 +105,4 @@ type suite/jobs.Queue struct
 type suite/jobs.Snapshot struct
 type suite/jobs.State struct
 type suite/jobs.Status string
+var suite/desktop.ErrWindowOpening = errors.New("desktop window is opening")

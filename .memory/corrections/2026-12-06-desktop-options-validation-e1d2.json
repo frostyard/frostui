@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop",
+  "correction": "Exercise each invalid desktop configuration and verify that a valid singleton receives the caller's state file path.",
+  "evidence": "frostyard/frostui feat/suite-desktop-core, owner review round 1 of head cde8c0677d0cb60ca5cd3c642f12c9e863028e4d.",
+  "promoted_to": "suite/desktop/desktop_test.go"
+}

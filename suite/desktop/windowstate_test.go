@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 func TestWindowStateReadsFrostmailsFile(t *testing.T) {
@@ -41,6 +42,32 @@ func TestWindowStateReadsFrostmailsFile(t *testing.T) {
 	d.keeper.observe(1400, 880, false)
 	d.keeper.flush()
 	assertStateFile(t, path, 1400, 880, false)
+}
+
+func TestCloseFlushesWindowState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	d := fixtureDesktop(t, Options{
+		Roles:           []Role{{Name: "workspace", KeepSize: true}},
+		WindowStatePath: path,
+	})
+	flushes := watchKeeper(t, d.keeper)
+	w := openFixture(t, d, "workspace", "", nil)
+	w.width, w.height = 1250, 840
+	w.emit(events.Common.WindowDidResize)
+	w.width, w.height, w.maximised = 1920, 1080, true
+	w.emit(events.Common.WindowMaximise)
+	if len(*flushes) != 2 {
+		t.Fatalf("observations queued %d writes, want 2", len(*flushes))
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("state file changed before close or timer: %v", err)
+	}
+
+	w.Close()
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("window close did not flush state: %v", err)
+	}
+	assertStateFile(t, path, 1250, 840, true)
 }
 
 func TestWindowStateSize(t *testing.T) {

@@ -78,19 +78,72 @@ func TestKitReadsNoEnvironment(t *testing.T) {
 	}
 }
 
+func TestNewDesktopOptions(t *testing.T) {
+	const id = "org.example.fixture"
+	for _, tc := range []struct {
+		name, want string
+		options    Options
+	}{
+		{name: "empty ID", want: "desktop ID is required"},
+		{name: "non-HTTP URL", want: "development URL must be an absolute HTTP or HTTPS URL",
+			options: Options{ID: id, DevelopmentURL: "ftp://example.org/dev"}},
+		{name: "duplicate roles", want: "duplicate desktop role",
+			options: Options{ID: id, Roles: []Role{{Name: "owner"}, {Name: "owner"}}}},
+		{name: "unknown owner", want: "closes with unknown role",
+			options: Options{ID: id, Roles: []Role{{Name: "child", ClosesWith: "absent"}}}},
+		{name: "many kept windows", want: "only one singleton desktop role",
+			options: Options{ID: id, Roles: []Role{{Name: "editor", Many: true, KeepSize: true}}}},
+		{name: "multiple kept roles", want: "only one singleton desktop role",
+			options: Options{ID: id, Roles: []Role{{Name: "editor", KeepSize: true}, {Name: "preview", KeepSize: true}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := newDesktop(tc.options); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("newDesktop error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+	t.Run("singleton kept window", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "window.json")
+		d, err := newDesktop(Options{
+			ID:              id,
+			DevelopmentURL:  "https://example.org/dev",
+			Roles:           []Role{{Name: "owner", KeepSize: true}, {Name: "child", ClosesWith: "owner"}},
+			WindowStatePath: path,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.keeper == nil || d.keeper.path != path || d.keeper.role.Name != "owner" {
+			t.Fatal("valid singleton did not get the caller's window-state path")
+		}
+	})
+}
+
 func TestWebKitWorkarounds(t *testing.T) {
-	var set []string
-	setenv := func(name, value string) error {
-		set = append(set, name+"="+value)
-		return nil
-	}
-	if err := (WebKitWorkarounds{}).apply(setenv); err != nil || len(set) != 0 {
-		t.Fatalf("zero workarounds set %v: %v", set, err)
-	}
-	if err := (WebKitWorkarounds{EnableSKIACPURendering: true}).apply(setenv); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(set, []string{"WEBKIT_SKIA_ENABLE_CPU_RENDERING=1"}) {
-		t.Fatalf("explicit workaround set %v", set)
+	const dmabuf = "WEBKIT_DISABLE_DMABUF_RENDERER=1"
+	const skia = "WEBKIT_SKIA_ENABLE_CPU_RENDERING=1"
+	for _, tc := range []struct {
+		name    string
+		options WebKitWorkarounds
+		want    []string
+	}{
+		{"disabled", WebKitWorkarounds{}, nil},
+		{"dmabuf", WebKitWorkarounds{DisableDMABUFRenderer: true}, []string{dmabuf}},
+		{"skia", WebKitWorkarounds{EnableSKIACPURendering: true}, []string{skia}},
+		{"both", WebKitWorkarounds{DisableDMABUFRenderer: true, EnableSKIACPURendering: true}, []string{dmabuf, skia}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var set []string
+			if err := tc.options.apply(func(name, value string) error {
+				set = append(set, name+"="+value)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			slices.Sort(set)
+			if !slices.Equal(set, tc.want) {
+				t.Fatalf("workarounds set %q, want %q", set, tc.want)
+			}
+		})
 	}
 }

@@ -1,10 +1,13 @@
 package desktop
 
 import (
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -12,10 +15,12 @@ import (
 
 type fakeWindow struct {
 	application.Window
-	options application.WebviewWindowOptions
-	closing func(*application.WindowEvent)
-	raised  []string
-	closes  int
+	options       application.WebviewWindowOptions
+	listeners     map[events.WindowEventType]func(*application.WindowEvent)
+	raised        []string
+	closes        int
+	width, height int
+	maximised     bool
 }
 
 func (w *fakeWindow) Name() string { return w.options.Name }
@@ -27,14 +32,24 @@ func (w *fakeWindow) UnMinimise() { w.raised = append(w.raised, "unminimise") }
 func (w *fakeWindow) Focus()      { w.raised = append(w.raised, "focus") }
 func (w *fakeWindow) Close() {
 	w.closes++
-	w.closing(nil)
+	w.emit(events.Common.WindowClosing)
+}
+
+func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }
+func (w *fakeWindow) IsMaximised() bool { return w.maximised }
+
+func (w *fakeWindow) emit(event events.WindowEventType) {
+	if listener := w.listeners[event]; listener != nil {
+		listener(nil)
+	}
 }
 
 func (w *fakeWindow) OnWindowEvent(event events.WindowEventType, fn func(*application.WindowEvent)) func() {
-	if event == events.Common.WindowClosing {
-		w.closing = fn
+	if w.listeners == nil {
+		w.listeners = make(map[events.WindowEventType]func(*application.WindowEvent))
 	}
-	return func() {}
+	w.listeners[event] = fn
+	return func() { delete(w.listeners, event) }
 }
 
 func fixtureDesktop(t *testing.T, options Options) *Desktop {
@@ -44,6 +59,7 @@ func fixtureDesktop(t *testing.T, options Options) *Desktop {
 	if err != nil {
 		t.Fatal(err)
 	}
+	d.invoke = func(fn func()) { fn() }
 	d.create = func(options application.WebviewWindowOptions) application.Window {
 		window := &fakeWindow{options: options}
 		d.windowCreated(window)
@@ -121,6 +137,105 @@ func TestClosesWith(t *testing.T) {
 	}
 	if reopened := openFixture(t, d, "dependent", "b", nil); reopened == second {
 		t.Fatal("dependent window is still registered after it closed")
+	}
+}
+
+func TestOpenFromCreationCallback(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner", Title: "Owner"},
+		{Name: "companion", ClosesWith: "owner"},
+	}})
+	create := d.create
+	var companion application.Window
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		if !d.mu.TryLock() {
+			t.Error("registry lock held across the creation callback")
+			return &fakeWindow{options: options}
+		}
+		d.mu.Unlock()
+
+		window := create(options) // Wails invokes the kit's OnCreate hook first.
+		if options.Title == "Owner" {
+			match, err := d.Open("owner", "different key", nil)
+			if match != nil || !errors.Is(err, ErrWindowOpening) {
+				t.Errorf("reentrant request for the pending owner returned %v, %v", match, err)
+			}
+			companion, err = d.Open("companion", "", nil)
+			if err != nil || companion == nil {
+				t.Errorf("inline companion open returned %v, %v", companion, err)
+			}
+		}
+		return window
+	}
+	owner := openFixture(t, d, "owner", "", nil)
+	if companion == nil {
+		t.Fatal("creation callback did not open a companion")
+	}
+	owner.Close()
+	if companion.(*fakeWindow).closes != 1 {
+		t.Fatal("the companion did not close with its owner")
+	}
+}
+
+func TestOpenWhileMatchingWindowIsPending(t *testing.T) {
+	for _, tc := range []struct {
+		name, secondKey string
+		many            bool
+	}{
+		{"singleton", "different", false},
+		{"keyed", "same", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", Many: tc.many}}})
+				create := d.create
+				entered, resume := make(chan struct{}), make(chan struct{})
+				var creations atomic.Int32
+				d.create = func(options application.WebviewWindowOptions) application.Window {
+					window := create(options)
+					if creations.Add(1) == 1 {
+						close(entered)
+						<-resume
+					}
+					return window
+				}
+				var first application.Window
+				var firstErr error
+				go func() { first, firstErr = d.Open("editor", "same", nil) }()
+				<-entered
+				got, err := d.Open("editor", tc.secondKey, nil)
+				close(resume)
+				synctest.Wait()
+
+				if got != nil || !errors.Is(err, ErrWindowOpening) || creations.Load() != 1 {
+					t.Fatalf("matching call during creation returned %v, %v after %d creations", got, err, creations.Load())
+				}
+				if firstErr != nil || first == nil {
+					t.Fatalf("original open returned %v, %v", first, firstErr)
+				}
+				if again := openFixture(t, d, "editor", tc.secondKey, nil); again != first {
+					t.Fatal("matching call did not raise the completed window")
+				}
+			})
+		})
+	}
+}
+
+func TestClosesWithPendingDependent(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner"},
+		{Name: "dependent", ClosesWith: "owner"},
+	}})
+	owner := openFixture(t, d, "owner", "", nil)
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options)
+		owner.Close()
+		return window
+	}
+	dependent := openFixture(t, d, "dependent", "", nil)
+	if dependent.closes != 1 {
+		t.Fatalf("dependent closed %d times after creation, want 1", dependent.closes)
 	}
 }
 

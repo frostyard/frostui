@@ -81,11 +81,11 @@ type Desktop struct {
 	roles   map[string]Role
 	keeper  *windowKeeper
 
-	openMu sync.Mutex
 	mu     sync.Mutex
 	nextID uint64
 	opened map[string]*roleWindow
 	create func(application.WebviewWindowOptions) application.Window
+	invoke func(func())
 }
 
 // New constructs the process's Wails application. Call it before App.Run.
@@ -103,6 +103,7 @@ func New(options Options) (*Desktop, error) {
 		}
 	}
 	d.app = application.New(wailsOptions(options))
+	d.invoke = application.InvokeSync
 	d.app.Window.OnCreate(d.windowCreated)
 	d.create = func(options application.WebviewWindowOptions) application.Window {
 		return d.app.Window.NewWithOptions(options)
