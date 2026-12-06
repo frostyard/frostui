@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PaneWorkspace, SourceList, Wizard } from "@frostyard/frostui/controls";
 import { CommandCenterTour, checkCommandCenter } from "./command-center.jsx";
+import { visibleInWindow } from "./readiness.js";
 
 const pages = [
   { id: "project", title: "Name the project", label: "Project name", value: "Field notes" },
@@ -77,9 +78,11 @@ export function checkShellTourKeys({ show, frames, monitor, capture }) {
         const active = document.querySelector('[aria-label="Page progress"] [aria-current="step"]');
         const title = document.querySelector('.frostui-wizard-page [data-slot="page-header-title"]');
         const input = document.querySelector(".gallery-wizard-field input");
-        const review = [...document.querySelectorAll(".gallery-wizard-review dd")].map((entry) => entry.textContent);
-        return active?.textContent === page.title && title?.textContent === page.title &&
-          (page.label ? input?.value === page.value : pages.slice(0, -1).every(({ value }, i) => review[i] === value));
+        const review = [...document.querySelectorAll(".gallery-wizard-review dd")];
+        return active?.textContent === page.title && visibleInWindow(active) &&
+          title?.textContent === page.title && visibleInWindow(title) &&
+          (page.label ? input?.value === page.value && visibleInWindow(input) :
+            pages.slice(0, -1).every(({ value }, i) => review[i]?.textContent === value && visibleInWindow(review[i])));
       };
       while (!pageReady()) await frames();
       if (index === 0) {
@@ -95,13 +98,20 @@ export function checkShellTourKeys({ show, frames, monitor, capture }) {
     show(<WorkspaceTour />);
     if (!capture) return;
     const pane = (name) => document.querySelector(`[data-slot="pane-workspace"] :is(aside,section)[aria-label="${name}"]`);
-    while (!pane("Files")?.querySelector('[aria-current="true"][aria-label="Overview.md"]') ||
-      !pane("Preview")?.textContent.includes(workspaceFiles.overview.body) ||
-      !pane("Details")?.textContent.includes("Markdown document") ||
-      !(pane("Files").getBoundingClientRect().right < pane("Preview").getBoundingClientRect().left &&
-        pane("Preview").getBoundingClientRect().right < pane("Details").getBoundingClientRect().left)) {
-      await frames();
-    }
+    const panesReady = () => {
+      const files = pane("Files");
+      const preview = pane("Preview");
+      const details = pane("Details");
+      const selected = files?.querySelector('[aria-current="true"][aria-label="Overview.md"]');
+      const previewText = preview?.querySelector("p");
+      const detailsText = details?.querySelector("p");
+      return visibleInWindow(selected) &&
+        previewText?.textContent === workspaceFiles.overview.body && visibleInWindow(previewText) &&
+        detailsText?.textContent === "Markdown document" && visibleInWindow(detailsText) &&
+        files.getBoundingClientRect().right < preview.getBoundingClientRect().left &&
+        preview.getBoundingClientRect().right < details.getBoundingClientRect().left;
+    };
+    while (!panesReady()) await frames();
     await frames();
     monitor.report("pane-workspace");
   }

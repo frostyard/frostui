@@ -39,9 +39,10 @@ const shellScenes = [
   "command-center-job", "command-center-recovered",
   "wizard-page-1", "wizard-page-2", "wizard-page-3", "wizard-page-4", "pane-workspace",
 ];
-const shellKeys = ["1", "ctrl+j", "Return", "Return", "Return", "2", "Return", "Return", "Return", "3"];
+const shellKeys = ["1", "ctrl+j", "Up", "Up", "Up", "Return", "Return", "Return", "2", "Return", "Return", "Return", "3"];
 const shellAcknowledgements = [
-  "command-center-ready", "command-center-console-ready", "command-center-job", "command-center-recovered",
+  "command-center-ready", "command-center-console-ready", "command-center-console-resized",
+  "command-center-job", "command-center-recovered",
   "command-center-complete", "wizard-page-1", "wizard-page-2", "wizard-page-3", "wizard-page-4", "pane-workspace",
 ];
 const scenes = [
@@ -524,7 +525,7 @@ esac
 case "$1" in
   search) printf '42\\n' ;;
   getactivewindow) printf '42\\n' ;;
-  key) printf '%s\\n' "$2" >> "$GALLERY_KEY_LOG" ;;
+  key) printf '%s\\n' "${'$'}{@:2}" >> "$GALLERY_KEY_LOG" ;;
   windowactivate|mousemove|mousedown|mouseup) : ;;
   *) exit 2 ;;
 esac

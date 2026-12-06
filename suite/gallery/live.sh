@@ -545,6 +545,8 @@ if [[ ${1:-} == --session ]]; then
 			printf 'suite-live: %s / %s / base=%s Wizard: keyboard moves through the footer (input → Back → Next → Cancel → Next → Back)\n' "$policy" "$scheme" "$base"
 			gallery_key 1 command-center-ready
 			gallery_key ctrl+j command-center-console-ready
+			xdotool key Up Up || trace_fail 'could not enlarge the console'
+			gallery_key Up command-center-console-resized
 			gallery_key Return command-center-job
 			gallery_capture command-center-job
 			gallery_key Return command-center-recovered

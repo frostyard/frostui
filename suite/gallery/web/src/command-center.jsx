@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Alert, Button, CommandCenter, JobCard, JobsSource, jobsEventName, PageHeader, StatusBarItem,
 } from "@frostyard/frostui/controls";
+import { visibleInWindow } from "./readiness.js";
 
 const scannedLine = "Scanned 12 project files";
 const indexedLine = "Indexed 12 project files";
@@ -79,17 +80,19 @@ export function CommandCenterTour({ jobs, monitor }) {
         selectedId: "index",
         onSelectionChange: () => {},
       }}
-      console={{ lines: snapshot?.lines ?? [], onClear: clear }}
+      console={{ lines: snapshot?.lines ?? [], onClear: clear, offeredLevels: ["info", "output"] }}
       status={{
         label: "Job status",
         children: <StatusBarItem label="Index job" value={current ? `${current.status || "Starting"} (${Math.max(0, current.fraction) * 100}%)` : job?.state === "done" ? "Complete" : "Idle"} />,
       }}
     >
       <div className="gallery-command-page" data-sequence={snapshot?.sequence}>
-        <PageHeader title="File index" description="Build the searchable index for this project." />
-        <Button id="gallery-job-action" variant="primary" disabled={!snapshot}
-          onClick={() => void jobs.action(action).catch(reportError)}>{actionLabel}</Button>
-        {error && <Alert variant="inline" message={error} />}
+        <div className="gallery-command-actions">
+          <PageHeader title="File index" description="Build the searchable index for this project." />
+          <Button id="gallery-job-action" variant="primary" disabled={!snapshot}
+            onClick={() => void jobs.action(action).catch(reportError)}>{actionLabel}</Button>
+          {error && <Alert variant="inline" message={error} />}
+        </div>
         {job && <JobCard job={job} />}
       </div>
     </CommandCenter>
@@ -100,10 +103,7 @@ function consoleLineVisible(text) {
   const output = document.querySelector('[aria-label="Console output"]');
   const line = [...(output?.querySelectorAll(".frostui-console-text") ?? [])]
     .find((node) => node.textContent.trim() === text);
-  if (!line) return false;
-  const row = line.getBoundingClientRect();
-  const viewport = output.getBoundingClientRect();
-  return row.height > 0 && row.top >= viewport.top && row.bottom <= viewport.bottom;
+  return visibleInWindow(line);
 }
 
 export async function checkCommandCenter({ showCommandCenter, frames, monitor, capture }) {
@@ -117,16 +117,32 @@ export async function checkCommandCenter({ showCommandCenter, frames, monitor, c
     monitor.report(stage);
   };
   const sequence = () => Number(document.querySelector(".gallery-command-page").dataset.sequence);
-  const status = () => document.querySelector('[aria-label="Job status"]').textContent;
+  const statusShows = (text) => {
+    const item = document.querySelector('[aria-label="Job status"] [data-slot="status-bar-item"]');
+    return item?.textContent.includes(text) && visibleInWindow(item);
+  };
   await wait("command-center-ready", () => {
-    if (!jobs.initial() || sequence() !== 0 || !status().includes("Idle")) return false;
+    if (!jobs.initial() || sequence() !== 0 || !statusShows("Idle")) return false;
     document.getElementById("gallery-job-action").focus();
     return true;
   });
-  await wait("command-center-console-ready", () => document.querySelector('[aria-label="Console output"]'));
+  const consolePane = () => document.querySelector(".frostui-command-center-console");
+  const resizeHandle = () => document.querySelector('[aria-label="Resize console"]');
+  let initialConsoleSize;
+  await wait("command-center-console-ready", () => {
+    if (!consolePane() || !resizeHandle()) return false;
+    initialConsoleSize = Number(resizeHandle().getAttribute("aria-valuenow"));
+    resizeHandle().focus();
+    return true;
+  });
+  await wait("command-center-console-resized", () => {
+    if (initialConsoleSize - Number(resizeHandle().getAttribute("aria-valuenow")) < 14) return false;
+    document.getElementById("gallery-job-action").focus();
+    return true;
+  });
   await wait("command-center-job", () => jobs.live(sequence()) &&
-    status().includes("Scanning files (25%)") && consoleLineVisible(scannedLine));
+    statusShows("Scanning files (25%)") && consoleLineVisible(scannedLine));
   await wait("command-center-recovered", () => jobs.recovered(sequence()) &&
-    status().includes("Writing index (75%)") && consoleLineVisible(indexedLine));
-  await wait("command-center-complete", () => status().includes("Complete"));
+    statusShows("Writing index (75%)") && consoleLineVisible(indexedLine));
+  await wait("command-center-complete", () => statusShows("Complete"));
 }
