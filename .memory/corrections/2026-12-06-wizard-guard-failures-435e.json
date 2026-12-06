@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite Wizard behavior",
+  "correction": "Assert that rejected validation and a throwing Cancel guard leave the page in place and release the footer. Verify a synchronous allowance still invokes the action.",
+  "evidence": "frostyard/frostui feat/suite-wizard-behavior, cross-review round 1 blocker confirmed by owner review. Reviewed code: https://github.com/frostyard/frostui/blob/a93edb34c5f748f0e6f6204c3e79916aa6156ac9/suite/web/src/controls/Wizard.tsx#L110-L116",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}

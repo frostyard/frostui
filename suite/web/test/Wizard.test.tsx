@@ -18,6 +18,7 @@ const railSteps = [
 const steps = railSteps.map((step) => (step.state === "running" ? { ...step, state: "waiting" as const } : step));
 
 const labels = { steps: "Setup steps", progress: "Page progress", back: "Back", next: "Next", cancel: "Cancel" };
+const footerActions = ["Back", "Next", "Cancel"] as const;
 
 type Decision = { kind: "allow" } | { kind: "refuse"; reason?: string };
 type TestWizardProps = Partial<WizardProps> & {
@@ -55,10 +56,23 @@ function action(name: "Back" | "Next" | "Cancel") {
 
 function deferredDecision() {
   let settle: (decision: Decision) => void = () => {};
-  const promise = new Promise<Decision>((resolve) => {
+  let reject: (error: Error) => void = () => {};
+  const promise = new Promise<Decision>((resolve, fail) => {
     settle = resolve;
+    reject = fail;
   });
-  return { promise, answer: (decision: Decision) => act(async () => settle(decision)) };
+  return { promise, settle, reject, answer: (decision: Decision) => act(async () => settle(decision)) };
+}
+
+const wizardTransitions = [
+  { change: "page", props: { activeStepId: "review", title: "Review" }, heading: "Review", running: false },
+  { change: "running state", props: { steps: railSteps }, heading: "Details", running: true },
+];
+
+function expectWizardState(heading: string, running: boolean) {
+  expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+  const rail = within(screen.getByRole("list", { name: labels.steps }));
+  expect(rail.queryByText("Running") !== null).toBe(running);
 }
 
 function Setup() {
@@ -200,6 +214,79 @@ it("Wizard: Next waits for validation and shows its reason", async () => {
   expect(onNext).toHaveBeenCalledOnce();
 });
 
+it.each(wizardTransitions)("Wizard: a $change change clears an existing validation reason", async (transition) => {
+  const validation = deferredDecision();
+  const view = renderWizard({ canAdvance: () => validation.promise });
+
+  fireEvent.click(action("Next"));
+  await validation.answer({ kind: "refuse", reason: "Device name is required." });
+  expect(screen.getByRole("alert").textContent).toBe("Device name is required.");
+
+  view.update(transition.props);
+  expectWizardState(transition.heading, transition.running);
+  expect(screen.getByRole("alert").textContent).toBe("");
+});
+
+it("Wizard: a rejected validation keeps the page and releases the footer", async () => {
+  const validation = deferredDecision();
+  const onNext = vi.fn();
+  renderWizard({ canAdvance: () => validation.promise, onNext });
+
+  fireEvent.click(action("Next"));
+  expect(action("Next").disabled).toBe(true);
+  await act(async () => validation.reject(new Error("Validation failed")));
+
+  expect(onNext).not.toHaveBeenCalled();
+  expectWizardState("Details", false);
+  for (const name of footerActions) expect(action(name).disabled).toBe(false);
+});
+
+it("Wizard: a thrown Cancel guard releases the footer for a synchronous allow", async () => {
+  const canCancel = vi
+    .fn<() => Decision>(() => ({ kind: "allow" }))
+    .mockImplementationOnce(() => {
+      throw new Error("Cancel policy failed");
+    });
+  const onCancel = vi.fn();
+  renderWizard({ canCancel, onCancel });
+
+  await act(async () => {
+    fireEvent.click(action("Cancel"));
+  });
+  expect(canCancel).toHaveBeenCalledOnce();
+  expect(onCancel).not.toHaveBeenCalled();
+  expectWizardState("Details", false);
+  for (const name of footerActions) expect(action(name).disabled).toBe(false);
+
+  await act(async () => {
+    fireEvent.click(action("Cancel"));
+  });
+  expect(canCancel).toHaveBeenCalledTimes(2);
+  expect(onCancel).toHaveBeenCalledOnce();
+});
+
+it.each(wizardTransitions)("Wizard: a $change change in the allow batch discards Next", async (transition) => {
+  const validation = deferredDecision();
+  const onNext = vi.fn();
+  const view = renderWizard({ canAdvance: () => validation.promise, onNext });
+
+  fireEvent.click(action("Next"));
+  expect(action("Next").disabled).toBe(true);
+  await act(async () => {
+    validation.settle({ kind: "allow" });
+    // Let the awaited guard queue its answer while the outer act still holds the commit.
+    await validation.promise;
+    view.update(transition.props);
+    expectWizardState("Details", false);
+    expect(action("Next").disabled).toBe(true);
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  expectWizardState(transition.heading, transition.running);
+  expect(action("Next").disabled).toBe(transition.running);
+  expect(onNext).not.toHaveBeenCalled();
+});
+
 it("Wizard: a running step disables Back, Next and Cancel", async () => {
   const validation = deferredDecision();
   const canAdvance = vi.fn(() => validation.promise);
@@ -209,7 +296,7 @@ it("Wizard: a running step disables Back, Next and Cancel", async () => {
   const onCancel = vi.fn();
   const view = renderWizard({ canAdvance, canCancel, onBack, onNext, onCancel, steps: railSteps });
 
-  for (const name of ["Back", "Next", "Cancel"] as const) {
+  for (const name of footerActions) {
     const button = action(name);
     expect(button.disabled).toBe(true);
     fireEvent.click(button);

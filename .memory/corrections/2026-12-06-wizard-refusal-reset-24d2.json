@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite Wizard behavior",
+  "correction": "Assert that a displayed validation refusal clears immediately when the page or running state changes, without another footer action.",
+  "evidence": "frostyard/frostui feat/suite-wizard-behavior, cross-review round 1 blocker confirmed by owner review. Reviewed code: https://github.com/frostyard/frostui/blob/a93edb34c5f748f0e6f6204c3e79916aa6156ac9/suite/web/src/controls/Wizard.tsx#L64-L70",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}
