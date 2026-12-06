@@ -1,10 +1,11 @@
 import "./style.css";
-import { Button, ControlsProvider } from "@frostyard/frostui/controls";
+import { Button, ControlsProvider, DesktopProvider } from "@frostyard/frostui/controls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { BrowserMenus, checkBrowserMenuKeys } from "./browser-menus.jsx";
 import { CardsRowsExample, checkCardsRowsKeys } from "./cards-and-rows.jsx";
 import { checkConfirmKeys, ConfirmExample } from "./confirm.jsx";
+import { fixtureDesktop } from "./desktop-fixtures.js";
 import { checkDialogKeys, DialogExample, NestedDialogExample } from "./dialog.jsx";
 import { checkEdgeKeys, checkNestedDrawerKeys, EdgeSurfaces, NestedDrawerExample } from "./edge-surfaces.jsx";
 import { checkFormKeys, Forms } from "./forms.jsx";
@@ -28,6 +29,7 @@ const status = params.get("example") === "status";
 const palette = params.get("example") === "palette" ? {} : undefined;
 const settings = params.get("example") === "settings";
 const standalone = tabsSearch || toolbar || shortcutHelp || status || palette || settings;
+const desktop = fixtureDesktop(params.get("chrome"));
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
@@ -60,7 +62,15 @@ function Examples({ disabled }) {
   );
 }
 
-function Gallery({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, shortcutHelp = false, panes, cardsRows = false, status = false, toolbar = false, palette, settings = false }) {
+function Gallery(props) {
+  return (
+    <DesktopProvider desktop={desktop}>
+      <GalleryControls {...props} />
+    </DesktopProvider>
+  );
+}
+
+function GalleryControls({ forms = false, hideSelect = false, modal = false, edges = false, confirmation = false, menus = false, tooltip = false, showTooltipTrigger = true, notifications = false, smallParts = false, tabsSearch = false, shortcutHelp = false, panes, cardsRows = false, status = false, toolbar = false, palette, settings = false }) {
   return (
     <ControlsProvider>
       <header><h1>Suite Controls Gallery</h1><span className="caption">{scheme} appearance</span></header>

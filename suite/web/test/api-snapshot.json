@@ -17,6 +17,7 @@
       "default": "./src/react/index.ts"
     }
   },
+  "desktopExport": { "types": "./src/desktop/index.ts", "default": "./src/desktop/index.ts" },
   "peerDependencies": {
     "lucide-react": "^1",
     "react": "^19",
@@ -85,6 +86,7 @@
     "src/controls/CommandPalette.tsx",
     "src/controls/ConfirmDialog.tsx",
     "src/controls/ConnectionStatus.tsx",
+    "src/controls/DesktopProvider.tsx",
     "src/controls/Dialog.tsx",
     "src/controls/Drawer.tsx",
     "src/controls/Field.tsx",
@@ -115,5 +117,6 @@
     "src/controls/portal.tsx",
     "src/controls/toolbar-fit.ts"
   ],
-  "keymapPackedFiles": ["src/keymap.ts"]
+  "keymapPackedFiles": ["src/keymap.ts"],
+  "desktopPackedFiles": ["src/desktop/index.ts"]
 }

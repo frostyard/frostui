@@ -25,6 +25,10 @@ theme set in Inter, a shell with a navigation sidebar and side panels, a
 file explorer, a conversation view and a notice. It shares no code with
 `frostui` and does not require MyGo.
 
+`suite/` holds the [Wails kit](docs/design/suite.md) and its
+[web package](suite/web/README.md), which supplies the shared look,
+React controls and a browser desktop adapter.
+
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes
 its natural height when it fits and scrolls when it overflows. Close stays

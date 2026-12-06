@@ -27,6 +27,10 @@
       "types": "./src/keymap.ts",
       "default": "./src/keymap.ts"
     },
+    "./desktop": {
+      "types": "./src/desktop/index.ts",
+      "default": "./src/desktop/index.ts"
+    },
     "./react": {
       "types": "./src/react/index.ts",
       "default": "./src/react/index.ts"

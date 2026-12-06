@@ -14,6 +14,13 @@ It is ESM source with no build step, and each app's bundler compiles it. The
 CSS and `./theme` import no React, icon library or Base UI code.
 `./react` uses React and Lucide.
 
+The framework-free `./desktop` entry point gives pages a browser adapter
+for window chrome, menu fallback, confirmation, and close-policy fixtures.
+React apps can read the adapter with `DesktopProvider`, `useDesktop` and
+`useChrome` from `./controls` and pass the ref of an app-owned
+`ConfirmDialog` to the provider. See the
+[desktop contract](../../docs/specs/suite-web.md#desktop).
+
 ## How an app takes it
 
 Pin it to a suite release, a frostui tag `suite/vX.Y.Z`, as a pnpm git

@@ -5,6 +5,8 @@ the kit for frostyard's apps on Wails v3
 ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)):
 its module boundary, imports, exported API and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
 consume the module through their go.mod ([the design](../design/suite.md)).
+The web package's [desktop contract](suite-web.md#desktop) includes a
+browser adapter that runs independently of this Go module.
 
 ## Interface
 
