@@ -38,6 +38,7 @@ export const REQUIRED_SCENES = [
   "palette-grouped", "palette-ranked", "palette-loading", "palette-error", "palette-empty",
   "combobox-open", "combobox-chosen", "combobox-empty",
   "settings-page", "settings-results", "settings-empty",
+  "tabs-search-initial", "tabs-search-archived", "tabs-search-grid", "tabs-search-file-types", "tabs-search-cleared",
 ];
 export const REQUIRED_DISPLAY = [
   "os_id",

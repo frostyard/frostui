@@ -16,7 +16,7 @@ import { checkSettingsKeys, SettingsExample } from "./settings-layout.jsx";
 import { checkShortcutHelpKeys, ShortcutHelpExample } from "./shortcut-help.jsx";
 import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { checkStatusKeys, StatusExample } from "./status.jsx";
-import { TabsSearchExample } from "./tabs-search.jsx";
+import { checkTabsSearchKeys, TabsSearchExample } from "./tabs-search.jsx";
 import { checkToolbarKeys, ToolbarExample } from "./toolbar.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 
@@ -162,6 +162,11 @@ function registerKeyProbes() {
   });
   checkSettingsKeys({
     showSettings: () => flushSync(() => root.render(<Gallery settings />)),
+    frames,
+    monitor,
+  });
+  checkTabsSearchKeys({
+    showTabsSearch: () => flushSync(() => root.render(<Gallery tabsSearch />)),
     frames,
     monitor,
   });
