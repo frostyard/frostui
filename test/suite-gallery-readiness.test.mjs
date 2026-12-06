@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { waitForLayout } from "../suite/gallery/web/src/readiness.js";
+import { visibleInWindow, waitForLayout } from "../suite/gallery/web/src/readiness.js";
 
 const ready = { width: 800, height: 380, scale: 1, box: { x: 10, y: 20, width: 50, height: 28 }, font: true };
 
@@ -36,3 +36,47 @@ test("gallery readiness rejects invalid geometry with a populated viewport", asy
     assert.equal(event, `invalid layout ${diagnostic}`);
   }
 });
+
+const bounds = { left: 20, top: 30, right: 60, bottom: 50, width: 40, height: 20 };
+const child = {};
+const cover = {};
+
+for (const { name, rect, hit, expected, points } of [
+  { name: "rejects a clipped element", rect: { ...bounds, right: 810, width: 790 }, hit: () => child,
+    expected: false, points: [] },
+  { name: "rejects a covered element", rect: bounds, hit: (_x, y) => y === 49 ? cover : child,
+    expected: false, points: [[40, 31], [40, 49]] },
+  { name: "rejects a null element", rect: null, hit: () => child,
+    expected: false, points: [] },
+  { name: "accepts a visible element", rect: bounds, hit: () => child,
+    expected: true, points: [[40, 31], [40, 49]] },
+]) {
+  test(`gallery visibility ${name}`, (t) => {
+    const sampled = [];
+    const globals = {
+      innerWidth: 800,
+      innerHeight: 380,
+      document: {
+        elementFromPoint(x, y) {
+          sampled.push([x, y]);
+          return hit(x, y);
+        },
+      },
+    };
+    for (const [key, value] of Object.entries(globals)) {
+      const original = Object.getOwnPropertyDescriptor(globalThis, key);
+      t.after(() => {
+        if (original) Object.defineProperty(globalThis, key, original);
+        else delete globalThis[key];
+      });
+      Object.defineProperty(globalThis, key, { configurable: true, value });
+    }
+    const element = rect && {
+      getBoundingClientRect: () => rect,
+      contains: (target) => target === child,
+    };
+
+    assert.equal(visibleInWindow(element), expected, name);
+    assert.deepEqual(sampled, points);
+  });
+}

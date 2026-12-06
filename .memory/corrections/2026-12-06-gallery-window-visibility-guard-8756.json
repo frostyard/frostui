@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite gallery capture readiness",
+  "correction": "Test the gallery visibility probe with an element outside the viewport, an obscured hit point, a missing element, and an unobscured element. Assert the hit points so the capture probe checks both ends of the visible area.",
+  "evidence": "https://github.com/frostyard/frostui/compare/cd3741658dbbc5136e9435ce236432d94a01c4b1...feat/p4-s8-gallery-tours (independent cross-review round 1, confirmed by owner review of head 4f60c0eaa3ec79cf82b2ca4d919032a13261f3f5).",
+  "promoted_to": "test/suite-gallery-readiness.test.mjs"
+}
