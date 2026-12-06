@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite desktop page policy",
+  "correction": "Pass the test observer from desktop.New options to the loopback sink. Give it a read-only view of accepted connections so a separate test module can observe the production startup path safely.",
+  "evidence": "p-wak-P5-S2, owner review of feat/desktop-page-policy-opener at 9be22e49035fa54bdfe6419ebebbde0ff2ac9a04, suite/desktop/desktop.go:112.",
+  "promoted_to": "suite/desktop/sink_test.go"
+}

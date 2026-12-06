@@ -548,8 +548,8 @@ from it:
   `preconnect` hint, before any rule above is asked; the sink ends those
   connections on the machine. `desktop.New` opens it before any window
   and returns an error when it cannot, except with a development URL. No
-  option takes a web view off it. A test gives it an observer, which
-  records what each connection asked.
+  option takes a web view off it. Tests set `Options.SinkObserver` to read
+  what each connection asked. The listener owns and closes the connection.
 - **On WebView2,** a request of a web view that is not the app's own is
   answered in the app, with a 403 and no body, since WebView2 sends a
   refused navigation's request. The app's origin, the empty pages a frame

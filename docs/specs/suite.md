@@ -72,6 +72,11 @@ native policy proof is pending.
 Outside development-URL mode, `desktop.New` starts a loopback sink before
 window creation. It closes connections without replying or forwarding.
 Startup fails if it cannot listen, and the listener closes on shutdown.
+Tests can set `Options.SinkObserver` to read each accepted connection
+before it closes. The callback receives an `io.Reader` and may run
+concurrently for several connections. It should return after reading the
+bytes it needs. Shutdown closes any connections still open and waits for
+callbacks to return.
 The window policy admits the exact app origin and, in development-URL
 mode, the configured development origin. It refuses new windows and
 allows a completed press to dispatch `http`, `https`, `mailto` and the

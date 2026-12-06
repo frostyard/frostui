@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"io"
 	"net"
 	"sync"
 	"time"
@@ -20,7 +21,7 @@ type connectionSink struct {
 	workers sync.WaitGroup
 }
 
-func openSink(observe func(net.Conn)) (*connectionSink, error) {
+func openSink(observe func(io.Reader)) (*connectionSink, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -35,7 +36,7 @@ func openSink(observe func(net.Conn)) (*connectionSink, error) {
 	return s, nil
 }
 
-func (s *connectionSink) accept(observe func(net.Conn)) {
+func (s *connectionSink) accept(observe func(io.Reader)) {
 	defer close(s.done)
 	for {
 		conn, err := s.listener.Accept()
@@ -60,7 +61,7 @@ func (s *connectionSink) accept(observe func(net.Conn)) {
 		s.mu.Unlock()
 		s.workers.Go(func() {
 			// The observer can read the request. The sink owns the socket.
-			observe(readOnlyConn{Conn: conn})
+			observe(sinkReader{conn: conn})
 			_ = conn.Close()
 			s.mu.Lock()
 			delete(s.active, conn)
@@ -69,11 +70,9 @@ func (s *connectionSink) accept(observe func(net.Conn)) {
 	}
 }
 
-type readOnlyConn struct{ net.Conn }
+type sinkReader struct{ conn net.Conn }
 
-func (readOnlyConn) Write([]byte) (int, error) {
-	return 0, errors.New("the sink sends no response")
-}
+func (r sinkReader) Read(data []byte) (int, error) { return r.conn.Read(data) }
 
 func (s *connectionSink) proxy() string { return "http://" + s.listener.Addr().String() }
 

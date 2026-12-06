@@ -31,6 +31,7 @@ field suite/desktop.Options.OpenSchemes []string
 field suite/desktop.Options.QuitParticipants map[string]func(context.Context) bool
 field suite/desktop.Options.QuitTimeout time.Duration
 field suite/desktop.Options.Roles []Role
+field suite/desktop.Options.SinkObserver func(io.Reader)
 field suite/desktop.Options.Tray TrayCallbacks
 field suite/desktop.Options.WebKit WebKitWorkarounds
 field suite/desktop.Options.WindowStatePath string

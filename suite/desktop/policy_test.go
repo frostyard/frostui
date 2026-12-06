@@ -3,7 +3,6 @@ package desktop
 import (
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,7 +14,7 @@ import (
 func startPolicyFixture(t *testing.T, options Options, platform pagePlatform) *Desktop {
 	t.Helper()
 	options.ID = "org.example.fixture"
-	d, err := startDesktop(options, platform, openSink, nil, func(d *Desktop) error {
+	d, err := startDesktop(options, platform, openSink, func(d *Desktop) error {
 		if shutdown := d.wailsConfiguration().OnShutdown; shutdown != nil {
 			t.Cleanup(shutdown)
 		}
@@ -112,10 +111,10 @@ func TestUntrustedRoutesRefusedWithoutPolicy(t *testing.T) {
 		{Path: "/payload", CSP: "default-src 'none'; sandbox", Untrusted: true, Handler: http.NotFoundHandler()},
 	}}
 	platform := pagePlatform{origin: "https://app.test"}
-	listen := func(func(net.Conn)) (*connectionSink, error) {
+	listen := func(func(io.Reader)) (*connectionSink, error) {
 		return nil, errors.New("listener reached")
 	}
-	_, err := startDesktop(options, platform, listen, nil, func(*Desktop) error { return nil })
+	_, err := startDesktop(options, platform, listen, func(*Desktop) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "without a proven page policy") {
 		t.Fatalf("unproven fixture did not refuse untrusted routes: %v", err)
 	}

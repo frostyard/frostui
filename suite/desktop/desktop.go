@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -33,6 +33,11 @@ type Options struct {
 	AppRoutes []AppRoute
 	// OpenSchemes adds schemes to the system opener's default allow-list.
 	OpenSchemes []string
+	// SinkObserver lets tests read accepted connections before the sink closes
+	// them. Calls may run concurrently. Each call should return after reading
+	// the bytes it needs. Shutdown closes the connections and waits for calls
+	// to return. Development URL mode opens no sink.
+	SinkObserver func(io.Reader)
 	// WindowStatePath is the caller-chosen path for the role with KeepSize.
 	WindowStatePath string
 	Roles           []Role
@@ -109,14 +114,13 @@ type Desktop struct {
 
 // New constructs the process's Wails application. Call it before App.Run.
 func New(options Options) (*Desktop, error) {
-	return startDesktop(options, nativePagePlatform(), openSink, nil, (*Desktop).startWails)
+	return startDesktop(options, nativePagePlatform(), openSink, (*Desktop).startWails)
 }
 
 func startDesktop(
 	options Options,
 	platform pagePlatform,
-	listen func(func(net.Conn)) (*connectionSink, error),
-	observe func(net.Conn),
+	listen func(func(io.Reader)) (*connectionSink, error),
 	start func(*Desktop) error,
 ) (*Desktop, error) {
 	d, err := newDesktop(options)
@@ -145,7 +149,7 @@ func startDesktop(
 		}
 		d.policy.devOrigin, _ = url.Parse(options.DevelopmentURL)
 	} else {
-		d.sink, err = listen(observe)
+		d.sink, err = listen(options.SinkObserver)
 		if err != nil {
 			return nil, fmt.Errorf("open desktop network sink: %w", err)
 		}
