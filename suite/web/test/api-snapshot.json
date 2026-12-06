@@ -114,6 +114,7 @@
     "src/controls/Toolbar.tsx",
     "src/controls/Tooltip.tsx",
     "src/controls/UPSTREAM.md",
+    "src/controls/Wizard.tsx",
     "src/controls/form-classes.ts",
     "src/controls/index.tsx",
     "src/controls/match.ts",

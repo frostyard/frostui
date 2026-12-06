@@ -479,6 +479,13 @@ tabs-search-file-types
 tabs-search-input-focused
 tabs-search-clear-focused
 ${tabsSearchClear}
+wizard-frame-ready
+wizard-input
+wizard-back
+wizard-next
+wizard-cancel
+wizard-reverse-next
+wizard-reverse-back
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `

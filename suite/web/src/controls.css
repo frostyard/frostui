@@ -481,6 +481,105 @@
   overflow: auto;
 }
 
+.frostui-wizard {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.frostui-wizard-body {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  border-block: 1px solid var(--ui-border);
+}
+
+.frostui-wizard-rail {
+  background: var(--ui-sidebar);
+  border-inline-end: 1px solid var(--ui-border);
+  padding-block: var(--ui-pad-x);
+}
+
+.frostui-wizard-page {
+  display: grid;
+  align-content: start;
+  gap: var(--ui-pad-x);
+  padding: var(--ui-pad-x);
+  overflow-wrap: anywhere;
+}
+
+.frostui-wizard-hero {
+  padding: var(--ui-pad-x);
+  border-radius: var(--ui-control);
+  background: var(--ui-sidebar);
+}
+
+.frostui-wizard-hero :where(img, svg, video) {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.frostui-wizard-footer,
+.frostui-wizard-actions,
+.frostui-wizard-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-pad-x);
+}
+
+.frostui-wizard-footer {
+  justify-content: space-between;
+  padding: var(--ui-pad-x);
+}
+
+.frostui-wizard-dots {
+  gap: calc(var(--ui-pad-x) / 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frostui-wizard-dots > li {
+  box-sizing: border-box;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: 1px solid var(--ui-muted);
+  border-radius: 50%;
+}
+
+.frostui-wizard-dots > [aria-current="step"] {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+}
+
+.frostui-wizard-actions > button {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--ui-control-h);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (width <= 599px) {
+  .frostui-wizard-body {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .frostui-wizard-rail {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--ui-border);
+  }
+}
+
 .frostui-console-view {
   display: flex;
   flex-direction: column;

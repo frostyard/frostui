@@ -4,7 +4,8 @@ What `suite/web/` exports, and the rules an app that consumes it must keep.
 Its consumers: frostmail, frostnotes, frostmarks, Porter and lodge's shell,
 each of which bundles its own copy at build time.
 
-Rationale: [ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
+Rationale: [the suite's Wails kit ADR](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
+and [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
 it fits: [the suite design](../design/suite.md).
 
 **Status:** version 0.8.0, written on 2026-12-03. The
@@ -192,6 +193,33 @@ the shell a sized layout. An optional `className` styles its root.
   Modal content, already handled events, repeats and IME composition
   also keep their keys. A window event is canceled only when a shell
   shortcut runs.
+
+### Wizard
+
+[`Wizard`](../design/suite.md#shells) implements the frame in
+[P4-S6](../plans/suite.md#phase-4--the-shells-medium). Import it and
+`WizardProps` from `./controls`, load `controls.css`, and mount it
+under `DesktopProvider`. An optional `className` styles the root.
+
+Pass `windowTitle` for [TitleBar](#titlebar), `title` and optional
+`description` for the page heading, and optional `hero` content above
+the page's children. Supply meaningful alternative text for any
+informative image in the hero.
+
+Pass ordered [`StepList`](#status) steps with unique stable IDs and the
+app's step states. `activeStepId` matches one step's ID and marks its
+dot as the current step. The rail and dots are read-only. The app
+supplies localized `labels.steps` and `labels.progress` for the lists,
+and `labels.back`, `labels.next` and `labels.cancel` for the footer.
+The rail stacks above the page at frame widths of 599 CSS pixels or
+less. The body scrolls between the title bar and footer in a sized
+layout.
+
+The app supplies the active page as children and keeps entered values
+in its own state so it can restore them when going back. Native buttons
+follow the page content in Back, Next, Cancel order. They call
+`onBack`, `onNext` and `onCancel` respectively. The frame renders
+the app's next props when the app changes pages.
 
 ### ConsoleView
 
@@ -890,6 +918,11 @@ and focus return from the palette and console.
 copy and app-owned clear. The tests scan the open palette and the
 console with axe. The command-center gallery tour is part of
 [P4-S8](../plans/suite.md#phase-4--the-shells-medium).
+
+`test/Wizard.test.tsx` exercises app-owned page changes and preserved
+input, footer tab-order markup, and every supplied rail state.
+The Linux gallery gate uses a single-page fixture and sends native Tab
+and Shift+Tab keys to check focus across the footer in both schemes.
 
 `test/status.test.tsx` uses a fake clock for StepList's elapsed time and
 timer cleanup, checks ConnectionStatus updates in the same live region,
