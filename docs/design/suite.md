@@ -557,15 +557,15 @@ from it:
 
 ### The bridge
 
-`bridge` gives each window its own connection to the app's daemon. It is
-a Wails stream that the page opens, copied line by line to a connection
-that the app's dialer returns.
-- **The app supplies the dialer.** It gets the window's context and
-  returns a connection. Where the connection goes (a Unix socket, a named
+`bridge.Register` installs a named Wails stream on the desktop. Each page
+open gets its own connection, even when two windows share a role. The
+[bridge contract](../specs/suite.md#bridge) defines the framing and lifetime.
+- **The app supplies the dialer.** It gets the opening role window and a
+  context tied to that window and stream. Where the connection goes (a Unix socket, a named
   pipe, lodge), with which credentials and after which greeting, is the
   app's.
 - **The kit owns:**
-  - the framing, with a maximum line length the app sets;
+  - the LF framing, with a maximum payload length the app sets;
   - the copy in both directions;
   - each window's isolation;
   - closing the connection when the window or its stream closes.

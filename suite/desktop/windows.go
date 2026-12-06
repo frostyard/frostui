@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,9 @@ type roleWindow struct {
 	role         Role
 	key          string
 	window       application.Window
+	owner        application.Window
+	context      context.Context
+	cancel       context.CancelFunc
 	closed       bool
 	closePending bool
 }
@@ -61,6 +65,9 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 		defer d.mu.Unlock()
 		if entry.window == nil {
 			delete(d.opened, entry.name)
+			if entry.cancel != nil {
+				entry.cancel()
+			}
 		}
 	}()
 	page, err := roleURL(role.page, data)
@@ -76,6 +83,22 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 		window.Close()
 	}
 	return window, nil
+}
+
+// WindowContext returns the lifetime context of an open role window.
+// It reports false for a nil, foreign or closed window.
+func (d *Desktop) WindowContext(window application.Window) (context.Context, bool) {
+	if window == nil {
+		return nil, false
+	}
+	name := window.Name()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	entry := d.opened[name]
+	if entry == nil || entry.owner != window || entry.context.Err() != nil {
+		return nil, false
+	}
+	return entry.context, true
 }
 
 func resolveRolePath(base *url.URL, path string) (string, error) {
@@ -143,8 +166,19 @@ func (d *Desktop) windowCreated(window application.Window) {
 		d.attach(window, d.policy)
 	}
 
+	parent := context.Background()
+	if d.app != nil {
+		parent = d.app.Context()
+	}
+	name := window.Name()
 	d.mu.Lock()
-	entry := d.opened[window.Name()]
+	entry := d.opened[name]
+	if entry != nil && entry.owner == nil {
+		entry.owner = window
+		entry.context, entry.cancel = context.WithCancel(parent)
+	} else {
+		entry = nil
+	}
 	d.mu.Unlock()
 	if entry == nil {
 		return
@@ -185,6 +219,7 @@ func (d *Desktop) windowClosed(entry *roleWindow) {
 	}
 	entry.closed = true
 	delete(d.opened, entry.name)
+	entry.cancel()
 	var dependents []application.Window
 	for _, other := range d.opened {
 		if other.role.ClosesWith != entry.role.Name {

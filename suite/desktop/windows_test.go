@@ -116,6 +116,48 @@ func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
 	}
 }
 
+func TestBridgeWindowContextFollowsDesktopLifecycle(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", Many: true}}})
+	create := d.create
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		window := create(options)
+		if _, ok := d.WindowContext(window); !ok {
+			t.Error("window creation hook did not publish its context before the page can run")
+		}
+		return window
+	}
+	first := openFixture(t, d, "editor", "first", nil)
+	second := openFixture(t, d, "editor", "second", nil)
+	firstCtx, firstOK := d.WindowContext(first)
+	secondCtx, secondOK := d.WindowContext(second)
+	if !firstOK || !secondOK || firstCtx == secondCtx {
+		t.Fatal("role windows do not have separate contexts")
+	}
+	foreign := &fakeWindow{options: first.options}
+	if _, ok := d.WindowContext(foreign); ok {
+		t.Fatal("a foreign window reused the role window's context by name")
+	}
+	if _, ok := d.WindowContext(nil); ok {
+		t.Fatal("a windowless stream received a role window context")
+	}
+	first.Close()
+	if firstCtx.Err() == nil {
+		t.Fatal("desktop close hook did not cancel the owning window context")
+	}
+	if _, ok := d.WindowContext(first); ok {
+		t.Fatal("a closed window still accepts streams")
+	}
+	if secondCtx.Err() != nil {
+		t.Fatal("desktop close hook canceled the surviving window")
+	}
+	reopened := openFixture(t, d, "editor", "first", nil)
+	if reopenedCtx, ok := d.WindowContext(reopened); !ok || reopenedCtx == firstCtx {
+		t.Fatal("reopened role window did not receive a fresh context")
+	}
+	second.Close()
+	reopened.Close()
+}
+
 func TestClosesWith(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{
 		{Name: "owner"},
