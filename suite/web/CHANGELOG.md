@@ -13,14 +13,50 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
 - The framework-free `./desktop` entry point provides the browser desktop
   adapter, including app-owned confirmation and typed close requests.
   `DesktopProvider`, `useDesktop` and `useChrome` are available from
-  `./controls`.
+  `./controls`. ([#199](https://github.com/frostyard/frostui/pull/199))
+- Import `TitleBar` and its public `TitleBarProps` type from `./controls`.
+  On desktop, caption buttons follow the adapter's chrome layout, and a
+  double-click on passive content dispatches the adapter's configured
+  window action. The browser adapter omits caption buttons. Import
+  `./controls.css` for the desktop drag region. The stylesheet marks the
+  bar with `--wails-draggable: drag` and sets `--wails-draggable` to
+  `no-drag` on interactive children such as buttons, links and inputs.
+  Put `data-title-bar-no-drag` on custom controls to keep their pointer
+  input and exclude them from drag and double-click handling. Adapter and
+  CSS tests cover these rules. Native pointer behavior remains unverified.
+  ([#200](https://github.com/frostyard/frostui/pull/200))
 - `PaneWorkspace` adds a title-bar toolbar with an app-owned sidebar and
   resizable panes. In narrow windows, the toolbar opens the sidebar and
-  panes as named sheets that return focus to their own buttons.
-- `Wizard` shows app-owned pages and steps, awaits the app's Next and
-  Cancel decisions, and shows its validation refusal reason. Running
+  panes as named sheets that return focus to their own buttons. Import
+  it from `./controls` and its styles from `./controls.css`.
+  ([#204](https://github.com/frostyard/frostui/pull/204))
+- `CommandCenter` and `ConsoleView` are available from `./controls` with
+  styles in `./controls.css`. The shell provides a title bar, a command
+  palette that compacts in narrow windows, toolbar actions and a main
+  menu, a navigation rail, a resizable console and a status bar. Apps can
+  rebind the default Ctrl+K and Ctrl+J shortcuts. The console filters
+  lines by level and text, follows new output, copies filtered output
+  and calls the app to clear the log.
+  ([#206](https://github.com/frostyard/frostui/pull/206))
+- The Go package `github.com/frostyard/frostui/suite/jobs` adds a serial
+  batch queue via `jobs.New`, with `Enqueue`, `CancelAll`, `Snapshot` and
+  `ClearConsole`. Jobs report progress and leveled logs, panics become job
+  errors, and `CancelAll` spares a running unstoppable job.
+  `jobs.WailsEmitter` wraps the app's `app.Event.Emit` callback to send
+  sequenced `suite:jobs` events (`jobs.EventName` in Go and
+  `jobsEventName` in `./controls`). On the web, `JobsSource` uses the
+  app's `JobsTransport` to read a snapshot first and request another
+  when it detects a gap. `JobCard` renders job status and progress. Both
+  are available from `./controls`.
+  ([#213](https://github.com/frostyard/frostui/pull/213))
+- `Wizard` from `./controls`, styled by `./controls.css`, provides a
+  step rail, page header, hero, step dots and Back, Next and Cancel
+  controls for app-owned pages and values. It awaits the app's Next and
+  Cancel decisions and shows the validation refusal reason. Running
   steps disable footer actions and refuse Desktop close requests with
   the app's supplied reason.
+  ([#208](https://github.com/frostyard/frostui/pull/208),
+  [#209](https://github.com/frostyard/frostui/pull/209))
 
 ## 0.10.0 (2026-12-06)
 

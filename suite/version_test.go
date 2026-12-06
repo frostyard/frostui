@@ -246,3 +246,127 @@ func TestSuite0100ChangelogDisclosesControls(t *testing.T) {
 		}
 	})
 }
+
+const suite0110Pending = "**Pending for 0.11.0**"
+
+var suite0110Dated = regexp.MustCompile(`^## 0\.11\.0 \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
+
+// suite0110Disclosures reads the release body under either heading so the
+// same check applies before and after the notes are promoted.
+func suite0110Disclosures(changelog string) error {
+	var section []string
+	for _, line := range strings.Split(changelog, "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if section != nil {
+			if releaseHeading.MatchString(line) || pendingReleaseHeading.MatchString(line) {
+				break
+			}
+			section = append(section, line)
+		} else if line == suite0110Pending || suite0110Dated.MatchString(line) {
+			section = []string{}
+		}
+	}
+	if section == nil {
+		return errors.New("changelog has no 0.11.0 section")
+	}
+
+	body := strings.Join(section, "\n")
+	var titleBar string
+	for _, entry := range strings.Split(body, "\n- ") {
+		if strings.Contains(entry, "`TitleBar`") || strings.Contains(entry, "`TitleBarProps`") {
+			titleBar = entry
+			break
+		}
+	}
+	var missing []error
+	for _, disclosure := range []struct {
+		body  string
+		terms []string
+	}{
+		{body, []string{
+			"`./desktop`", "`PaneWorkspace`", "`CommandCenter`", "`ConsoleView`", "`Wizard`",
+			"`github.com/frostyard/frostui/suite/jobs`", "`jobs.New`", "`jobs.WailsEmitter`",
+			"`jobs.EventName`", "`suite:jobs`", "`jobsEventName`",
+			"`JobsSource`", "`JobsTransport`", "`JobCard`",
+		}},
+		{titleBar, []string{
+			"`TitleBar`", "`TitleBarProps`", "`./controls`", "`./controls.css`",
+			"`--wails-draggable`", "`data-title-bar-no-drag`",
+		}},
+	} {
+		for _, term := range disclosure.terms {
+			if !strings.Contains(disclosure.body, term) {
+				missing = append(missing, fmt.Errorf("0.11.0 changelog is missing %q", term))
+			}
+		}
+	}
+	return errors.Join(missing...)
+}
+
+func TestSuite0110ChangelogDisclosesShells(t *testing.T) {
+	t.Run("real changelog", func(t *testing.T) {
+		changelog, err := os.ReadFile("web/CHANGELOG.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := suite0110Disclosures(string(changelog)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	const desktopOnly = "- The framework-free `./desktop` entry point provides the browser adapter.\n" +
+		"  `DesktopProvider`, `useDesktop` and `useChrome` are available from `./controls`.\n"
+	const complete = desktopOnly +
+		"- Import `TitleBar` and `TitleBarProps` from `./controls` and its desktop drag styles from\n" +
+		"  `./controls.css` (`--wails-draggable`, with `data-title-bar-no-drag` for custom controls).\n" +
+		"- `PaneWorkspace`, `CommandCenter`, `ConsoleView` and `Wizard` are shell controls.\n" +
+		"- `github.com/frostyard/frostui/suite/jobs` exports `jobs.New` and `jobs.WailsEmitter`.\n" +
+		"  The event is `suite:jobs` (`jobs.EventName` in Go, `jobsEventName` on the web).\n" +
+		"  The web exports are `JobsSource`, `JobsTransport` and `JobCard`.\n"
+	const newer = "# Changelog\n\n## 0.12.0 (2026-12-12)\n\n" + complete
+	const older = "\n## 0.10.0 (2026-12-06)\n\n" + complete
+
+	for _, heading := range []struct{ name, text string }{
+		{"pending", suite0110Pending},
+		{"dated", "## 0.11.0 (2026-12-10)"},
+	} {
+		prefix := newer + "\n" + heading.text + "\n\n### Added\n\n"
+		t.Run(heading.name+"/complete", func(t *testing.T) {
+			if err := suite0110Disclosures(prefix + complete + older); err != nil {
+				t.Fatal(err)
+			}
+		})
+		t.Run(heading.name+"/desktop only", func(t *testing.T) {
+			err := suite0110Disclosures(prefix + desktopOnly + older)
+			if err == nil || !strings.Contains(err.Error(), "0.11.0 changelog is missing \"`TitleBar`\"") {
+				t.Fatalf("disclosure check reported %v, want missing TitleBar", err)
+			}
+		})
+		for _, term := range []string{
+			"./desktop", "TitleBar", "TitleBarProps", "./controls", "./controls.css",
+			"--wails-draggable", "data-title-bar-no-drag", "PaneWorkspace", "CommandCenter", "ConsoleView", "Wizard",
+			"github.com/frostyard/frostui/suite/jobs", "jobs.New", "jobs.WailsEmitter", "jobs.EventName", "suite:jobs",
+			"jobsEventName", "JobsSource", "JobsTransport", "JobCard",
+		} {
+			t.Run(heading.name+"/missing "+term, func(t *testing.T) {
+				disclosure := "`" + term + "`"
+				// Keep the desktop bullet's controls import when removing TitleBar's.
+				body := strings.Replace(complete, disclosure, "", 1)
+				if term == "./controls" {
+					body = strings.Replace(complete, "from "+disclosure+" and", "and", 1)
+				}
+				err := suite0110Disclosures(prefix + body + older)
+				want := fmt.Sprintf("0.11.0 changelog is missing %q", disclosure)
+				if err == nil || err.Error() != want {
+					t.Fatalf("disclosure check reported %v, want %s", err, want)
+				}
+			})
+		}
+	}
+	t.Run("missing 0.11.0 heading", func(t *testing.T) {
+		err := suite0110Disclosures(newer + older)
+		if err == nil || err.Error() != "changelog has no 0.11.0 section" {
+			t.Fatalf("disclosure check reported %v, want missing 0.11.0 section", err)
+		}
+	})
+}
