@@ -86,7 +86,8 @@ export class JobsSource {
         requesting = false;
         if (active) {
           onError?.(error);
-          if (revision !== requestedRevision) void request();
+          if (current !== undefined) drain();
+          else if (revision !== requestedRevision) void request();
         }
         return;
       }

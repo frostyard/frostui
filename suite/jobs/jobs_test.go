@@ -86,11 +86,17 @@ func TestCancelAllSparesUnstoppable(t *testing.T) {
 		t.Fatalf("stopping state = %+v", s)
 	}
 	q.Enqueue(jobs.Job{Title: "new"})
+	if !q.Snapshot().State.Stopping {
+		t.Fatal("enqueue cleared Stopping before the unstoppable job returned")
+	}
 	close(release)
 	batch := <-idle
 	if want := []jobs.Status{jobs.Done, jobs.Canceled, jobs.Done}; len(batch) != len(want) ||
 		batch[0].State != want[0] || batch[1].State != want[1] || batch[2].State != want[2] {
 		t.Fatalf("completed batch = %+v", batch)
+	}
+	if q.Snapshot().State.Stopping {
+		t.Fatal("Stopping stayed true after the unstoppable job returned")
 	}
 	select {
 	case <-droppedRun:
@@ -151,6 +157,11 @@ func TestSnapshotThenSequencedEvents(t *testing.T) {
 	workers.Go(func() { p.Set(0.5, "halfway") })
 	workers.Go(func() { p.Log(jobs.LevelWarn, "%s\r\nb\nc\nd\n", "a") })
 	workers.Wait()
+	// Start plus four output lines wraps a three-slot ring to a nonzero start.
+	wrapped := q.Snapshot().Lines
+	if len(wrapped) != 3 || wrapped[0].Text != "b" || wrapped[1].Text != "c" || wrapped[2].Text != "d" {
+		t.Fatalf("wrapped console out of order: %+v", wrapped)
+	}
 	close(release)
 	next := first.Sequence + 1
 	var sawProgress bool
@@ -188,6 +199,38 @@ func TestSnapshotThenSequencedEvents(t *testing.T) {
 	q.ClearConsole()
 	if e := <-events; !e.Clear || e.Sequence != next || len(q.Snapshot().Lines) != 0 {
 		t.Fatalf("clear event = %+v", e)
+	}
+	finished := make(chan struct{})
+	q.Enqueue(jobs.Job{Title: "after clear", Done: func(error) { close(finished) }})
+	e := <-events
+	if len(e.Lines) != 1 || e.Lines[0].ID != snap.Lines[len(snap.Lines)-1].ID+1 {
+		t.Fatalf("console ID did not advance after clear: %+v", e)
+	}
+	<-finished
+}
+
+func TestDefaultConsoleLimit(t *testing.T) {
+	idle := make(chan struct{})
+	q := jobs.New(jobs.Options{OnIdle: func([]jobs.JobView) { close(idle) }})
+	q.Enqueue(jobs.Job{Title: "chatty", Run: func(_ context.Context, p *jobs.Progress) error {
+		p.Log(jobs.LevelOutput, "%s", strings.Repeat("line\n", 1000))
+		return nil
+	}})
+	<-idle
+	s := q.Snapshot()
+	if s.LineLimit != 1000 || len(s.Lines) != 1000 || s.Lines[0].ID != 3 || s.Lines[999].ID != 1002 {
+		t.Fatalf("default console limit = %d, retained %d lines or incorrect bounds", s.LineLimit, len(s.Lines))
+	}
+}
+
+func TestTerminalHistoryLimit(t *testing.T) {
+	idle := make(chan struct{})
+	q := jobs.New(jobs.Options{OnIdle: func([]jobs.JobView) { close(idle) }})
+	q.Enqueue(make([]jobs.Job, 201)...)
+	<-idle
+	history := q.Snapshot().State.History
+	if len(history) != 200 || history[0].ID != 2 || history[199].ID != 201 {
+		t.Fatalf("terminal history has %d entries or incorrect bounds", len(history))
 	}
 }
 

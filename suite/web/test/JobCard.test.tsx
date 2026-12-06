@@ -32,3 +32,19 @@ it("JobCard makes unknown progress and a later failure accessible", () => {
   expect(screen.queryByRole("progressbar")).toBeNull();
   expect(screen.getByRole("status").textContent).toContain("Storage is full");
 });
+
+it.each([
+  ["queued", "Queued"],
+  ["running", "Running"],
+  ["done", "Done"],
+  ["failed", "Failed"],
+  ["canceled", "Canceled"],
+] as const)("JobCard shows the %s lifecycle label", (state, label) => {
+  render(<JobCard job={{ ...running, state, status: "" }} />);
+  expect(screen.getByRole("status").textContent).toBe(label);
+});
+
+it("JobCard passes className to its card", () => {
+  render(<JobCard job={running} className="app-job" />);
+  expect(screen.getByRole("group", { name: "Copy files" }).classList.contains("app-job")).toBe(true);
+});

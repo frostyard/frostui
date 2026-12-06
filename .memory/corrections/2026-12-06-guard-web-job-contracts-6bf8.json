@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite web jobs controls",
+  "correction": "Guard listener registration before the first snapshot, the Go and web event name, and the job card lifecycle labels and className.",
+  "evidence": "frostyard/frostui feat/suite-jobs, independent cross-review round 1 and blind lens addendum, reviewed head 3edbf83201f18eb6b60a4236e782b1e26ba9749d. Stream guards are in suite/web/test/JobsSource.test.ts and suite/jobs/jobs_test.go.",
+  "promoted_to": "suite/web/test/JobCard.test.tsx"
+}

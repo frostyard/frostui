@@ -1,4 +1,4 @@
-import { type JobsEvent, type JobsSnapshot, JobsSource } from "@frostyard/frostui/controls";
+import { type JobsEvent, type JobsSnapshot, JobsSource, jobsEventName } from "@frostyard/frostui/controls";
 import { expect, it, vi } from "vitest";
 
 function deferredSnapshot() {
@@ -28,13 +28,16 @@ function transport() {
   const listeners = new Set<(event: JobsEvent) => void>();
   const reads: ReturnType<typeof deferredSnapshot>[] = [];
   const stop = vi.fn();
+  const calls: string[] = [];
   const source = new JobsSource({
     snapshot() {
+      calls.push("snapshot");
       const read = deferredSnapshot();
       reads.push(read);
       return read.promise;
     },
     subscribe(receive) {
+      calls.push("subscribe");
       listeners.add(receive);
       return () => {
         listeners.delete(receive);
@@ -43,6 +46,7 @@ function transport() {
     },
   });
   return {
+    calls,
     source,
     numberOfReads: () => reads.length,
     read(index: number) {
@@ -90,9 +94,10 @@ it("JobsSource: a gap asks for a snapshot", async () => {
 });
 
 it("JobsSource: gives the initial snapshot first, then applies buffered events", async () => {
-  const { source, read, send } = transport();
+  const { calls, source, read, send } = transport();
   const publish = vi.fn();
   const stop = source.subscribe(publish);
+  expect(calls).toEqual(["subscribe", "snapshot"]);
   send(consoleEvent(4));
   send(consoleEvent(2));
   send({ sequence: 3, state: { ...snapshot(3).state, batchDone: 2 } });
@@ -156,5 +161,37 @@ it("JobsSource: reports a failed read and recovers when new events arrive", asyn
   send(consoleEvent(2));
   await respond(read(1), snapshot(2));
   expect(publish).toHaveBeenCalledExactlyOnceWith(snapshot(2));
+  stop();
+});
+
+it("JobsSource: exports the suite:jobs wire event name", () => {
+  expect(jobsEventName).toBe("suite:jobs");
+});
+
+it.each([false, true])("JobsSource: drains a repaired gap after rejection (retry: %s)", async (retry) => {
+  const { source, read, numberOfReads, send } = transport();
+  const seen: number[] = [];
+  const onError = vi.fn();
+  const stop = source.subscribe(({ sequence }) => seen.push(sequence), onError);
+  const error = new Error("Snapshot unavailable");
+  async function reject(index: number) {
+    const refresh = read(index);
+    refresh.reject(error);
+    await refresh.promise.catch(() => {});
+  }
+
+  await respond(read(0), snapshot(5));
+  send(consoleEvent(7));
+  if (retry) {
+    send(consoleEvent(8));
+    await reject(1);
+    expect(numberOfReads()).toBe(3);
+  }
+  send(consoleEvent(6));
+  await reject(retry ? 2 : 1);
+  expect(seen).toEqual(retry ? [5, 6, 7, 8] : [5, 6, 7]);
+  expect(numberOfReads()).toBe(retry ? 3 : 2);
+  expect(onError).toHaveBeenCalledTimes(retry ? 2 : 1);
+  expect(onError).toHaveBeenLastCalledWith(error);
   stop();
 });

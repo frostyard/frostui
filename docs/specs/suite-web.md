@@ -282,7 +282,8 @@ and implements `snapshot()` with its own binding.
 - Each call has its own subscription. Its returned function can be called
   repeatedly to unsubscribe, and late events and replies for that subscription
   are ignored. An older reply cannot roll state back. A failed snapshot read
-  reaches `onError` if supplied, and new stream events can trigger recovery.
+  reaches `onError` if supplied. After a failed refresh, the source still
+  applies any contiguous buffered updates. New events can trigger another read.
 - A snapshot's `lines` can be passed directly to [ConsoleView](#consoleview).
   Use the queue's clear binding for `onClear`.
 - `JobCard` takes a `JobView` and an optional `className`. Its group is
