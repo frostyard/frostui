@@ -27,6 +27,8 @@ Wails v3, released with the web package in `suite/web` under 1 tag
 decisions and running-step close policy.
 The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
 console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
+The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
+windows, single-instance argument forwarding and kept window size.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
@@ -142,7 +144,7 @@ its skills there (core ADR-0026); start a repo-local one from
   failure message and its comment against the spec. The jobs adapter takes
   the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
-  `TestModuleRequiresNothingYet`). The root's guards skip the suite's
+  `TestModuleRequiresOnlyWails`). The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`
   ([spec](docs/specs/suite.md)).
 - **`workspaceui`'s tests** run headless on NSGo's `nsgotest`, by test id,
@@ -324,8 +326,8 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-  `suite/go.mod` has no requirements at the jobs step. The suite may
-  directly require Wails v3 and godbus as it starts using each one.
+  `suite/go.mod` directly requires Wails v3 (v3.0.0) for `suite/desktop`.
+  Godbus is indirect until suite code imports it.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
   frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's

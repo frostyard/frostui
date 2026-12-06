@@ -1,0 +1,201 @@
+// Package desktop builds a Wails application and manages its windows by role.
+package desktop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// Options supplies the application identity, assets and desktop choices.
+type Options struct {
+	ID          string
+	Name        string
+	Description string
+	Assets      application.AssetOptions
+	CSD         bool
+	// DevelopmentURL replaces the built-in asset URL when set.
+	DevelopmentURL string
+	WebKit         WebKitWorkarounds
+	// WindowStatePath is the caller-chosen path for the role with KeepSize.
+	WindowStatePath string
+	Roles           []Role
+	// OnSecondLaunch receives Wails' complete argument list for each subsequent launch.
+	OnSecondLaunch func([]string)
+
+	// Quit and desktop callback configuration for the close and desktop services.
+	QuitParticipants map[string]func(context.Context) bool
+	QuitTimeout      time.Duration
+	Tray             TrayCallbacks
+	Notifications    NotificationCallbacks
+}
+
+// WebKitWorkarounds enables selected WebKitGTK CPU rendering paths on Linux.
+type WebKitWorkarounds struct {
+	DisableDMABUFRenderer  bool
+	EnableSKIACPURendering bool
+}
+
+// TrayCallbacks supplies the app's tray menu, count and click handling.
+type TrayCallbacks struct {
+	Menu  func() *application.Menu
+	Count func() int
+	Click func()
+}
+
+// NotificationCallbacks supplies the app's notification identity and click handling.
+type NotificationCallbacks struct {
+	AppID string
+	Click func(id string)
+}
+
+// Role defines a kind of window.
+type Role struct {
+	Name      string
+	Title     string
+	Width     int
+	Height    int
+	MinWidth  int
+	MinHeight int
+	Many      bool
+	// ClosesWith names the owner role. All open instances of this role
+	// close when a window of the owner role closes.
+	ClosesWith string
+	// KeepSize selects the one singleton role whose size and maximized
+	// state are saved at Options.WindowStatePath.
+	KeepSize bool
+}
+
+// Desktop owns the role windows of one Wails application.
+type Desktop struct {
+	app     *application.App
+	options Options
+	baseURL url.URL
+	roles   map[string]Role
+	keeper  *windowKeeper
+
+	openMu sync.Mutex
+	mu     sync.Mutex
+	nextID uint64
+	opened map[string]*roleWindow
+	create func(application.WebviewWindowOptions) application.Window
+}
+
+// New constructs the process's Wails application. Call it before App.Run.
+func New(options Options) (*Desktop, error) {
+	d, err := newDesktop(options)
+	if err != nil {
+		return nil, err
+	}
+	if application.Get() != nil {
+		return nil, errors.New("a Wails application already exists")
+	}
+	if runtime.GOOS == "linux" {
+		if err := options.WebKit.apply(os.Setenv); err != nil {
+			return nil, err
+		}
+	}
+	d.app = application.New(wailsOptions(options))
+	d.app.Window.OnCreate(d.windowCreated)
+	d.create = func(options application.WebviewWindowOptions) application.Window {
+		return d.app.Window.NewWithOptions(options)
+	}
+	if d.keeper != nil {
+		d.keeper.warn = func(err error) { d.app.Logger.Warn("keeping window size", "err", err) }
+		d.app.OnShutdown(d.keeper.flush)
+	}
+	return d, nil
+}
+
+// App returns the Wails application for registering app services and running it.
+func (d *Desktop) App() *application.App {
+	return d.app
+}
+
+func newDesktop(options Options) (*Desktop, error) {
+	if options.ID == "" {
+		return nil, errors.New("desktop ID is required")
+	}
+	base := &url.URL{Path: "/"}
+	if options.DevelopmentURL != "" {
+		var err error
+		base, err = url.Parse(options.DevelopmentURL)
+		if err != nil {
+			return nil, fmt.Errorf("parse development URL: %w", err)
+		}
+		if (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" {
+			return nil, errors.New("development URL must be an absolute HTTP or HTTPS URL")
+		}
+	}
+
+	roles := make(map[string]Role, len(options.Roles))
+	var keptRole Role
+	for _, role := range options.Roles {
+		if role.Name == "" {
+			return nil, errors.New("desktop role name is required")
+		}
+		if _, exists := roles[role.Name]; exists {
+			return nil, fmt.Errorf("duplicate desktop role %q", role.Name)
+		}
+		if role.KeepSize {
+			if role.Many || keptRole.KeepSize {
+				return nil, errors.New("only one singleton desktop role may keep its size")
+			}
+			keptRole = role
+		}
+		roles[role.Name] = role
+	}
+	for _, role := range options.Roles {
+		if _, exists := roles[role.ClosesWith]; role.ClosesWith != "" && !exists {
+			return nil, fmt.Errorf("role %q closes with unknown role %q", role.Name, role.ClosesWith)
+		}
+	}
+	d := &Desktop{options: options, baseURL: *base, roles: roles, opened: make(map[string]*roleWindow)}
+	if keptRole.KeepSize && options.WindowStatePath != "" {
+		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
+	}
+	return d, nil
+}
+
+func wailsOptions(options Options) application.Options {
+	return application.Options{
+		Name:        options.Name,
+		Description: options.Description,
+		Assets:      options.Assets,
+		Linux:       application.LinuxOptions{ApplicationID: options.ID, ProgramName: options.ID},
+		Windows:     application.WindowsOptions{WndClass: options.ID},
+		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: options.ID,
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				if options.OnSecondLaunch != nil {
+					options.OnSecondLaunch(data.Args)
+				}
+			},
+		},
+	}
+}
+
+func (options WebKitWorkarounds) apply(setenv func(string, string) error) error {
+	for _, setting := range []struct {
+		key     string
+		enabled bool
+	}{
+		{"WEBKIT_DISABLE_DMABUF_RENDERER", options.DisableDMABUFRenderer},
+		{"WEBKIT_SKIA_ENABLE_CPU_RENDERING", options.EnableSKIACPURendering},
+	} {
+		if setting.enabled {
+			if err := setenv(setting.key, "1"); err != nil {
+				return fmt.Errorf("enable WebKit workaround %s: %w", setting.key, err)
+			}
+		}
+	}
+	return nil
+}

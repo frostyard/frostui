@@ -11,6 +11,36 @@ const suite/jobs.LevelOutput Level
 const suite/jobs.LevelWarn Level
 const suite/jobs.Queued Status
 const suite/jobs.Running Status
+field suite/desktop.NotificationCallbacks.AppID string
+field suite/desktop.NotificationCallbacks.Click func(id string)
+field suite/desktop.Options.Assets application.AssetOptions
+field suite/desktop.Options.CSD bool
+field suite/desktop.Options.Description string
+field suite/desktop.Options.DevelopmentURL string
+field suite/desktop.Options.ID string
+field suite/desktop.Options.Name string
+field suite/desktop.Options.Notifications NotificationCallbacks
+field suite/desktop.Options.OnSecondLaunch func([]string)
+field suite/desktop.Options.QuitParticipants map[string]func(context.Context) bool
+field suite/desktop.Options.QuitTimeout time.Duration
+field suite/desktop.Options.Roles []Role
+field suite/desktop.Options.Tray TrayCallbacks
+field suite/desktop.Options.WebKit WebKitWorkarounds
+field suite/desktop.Options.WindowStatePath string
+field suite/desktop.Role.ClosesWith string
+field suite/desktop.Role.Height int
+field suite/desktop.Role.KeepSize bool
+field suite/desktop.Role.Many bool
+field suite/desktop.Role.MinHeight int
+field suite/desktop.Role.MinWidth int
+field suite/desktop.Role.Name string
+field suite/desktop.Role.Title string
+field suite/desktop.Role.Width int
+field suite/desktop.TrayCallbacks.Click func()
+field suite/desktop.TrayCallbacks.Count func() int
+field suite/desktop.TrayCallbacks.Menu func() *application.Menu
+field suite/desktop.WebKitWorkarounds.DisableDMABUFRenderer bool
+field suite/desktop.WebKitWorkarounds.EnableSKIACPURendering bool
 field suite/jobs.Event.Clear bool
 field suite/jobs.Event.Lines []Line
 field suite/jobs.Event.Sequence uint64
@@ -46,14 +76,23 @@ field suite/jobs.State.BatchDone int
 field suite/jobs.State.Current uint64
 field suite/jobs.State.History []JobView
 field suite/jobs.State.Stopping bool
+func suite/desktop.New(Options) (*Desktop, error)
 func suite/jobs.New(Options) *Queue
 func suite/jobs.WailsEmitter(func(name string, data ...any) bool) Emitter
+method (*Desktop) suite/desktop.App() *application.App
+method (*Desktop) suite/desktop.Open(string, string, any) (application.Window, error)
 method (*Progress) suite/jobs.Log(Level, string, ...any)
 method (*Progress) suite/jobs.Set(float64, string)
 method (*Queue) suite/jobs.CancelAll()
 method (*Queue) suite/jobs.ClearConsole()
 method (*Queue) suite/jobs.Enqueue(...Job)
 method (*Queue) suite/jobs.Snapshot() Snapshot
+type suite/desktop.Desktop struct
+type suite/desktop.NotificationCallbacks struct
+type suite/desktop.Options struct
+type suite/desktop.Role struct
+type suite/desktop.TrayCallbacks struct
+type suite/desktop.WebKitWorkarounds struct
 type suite/jobs.Emitter func(Event)
 type suite/jobs.Event struct
 type suite/jobs.Job struct

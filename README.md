@@ -36,7 +36,9 @@ Its [`Wizard`](docs/specs/suite-web.md#wizard) shows app-owned steps and pages,
 awaits the app's Next and Cancel decisions, and guards window close while a step runs.
 Apps can feed the command center's console and the web
 [job card](docs/specs/suite-web.md#jobs) from the suite's
-[serial Go queue](docs/specs/suite.md#jobs).
+[serial Go queue](docs/specs/suite.md#jobs). The [Go desktop core](docs/specs/suite.md#desktop)
+creates Wails role windows, forwards arguments from subsequent launches
+and restores a window’s size and maximized state.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes

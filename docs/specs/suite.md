@@ -3,7 +3,7 @@
 This contract governs `github.com/frostyard/frostui/suite`, the Go side of
 the kit for frostyard's apps on Wails v3
 ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)):
-its module boundary, imports, exported API, job queue and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
+its module boundary, imports, exported API, desktop core, job queue and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
 consume the module through their go.mod ([the design](../design/suite.md)).
 The web package's [desktop contract](suite-web.md#desktop) includes a
 browser adapter that runs independently of this Go module.
@@ -15,10 +15,45 @@ browser adapter that runs independently of this Go module.
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Direct requirements | None for the jobs queue. Wails v3 and godbus are the only permitted direct requirements. Each becomes direct with its first import in the suite module. |
+| Direct requirements | Wails v3.0.0 for the desktop core. Godbus becomes direct with its first import in suite code. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
-| Targets | linux, windows and darwin on amd64 and arm64, and js/wasm; Linux with cgo for the desktop integration |
-| API pin | `suite/api.txt`, including `suite/jobs` |
+| Targets | The desktop package uses Wails on Linux with cgo, Windows and macOS. The jobs package is platform-independent. |
+| API pin | `suite/api.txt`, including `suite/desktop` and `suite/jobs` |
+
+### Desktop
+
+`desktop.New(Options)` creates the process's Wails application. The app
+supplies its ID, display name and description, Wails assets, client-side
+decoration choice, optional HTTP(S) development URL and roles. `App()`
+returns the Wails application for app-owned services and `Run`. The same ID
+identifies the Wails single instance. `OnSecondLaunch` gets Wails' whole
+argument list, in order, including the executable name. The app interprets
+it.
+
+`Open(role, key, data)` loads the asset root or the development URL. A
+nonempty JSON payload is encoded as a single `role` query value. Nil and
+an empty object leave the URL alone. The role supplies the title, starting
+dimensions and minimum dimensions. A singleton role opens once. A role
+with `Many` opens a separate window per key, or a fresh window on every
+open with an empty key. Reopening an existing window raises it and retains
+its original page data. When an owner role's window closes, each open
+window whose role names that owner in `ClosesWith` closes as well.
+
+One singleton role can set `KeepSize`. When the app supplies
+`WindowStatePath`, the kit reads and writes `width`, `height` and
+`maximised` there, using Frostmail's file format. It omits a false
+`maximised` value and stores no position. A missing, unreadable or invalid
+size uses the role's dimensions. A saved maximized window starts maximized
+with the latest valid unmaximized dimensions. Resize and maximize changes
+are coalesced, and close flushes them.
+
+App code chooses the state path, development URL and WebKit workarounds.
+The kit reads no environment variables. On Linux, each enabled workaround
+sets its corresponding WebKitGTK setting to `1` before Wails starts, and
+each disabled option leaves that setting alone. The app can supply quit
+participants and timeout, tray menu, count and click, and notification
+identity and click. [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
+wires those inputs to the later close and desktop services.
 
 ### Jobs
 
@@ -94,13 +129,12 @@ with a JSON parser, not a text pattern.
    `jobs.WailsEmitter`. The callback has the Wails v3 method signature
    `func(string, ...any) bool`. Pass the job event as one data argument
    so the page receives the payload directly. Wails returns true when
-   a hook cancels the event. The jobs step keeps `suite/go.mod`
-   free of requirements, as checked by `TestModuleRequiresNothingYet`.
-   When suite code first imports an allowed module, the same PR updates
-   the manifest and its guard to match the direct requirements used at
-   that revision. Dependencies marked indirect by `go mod tidy` are
-   accounted for separately. Imports in the nested gallery module count
-   only toward the gallery's own manifest.
+   a hook cancels the event. `TestModuleRequiresOnlyWails` checks that
+   Wails is the suite module's sole direct requirement. When suite code
+   first imports godbus, update the manifest and the guard in the same
+   change. Dependencies marked indirect by `go mod tidy` are accounted
+   for separately. Imports in the nested gallery module count only toward
+   the gallery's own manifest.
 3. `suite/api.txt` pins every export in every package, one declaration per
    line, sorted, each qualified by its package's path from the module root
    (`suite`, `suite/desktop`), so 2 packages cannot collide; test
