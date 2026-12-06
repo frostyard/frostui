@@ -12,11 +12,10 @@ setupControlsHarness();
 // Happy DOM's CSS parser needs single-line selector functions.
 const controlsCSS = readFileSync("src/controls.css", "utf8").replace(/\s*\n\s*/g, " ");
 
-// Happy DOM resolves var() through ancestors but omits inherited custom
-// properties from getComputedStyle(). Find the nearest declaration.
-function dragRegion(element: Element): string {
-  const value = getComputedStyle(element).getPropertyValue("--wails-draggable").trim();
-  return value || (element.parentElement ? dragRegion(element.parentElement) : "");
+// Happy DOM omits inherited drag and pointer properties from computed style.
+function inheritedStyle(element: Element, property: string): string {
+  const value = getComputedStyle(element).getPropertyValue(property).trim();
+  return value || (element.parentElement ? inheritedStyle(element.parentElement, property) : "");
 }
 
 function fixture(layout: Chrome["layout"], options?: Partial<Chrome>) {
@@ -111,9 +110,10 @@ it("TitleBar: the drag region excludes controls", () => {
   const view = render(scene(desktop, content));
   const bar = screen.getByRole("banner");
   const title = within(bar).getByText("Documents");
+  const dragRegion = (element: Element) => inheritedStyle(element, "--wails-draggable");
   expect(dragRegion(bar)).toBe("drag");
   expect(dragRegion(title)).toBe("drag");
-  expect(getComputedStyle(title).pointerEvents).toBe("none");
+  expect(inheritedStyle(title, "pointer-events")).toBe("none");
 
   for (const control of [
     within(bar).getByText("Search"),
@@ -123,7 +123,7 @@ it("TitleBar: the drag region excludes controls", () => {
     within(bar).getByRole("button", { name: "Close" }),
   ]) {
     expect(dragRegion(control), "controls must opt out of native drag").toBe("no-drag");
-    expect(getComputedStyle(control).pointerEvents).toBe("auto");
+    expect(inheritedStyle(control, "pointer-events")).toBe("auto");
     fireEvent.doubleClick(control);
   }
   expect(desktop.window).not.toHaveBeenCalled();

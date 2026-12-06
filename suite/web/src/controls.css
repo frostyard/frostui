@@ -93,14 +93,13 @@
 }
 
 .frostui-title-bar:not([data-platform="browser"]) {
-  --title-bar-pointer-events: none;
   --wails-draggable: drag;
   user-select: none;
 }
 
-/* Route presses on passive content to its box, including inline title text. */
-.frostui-title-bar:not([data-platform="browser"]) [data-slot="title-bar-content"] :where(*) {
-  pointer-events: var(--title-bar-pointer-events);
+/* Let the bar receive presses on passive content, including inline title text. */
+.frostui-title-bar:not([data-platform="browser"]) [data-slot="title-bar-content"] {
+  pointer-events: none;
 }
 
 /* Keep these exclusions in sync with TitleBar's double-click filter. */
@@ -117,7 +116,6 @@
     [tabindex],
     [data-title-bar-no-drag]
   ) {
-  --title-bar-pointer-events: auto;
   --wails-draggable: no-drag;
   pointer-events: auto;
   user-select: auto;

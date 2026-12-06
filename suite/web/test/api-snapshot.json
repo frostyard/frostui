@@ -105,6 +105,7 @@
     "src/controls/StepList.tsx",
     "src/controls/Tabs.tsx",
     "src/controls/TextEntry.tsx",
+    "src/controls/TitleBar.tsx",
     "src/controls/Toast.tsx",
     "src/controls/ToggleGroup.tsx",
     "src/controls/Toolbar.tsx",
