@@ -150,3 +150,94 @@ func TestSuite090ChangelogDisclosesBaseUI(t *testing.T) {
 		}
 	}
 }
+
+const suite0100Pending = "**Pending for 0.10.0**"
+
+var pendingReleaseHeading = regexp.MustCompile(`^\*\*Pending for [0-9]+\.[0-9]+\.[0-9]+\*\*$`)
+
+// suite0100Disclosures only reads the entry that will become the 0.10.0 release.
+func suite0100Disclosures(changelog string) error {
+	var section []string
+	for _, line := range strings.Split(changelog, "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		heading := releaseHeading.FindStringSubmatch(line)
+		if section != nil && (heading != nil || pendingReleaseHeading.MatchString(line)) {
+			break
+		}
+		if section != nil || line == suite0100Pending || (heading != nil && heading[1] == "0.10.0") {
+			section = append(section, line)
+		}
+	}
+	if section == nil {
+		return errors.New("changelog has no 0.10.0 section")
+	}
+	summary := strings.Join(strings.Fields(strings.Join(section, "\n")), " ")
+	var missing []error
+	for _, disclosure := range []string{
+		"`./keymap`",
+		"`--focus-ring-width`",
+		"`--focus-ring-offset`",
+		"`--radius-menu-row`",
+		"`cmdk` 1.1.1",
+		"`react-resizable-panels` 4.27.0",
+		"`LICENSES/cmdk.txt`",
+		"`LICENSES/cmdk-dependencies.txt`",
+		"`LICENSES/react-resizable-panels.txt`",
+		"`Button` keyboard focus outline now uses a 2 px width",
+		"offset moves from zero to 2 px",
+		"[#162](https://github.com/frostyard/frostui/pull/162)",
+	} {
+		if !strings.Contains(summary, disclosure) {
+			missing = append(missing, fmt.Errorf("0.10.0 changelog is missing %q", disclosure))
+		}
+	}
+	return errors.Join(missing...)
+}
+
+func TestSuite0100ChangelogDisclosesControls(t *testing.T) {
+	t.Run("real changelog", func(t *testing.T) {
+		changelog, err := os.ReadFile("web/CHANGELOG.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := suite0100Disclosures(string(changelog)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	const panes = "- `Resizable` uses `react-resizable-panels` 4.27.0 with `LICENSES/react-resizable-panels.txt`.\n"
+	const button = "- The `Button` keyboard focus outline now uses a 2 px width. Its offset moves from zero to 2 px.\n" +
+		"  ([#162](https://github.com/frostyard/frostui/pull/162))\n"
+	const complete = panes + "- `./keymap`, `--focus-ring-width`, `--focus-ring-offset` and `--radius-menu-row`.\n" +
+		"- `cmdk` 1.1.1 ships `LICENSES/cmdk.txt` and `LICENSES/cmdk-dependencies.txt`.\n" + button
+	const newer = "# Changelog\n\n## 0.11.0 (2026-12-10)\n\n" + complete
+	const older = "\n## 0.9.0 (2026-12-04)\n\n" + complete
+	for _, heading := range []struct{ name, text string }{
+		{"pending", suite0100Pending},
+		{"dated", "## 0.10.0 (2026-12-06)"},
+	} {
+		for _, tc := range []struct{ name, body, want string }{
+			{"complete", complete, ""},
+			{"panes only", panes, "`./keymap`"},
+			{"missing cmdk dependency notice", strings.Replace(complete, "`LICENSES/cmdk-dependencies.txt`", "", 1), "`LICENSES/cmdk-dependencies.txt`"},
+			{"missing Button disclosure", strings.TrimSuffix(complete, button), "`Button` keyboard focus outline"},
+			{"missing Button link", strings.Replace(complete, "[#162](https://github.com/frostyard/frostui/pull/162)", "#162", 1), "[#162](https://github.com/frostyard/frostui/pull/162)"},
+		} {
+			t.Run(heading.name+"/"+tc.name, func(t *testing.T) {
+				err := suite0100Disclosures(newer + "\n" + heading.text + "\n\n### Added\n\n" + tc.body + older)
+				if tc.want == "" && err != nil {
+					t.Fatalf("disclosure check reported %v, want none", err)
+				}
+				if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+					t.Fatalf("disclosure check reported %v, want an error containing %q", err, tc.want)
+				}
+			})
+		}
+	}
+	t.Run("missing 0.10.0 heading", func(t *testing.T) {
+		err := suite0100Disclosures(newer + older)
+		if err == nil || err.Error() != "changelog has no 0.10.0 section" {
+			t.Fatalf("disclosure check reported %v, want missing 0.10.0 section", err)
+		}
+	})
+}

@@ -8,11 +8,62 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
 
 **Pending for 0.10.0**
 
-- `./controls` adds Resizable with app-supplied pane percentages, named
-  keyboard handles and resize requests, and SourceList with labeled
-  sections, item counts and app-owned selection. Resizable uses the exact
-  MIT-licensed react-resizable-panels 4.27.0 pin. The package ships its
-  license in `LICENSES/react-resizable-panels.txt`.
+### Added
+
+- The opt-in `./controls` entry point adds form controls `Field`, `Input`,
+  `TextArea`, `Checkbox`, `Switch`, `RadioGroup` and `Select`.
+  ([#150](https://github.com/frostyard/frostui/pull/150))
+- `Dialog`, `Sheet`, `Drawer` and `ConfirmDialog` add themed modal and
+  confirmation surfaces with managed focus and app-owned actions.
+  ([#151](https://github.com/frostyard/frostui/pull/151),
+  [#152](https://github.com/frostyard/frostui/pull/152),
+  [#156](https://github.com/frostyard/frostui/pull/156))
+- `DropdownMenu`, `ContextMenu` and `Tooltip` add keyboard-accessible
+  menus and help for controls. Menus use the new `--radius-menu-row` token.
+  ([#160](https://github.com/frostyard/frostui/pull/160),
+  [#161](https://github.com/frostyard/frostui/pull/161))
+- `Toast` and `Alert` surface timed notifications and inline messages.
+  `Empty`, `Loading`, `Problem`, `Spinner`, `Progress`, `Badge`, `Avatar`
+  and `CodeBlock` cover common states and small display elements.
+  ([#163](https://github.com/frostyard/frostui/pull/163),
+  [#166](https://github.com/frostyard/frostui/pull/166))
+- `Tabs`, `ToggleGroup` and `SearchField` add tab navigation, grouped
+  choices and search with a clear button. `Resizable` takes app-supplied
+  pane percentages and reports resize requests through named keyboard
+  handles. `SourceList` supports labeled sections, item counts and
+  app-owned selection.
+  ([#169](https://github.com/frostyard/frostui/pull/169),
+  [#171](https://github.com/frostyard/frostui/pull/171))
+- `CommandPalette` supports ranked commands and app-provided results.
+  `Combobox` adds single-choice autocomplete. `filterCommands`, `match`
+  and `rank` are available from `./controls` for app-owned ranking.
+  ([#186](https://github.com/frostyard/frostui/pull/186))
+- `Card`, `PageHeader`, `SectionHeader`, `KeyValues`, `Collapsible`,
+  `CommandRow` and `SwitchRow` provide reusable content and settings rows.
+  `SettingsLayout` adds searchable settings navigation, and `Toolbar`
+  moves actions that do not fit into an overflow menu.
+  ([#175](https://github.com/frostyard/frostui/pull/175),
+  [#188](https://github.com/frostyard/frostui/pull/188),
+  [#182](https://github.com/frostyard/frostui/pull/182))
+- The opt-in `./keymap` entry point provides shortcut parsing, matching
+  and display without React. `ShortcutHelp` lists an app's bindings by
+  group. `StepList`, `ConnectionStatus`, `ConnectingScreen`, `StatusBar`
+  and `StatusBarItem` show progress and connection state.
+  ([#174](https://github.com/frostyard/frostui/pull/174),
+  [#178](https://github.com/frostyard/frostui/pull/178))
+- The `Button` keyboard focus outline now uses a 2 px width from
+  `--focus-ring-width`. Its offset moves from zero to 2 px through
+  `--focus-ring-offset`.
+  ([#162](https://github.com/frostyard/frostui/pull/162))
+- Installing the package adds `cmdk` 1.1.1 for `CommandPalette` and the
+  exact `react-resizable-panels` 4.27.0 pin for `Resizable`. Their code is
+  used through the opt-in `./controls` entry point. The package ships
+  their MIT notices in `LICENSES/cmdk.txt` and
+  `LICENSES/react-resizable-panels.txt`. `LICENSES/cmdk-dependencies.txt`
+  covers the Radix modules and utilities retained through cmdk in the
+  gallery's production browser bundle.
+  ([#186](https://github.com/frostyard/frostui/pull/186),
+  [#171](https://github.com/frostyard/frostui/pull/171))
 
 ## 0.9.0 (2026-12-04)
 

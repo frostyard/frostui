@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite release notes",
+  "correction": "Check the complete controls release disclosures under both the pending and dated 0.10.0 headings, including the existing Button's keyboard focus change and its source link.",
+  "evidence": "Release review of candidate b065e22008f1f9d996af9c8768615aa000479120 documented in frostyard/frostui#193 found a panes-only entry. Follow-up frostyard/frostui#194 requests the Button disclosure and #162 link assertions in TestSuite0100ChangelogDisclosesControls.",
+  "promoted_to": "suite/version_test.go"
+}
