@@ -317,6 +317,11 @@ not repeated here.
 
 ## Documentation rules (enforced)
 
+When planning suite release notes, check changes to existing controls
+as well as new public APIs. If a disclosure test spans promotion of a
+pending entry, require CI fixtures for both its pending and dated
+headings and for a missing section.
+
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
 behavior, specify the live state the page checks before acknowledging

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-06",
+  "scope": "suite release-notes plans",
+  "correction": "Require CI to exercise the same disclosure check against the pending and dated headings and to reject a missing section.",
+  "evidence": "Pre-PR review of frostyard/frostui plan commit 47869b88. Its stop condition could pass before promotion while the two-edit version PR would fail afterward.",
+  "promoted_to": "AGENTS.md"
+}
