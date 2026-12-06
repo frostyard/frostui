@@ -28,6 +28,10 @@ styles and drag region. In a browser, the title bar shows the app's content
 without caption buttons. See the
 [TitleBar contract](../../docs/specs/suite-web.md#titlebar).
 
+`PaneWorkspace` uses the title bar as the app toolbar. It shows a resizable
+sidebar and panes in wide windows, and named sheet buttons in narrow ones.
+See the [PaneWorkspace contract](../../docs/specs/suite-web.md#paneworkspace).
+
 ## How an app takes it
 
 Pin it to a suite release, a frostui tag `suite/vX.Y.Z`, as a pnpm git

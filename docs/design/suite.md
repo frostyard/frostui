@@ -251,7 +251,7 @@ The [panes and source list contract](../specs/suite-web.md#resizable-and-sourcel
 uses the pinned react-resizable-panels group and shadcn Sidebar's
 section, row and badge structure. Apps own pane percentages and the current
 source. The gallery uses the same controls for a wide side-by-side layout
-and a narrow stacked layout. PaneWorkspace composes those controls in Phase 4.
+and a narrow stacked layout.
 
 The [cards and rows contract](../specs/suite-web.md#cards-and-rows)
 covers Card, PageHeader, SectionHeader, KeyValues, SwitchRow, CommandRow
@@ -347,9 +347,12 @@ In a browser or lodge's frame, the title bar draws no window buttons.
 The Linux desktop integration provides the compositor's window menu on
 right click.
 
-- **The pane workspace**: the title bar is the toolbar. It has a sidebar
-  and panes with splitters, which turn into sheets in a narrow window.
-  This is Frostmail's layout.
+- [**PaneWorkspace**](../specs/suite-web.md#paneworkspace) places the app
+  toolbar in `TitleBar` and the app's sidebar and panes in a horizontal
+  `Resizable` group. At 599 px or below, the title bar keeps the app toolbar
+  and each pane, including the sidebar, opens as a named sheet from its own
+  button. Dismissing a sheet returns focus to that button. This is
+  Frostmail's layout, built in [P4-S3](../plans/suite.md#phase-4--the-shells-medium).
 - **The command center**: the web form of the MyGo kit's
   [command-center shell](frostui.md#the-command-center-shell):
   - a top bar with the brand, a field that opens the palette, the app's

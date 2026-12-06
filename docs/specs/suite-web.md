@@ -118,6 +118,34 @@ when present. Window buttons, links, form controls, and focusable or
 editable content stay interactive and outside both gestures. App-defined
 controls can mark a subtree with `data-title-bar-no-drag`.
 
+### PaneWorkspace
+
+[`PaneWorkspace`](../design/suite.md#shells) implements
+[P4-S3](../plans/suite.md#phase-4--the-shells-medium) in `./controls` and
+exports its `PaneWorkspaceProps` and `PaneWorkspacePane` types there.
+Mount it under `DesktopProvider` and `ControlsProvider`, import
+`controls.css`, and place it in a sized layout so the split group can fill
+the workspace below the title bar. An optional `className` styles its root.
+
+Pass app-owned `toolbar` content for [TitleBar](#titlebar), a `sidebar` and
+an ordered list of `panes`. The sidebar and each pane use a
+`PaneWorkspacePane`, which adds a localized `label` to the
+[ResizablePane contract](#resizable-and-sourcelist). Use unique stable IDs
+across the sidebar and panes, and include the sidebar's percentage in the
+total of 100. The app supplies the contents, such as a `SourceList` in the
+sidebar. Above 599 px the sidebar and panes appear inline in one horizontal
+`Resizable` group, starting with the sidebar. The app owns sizes, minimums,
+resize labels and `onSizesChange` as it does with `Resizable`.
+
+At 599 px and below, the title bar keeps the app toolbar and adds a
+button for the sidebar and each pane. The pane's `label` names its
+button and [Sheet](#sheet-and-drawer), and the app supplies the localized
+`closeLabel` used in each sheet. Sheet dismissal returns focus to its own
+button. The same window query as [`./theme`](#theme) switches presentation
+live. A pane mounts inline in wide mode or inside its opened sheet in
+narrow mode. Switching mode closes the sheets and remounts pane content
+as it is presented. Keep any state that must survive this change in the app.
+
 ### Controls bridge
 
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
