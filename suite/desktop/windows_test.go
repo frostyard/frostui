@@ -254,7 +254,70 @@ func TestRoleURL(t *testing.T) {
 	if window.options.Frameless {
 		t.Fatal("native decoration was disabled without the CSD option")
 	}
-	if _, err := roleURL(url.URL{Path: "/"}, make(chan int)); err == nil {
+	if _, err := roleURL("/", make(chan int)); err == nil {
 		t.Fatal("unsupported role data was accepted")
+	}
+}
+
+func TestRolePaths(t *testing.T) {
+	for _, tc := range []struct {
+		name, dev, defaultPage, origin, firstPath string
+	}{
+		{"embedded", "", "/", "", "/first"},
+		{"development", "HTTP://localhost:1234/dev/index?theme=dark#view",
+			"HTTP://localhost:1234/dev/index?theme=dark#view", "http://localhost:1234", "/dev/first"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := fixtureDesktop(t, Options{DevelopmentURL: tc.dev, Roles: []Role{
+				{Name: "default", Many: true},
+				{Name: "first", Many: true, Path: "first?role=old&theme=light#panel"},
+				{Name: "second", Path: "/second?role=old&theme=light#panel"},
+			}})
+			for _, payload := range []any{nil, struct{}{}} {
+				if got := openFixture(t, d, "default", "", payload).options.URL; got != tc.defaultPage {
+					t.Errorf("omitted role path = %q, want exact base %q", got, tc.defaultPage)
+				}
+			}
+			if got, want := openFixture(t, d, "first", "", nil).options.URL,
+				tc.origin+tc.firstPath+"?role=old&theme=light#panel"; got != want {
+				t.Errorf("role page without payload = %q, want %q", got, want)
+			}
+			for _, role := range []struct{ name, path string }{{"first", tc.firstPath}, {"second", "/second"}} {
+				got := openFixture(t, d, role.name, "", map[string]int{"id": 7}).options.URL
+				want := tc.origin + role.path + "?role=%7B%22id%22%3A7%7D&theme=light#panel"
+				if got != want {
+					t.Errorf("role %q page = %q, want %q", role.name, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestRejectInvalidRolePaths(t *testing.T) {
+	for _, mode := range []struct{ name, dev string }{
+		{"embedded", ""},
+		{"development", "http://localhost:1234/dev/index?theme=dark"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, target := range []struct{ name, path string }{
+				{"absolute", "http://localhost:1234/same-origin"},
+				{"cross-origin", "https://outside.example/page"},
+				{"network-path", "//outside.example/page"},
+				{"opaque", "javascript:void(0)"},
+				{"backslash", "/%5coutside.example/page"},
+				{"encoded-network-path", "/%2foutside.example/page"},
+				{"bad-escape", "/%zz"},
+			} {
+				t.Run(target.name, func(t *testing.T) {
+					_, err := newDesktop(Options{
+						ID: "org.example.fixture", DevelopmentURL: mode.dev,
+						Roles: []Role{{Name: "editor", Path: target.path}},
+					})
+					if err == nil || !strings.Contains(err.Error(), `role "editor"`) {
+						t.Fatalf("invalid role path %q: got %v, want an error naming the role", target.path, err)
+					}
+				})
+			}
+		})
 	}
 }

@@ -34,6 +34,7 @@ field suite/desktop.Role.Many bool
 field suite/desktop.Role.MinHeight int
 field suite/desktop.Role.MinWidth int
 field suite/desktop.Role.Name string
+field suite/desktop.Role.Path string
 field suite/desktop.Role.Title string
 field suite/desktop.Role.Width int
 field suite/desktop.TrayCallbacks.Click func()

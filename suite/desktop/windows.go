@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -22,7 +23,7 @@ type roleWindow struct {
 	closePending bool
 }
 
-// Open opens a role window with optional JSON data in its URL's role query.
+// Open opens a window at the role's page with optional JSON in its role query.
 // Singleton roles always raise their existing window. For a Many role,
 // matching nonempty keys raise the existing window and an empty key opens a
 // new one. Raising a window leaves its page and its original data intact.
@@ -48,7 +49,7 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 		}
 	}
 	d.nextID++
-	entry := &roleWindow{name: fmt.Sprintf("role-%d", d.nextID), role: role, key: key}
+	entry := &roleWindow{name: fmt.Sprintf("role-%d", d.nextID), role: role.Role, key: key}
 	d.opened[entry.name] = entry
 	d.mu.Unlock()
 
@@ -62,7 +63,7 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 			delete(d.opened, entry.name)
 		}
 	}()
-	page, err := roleURL(d.baseURL, data)
+	page, err := roleURL(role.page, data)
 	if err != nil {
 		return nil, err
 	}
@@ -77,17 +78,39 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 	return window, nil
 }
 
-func roleURL(base url.URL, data any) (string, error) {
+func resolveRolePath(base *url.URL, path string) (string, error) {
+	ref, err := url.Parse(path)
+	if err != nil {
+		return "", fmt.Errorf("parse role path: %w", err)
+	}
+	if ref.IsAbs() || ref.Host != "" || strings.HasPrefix(path, "//") || strings.Contains(ref.Path, "\\") {
+		return "", fmt.Errorf("role path %q must be app-relative", path)
+	}
+	page := base.ResolveReference(ref)
+	// An embedded URL reaches Wails as a relative URL again. A cleaned
+	// path starting with two slashes would be read there as a host.
+	if strings.HasPrefix(page.Path, "//") {
+		return "", fmt.Errorf("role path %q resolves to an ambiguous path", path)
+	}
+	return page.String(), nil
+}
+
+func roleURL(page string, data any) (string, error) {
 	encoded, err := json.Marshal(data)
 	if err != nil {
 		return "", fmt.Errorf("encode window role: %w", err)
 	}
-	if string(encoded) != "null" && string(encoded) != "{}" {
-		query := base.Query()
-		query.Set("role", string(encoded))
-		base.RawQuery = query.Encode()
+	if string(encoded) == "null" || string(encoded) == "{}" {
+		return page, nil
 	}
-	return base.String(), nil
+	target, err := url.Parse(page)
+	if err != nil {
+		return "", fmt.Errorf("parse role page: %w", err)
+	}
+	query := target.Query()
+	query.Set("role", string(encoded))
+	target.RawQuery = query.Encode()
+	return target.String(), nil
 }
 
 func (d *Desktop) windowOptions(entry *roleWindow, page string) application.WebviewWindowOptions {

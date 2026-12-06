@@ -30,10 +30,13 @@ identifies the Wails single instance. `OnSecondLaunch` gets Wails' whole
 argument list, in order, including the executable name. The app interprets
 it.
 
-`Open(role, key, data)` loads the asset root or the development URL. A
-nonempty JSON payload is encoded as a single `role` query value. Nil and
-an empty object leave the URL alone. The role supplies the title, starting
-dimensions and minimum dimensions. A singleton role opens once. A role
+`Open(role, key, data)` loads the role's page. An omitted `Role.Path`
+uses the asset root or the exact development URL. An explicit path is
+resolved against that base using same-origin URL reference rules. It may
+carry a query and fragment. A nonempty JSON payload sets one `role` query
+value and preserves the other query values. Nil and an empty object leave
+the resolved URL alone. The role supplies the title, starting dimensions
+and minimum dimensions. A singleton role opens once. A role
 with `Many` opens a separate window per key, or a fresh window on every
 open with an empty key. Reopening an existing window raises it and retains
 its original page data. A matching request during creation returns

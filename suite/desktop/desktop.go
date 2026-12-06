@@ -65,6 +65,9 @@ type Role struct {
 	MinWidth  int
 	MinHeight int
 	Many      bool
+	// Path selects an app-relative page. An empty Path uses the asset root
+	// or the exact development URL.
+	Path string
 	// ClosesWith names the owner role. All open instances of this role
 	// close when a window of the owner role closes.
 	ClosesWith string
@@ -73,12 +76,16 @@ type Role struct {
 	KeepSize bool
 }
 
+type roleConfig struct {
+	Role
+	page string
+}
+
 // Desktop owns the role windows of one Wails application.
 type Desktop struct {
 	app     *application.App
 	options Options
-	baseURL url.URL
-	roles   map[string]Role
+	roles   map[string]roleConfig
 	keeper  *windowKeeper
 
 	mu     sync.Mutex
@@ -125,6 +132,7 @@ func newDesktop(options Options) (*Desktop, error) {
 		return nil, errors.New("desktop ID is required")
 	}
 	base := &url.URL{Path: "/"}
+	basePage := "/"
 	if options.DevelopmentURL != "" {
 		var err error
 		base, err = url.Parse(options.DevelopmentURL)
@@ -134,9 +142,10 @@ func newDesktop(options Options) (*Desktop, error) {
 		if (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" {
 			return nil, errors.New("development URL must be an absolute HTTP or HTTPS URL")
 		}
+		basePage = options.DevelopmentURL
 	}
 
-	roles := make(map[string]Role, len(options.Roles))
+	roles := make(map[string]roleConfig, len(options.Roles))
 	var keptRole Role
 	for _, role := range options.Roles {
 		if role.Name == "" {
@@ -151,14 +160,22 @@ func newDesktop(options Options) (*Desktop, error) {
 			}
 			keptRole = role
 		}
-		roles[role.Name] = role
+		page := basePage
+		if role.Path != "" {
+			var err error
+			page, err = resolveRolePath(base, role.Path)
+			if err != nil {
+				return nil, fmt.Errorf("role %q: %w", role.Name, err)
+			}
+		}
+		roles[role.Name] = roleConfig{Role: role, page: page}
 	}
 	for _, role := range options.Roles {
 		if _, exists := roles[role.ClosesWith]; role.ClosesWith != "" && !exists {
 			return nil, fmt.Errorf("role %q closes with unknown role %q", role.Name, role.ClosesWith)
 		}
 	}
-	d := &Desktop{options: options, baseURL: *base, roles: roles, opened: make(map[string]*roleWindow)}
+	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow)}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
 	}
