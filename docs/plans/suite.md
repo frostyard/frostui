@@ -236,7 +236,32 @@ version and top heading changes before resuming release review.
 | P4-S6 | frostyard/frostui | **`Wizard`, the frame**: a step rail, a page header, a footer with Back, Next and Cancel, step dots and a hero. The values are the app's: controlled. | `Wizard: Back keeps entered values`, `Wizard: keyboard moves through the footer`, `Wizard: the rail shows each step's state`. | M | P4-S2 |
 | P4-S7 | frostyard/frostui | **`Wizard`, its behavior:**<br>- **Next:** the app validates each page (`canAdvance`, with the reason shown);<br>- **a running step** disables Back, Next and Cancel;<br>- **Cancel:** asks the app, which allows or refuses;<br>- **close:** the wizard answers `Desktop`'s close requests: refused while a step runs, with the reason. | `Wizard: Next waits for validation and shows its reason`, `Wizard: a running step disables Back, Next and Cancel`, `Wizard: Cancel does what the app answers`, and `Wizard: a close request is refused while a step runs, with the reason` (through the browser adapter's close request). | M | P4-S6 |
 | P4-S8 | frostyard/frostui | **The gallery's tours:**<br>- **the command center:** a job of the Go queue (`suite/jobs` with `WailsEmitter`), in its console and status bar;<br>- **the wizard:** 4 pages;<br>- **the pane workspace.** | `make suite-live` green with the tours' pictures. In the real window, the console shows the Go queue's lines, and a gap that the test forces brings a new snapshot. | S | P4-S3, P4-S4, P4-S5, P4-S7 |
-| P4-S9 | frostyard/frostui | Version PR for 0.11.0, then ask Brian to tag `suite/v0.11.0`. | The tag check passes for `suite/v0.11.0`. | S | P4-S8 |
+| P4-S10 | frostyard/frostui | Complete the pending 0.11.0 release notes against the merged Phase 4 changes. Include the TitleBar export and drag-region CSS. | The notes PR links its release-range inventory and passes `TestSuite0110ChangelogDisclosesShells` under both headings as specified below. The package version stays at 0.10.0. | S | P4-S8 |
+| P4-S9 | frostyard/frostui | Version PR for 0.11.0, then ask Brian to tag `suite/v0.11.0`. | The tag check passes for `suite/v0.11.0`. | S | P4-S10 |
+
+**P4-S10 release notes.** In the PR body, give the commit for `suite/v0.10.0`
+and the main commit used for the notes. Reconcile that range against the Go and
+web APIs, existing behavior, styles, dependencies and notices. Link the merged
+PRs for consumer changes under `**Pending for 0.11.0**` in
+`suite/web/CHANGELOG.md`. Account for internal or gallery-only changes in the
+PR body. Keep the browser adapter entry and cover the pane workspace, command
+center and console, jobs API and events, and wizard as shipped.
+
+Describe how to import `TitleBar` from `./controls`, how the browser adapter
+omits caption buttons, and how the stylesheet marks the desktop bar for drag
+and excludes interactive children. Name the `data-title-bar-no-drag` marker
+for custom controls. Cite the merged implementation and distinguish its
+adapter and CSS tests from any native pointer checks actually run.
+
+In `suite/version_test.go`, test the actual 0.11.0 section for the desktop
+entry, `TitleBar`, its controls import and no-drag marker, and the shipped
+shell and jobs names. Follow the 0.10.0 disclosure test pattern. Run the
+same check in CI on a complete entry under the pending marker and under a
+dated `## 0.11.0 (YYYY-MM-DD)` heading. Under each heading, remove the
+TitleBar export and drag disclosure separately and require each case to fail
+even when the missing text appears in a neighbouring release. A fixture with
+neither heading fails. P4-S9 preserves the reviewed body when it promotes
+the heading and bumps the package version.
 
 ## Phase 5 — Linux's desktop (large)
 
