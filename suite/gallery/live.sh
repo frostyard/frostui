@@ -517,6 +517,24 @@ if [[ ${1:-} == --session ]]; then
 			gallery_capture settings-empty
 			xdotool key Tab || trace_fail 'could not reach Clear search'
 			gallery_key Return settings-cleared
+			gallery_key F12 tabs-search-initial
+			gallery_capture tabs-search-initial
+			gallery_key Right tabs-search-archived
+			gallery_capture tabs-search-archived
+			gallery_key Tab tabs-search-panel-focused
+			gallery_key Tab tabs-search-list-focused
+			gallery_key Right tabs-search-grid-focused
+			gallery_key space tabs-search-grid
+			gallery_capture tabs-search-grid
+			gallery_key Tab tabs-search-documents-focused
+			gallery_key Right tabs-search-images-focused
+			gallery_key space tabs-search-file-types
+			gallery_capture tabs-search-file-types
+			gallery_key Tab tabs-search-input-focused
+			gallery_key Tab tabs-search-clear-focused
+			gallery_key Return tabs-search-cleared
+			gallery_capture tabs-search-cleared
+			printf 'suite-live: %s / %s / base=%s verified Tabs and search keyboard captures\n' "$policy" "$scheme" "$base"
 			printf 'suite-live: %s / %s / base=%s passed, including primary and danger keyboard focus, Select focus recovery, modal focus trap, edge dismissal, nested Dialog and Drawer dismissal, confirmation keyboard, queue and error, browser menu positioning, keys and controlled focus return, tooltip focus, hover and dismissal, notification countdown, actions and Retry, pane resize and source selection, toolbar overflow labels, order and dismissal, cards and rows switch and disclosure keyboard paths, shortcut help, status, palette, autocomplete and settings search (800x380)\n' "$policy" "$scheme" "$base"
 			kill "$app_pid" 2>/dev/null || true
 			wait "$app_pid" 2>/dev/null || true

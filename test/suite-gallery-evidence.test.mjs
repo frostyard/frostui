@@ -32,11 +32,15 @@ const paletteScenes = [
   "combobox-open", "combobox-chosen", "combobox-empty",
 ];
 const settingsScenes = ["settings-page", "settings-results", "settings-empty"];
+const tabsSearchScenes = [
+  "tabs-search-initial", "tabs-search-archived", "tabs-search-grid", "tabs-search-file-types", "tabs-search-cleared",
+];
 const scenes = [
   "main", "forms", "select-open", "shortcut-help-closed", "shortcut-help-open",
   "status-connected", "status-offline", "status-reconnecting", "status-connecting",
   ...paletteScenes,
   ...settingsScenes,
+  ...tabsSearchScenes,
 ];
 const shortcutKeys = ["F2", "Tab", "ctrl+shift+k", "Tab", "Escape", "Return", "Escape", "74", "Tab", "a", "74"];
 
@@ -274,7 +278,7 @@ test("identity is local without GitHub and carries the run identity with it", ()
   assert.equal(hosted.generated_utc, "2026-12-04T18:00:00Z");
 });
 
-function runSession(t, { shortcutTab = "shortcut-help-tab" } = {}) {
+function runSession(t, { shortcutTab = "shortcut-help-tab", tabsSearchClear = "tabs-search-cleared" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-live-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -463,6 +467,18 @@ settings-page
 settings-results
 settings-empty
 settings-cleared
+tabs-search-initial
+tabs-search-archived
+tabs-search-panel-focused
+tabs-search-list-focused
+tabs-search-grid-focused
+tabs-search-grid
+tabs-search-documents-focused
+tabs-search-images-focused
+tabs-search-file-types
+tabs-search-input-focused
+tabs-search-clear-focused
+${tabsSearchClear}
 EVENTS
 `, { mode: 0o755 });
   writeCommand("xprop", `
@@ -560,6 +576,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tlight\ttoolbar-narrow\tfrostmail-light-toolbar-narrow.png",
     "capture\tfrostmail\tlight\ttoolbar-menu\tfrostmail-light-toolbar-menu.png",
     ...settingsScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
+    ...tabsSearchScenes.map((scene) => `capture\tfrostmail\tlight\t${scene}\tfrostmail-light-${scene}.png`),
     "run\tfrostmail\tdark",
     "capture\tfrostmail\tdark\tmain\tfrostmail-dark.png",
     "capture\tfrostmail\tdark\tselect-open\tfrostmail-dark-select-open.png",
@@ -595,6 +612,7 @@ test("a passing gallery run records every captured scene for the evidence check"
     "capture\tfrostmail\tdark\ttoolbar-narrow\tfrostmail-dark-toolbar-narrow.png",
     "capture\tfrostmail\tdark\ttoolbar-menu\tfrostmail-dark-toolbar-menu.png",
     ...settingsScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
+    ...tabsSearchScenes.map((scene) => `capture\tfrostmail\tdark\t${scene}\tfrostmail-dark-${scene}.png`),
   ]);
   const check = spawnSync(
     "node",
@@ -616,6 +634,12 @@ test("the live runner rejects a missing ShortcutHelp Tab focus acknowledgement",
   const result = runSession(t, { shortcutTab: "shortcut-help-focus-outside" });
   assert.equal(result.status, 1, "runner must reject a missing ShortcutHelp Tab focus acknowledgement");
   assert.match(result.stderr, /expected shortcut-help-tab, got shortcut-help-focus-outside/);
+});
+
+test("the live runner rejects a missing Tabs and search Clear acknowledgement", (t) => {
+  const result = runSession(t, { tabsSearchClear: "tabs-search-focus-mismatch" });
+  assert.equal(result.status, 1, "runner must reject a missing Tabs and search Clear acknowledgement");
+  assert.match(result.stderr, /expected tabs-search-cleared, got tabs-search-focus-mismatch/);
 });
 
 test("ShortcutHelp captures are required in the evidence manifest", (t) => {
@@ -646,6 +670,18 @@ for (const scene of paletteScenes) {
 
 for (const scene of settingsScenes) {
   test(`SettingsLayout requires the ${scene} capture`, (t) => {
+    const { captures, source } = fixture(t, { omitFile: `frostmail-light-${scene}.png` });
+    const message = `missing evidence: frostmail/light did not capture scene(s) ${scene}`;
+    assert.throws(
+      () => validateEvidence(parseCaptures(readFileSync(captures, "utf8")), { source }),
+      { message },
+      message,
+    );
+  });
+}
+
+for (const scene of tabsSearchScenes) {
+  test(`Tabs and search requires the ${scene} capture`, (t) => {
     const { captures, source } = fixture(t, { omitFile: `frostmail-light-${scene}.png` });
     const message = `missing evidence: frostmail/light did not capture scene(s) ${scene}`;
     assert.throws(
