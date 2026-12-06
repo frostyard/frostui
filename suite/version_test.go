@@ -205,10 +205,15 @@ func TestSuite0100ChangelogDisclosesControls(t *testing.T) {
 		}
 	})
 
-	const panes = "- `Resizable` uses `react-resizable-panels` 4.27.0 with `LICENSES/react-resizable-panels.txt`.\n"
+	const panesOnly = "- `./controls` adds Resizable with app-supplied pane percentages, named\n" +
+		"  keyboard handles and resize requests, and SourceList with labeled\n" +
+		"  sections, item counts and app-owned selection. Resizable uses the exact\n" +
+		"  MIT-licensed react-resizable-panels 4.27.0 pin. The package ships its\n" +
+		"  license in `LICENSES/react-resizable-panels.txt`.\n"
 	const button = "- The `Button` keyboard focus outline now uses a 2 px width. Its offset moves from zero to 2 px.\n" +
 		"  ([#162](https://github.com/frostyard/frostui/pull/162))\n"
-	const complete = panes + "- `./keymap`, `--focus-ring-width`, `--focus-ring-offset` and `--radius-menu-row`.\n" +
+	const complete = "- `Resizable` uses `react-resizable-panels` 4.27.0 with `LICENSES/react-resizable-panels.txt`.\n" +
+		"- `./keymap`, `--focus-ring-width`, `--focus-ring-offset` and `--radius-menu-row`.\n" +
 		"- `cmdk` 1.1.1 ships `LICENSES/cmdk.txt` and `LICENSES/cmdk-dependencies.txt`.\n" + button
 	const newer = "# Changelog\n\n## 0.11.0 (2026-12-10)\n\n" + complete
 	const older = "\n## 0.9.0 (2026-12-04)\n\n" + complete
@@ -218,7 +223,7 @@ func TestSuite0100ChangelogDisclosesControls(t *testing.T) {
 	} {
 		for _, tc := range []struct{ name, body, want string }{
 			{"complete", complete, ""},
-			{"panes only", panes, "`./keymap`"},
+			{"panes only", panesOnly, "`./keymap`"},
 			{"missing cmdk dependency notice", strings.Replace(complete, "`LICENSES/cmdk-dependencies.txt`", "", 1), "`LICENSES/cmdk-dependencies.txt`"},
 			{"missing Button disclosure", strings.TrimSuffix(complete, button), "`Button` keyboard focus outline"},
 			{"missing Button link", strings.Replace(complete, "[#162](https://github.com/frostyard/frostui/pull/162)", "#162", 1), "[#162](https://github.com/frostyard/frostui/pull/162)"},

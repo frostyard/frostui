@@ -29,8 +29,8 @@ Dates are the commits' dates. From 0.8.0 a release is a suite tag
   [#166](https://github.com/frostyard/frostui/pull/166))
 - `Tabs`, `ToggleGroup` and `SearchField` add tab navigation, grouped
   choices and search with a clear button. `Resizable` takes app-supplied
-  pane percentages and reports resize requests through named keyboard
-  handles. `SourceList` supports labeled sections, item counts and
+  pane percentages, offers named keyboard handles and reports resize
+  requests. `SourceList` supports labeled sections, item counts and
   app-owned selection.
   ([#169](https://github.com/frostyard/frostui/pull/169),
   [#171](https://github.com/frostyard/frostui/pull/171))
