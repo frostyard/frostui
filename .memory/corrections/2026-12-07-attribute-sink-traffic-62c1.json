@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Require separate sink CONNECT evidence for the preconnect hint and the trusted link press, using two independent loopback observers.",
+  "evidence": "Owner review of p-wak-P5-S3 at fac440781939e33ce570fdef1db752e8ad40b388",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

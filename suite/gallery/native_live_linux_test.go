@@ -88,22 +88,24 @@ func newNativeProbe(t *testing.T, mode string) *nativeProbe {
 	return &nativeProbe{ctx: ctx, events: events, opener: opener, canary: canary, pid: cmd.Process.Pid}
 }
 
-func (p *nativeProbe) wait(t *testing.T, want string) string {
+func (p *nativeProbe) wait(t *testing.T, wants ...string) string {
 	t.Helper()
 	var observed []string
 	for {
 		select {
 		case line, ok := <-p.events:
 			if !ok {
-				t.Fatalf("probe exited awaiting %q; observed %q", want, observed)
+				t.Fatalf("probe exited awaiting %q; observed %q", wants, observed)
 			}
-			if strings.Contains(line, want) {
-				t.Log(line)
-				return line
+			for _, want := range wants {
+				if strings.Contains(line, want) {
+					t.Log(line)
+					return line
+				}
 			}
 			observed = append(observed, line)
 		case <-p.ctx.Done():
-			t.Fatalf("probe did not report %q; observed %q", want, observed)
+			t.Fatalf("probe did not report %q; observed %q", wants, observed)
 		}
 	}
 }
@@ -164,7 +166,7 @@ func TestNavigationPolicyHookRefuses(t *testing.T) {
 	p.wait(t, "refused web view navigation")
 	p.click(t, "70", "110")
 	p.wait(t, "STILL HERE")
-	p.noCanaryConnection(t)
+	noCanaryConnection(t, p.canary)
 }
 
 func TestCSPIsEnforced(t *testing.T) {
@@ -188,17 +190,29 @@ func TestCSPIsEnforced(t *testing.T) {
 			t.Fatalf("missing CSP violations: got %v", found)
 		}
 	}
-	p.noCanaryConnection(t)
+	noCanaryConnection(t, p.canary)
 }
 
 func TestAWebViewHasNoRouteOut(t *testing.T) {
+	hint, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hint.Close()
+	t.Setenv("SUITE_NATIVE_HINT", "https://"+hint.Addr().String())
 	p := newNativeProbe(t, "sink")
 	p.show(t)
+	p.wait(t, "SINK CONNECT "+hint.Addr().String()+" HTTP/1.1")
 	p.click(t, "70", "73")
-	p.wait(t, "LINK PRESSED")
-	p.wait(t, "SINK GET http://"+p.canary.Addr().String()+"/control")
-	p.wait(t, "CONTROL FINISHED")
-	p.noCanaryConnection(t)
+	press := "LINK PRESSED true https://" + p.canary.Addr().String() + "/pressed"
+	connect := "SINK CONNECT " + p.canary.Addr().String() + " HTTP/1.1"
+	if p.wait(t, press, connect) == press {
+		p.wait(t, connect)
+	} else {
+		p.wait(t, press)
+	}
+	noCanaryConnection(t, hint)
+	noCanaryConnection(t, p.canary)
 }
 
 func TestBrowserDispatchFollowsOpenerPolicy(t *testing.T) {
@@ -214,10 +228,21 @@ func TestBrowserDispatchFollowsOpenerPolicy(t *testing.T) {
 	}
 	p.click(t, "70", "115")
 	p.wait(t, "OPEN resolved https://example.invalid/allowed")
-	p.poll(t, "exactly one allowed opener dispatch", func() bool {
-		data, err := os.ReadFile(p.opener)
-		return err == nil && string(data) == "https://example.invalid/allowed\n"
+	p.poll(t, "allowed opener dispatch", func() bool {
+		data, _ := os.ReadFile(p.opener)
+		return len(data) != 0
 	})
+	quiet := time.NewTimer(500 * time.Millisecond)
+	defer quiet.Stop()
+	select {
+	case <-quiet.C:
+	case <-p.ctx.Done():
+		t.Fatal("opener observation ended before the duplicate check")
+	}
+	data, err := os.ReadFile(p.opener)
+	if err != nil || string(data) != "https://example.invalid/allowed\n" {
+		t.Fatalf("expected exactly one allowed opener dispatch, got %q (%v)", data, err)
+	}
 }
 
 func (p *nativeProbe) poll(t *testing.T, label string, ready func() bool) {
@@ -233,9 +258,9 @@ func (p *nativeProbe) poll(t *testing.T, label string, ready func() bool) {
 	}
 }
 
-func (p *nativeProbe) noCanaryConnection(t *testing.T) {
+func noCanaryConnection(t *testing.T, canary net.Listener) {
 	t.Helper()
-	listener := p.canary.(*net.TCPListener)
+	listener := canary.(*net.TCPListener)
 	if err := listener.SetDeadline(time.Now().Add(150 * time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}

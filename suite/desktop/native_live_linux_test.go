@@ -32,6 +32,7 @@ func TestMain(m *testing.M) {
 func runNativeFixture() error {
 	mode := os.Getenv("SUITE_NATIVE_FIXTURE")
 	origin := os.Getenv("SUITE_NATIVE_CANARY")
+	hintOrigin := os.Getenv("SUITE_NATIVE_HINT")
 	var d *Desktop
 	var window application.Window
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +46,7 @@ func runNativeFixture() error {
 			</style><header></header><main></main><script type="module" src="/probe.js"></script>`)
 		case "/probe.js":
 			w.Header().Set("Content-Type", "text/javascript")
-			fmt.Fprintf(w, "const mode=%q, origin=%q;\n%s", mode, origin, nativeFixtureJS)
+			fmt.Fprintf(w, "const mode=%q, origin=%q, hintOrigin=%q;\n%s", mode, origin, hintOrigin, nativeFixtureJS)
 		case "/report":
 			event := r.URL.Query().Get("event")
 			fmt.Println(event)
@@ -79,7 +80,7 @@ func runNativeFixture() error {
 		// Wails uses its fallback GTK application ID for this value.
 		options.ID = "suite-native-probe"
 		options.Roles[0].Path = "/sink-fixture"
-		options.AppRoutes = []AppRoute{{Path: "/sink-fixture", Handler: handler, CSP: "default-src 'self'; style-src 'unsafe-inline'; connect-src 'self' " + origin + " " + strings.Replace(origin, "http:", "https:", 1)}}
+		options.AppRoutes = []AppRoute{{Path: "/sink-fixture", Handler: handler, CSP: "default-src 'self'; style-src 'unsafe-inline'; connect-src 'self' " + hintOrigin + " " + strings.Replace(origin, "http:", "https:", 1)}}
 	}
 	var err error
 	d, err = New(options)
@@ -123,27 +124,23 @@ if (mode === "csp") {
 	image.src = origin + "/forbidden.png";
 	document.body.append(image);
 }
-if (mode === "sink") {
-	const hint = document.createElement("link");
-	hint.rel = "preconnect";
-	hint.href = origin.replace("http:", "https:");
-	document.head.append(hint);
-	const link = document.createElement("a");
-	link.href = origin + "/pressed";
-	link.target = "_blank";
-	link.textContent = "Press";
-	link.style.top = "60px";
-	link.addEventListener("click", async () => {
-		await report("LINK PRESSED");
-		try { await fetch(origin + "/control", {mode:"no-cors"}); } catch {}
-		await report("CONTROL FINISHED");
-	});
-	document.body.append(link);
-}
 if (mode === "browser") {
 	await open("https://example.invalid/no-press");
 	button("Try blocked scheme", 60, () => open("suite-fixture:blocked"));
 	button("Try allowed scheme", 100, () => open("https://example.invalid/allowed"));
 }
 await report("READY");
+if (mode === "sink") {
+	const link = document.createElement("a");
+	link.href = origin.replace("http:", "https:") + "/pressed";
+	link.target = "_blank";
+	link.textContent = "Press";
+	link.style.top = "60px";
+	link.addEventListener("click", (event) => report("LINK PRESSED " + event.isTrusted + " " + link.href));
+	document.body.append(link);
+	const hint = document.createElement("link");
+	hint.rel = "preconnect";
+	hint.href = hintOrigin;
+	document.head.append(hint);
+}
 `
