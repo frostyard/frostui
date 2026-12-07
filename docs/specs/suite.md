@@ -99,6 +99,9 @@ waits no more than 500 ms for that request and calls `QueryEndResponse`
 within the portal's one second, regardless of the window answers. A
 duplicate Query End joins the active round. A retired round cannot
 acknowledge a later Query End for the same session.
+The response deadline applies to a working transport. If a pending write
+cannot finish by the deadline, or crosses round retirement, the kit
+disconnects its private monitor without blocking window negotiation.
 
 A timely handle means only that a hold was requested, not that logout is
 held. On agreement the kit releases its requests and quits. A refusal

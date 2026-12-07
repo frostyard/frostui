@@ -42,6 +42,7 @@ type quitRound struct {
 	asked       map[*roleWindow]bool
 	stop        func() bool
 	dispatching bool
+	agreed      bool
 	refused     bool
 	reason      string
 	system      func(allow bool, reason string) // Runs with d.mu held.
@@ -219,7 +220,7 @@ func (d *Desktop) startQuitLocked(kind closeKind, source *roleWindow, sourceKind
 	d.quitRound = round
 	round.stop = d.afterCloseTimeout(func() {
 		d.mu.Lock()
-		if d.quitRound != round {
+		if d.quitRound != round || round.agreed {
 			d.mu.Unlock()
 			return
 		}
@@ -242,6 +243,12 @@ func (d *Desktop) cancelQuitLocked(round *quitRound) {
 }
 
 func (d *Desktop) finishQuitLocked(round *quitRound, allow bool, reason string) {
+	if allow && round.system != nil {
+		round.stop()
+		round.agreed = true
+		round.system(true, "")
+		return
+	}
 	d.cancelQuitLocked(round)
 	d.quitCommitted = allow
 	if round.system != nil {
@@ -252,7 +259,7 @@ func (d *Desktop) finishQuitLocked(round *quitRound, allow bool, reason string) 
 func (d *Desktop) advanceQuit() {
 	d.mu.Lock()
 	round := d.quitRound
-	if round == nil || round.dispatching {
+	if round == nil || round.dispatching || round.agreed {
 		d.mu.Unlock()
 		return
 	}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Bound synchronous portal writes independently of window locks and test cancellation with isolated transport backpressure.",
+  "evidence": "frostyard/frostui feat/suite-p5-s6b-system-quit, auth lens round 2 of 28d0c4b6eed481e8852149a7c4ab81f785b27b6f",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

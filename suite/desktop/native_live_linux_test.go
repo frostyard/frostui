@@ -17,9 +17,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -258,6 +260,40 @@ func checkNativeStartup() error {
 	}
 	if click := value.FieldByName("clickHandler"); !click.IsValid() || click.Pointer() != reflect.ValueOf(d.trayClicked).Pointer() {
 		return errors.New("startup did not wire the Wails tray click callback")
+	}
+	return checkNativePortalStartup(d)
+}
+
+func checkNativePortalStartup(d *Desktop) error {
+	bus, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = bus.Close() }()
+	if reply, err := bus.RequestName(sessionPortal, dbus.NameFlagDoNotQueue); err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		return fmt.Errorf("private fixture could not own the portal name: %v (%d)", err, reply)
+	}
+	var created atomic.Bool
+	if err := bus.ExportMethodTable(map[string]any{"Get": func(_, _ string) (dbus.Variant, *dbus.Error) {
+		return dbus.MakeVariant(uint32(3)), nil
+	}}, portalDesktop, busDaemon+".Properties"); err != nil {
+		return err
+	}
+	if err := bus.ExportMethodTable(map[string]any{"CreateMonitor": func(_ string, options map[string]dbus.Variant) (dbus.ObjectPath, *dbus.Error) {
+		if token, _ := options["handle_token"].Value().(string); strings.HasPrefix(token, "frostui_") {
+			created.Store(true)
+			d.App().Quit()
+		}
+		return "/", nil // No session is created and no logout signal is sent.
+	}}, portalDesktop, portalInhibit); err != nil {
+		return err
+	}
+	defer time.AfterFunc(4*time.Second, d.App().Quit).Stop()
+	if err := d.App().Run(); err != nil {
+		return err
+	}
+	if !created.Load() {
+		return errors.New("native startup did not call CreateMonitor on the private portal")
 	}
 	fmt.Println("NATIVE STARTUP WIRED")
 	return nil
