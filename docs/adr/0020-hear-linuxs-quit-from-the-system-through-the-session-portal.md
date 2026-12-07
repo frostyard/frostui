@@ -78,13 +78,19 @@ portal, and holds logout as far as the portal allows.
    - if neither hold is established, the session may end anyway: the kit
      logs that the refusal could not hold logout, and Ending ends the app.
 6. **End of a round.** A Query End round ends when every asked window has
-   agreed, when the state returns to Running, or when it becomes Ending.
+   agreed, when the state returns to Running, when it becomes Ending, or
+   when the monitor ends.
    - On agreement the kit closes its hold requests and quits the app,
      after the round's answer as decision 4 says. On a return to Running
      it closes every hold request it made.
-   - Only Running, Ending or a lost connection retire a round whose answer
-     is still owed; a retired round never sends one, so no answer reaches
-     a later round.
+   - Only Running, Ending or the monitor's end retire a round whose answer
+     is still owed. The monitor ends on a full queue of incoming signals, a
+     lost connection, its session's `Closed`, a change of the portal's
+     owner or the app's end, and each of these retires the owed answer
+     before the connection closes. Agreement never retires it (decision 4);
+     a retirement by the monitor's end counts as the answer having failed
+     for good. A retired round never completes an answer, so no answer
+     reaches a later round.
    - A hold request that replies after its round has ended, or after its
      own bound, is closed as soon as its handle arrives, so no request
      outlives the logout it was made for.

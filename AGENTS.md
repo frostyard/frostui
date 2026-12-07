@@ -370,9 +370,17 @@ result can end a round, say what happens to the reply the round still
 owes. Every way a round ends, a teardown of the connection included
 (a full queue, a lost peer, the app's end), retires the pending reply
 through the same path, serialized with the reply's write, before the
-round is cleared or the connection closed; its stop condition runs that
-end while a reply is stalled mid-write and shows that nothing stale is
-sent. A new external integration of that kind gets an ADR first.
+round is cleared or the connection closed. Its stop condition holds the
+reply at a pending-write checkpoint under the fixture's control, triggers
+that end, and asserts the order retire, clear, close and that the reply
+never completes after retirement, without relying on what the peer sees;
+reverting only the production path fails that assertion, not a timeout.
+Every list of what retires an owed reply, in the ADR and in each
+dependent step, names the same ends. A reply written in pieces is
+complete only when its last byte is written; before each further piece it
+checks retirement again under the retirement lock, and that lock is never
+held while it waits for the socket. Each of these has a test on the real
+write path. A new external integration of that kind gets an ADR first.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard

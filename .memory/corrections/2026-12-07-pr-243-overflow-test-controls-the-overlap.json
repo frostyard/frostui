@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "A race test for teardown during a pending answer controls the overlap at a fixture checkpoint and asserts retire, clear, close and no completion after retirement, independent of what the peer sees; a partial-write stall alone can let the socket close win and pass the bad ordering.",
+  "evidence": "frostyard/frostui#243, owner review round 1 at 59a775e749c1ff947363f4947b0366bd09136be7",
+  "promoted_to": "AGENTS.md"
+}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "Every list of what retires an owed answer (ADR-0020 decision 6, P5-S6b1b, P5-S6b2) names the monitor's teardown ends (full queue, lost connection, Closed, owner change, app end) alongside Running and Ending, and keeps agreement latched.",
+  "evidence": "frostyard/frostui#243, owner review round 1 at 59a775e749c1ff947363f4947b0366bd09136be7",
+  "promoted_to": "AGENTS.md"
+}

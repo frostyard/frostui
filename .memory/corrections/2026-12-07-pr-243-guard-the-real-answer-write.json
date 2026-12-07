@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "The answer's real write path needs its own guards: a short send is not complete, retirement is checked again under its lock before each further piece, and that lock is never held across waiting for a writable socket; scratch mutations of the first two sent a retired answer in full while the tests passed.",
+  "evidence": "frostyard/frostui#243; cross-family review round 3 of branch feat/suite-p5-s6b1-session-monitor at 0d6c7261e8e3b57fa15b1de44377fcc2b31ba7f4 (system_quit_linux.go:75-85, 115-151)",
+  "promoted_to": "AGENTS.md"
+}
