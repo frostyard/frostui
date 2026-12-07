@@ -26,10 +26,14 @@ draggable double-click sets both maximize atoms, a non-draggable double-click
 leaves the state unchanged, and the GTK minimize setting hides the window.
 The same tests check WebKitGTK navigation refusal, CSP enforcement,
 loopback isolation for a link press and preconnect, and browser dispatch
-and native new-window policy using inert opener observers. The gate
-requires a named pass for each of the eight native cases. Set
+and native new-window policy using inert opener observers. A next-page
+sink request provides a positive barrier after refused navigation. The
+tests distinguish keyboard activation and drag release from a completed
+pointer press, and check proxy installation before the first load for
+each of two genuine role views. The gate requires a named pass for each
+of the eleven native cases. Set
 `SUITE_LIVE_NATIVE_PATTERN='^Test'` to run just this leg; even with an
-explicit selector, all eight cases must pass.
+explicit selector, all eleven cases must pass.
 
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and

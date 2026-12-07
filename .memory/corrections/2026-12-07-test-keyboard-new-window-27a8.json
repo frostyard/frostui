@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Activate a focused target-blank link by keyboard before any pointer press and check the native decision, zero opener calls and unchanged windows.",
+  "evidence": "P5-S3b round-one blocking review B2 of head 46302595dc790898f57e7866153183ee3d650052",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

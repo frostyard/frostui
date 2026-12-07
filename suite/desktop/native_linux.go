@@ -31,7 +31,8 @@ var nativeDesktop atomic.Pointer[Desktop]
 // Set only by the live fixture before GTK starts.
 var (
 	observeTitlebarDecision  func(x, y float64, draggable bool, action string)
-	observeNavigationRefusal func(newWindow bool, target string)
+	observeNavigationRefusal func(id uint, newWindow bool, target string)
+	observeProxyLifecycle    func(id uint, installed bool)
 )
 
 func installNative(d *Desktop) error {
@@ -111,7 +112,14 @@ func suiteRefusedNavigation(id C.guint, newWindow C.gboolean, uri *C.char, gestu
 		}
 	}
 	if observeNavigationRefusal != nil {
-		observeNavigationRefusal(newWindow != 0, target)
+		observeNavigationRefusal(uint(id), newWindow != 0, target)
+	}
+}
+
+//export suiteObserveProxyLifecycle
+func suiteObserveProxyLifecycle(id C.guint, installed C.gboolean) {
+	if observeProxyLifecycle != nil {
+		observeProxyLifecycle(uint(id), installed != 0)
 	}
 }
 

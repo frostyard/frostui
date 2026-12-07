@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Open a second distinct role view in the same process and separately prove its setup order, off-origin refusal and sink traffic.",
+  "evidence": "P5-S3b round-one blocking review B5 of head 46302595dc790898f57e7866153183ee3d650052",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

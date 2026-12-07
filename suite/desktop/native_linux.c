@@ -7,6 +7,7 @@ extern gboolean suiteAllowNavigation(char *);
 extern void suiteRefusedNavigation(guint, gboolean, char *, gboolean);
 extern void suitePress(guint);
 extern void suiteClearPress(guint);
+extern void suiteObserveProxyLifecycle(guint, gboolean);
 extern int suiteClickAction(char *, double, double, gboolean);
 extern void suiteMenuChoice(uintptr_t, char *);
 
@@ -186,6 +187,12 @@ static void forget_press(WebKitWebView *view, WebKitLoadEvent event, GtkEventCon
 
 static void view_disposed(gpointer id, GObject *view) { suiteClearPress(GPOINTER_TO_UINT(id)); }
 
+static void first_load(WebKitWebView *view, WebKitLoadEvent event, gpointer id) {
+	if (event != WEBKIT_LOAD_STARTED) return;
+	g_signal_handlers_disconnect_by_func(view, first_load, id);
+	suiteObserveProxyLifecycle(GPOINTER_TO_UINT(id), FALSE);
+}
+
 static void decorate_after_wails(GtkWindow *win) {
 	if (gtk_window_get_decorated(win)) return;
 	g_signal_handlers_disconnect_by_func(win, decorate_after_wails, win);
@@ -195,12 +202,14 @@ static void decorate_after_wails(GtkWindow *win) {
 void suite_configure(WebKitWebView *view, GtkWindow *win, guint id, const char *proxy, char **languages, gboolean csd) {
 	if (g_object_get_data(G_OBJECT(view), "suite-configured") != NULL) return;
 	g_object_set_data(G_OBJECT(view), "suite-configured", GINT_TO_POINTER(1));
+	gpointer key = GUINT_TO_POINTER(id);
+	g_signal_connect(view, "load-changed", G_CALLBACK(first_load), key);
 	if (proxy != NULL) {
 		WebKitNetworkProxySettings *settings = webkit_network_proxy_settings_new(proxy, NULL);
 		webkit_network_session_set_proxy_settings(webkit_web_view_get_network_session(view), WEBKIT_NETWORK_PROXY_MODE_CUSTOM, settings);
 		webkit_network_proxy_settings_free(settings);
+		suiteObserveProxyLifecycle(id, TRUE);
 	}
-	gpointer key = GUINT_TO_POINTER(id);
 	g_object_weak_ref(G_OBJECT(view), view_disposed, key);
 	g_signal_connect(view, "decide-policy", G_CALLBACK(decide), key);
 	g_signal_connect(view, "create", G_CALLBACK(create), NULL);

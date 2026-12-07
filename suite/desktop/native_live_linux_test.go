@@ -43,19 +43,28 @@ func runNativeFixture(mode string) error {
 		defer openedMu.Unlock()
 		fmt.Printf("%s OPENED %q\n", event, opened)
 	}
-	observeNavigationRefusal = func(newWindow bool, target string) {
+	observeNavigationRefusal = func(id uint, newWindow bool, target string) {
 		if newWindow {
 			reportOpener("REFUSED NEW " + target)
 		} else {
-			fmt.Println("REFUSED NAVIGATION " + target)
+			fmt.Printf("REFUSED NAVIGATION %d %s\n", id, target)
 		}
+	}
+	observeProxyLifecycle = func(id uint, installed bool) {
+		event := "FIRST LOAD"
+		if installed {
+			event = "PROXY INSTALLED"
+		}
+		fmt.Printf("VIEW %d %s\n", id, event)
 	}
 	origin, hint := os.Getenv("SUITE_NATIVE_CANARY"), os.Getenv("SUITE_NATIVE_HINT")
 	frameFixture := csd || mode == "popover"
+	var sinkMu sync.Mutex
+	var sinkRequests []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !frameFixture {
 			switch r.URL.Path {
-			case "/", "/policy-fixture":
+			case "/", "/policy-fixture", "/probe", "/second", "/settled-probe", "/settled-second":
 				w.Header().Set("Content-Type", "text/html")
 				fmt.Fprint(w, `<!doctype html><style>
 					body { margin:0 }
@@ -68,6 +77,10 @@ func runNativeFixture(mode string) error {
 				event := r.URL.Query().Get("event")
 				if strings.HasPrefix(event, "OPEN ") {
 					reportOpener(event)
+				} else if strings.HasPrefix(event, "SETTLED ") {
+					sinkMu.Lock()
+					fmt.Printf("%s SINKS %q\n", event, sinkRequests)
+					sinkMu.Unlock()
 				} else {
 					fmt.Println(event)
 				}
@@ -93,11 +106,24 @@ func runNativeFixture(mode string) error {
 		Roles:  []Role{{Name: "probe", Title: "Suite Native Probe", Width: 440, Height: 280}},
 		SinkObserver: func(r io.Reader) {
 			if line, err := bufio.NewReader(r).ReadString('\n'); err == nil {
-				fmt.Println("SINK " + strings.TrimSpace(line))
+				line = strings.TrimSpace(line)
+				sinkMu.Lock()
+				sinkRequests = append(sinkRequests, line)
+				fmt.Println("SINK " + line)
+				sinkMu.Unlock()
 			}
 		},
 	}
 	switch mode {
+	case "navigate", "two-views":
+		options.Roles[0].Path = "/probe"
+		if mode == "two-views" {
+			options.Roles = append(options.Roles, Role{Name: "second", Title: "Suite Second Native Probe", Path: "/second", Width: 440, Height: 280})
+		}
+		csp := strings.Replace(appCSP, "connect-src 'self';", "connect-src 'self' "+origin+";", 1)
+		for _, path := range []string{"/probe", "/second", "/settled-probe", "/settled-second"} {
+			options.AppRoutes = append(options.AppRoutes, AppRoute{Path: path, Handler: handler, CSP: csp})
+		}
 	case "csp":
 		options.Roles[0].Path = "/policy-fixture"
 		options.AppRoutes = []AppRoute{{Path: "/policy-fixture", Handler: handler, CSP: appCSP, Untrusted: true}}
@@ -121,6 +147,7 @@ func runNativeFixture(mode string) error {
 	if err != nil {
 		return err
 	}
+	fmt.Println("ROLE probe", window.ID())
 	if frameFixture {
 		var ready sync.Once
 		window.OnWindowEvent(events.Linux.WindowLoadFinished, func(*application.WindowEvent) {
@@ -131,6 +158,15 @@ func runNativeFixture(mode string) error {
 		defer d.app.Quit()
 		commands := bufio.NewScanner(os.Stdin)
 		for commands.Scan() {
+			if commands.Text() == "second" && mode == "two-views" {
+				second, err := d.Open("second", "", nil)
+				if err != nil {
+					fmt.Printf("FIXTURE ERROR opening second view: %v\n", err)
+				} else {
+					fmt.Println("ROLE second", second.ID())
+				}
+				continue
+			}
 			if commands.Text() == "frame" {
 				decorated, titlebar, err := nativeFrame(window)
 				if err != nil {
@@ -172,14 +208,24 @@ function link(target, top) {
 	node.target = "_blank";
 	return node;
 }
-async function open(url) {
+async function open(url, input = "") {
 	let result = "resolved";
 	try { await Browser.OpenURL(url); } catch { result = "rejected"; }
-	await report("OPEN " + result + " " + url);
+	await report("OPEN " + result + " " + input + url);
 }
-if (mode === "navigate") {
-	button("Try navigation", 60, () => { location.href = origin + "/off-origin"; });
-	button("Same page", 100, () => report("STILL HERE"));
+if (["navigate", "two-views"].includes(mode)) {
+	const page = location.pathname.slice(1);
+	if (page.startsWith("settled-")) {
+		const role = page.slice("settled-".length);
+		try {
+			await fetch(origin + "/sink-" + role, { mode: "no-cors" });
+		} catch { /* The sink closes without replying. */ }
+		await report("SETTLED " + role);
+	} else {
+		button("Try navigation", 60, () => { location.href = origin + "/off-origin-" + page; });
+		button("Load same origin", 100, () => { location.href = "/settled-" + page; });
+		await report("READY " + page);
+	}
 }
 if (mode === "csp") {
 	document.addEventListener("securitypolicyviolation", (e) => report("BLOCKED " + e.blockedURI));
@@ -203,15 +249,31 @@ if (mode === "browser") {
 	});
 }
 if (mode === "new-window") {
+	link("https://example.invalid/keyboard", 20).focus();
+	await report("FOCUSED " + document.activeElement.href);
 	link("suite-fixture:blocked", 60);
 	link("https://example.invalid/allowed", 100);
 	button("Same page", 140, () => report("STILL HERE"));
+}
+if (mode === "drag") {
+	const area = control("button", "Dispatch on pointer release", 60);
+	area.style.userSelect = "none";
+	let x;
+	area.addEventListener("pointerdown", (event) => {
+		x = event.clientX;
+		area.setPointerCapture(event.pointerId);
+	});
+	area.addEventListener("pointerup", (event) => {
+		const delta = Math.abs(event.clientX - x);
+		const target = delta >= 40 ? "drag" : "click";
+		void open("https://example.invalid/" + target, "pointer=" + event.isTrusted + ":" + delta + " ");
+	});
 }
 if (mode === "sink") {
 	const node = link(origin.replace("http:", "https:") + "/pressed", 60);
 	node.addEventListener("click", (event) => report("LINK PRESSED " + event.isTrusted + " " + node.href));
 }
-await report("READY");
+if (!["navigate", "two-views"].includes(mode)) await report("READY");
 if (mode === "sink") {
 	const hint = document.createElement("link");
 	hint.rel = "preconnect";

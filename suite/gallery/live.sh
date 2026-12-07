@@ -124,7 +124,8 @@ if [[ ${1:-} == --session ]]; then
 		fi
 		native_cases=(TestNativePopoverReturnsChoice TestDoubleClickMaximizes TestDoubleClickHonorsGTKSetting
 			TestNavigationPolicyHookRefuses TestCSPIsEnforced TestAWebViewHasNoRouteOut
-			TestBrowserDispatchFollowsOpenerPolicy TestNativeNewWindowFollowsOpenerPolicy)
+			TestBrowserDispatchFollowsOpenerPolicy TestNativeNewWindowFollowsOpenerPolicy
+			TestDragReleaseDoesNotAuthorizeBrowserDispatch TestProxyInstalledBeforeFirstLoad TestPagePolicyAppliesToBothRoleViews)
 		printf -v native_pattern '%s|' "${native_cases[@]}"
 		native_status=0
 		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" "$work/native-tests" -test.v -test.timeout=2m \

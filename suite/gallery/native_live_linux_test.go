@@ -212,12 +212,85 @@ func TestDoubleClickHonorsGTKSetting(t *testing.T) {
 
 func TestNavigationPolicyHookRefuses(t *testing.T) {
 	p := newNativeProbe(t, "navigate", "")
-	p.show(t)
+	id := p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+	p.checkNavigation(t, "probe", id)
+}
+
+func TestProxyInstalledBeforeFirstLoad(t *testing.T) {
+	p := newNativeProbe(t, "navigate", "")
+	p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+}
+
+func TestPagePolicyAppliesToBothRoleViews(t *testing.T) {
+	p := newNativeProbe(t, "two-views", "")
+	first := p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+	firstWindow := p.window
+	p.checkNavigation(t, "probe", first)
+	if _, err := fmt.Fprintln(p.input, "second"); err != nil {
+		t.Fatal(err)
+	}
+	second := p.awaitRoleView(t, "second", "^Suite Second Native Probe$")
+	if second == first || p.window == firstWindow {
+		t.Fatalf("second role reused the first view: first ID/window %s/%s; second %s/%s", first, firstWindow, second, p.window)
+	}
+	p.checkNavigation(t, "second", second)
+}
+
+func (p *nativeProbe) awaitRoleView(t *testing.T, role, title string) string {
+	t.Helper()
+	var id string
+	var ready bool
+	got := make(map[string][]string)
+	for p.events.Scan() {
+		event := p.events.Text()
+		switch {
+		case strings.HasPrefix(event, "ROLE "+role+" "):
+			id = strings.TrimPrefix(event, "ROLE "+role+" ")
+		case event == "READY "+role:
+			ready = true
+		case strings.HasPrefix(event, "VIEW "):
+			viewID, phase, _ := strings.Cut(strings.TrimPrefix(event, "VIEW "), " ")
+			got[viewID] = append(got[viewID], phase)
+		case strings.HasPrefix(event, "FIXTURE ERROR "):
+			t.Fatal(event)
+		}
+		if !ready || id == "" {
+			continue
+		}
+		if want := []string{"PROXY INSTALLED", "FIRST LOAD"}; !slices.Equal(got[id], want) {
+			t.Fatalf("role %s view %s lifecycle: got %q, want %q", role, id, got[id], want)
+		}
+		t.Logf("role %s view %s: %s", role, id, strings.Join(got[id], " -> "))
+		p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid, "--name", "--all", title)
+		p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+		return id
+	}
+	t.Fatalf("role %s did not become ready; view=%q lifecycle=%v (context: %v)", role, id, got, p.ctx.Err())
+	return ""
+}
+
+func (p *nativeProbe) checkNavigation(t *testing.T, role, id string) {
+	t.Helper()
+	origin := "http://" + p.canary.Addr().String()
+	target := origin + "/off-origin-" + role
 	p.click(t, "70", "73", "1")
-	p.expect(t, "REFUSED NAVIGATION http://"+p.canary.Addr().String()+"/off-origin")
+	p.expect(t, "REFUSED NAVIGATION "+id+" "+target)
 	p.click(t, "70", "110", "1")
-	p.expect(t, "STILL HERE")
-	noCanaryConnection(t, p.canary)
+	// The next same-view page reports only after its own sink request settles.
+	want := "GET " + origin + "/sink-" + role + " HTTP/1.1"
+	for p.events.Scan() {
+		event := p.events.Text()
+		if !strings.HasPrefix(event, "SETTLED "+role+" SINKS ") {
+			continue
+		}
+		t.Log(event)
+		if !strings.Contains(event, strconv.Quote(want)) || strings.Contains(event, target) {
+			t.Fatalf("role %s must reach the sink only for its barrier, not the refused navigation: %s", role, event)
+		}
+		noCanaryConnection(t, p.canary)
+		return
+	}
+	t.Fatalf("role %s did not complete its next load and sink barrier (context: %v)", role, p.ctx.Err())
 }
 
 func TestCSPIsEnforced(t *testing.T) {
@@ -284,17 +357,37 @@ func TestBrowserDispatchFollowsOpenerPolicy(t *testing.T) {
 
 func TestNativeNewWindowFollowsOpenerPolicy(t *testing.T) {
 	p := newNativeProbe(t, "new-window", "")
+	p.expect(t, "FOCUSED https://example.invalid/keyboard")
 	p.show(t)
 	before := p.command(t, "xdotool", "search", "--pid", p.pid)
+	p.command(t, "xdotool", "key", "Return")
+	p.expectOpener(t, "REFUSED NEW https://example.invalid/keyboard", `[]`)
+	p.assertUnchangedWindows(t, before)
 	p.click(t, "70", "73", "1")
 	p.expectOpener(t, "REFUSED NEW suite-fixture:blocked", `[]`)
+	p.assertUnchangedWindows(t, before)
 	p.click(t, "70", "115", "1")
 	p.expectOpener(t, "REFUSED NEW https://example.invalid/allowed", `["https://example.invalid/allowed"]`)
 	p.click(t, "70", "155", "1")
 	p.expect(t, "STILL HERE")
+	p.assertUnchangedWindows(t, before)
+}
+
+func (p *nativeProbe) assertUnchangedWindows(t *testing.T, before string) {
+	t.Helper()
 	if windows := p.command(t, "xdotool", "search", "--pid", p.pid); windows != before {
 		t.Fatalf("new-window request changed the app's X11 windows: %q, want %q", windows, before)
 	}
+}
+
+func TestDragReleaseDoesNotAuthorizeBrowserDispatch(t *testing.T) {
+	p := newNativeProbe(t, "drag", "toggle-maximize")
+	p.show(t)
+	p.command(t, "xdotool", "mousemove", "--window", p.window, "60", "73", "mousedown", "1",
+		"mousemove", "--window", p.window, "140", "73", "mouseup", "1")
+	p.expectOpener(t, "OPEN resolved pointer=true:80 https://example.invalid/drag", `[]`)
+	p.click(t, "60", "73", "1")
+	p.expectOpener(t, "OPEN resolved pointer=true:0 https://example.invalid/click", `["https://example.invalid/click"]`)
 }
 
 func (p *nativeProbe) expectOpener(t *testing.T, decision, opened string) {
