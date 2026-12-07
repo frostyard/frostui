@@ -130,7 +130,7 @@ portal, and holds logout as far as the portal allows.
 
 - Shapes: [design/suite.md](../design/suite.md#desktop-integration),
   [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b2's PR),
-  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1, P5-S6b2)
+  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1a, P5-S6b1b, P5-S6b2)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0012](0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)
 - Portal interface: [org.freedesktop.portal.Inhibit](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)

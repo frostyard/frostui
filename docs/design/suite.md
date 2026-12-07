@@ -420,8 +420,8 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
-  - **A quit from the system** will reach the kit on Linux in P5-S6b1
-    and P5-S6b2 from the desktop portal's session monitor
+  - **A quit from the system** will reach the kit on Linux in P5-S6b1a,
+    P5-S6b1b and P5-S6b2 from the desktop portal's session monitor
     (`org.freedesktop.portal.Inhibit`, version 3;
     [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
     At Query End the kit asks the windows, requests a logout hold that
