@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop file drops",
+  "correction": "Reject a drop from a closed window even when a new window has reopened the same role and key.",
+  "evidence": "P5-S5b scoped review of 91cff457; closed window delivery",
+  "promoted_to": "suite/desktop/windows_test.go"
+}

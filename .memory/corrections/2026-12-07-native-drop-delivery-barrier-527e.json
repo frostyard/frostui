@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite native file drops",
+  "correction": "After native drag completion, read both pages' drop state so missing or wrong-window delivery fails an assertion rather than timing out.",
+  "evidence": "P5-S5b owner review round 1 of 2c80656e1ac9f3a23d882cb1f94c55dfcafe20da",
+  "promoted_to": "suite/desktop/native_drop_live_linux_test.go"
+}

@@ -134,6 +134,31 @@ func TestChromeChangeTargetsOnlyLiveRole(t *testing.T) {
 	}
 }
 
+func TestFileDropOnlyToOptedInRole(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", FileDrop: true, Many: true}, {Name: "preview"}}})
+	owner := openFixture(t, d, "editor", "one", nil)
+	peer := openFixture(t, d, "editor", "two", nil)
+	optedOut := openFixture(t, d, "preview", "", nil)
+	paths := []string{`/tmp/one"'.txt`, "/tmp/two\n.txt"}
+	if !d.fileDropped(owner, paths) {
+		t.Fatal("drop was rejected by the opted-in origin")
+	}
+	if d.fileDropped(optedOut, paths) || d.fileDropped(&fakeWindow{options: owner.options}, paths) {
+		t.Error("drop was accepted by an opted-out or foreign window")
+	}
+	owner.Close()
+	replacement := openFixture(t, d, "editor", "one", nil)
+	if d.fileDropped(owner, paths) || d.fileDropped(peer, []string{"", "\xff"}) {
+		t.Fatal("drop was accepted after close or without a valid path")
+	}
+	const script = `window.dispatchEvent(new CustomEvent("frostui:file-drop",{detail:{"paths":["/tmp/one\"'.txt","/tmp/two\n.txt"]}}))`
+	if !slices.Equal(owner.scripts, []string{script}) || len(peer.scripts) != 0 ||
+		len(optedOut.scripts) != 0 || len(replacement.scripts) != 0 {
+		t.Fatalf("drop did not reach just its origin: owner=%v peer=%v opted-out=%v replacement=%v",
+			owner.scripts, peer.scripts, optedOut.scripts, replacement.scripts)
+	}
+}
+
 func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
 	d := fixtureDesktop(t, Options{
 		CSD: true,

@@ -30,9 +30,10 @@ console stream for the web package's [job controls](docs/specs/suite-web.md#jobs
 The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
 windows, single-instance argument forwarding, kept window size and asset
 content policy. On Linux with GTK 4 its page service supplies native window
-chrome, menus, confirmation and notifications, with a browser print fallback
-and WebKitGTK page policy enforcement. The Go app can configure a hosted tray
-and close-to-tray roles.
+chrome, menus, confirmation, notifications, opt-in file drops and
+allow-listed desktop entry launch, with a browser print fallback and
+WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
+close-to-tray roles and an app-wide color scheme override.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
@@ -264,6 +265,10 @@ starts with 1 category of core's
 and a colon, such as `auth:` or `governance:`; core's check rejects any
 other word (for example `security` or `native code`). The gate
 requires schema version 2.
+
+**GTK file lists.** Release the `GSList` container returned by
+`gdk_file_list_get_files()` with `g_slist_free()`. Its `GFile` elements
+remain owned by the boxed file list.
 
 **Vendored files.** `scripts/lib/risk-paths.mjs` and
 `scripts/check-corrections.mjs` are copies from frostyard/core; never edit them

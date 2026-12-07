@@ -66,8 +66,8 @@ served by the host only inside a top-level Wails window.
 
 [Phase 4, P4-S1](../plans/suite.md#phase-4--the-shells-medium) implements
 the browser side of the [desktop design](../design/suite.md#desktop-integration).
-[Phase 5, P5-S4](../plans/suite.md#phase-5--linuxs-desktop-large) adds
-the adapter to the [named Desktop service](suite.md#desktop).
+[Phase 5, P5-S4 through P5-S5b](../plans/suite.md#phase-5--linuxs-desktop-large)
+connect the adapter to the [named Desktop service](suite.md#desktop).
 The public `./desktop` subpath exports `Desktop`, its request, answer and
 chrome types, and `createBrowserDesktop(options?)`. It uses plain
 TypeScript and has no React or Wails runtime imports.
@@ -81,6 +81,9 @@ TypeScript and has no React or Wails runtime imports.
 | `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
 | `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
 | `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
+| `onFileDrop(listener)` | Subscribe to native `FileDrop` events with `paths: readonly string[]` for this opted-in Linux role window. Returns an unsubscribe function. The browser does not deliver native drops. |
+| `launch(id)` | Launch an app by its exact, configured desktop entry ID. Rejects when the ID is refused or cannot be launched, including in browsers. |
+| `setScheme(scheme)` | Select `"light"` or `"dark"` across the app's Wails windows, or pass `null` to follow the desktop again. No-op in the browser or a Lodge frame. |
 | `notify({ id, title, body? })` | Post a notification with the given app-defined ID, title and optional plain-text body. Native click handling belongs to the Go app. The promise rejects when notification support is unavailable, including in browsers. |
 | `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
 
@@ -88,7 +91,7 @@ TypeScript and has no React or Wails runtime imports.
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
 The browser snapshot has empty button lists, a null double-click action
 and no window menu. Wails snapshots may also contain the portal's accent
-and scheme. `nativeDoubleClick` means the host handles the title-bar
+and the effective scheme. `nativeDoubleClick` means the host handles the title-bar
 gesture itself; `TitleBar` then leaves it to the host without suppressing
 caption button commands.
 
@@ -113,7 +116,10 @@ and Escape cancels. The app decides what to do with the answer. An absent
 host yields `"cancel"`. The gallery injects fixed Linux layouts through
 the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
 
-The default Wails provider applies a known desktop scheme as `data-theme`.
+The default Wails provider applies the effective scheme as `data-theme`
+and removes the attribute when no scheme is available, so the system
+media query applies. In a Lodge frame, Lodge remains in control of the
+document's scheme.
 It replaces the accent, accent foreground and focus ring only if `#ffffff`
 or `#02131f` reaches at least 4.5:1 on the desktop accent. Otherwise the
 kit palette remains in place. The controls token bridge uses the same

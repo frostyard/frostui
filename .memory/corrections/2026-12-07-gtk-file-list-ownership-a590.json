@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop file drops",
+  "correction": "Free the transferred GTK file-list container after reading its borrowed GFile elements.",
+  "evidence": "P5-S5b scoped review of 91cff457; GTK gdk_file_list_get_files return ownership",
+  "promoted_to": "AGENTS.md"
+}
