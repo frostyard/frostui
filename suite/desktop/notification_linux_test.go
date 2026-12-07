@@ -3,13 +3,100 @@
 package desktop
 
 import (
+	"context"
+	"errors"
 	"net"
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+type inertBus struct {
+	notificationBus
+	signals chan<- *dbus.Signal
+	object  func(string, dbus.ObjectPath) dbus.BusObject
+}
+
+func (*inertBus) Connected() bool                                                  { return true }
+func (*inertBus) Names() []string                                                  { return []string{":1.20"} }
+func (b *inertBus) Signal(signals chan<- *dbus.Signal)                             { b.signals = signals }
+func (*inertBus) AddMatchSignalContext(context.Context, ...dbus.MatchOption) error { return nil }
+func (b *inertBus) BusObject() dbus.BusObject {
+	return b.Object("org.freedesktop.DBus", "/org/freedesktop/DBus")
+}
+func (b *inertBus) Object(dest string, path dbus.ObjectPath) dbus.BusObject {
+	return b.object(dest, path)
+}
+
+type inertObject struct {
+	dbus.BusObject
+	reply func(string, []any) *dbus.Call
+}
+
+func (o inertObject) CallWithContext(_ context.Context, method string, _ dbus.Flags, args ...any) *dbus.Call {
+	return o.reply(method, args)
+}
+
+func TestNativeNotificationDispatchesClick(t *testing.T) {
+	const owner = ":1.20"
+	clicks := make(chan [2]string, 2)
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}}, Notifications: NotificationCallbacks{
+		AppID: func(id string) string { return "org.example." + id },
+		Click: func(appID, id string) { clicks <- [2]string{appID, id} },
+	}})
+	ctx := context.WithValue(t.Context(), application.WindowKey, openFixture(t, d, "main", "", nil))
+	var id uint32 = 40
+	bus := &inertBus{object: func(dest string, path dbus.ObjectPath) dbus.BusObject {
+		return inertObject{reply: func(method string, args []any) *dbus.Call {
+			switch {
+			case dest == "org.freedesktop.DBus" && method == "org.freedesktop.DBus.GetNameOwner" && slices.Equal(args, []any{notificationService}):
+				return &dbus.Call{Body: []any{owner}}
+			case dest == owner && path == notificationPath && method == notificationService+".Notify":
+				if got, want := args[6].(map[string]dbus.Variant)["desktop-entry"].Value(), "org.example."+args[3].(string); got != want {
+					t.Errorf("native desktop entry = %v, want %s", got, want)
+				}
+				id++
+				return &dbus.Call{Body: []any{id}}
+			default:
+				return &dbus.Call{Err: errors.New("unexpected notification request: " + method)}
+			}
+		}}
+	}}
+	d.notify = notificationSenderOn(d.lifetime, func(context.Context) (notificationBus, error) { return bus, nil })
+	defer func() {
+		if bus.signals != nil {
+			close(bus.signals)
+		}
+	}()
+	service := newPageDesktop(d)
+	for _, key := range []string{"Saved", "Ready"} {
+		if err := service.Notify(ctx, notificationRequest{ID: key, Title: key}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if bus.signals == nil || id != 42 || len(clicks) != 0 {
+		t.Fatal("expected two native IDs, a signal subscription and no click before activation")
+	}
+	for i, key := range []string{"Ready", "Saved"} {
+		bus.signals <- notificationSignal(owner, "ActionInvoked", 42-uint32(i), "default")
+		select {
+		case got := <-clicks:
+			if want := [2]string{"org.example." + key, key}; got != want {
+				t.Fatalf("native click = %v, want %v", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("native notification listener did not dispatch the registered click")
+		}
+	}
+}
+
+func notificationSignal(sender, member string, id uint32, value any) *dbus.Signal {
+	return &dbus.Signal{Path: notificationPath, Sender: sender, Name: notificationService + "." + member, Body: []any{id, value}}
+}
 
 func TestNotificationClickPrecedesCloseWithFullBuffer(t *testing.T) {
 	local, peer := net.Pipe()
@@ -22,13 +109,11 @@ func TestNotificationClickPrecedesCloseWithFullBuffer(t *testing.T) {
 	}
 	defer bus.Close()
 	handler := dbus.NewSequentialSignalHandler()
-	// Identify the configured policy without relying on the default handler
-	// to lose a scheduling race or sending signals on a real bus.
+	// Verify the configured policy without a scheduling race or a real bus.
 	field := reflect.ValueOf(bus).Elem().FieldByName("signalHandler")
 	if !field.IsValid() || field.IsNil() || field.Elem().Type() != reflect.TypeOf(handler) {
 		t.Fatal("notification connection did not install the sequential signal handler")
 	}
-
 	signals := make(chan *dbus.Signal, 1)
 	handler.(dbus.SignalRegistrar).AddSignal(signals)
 	defer handler.(dbus.Terminator).Terminate()
@@ -40,10 +125,7 @@ func TestNotificationClickPrecedesCloseWithFullBuffer(t *testing.T) {
 		member string
 		value  any
 	}{{"ActionInvoked", "default"}, {"NotificationClosed", uint32(2)}} {
-		handler.DeliverSignal(notificationService, event.member, &dbus.Signal{
-			Path: notificationPath, Sender: server, Name: notificationService + "." + event.member,
-			Body: []any{uint32(7), event.value},
-		})
+		handler.DeliverSignal(notificationService, event.member, notificationSignal(server, event.member, 7, event.value))
 	}
 	for range 3 {
 		if action := routes.take(bus, <-signals); action != nil {
@@ -65,10 +147,7 @@ func TestNotificationRoutesSelectCurrentPeerAndNativeID(t *testing.T) {
 		routes.active[id] = func() { clicked = append(clicked, id) }
 	}
 	click := func(connection *dbus.Conn, sender string, id uint32) {
-		if action := routes.take(connection, &dbus.Signal{
-			Path: notificationPath, Sender: sender, Name: notificationService + ".ActionInvoked",
-			Body: []any{id, "default"},
-		}); action != nil {
+		if action := routes.take(connection, notificationSignal(sender, "ActionInvoked", id, "default")); action != nil {
 			action()
 		}
 	}
@@ -86,10 +165,7 @@ func TestNotificationRoutesSelectCurrentPeerAndNativeID(t *testing.T) {
 	}
 
 	routes.active[3] = func() { t.Error("closed notification dispatched a click") }
-	if action := routes.take(bus, &dbus.Signal{
-		Path: notificationPath, Sender: server, Name: notificationService + ".NotificationClosed",
-		Body: []any{uint32(3), uint32(2)},
-	}); action != nil {
+	if action := routes.take(bus, notificationSignal(server, "NotificationClosed", 3, uint32(2))); action != nil {
 		t.Error("closing a notification returned a click")
 	}
 	click(bus, server, 3)

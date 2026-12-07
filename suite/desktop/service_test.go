@@ -147,42 +147,6 @@ func TestNotifyRefusesForeignWindow(t *testing.T) {
 	}
 }
 
-func TestNotificationClickCarriesAppID(t *testing.T) {
-	var clicks [][2]string
-	d := fixtureDesktop(t, Options{
-		Roles: []Role{{Name: "main"}},
-		Notifications: NotificationCallbacks{
-			AppID: func(id string) string { return "org.example." + id },
-			Click: func(appID, id string) { clicks = append(clicks, [2]string{appID, id}) },
-		},
-	})
-	window := openFixture(t, d, "main", "", nil)
-	var actions []func()
-	d.notify = func(_ context.Context, identity notificationIdentity, request notificationRequest, click func()) error {
-		if identity.appID != "org.example."+request.ID {
-			t.Fatalf("notification %q submitted as %q", request.ID, identity.appID)
-		}
-		actions = append(actions, click)
-		return nil
-	}
-	s := newPageDesktop(d)
-	ctx := context.WithValue(t.Context(), application.WindowKey, window)
-	for _, id := range []string{"Saved", "Ready"} {
-		if err := s.Notify(ctx, notificationRequest{ID: id, Title: id}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(clicks) != 0 || len(actions) != 2 || actions[0] == nil || actions[1] == nil {
-		t.Fatalf("before native activation: clicks=%v actions=%d", clicks, len(actions))
-	}
-	actions[1]()
-	actions[0]()
-	want := [][2]string{{"org.example.Ready", "Ready"}, {"org.example.Saved", "Saved"}}
-	if !slices.Equal(clicks, want) {
-		t.Fatalf("clicks = %v, want %v", clicks, want)
-	}
-}
-
 func TestDesktopWindowCommands(t *testing.T) {
 	d := fixtureDesktop(t, Options{CSD: true, Roles: []Role{{Name: "editor", Many: true}}})
 	window := openFixture(t, d, "editor", "one", nil)

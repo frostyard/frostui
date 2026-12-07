@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Drive the native tray probe through inert watcher property reads to guard exact item ownership.",
+  "evidence": "frostyard/frostui feat/suite-p5-s5-desktop-service, cross-review round 2 of head fb093ed862296887eed3fc6756d35a15d41cfe71, B3.",
+  "promoted_to": "suite/desktop/tray_linux_test.go"
+}

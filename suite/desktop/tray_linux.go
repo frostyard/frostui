@@ -11,7 +11,16 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
+type trayBus interface {
+	Object(string, dbus.ObjectPath) dbus.BusObject
+	Names() []string
+}
+
 func nativeTrayProbe(lifetime context.Context) func() bool {
+	return trayProbeOn(lifetime, func() (trayBus, error) { return dbus.SessionBus() })
+}
+
+func trayProbeOn(lifetime context.Context, connect func() (trayBus, error)) func() bool {
 	type query struct {
 		done   chan struct{}
 		hosted bool
@@ -28,7 +37,7 @@ func nativeTrayProbe(lifetime context.Context) func() bool {
 			// The deadline also covers session-bus connection; a stalled
 			// connection leaves at most this one probe in flight.
 			go func() {
-				probe.hosted = hostedTray(ctx)
+				probe.hosted = hostedTray(ctx, connect)
 				mu.Lock()
 				pending = nil
 				close(probe.done)
@@ -46,21 +55,20 @@ func nativeTrayProbe(lifetime context.Context) func() bool {
 	}
 }
 
-func hostedTray(ctx context.Context) bool {
-	bus, err := dbus.SessionBus()
+func hostedTray(ctx context.Context, connect func() (trayBus, error)) bool {
+	bus, err := connect()
 	if err != nil {
 		return false
 	}
 	const watcher = "org.kde.StatusNotifierWatcher"
 	object := bus.Object(watcher, "/StatusNotifierWatcher")
-	get := func(name string) any {
+	return trayItemHosted(func(name string) any {
 		var value dbus.Variant
 		if err := object.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, watcher, name).Store(&value); err != nil {
 			return nil
 		}
 		return value.Value()
-	}
-	return trayItemHosted(get, bus.Names)
+	}, bus.Names)
 }
 
 func trayItemHosted(get func(string) any, names func() []string) bool {

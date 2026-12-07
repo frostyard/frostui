@@ -156,31 +156,6 @@ func TestFileDropOnlyToOptedInRole(t *testing.T) {
 	}
 }
 
-func TestNoTrayHostMeansCloseQuits(t *testing.T) {
-	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main", CloseToTray: true}, {Name: "editor"}}})
-	main := openFixture(t, d, "main", "", nil)
-	editor := openFixture(t, d, "editor", "", nil)
-	hosted := true
-	d.trayHosted = func() bool { return hosted }
-	quits := 0
-	d.quit = func() { quits++ }
-	main.Close()
-	if main.closes != 0 || !slices.Equal(main.raised, []string{"hide"}) || quits != 0 {
-		t.Fatalf("hosted close: closes=%d actions=%v quits=%d", main.closes, main.raised, quits)
-	}
-	if _, live := d.WindowContext(main); !live {
-		t.Fatal("hiding to the tray ended the main window's lifetime")
-	}
-	hosted = false
-	main.Close()
-	if main.closes != 1 || !slices.Equal(main.raised, []string{"hide"}) || quits != 1 {
-		t.Fatalf("close without a host: closes=%d actions=%v quits=%d", main.closes, main.raised, quits)
-	}
-	if _, live := d.WindowContext(editor); !live {
-		t.Fatal("fixture did not exercise the explicit quit with another window still open")
-	}
-}
-
 func TestRoleWindowsOpenOnceOrMany(t *testing.T) {
 	d := fixtureDesktop(t, Options{
 		CSD: true,

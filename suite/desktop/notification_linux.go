@@ -18,21 +18,30 @@ const (
 	notificationPath    = "/org/freedesktop/Notifications"
 )
 
+type notificationBus interface {
+	Connected() bool
+	Signal(chan<- *dbus.Signal)
+	AddMatchSignalContext(context.Context, ...dbus.MatchOption) error
+	Close() error
+	BusObject() dbus.BusObject
+	Object(string, dbus.ObjectPath) dbus.BusObject
+}
+
 // notificationRoutes is accessed under the sender's mutex.
 type notificationRoutes struct {
-	bus    *dbus.Conn
+	bus    notificationBus
 	server string
 	active map[uint32]func()
 }
 
-func (r *notificationRoutes) setPeer(bus *dbus.Conn, server string) {
+func (r *notificationRoutes) setPeer(bus notificationBus, server string) {
 	if bus != r.bus || server != r.server {
 		clear(r.active)
 		r.bus, r.server = bus, server
 	}
 }
 
-func (r *notificationRoutes) take(connection *dbus.Conn, signal *dbus.Signal) func() {
+func (r *notificationRoutes) take(connection notificationBus, signal *dbus.Signal) func() {
 	if signal.Path != notificationPath || len(signal.Body) != 2 {
 		return nil
 	}
@@ -61,10 +70,16 @@ func connectNotificationBus(ctx context.Context, connect func(...dbus.ConnOption
 }
 
 func nativeNotifications(d *Desktop) notificationSender {
+	return notificationSenderOn(d.lifetime, func(ctx context.Context) (notificationBus, error) {
+		return connectNotificationBus(ctx, dbus.ConnectSessionBus)
+	})
+}
+
+func notificationSenderOn(lifetime context.Context, connect func(context.Context) (notificationBus, error)) notificationSender {
 	var mu sync.Mutex
 	routes := notificationRoutes{active: make(map[uint32]func())}
 
-	listen := func(connection *dbus.Conn, signals <-chan *dbus.Signal) {
+	listen := func(connection notificationBus, signals <-chan *dbus.Signal) {
 		for signal := range signals {
 			mu.Lock()
 			onClick := routes.take(connection, signal)
@@ -80,7 +95,7 @@ func nativeNotifications(d *Desktop) notificationSender {
 		mu.Lock()
 		defer mu.Unlock()
 		if routes.bus == nil || !routes.bus.Connected() {
-			connection, err := connectNotificationBus(d.lifetime, dbus.ConnectSessionBus)
+			connection, err := connect(lifetime)
 			if err != nil {
 				return fmt.Errorf("connect to notification bus: %w", err)
 			}
