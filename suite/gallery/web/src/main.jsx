@@ -22,7 +22,7 @@ import { checkStatusKeys, StatusExample } from "./status.jsx";
 import { checkTabsSearchKeys, TabsSearchExample } from "./tabs-search.jsx";
 import { checkToolbarKeys, ToolbarExample } from "./toolbar.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
-import { checkWizardFrameKeys, WizardFrameExample } from "./wizard-frame.jsx";
+import { checkWizardFrameKeys, WizardCloseProbe, WizardFrameExample } from "./wizard-frame.jsx";
 
 const params = new URLSearchParams(location.search);
 const tabsSearch = params.get("example") === "tabs-search";
@@ -31,7 +31,8 @@ const shortcutHelp = params.get("example") === "shortcut-help";
 const status = params.get("example") === "status";
 const palette = params.get("example") === "palette" ? {} : undefined;
 const settings = params.get("example") === "settings";
-const standalone = tabsSearch || toolbar || shortcutHelp || status || palette || settings;
+const wizardClose = params.get("probe") === "wizard-close";
+const standalone = wizardClose || tabsSearch || toolbar || shortcutHelp || status || palette || settings;
 const desktop = fixtureDesktop(params.get("chrome")) ?? createBrowserDesktop();
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
@@ -102,7 +103,9 @@ function GalleryControls({ forms = false, hideSelect = false, modal = false, edg
 }
 
 const root = createRoot(document.getElementById("root"));
-flushSync(() => root.render(<Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} settings={settings} />));
+flushSync(() => root.render(wizardClose
+  ? <DesktopProvider><WizardCloseProbe monitor={window.galleryMonitor} /></DesktopProvider>
+  : <Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} settings={settings} />));
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");

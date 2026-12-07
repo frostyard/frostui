@@ -43,6 +43,7 @@ field suite/desktop.Role.FileDrop bool
 field suite/desktop.Role.Height int
 field suite/desktop.Role.KeepSize bool
 field suite/desktop.Role.Many bool
+field suite/desktop.Role.MayRefuseClose bool
 field suite/desktop.Role.MinHeight int
 field suite/desktop.Role.MinWidth int
 field suite/desktop.Role.Name string

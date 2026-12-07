@@ -50,7 +50,11 @@ func TestNoTrayHostMeansCloseQuits(t *testing.T) {
 				t.Fatalf("native tray probe hosted = %v, want %v", got, tt.hide)
 			}
 			quits := 0
-			d.quit = func() { quits++ }
+			d.quit = func() {
+				quits++
+				main.Close()
+				editor.Close()
+			}
 			main.Close()
 			var wantActions []string
 			if tt.hide {
@@ -61,7 +65,7 @@ func TestNoTrayHostMeansCloseQuits(t *testing.T) {
 				host.Store(false)
 				main.Close()
 			}
-			if _, live := d.WindowContext(editor); !live || main.closes != 1 || quits != 1 || !slices.Equal(main.raised, wantActions) {
+			if _, live := d.WindowContext(editor); live || main.closes != 1 || editor.closes != 1 || quits != 1 || !slices.Equal(main.raised, wantActions) {
 				t.Fatalf("unhosted close: editor live=%v actions=%v closes=%d quits=%d", live, main.raised, main.closes, quits)
 			}
 		})

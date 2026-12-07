@@ -19,12 +19,12 @@ function runSession(t, mode, activation = "ready", nativeDrop) {
   writeCommand(join(bin, "openbox"), "exit 0");
   if (nativeDrop !== undefined) {
     writeCommand(join(dir, "native-tests"), `
-pattern=\${4:2:-2}
+pattern=\${5:2:-2}
 IFS='|' read -ra tests <<< "$pattern"
 printf -- '--- PASS: %s (0.00s)\\n' "\${tests[@]}"
 `);
     writeCommand(join(dir, "native-fixture"), `
-case "$NATIVE_DROP:$4" in
+case "$NATIVE_DROP:$5" in
   'selected:^TestNativeFileDropWiring$') printf -- '--- PASS: TestNativeFileDropWiring (0.00s)\\n' ;;
   *) printf 'testing: warning: no tests to run\\n' ;;
 esac
@@ -110,6 +110,7 @@ esac
       BACKOFF_CALLS: backoff,
       ACTIVATION: activation,
       NATIVE_DROP: nativeDrop ?? "",
+      SUITE_LIVE_COUNT: "1",
       SUITE_LIVE_NATIVE_PATTERN: "",
       SUITE_LIVE_POLICY: "frostmail",
       SUITE_LIVE_PROBE: "",

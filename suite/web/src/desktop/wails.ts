@@ -1,4 +1,4 @@
-import type { Chrome, Desktop, DialogAnswer } from "./index.js";
+import type { Chrome, CloseKind, Desktop, DialogAnswer } from "./index.js";
 import { loadWailsRuntime } from "./runtime.js";
 
 const service = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
@@ -14,7 +14,16 @@ const methods = {
   launch: "Launch",
   notify: "Notify",
   setScheme: "SetScheme",
+  answerClose: "AnswerClose",
 } as const;
+
+const closeKinds: ReadonlySet<unknown> = new Set<CloseKind>([
+  "titleBar",
+  "compositor",
+  "dependent",
+  "appQuit",
+  "systemQuit",
+]);
 
 export const runtimeReady = "wails:runtime-config-ready";
 
@@ -84,6 +93,28 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
       };
     },
     window: (command) => call<void>("window", command),
+    onCloseRequest(listener) {
+      const receive = (event: Event) => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (
+          typeof detail !== "object" ||
+          detail === null ||
+          !("id" in detail) ||
+          typeof detail.id !== "number" ||
+          !Number.isSafeInteger(detail.id) ||
+          detail.id <= 0 ||
+          !("kind" in detail) ||
+          !isCloseKind(detail.kind)
+        )
+          return;
+        listener(Object.freeze({ id: detail.id, kind: detail.kind }));
+      };
+      window.addEventListener("frostui:close-request", receive);
+      void getRuntime().catch((error) => console.error("Could not start desktop close requests", error));
+      return () => window.removeEventListener("frostui:close-request", receive);
+    },
+    answerClose: (answer) => call<void>("answerClose", answer),
     popupMenu: (request) => call<string | null>("popupMenu", request),
     async print() {
       if (!(await call<boolean>("print"))) await browser.print();
@@ -116,6 +147,10 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
     notify: (request) => call<void>("notify", request),
     setScheme: (scheme) => call<void>("setScheme", scheme),
   } satisfies Desktop;
+}
+
+function isCloseKind(kind: unknown): kind is CloseKind {
+  return closeKinds.has(kind);
 }
 
 function luminance(color: string) {

@@ -253,6 +253,34 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
   }
 });
 
+it("Wails adapter: delivers native close requests and echoes the ID and refusal reason to Go", async () => {
+  vi.stubGlobal("_wails", wailsHost);
+  const byName = vi.fn().mockResolvedValue(undefined);
+  const load = vi.fn(async () => ({ Call: { ByName: byName } }));
+  const listener = vi.fn();
+  const desktop = createWailsDesktop(createBrowserDesktop(), load);
+  const stop = desktop.onCloseRequest(listener);
+  const dispatch = (detail: unknown) => window.dispatchEvent(new CustomEvent("frostui:close-request", { detail }));
+  try {
+    dispatch({ id: 0, kind: "appQuit" });
+    dispatch({ id: 17, kind: "unknown" });
+    expect(listener).not.toHaveBeenCalled();
+    const request = { id: 17, kind: "systemQuit" } as const;
+    dispatch(request);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(request);
+    const answer = { id: request.id, kind: "refuse", reason: "Applying settings." } as const;
+    await desktop.answerClose(answer);
+    expect(byName).toHaveBeenCalledExactlyOnceWith(`${serviceName}AnswerClose`, answer);
+    expect(load).toHaveBeenCalledTimes(1);
+    stop();
+    dispatch({ id: 18, kind: "titleBar" });
+    expect(listener).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("Wails adapter: loads on the first drop subscription and only delivers typed native file events", () => {
   vi.stubGlobal("_wails", wailsHost);
   const load = vi.fn(async () => ({ Call: { ByName: vi.fn() } }));

@@ -1,17 +1,42 @@
-import { Wizard } from "@frostyard/frostui/controls";
+import { useChrome, Wizard } from "@frostyard/frostui/controls";
+import { useEffect } from "react";
 
 const steps = [{ id: "details", label: "Details", state: "waiting" }];
 const labels = { steps: "Setup steps", progress: "Page progress", back: "Back", next: "Next", cancel: "Cancel" };
 const noop = () => {};
 
-export function WizardFrameExample() {
+export function WizardFrameExample({ running = false } = {}) {
   return (
-    <Wizard windowTitle="Setup" title="Details" steps={steps} activeStepId="details"
+    <Wizard windowTitle="Setup" title="Details" steps={running ? [{ ...steps[0], state: "running" }] : steps}
+      activeStepId="details" runningReason="Applying device settings."
       labels={labels} onBack={noop} onNext={noop} onCancel={noop}>
       <label htmlFor="wizard-device">Device name</label>
       <input id="wizard-device" />
     </Wizard>
   );
+}
+
+export function WizardCloseProbe({ monitor }) {
+  const chrome = useChrome();
+  useEffect(() => {
+    if (chrome.platform === "browser") return;
+    const button = document.querySelector('[data-window-button="close"]');
+    if (!button) {
+      monitor.report("invalid wizard: native title bar has no Close button");
+      return;
+    }
+    const box = button.getBoundingClientRect();
+    monitor.report(`wizard-close-ready ${Math.floor(box.x + box.width / 2)} ${Math.floor(box.y + box.height / 2)}`);
+    function checkReason(event) {
+      if (!event.isTrusted || event.key !== "F8") return;
+      const alert = document.querySelector('[data-slot="wizard"] [role="alert"]');
+      const text = alert?.getClientRects().length ? alert.textContent.trim() : "";
+      monitor.report(`wizard-reason ${text}`);
+    }
+    document.addEventListener("keydown", checkReason);
+    return () => document.removeEventListener("keydown", checkReason);
+  }, [chrome, monitor]);
+  return <WizardFrameExample running />;
 }
 
 export function checkWizardFrameKeys({ showWizardFrame, frames, monitor }) {

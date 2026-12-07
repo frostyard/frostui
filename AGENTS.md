@@ -33,7 +33,9 @@ content policy. On Linux with GTK 4 its page service supplies native window
 chrome, menus, confirmation, notifications, opt-in file drops and
 allow-listed desktop entry launch, with a browser print fallback and
 WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
-close-to-tray roles and an app-wide color scheme override.
+close-to-tray roles and an app-wide color scheme override. Opted-in
+roles can refuse a close or app quit through their own page; quit waits
+for all of them. P5-S6b adds the native Linux system-quit route separately.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the

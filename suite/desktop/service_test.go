@@ -58,6 +58,9 @@ func TestDesktopServiceRejectsForeignWindow(t *testing.T) {
 	if err := service.Window(ctx, windowCommand{Kind: "close"}); err == nil {
 		t.Fatal("desktop service accepted a foreign window")
 	}
+	if err := service.AnswerClose(ctx, closeAnswer{ID: 1, Kind: "allow"}); err == nil {
+		t.Fatal("desktop service accepted a close answer from a foreign window")
+	}
 	if shown, err := service.Print(ctx); shown || err == nil {
 		t.Fatalf("foreign print returned (%v, %v), want an error", shown, err)
 	}

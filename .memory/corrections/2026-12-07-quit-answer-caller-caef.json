@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop close negotiation",
+  "correction": "An ID alone must not approve a quit vote; require the window that received the vote even if the caller approves its own vote afterward.",
+  "evidence": "P5-S6 cross-review round 1 addendum, blocker B3, head 5d130a637b37613270cd8024119242bae1132001",
+  "promoted_to": "suite/desktop/close_test.go"
+}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop close negotiation",
+  "correction": "A standalone close must schedule its timeout, refuse on expiry, and reject the expired answer without blocking a fresh request.",
+  "evidence": "P5-S6 cross-review round 1, blocker B2, head 5d130a637b37613270cd8024119242bae1132001",
+  "promoted_to": "suite/desktop/close_test.go"
+}

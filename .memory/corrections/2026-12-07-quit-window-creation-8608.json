@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop close negotiation",
+  "correction": "During app quit, keep existing windows open while an eligible window is being created, then ask that window before committing quit.",
+  "evidence": "P5-S6 cross-review round 1, blocker B1, head 5d130a637b37613270cd8024119242bae1132001",
+  "promoted_to": "suite/desktop/close_test.go"
+}
