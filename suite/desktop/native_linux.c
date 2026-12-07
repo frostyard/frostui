@@ -18,7 +18,7 @@ static void view_added(GListModel *children, guint position, guint removed, guin
 		if (WEBKIT_IS_WEB_VIEW(child)) {
 			// Wails sets this ID before packing the view in its window.
 			guint id = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(child), "windowid"));
-			suiteConfigureView(WEBKIT_WEB_VIEW(child), win, id);
+			if (id != 0) suiteConfigureView(WEBKIT_WEB_VIEW(child), win, id);
 		}
 		g_object_unref(child);
 	}
@@ -34,21 +34,20 @@ static void window_child_changed(GtkWindow *win) {
 }
 
 static gboolean observe_window(GSignalInvocationHint *hint, guint n, const GValue *args, gpointer data) {
-	GApplication *app = g_value_get_object(args);
+	// Wails may replace the requested application ID before creating GTK.
+	// The view's window ID, available when it is packed, identifies its owner.
 	GtkWindow *win = g_value_get_object(args + 1);
-	if (g_strcmp0(g_application_get_application_id(app), data) == 0) {
-		g_signal_connect_swapped(win, "notify::child", G_CALLBACK(window_child_changed), win);
-	}
+	g_signal_connect_swapped(win, "notify::child", G_CALLBACK(window_child_changed), win);
 	return TRUE;
 }
 
 // Window construction and the child notification are synchronous. In Wails
 // GTK 4 they precede the very first call to webkit_web_view_load_uri.
-gboolean suite_install(const char *app_id) {
+gboolean suite_install(void) {
 	gpointer klass = g_type_class_ref(GTK_TYPE_APPLICATION);
 	window_added = g_signal_lookup("window-added", GTK_TYPE_APPLICATION);
 	if (window_added != 0) {
-		window_hook = g_signal_add_emission_hook(window_added, 0, observe_window, g_strdup(app_id), g_free);
+		window_hook = g_signal_add_emission_hook(window_added, 0, observe_window, NULL, NULL);
 	}
 	g_type_class_unref(klass);
 	return window_hook != 0;

@@ -76,6 +76,8 @@ func runNativeFixture() error {
 		options.AppRoutes = []AppRoute{{Path: "/csp-fixture", Handler: handler, CSP: appCSP, Untrusted: true}}
 	}
 	if mode == "sink" {
+		// Wails uses its fallback GTK application ID for this value.
+		options.ID = "suite-native-probe"
 		options.Roles[0].Path = "/sink-fixture"
 		options.AppRoutes = []AppRoute{{Path: "/sink-fixture", Handler: handler, CSP: "default-src 'self'; style-src 'unsafe-inline'; connect-src 'self' " + origin + " " + strings.Replace(origin, "http:", "https:", 1)}}
 	}

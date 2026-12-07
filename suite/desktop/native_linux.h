@@ -2,7 +2,7 @@
 #include <webkit/webkit.h>
 #include <stdint.h>
 
-gboolean suite_install(const char *app_id);
+gboolean suite_install(void);
 void suite_uninstall(void);
 void suite_configure(WebKitWebView *, GtkWindow *, guint, const char *, char **, gboolean);
 char *suite_layout(void);

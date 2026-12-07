@@ -29,9 +29,7 @@ const nativePolicyProven = true
 var nativeDesktop atomic.Pointer[Desktop]
 
 func installNative(d *Desktop) error {
-	id := C.CString(d.options.ID)
-	defer C.free(unsafe.Pointer(id))
-	if C.suite_install(id) == 0 {
+	if C.suite_install() == 0 {
 		return errors.New("register GTK window policy before navigation")
 	}
 	nativeDesktop.Store(d)

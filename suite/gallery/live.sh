@@ -124,7 +124,7 @@ if [[ ${1:-} == --session ]]; then
 		fi
 		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" "$work/native-tests" -test.v -test.timeout=2m \
 			-test.run "${SUITE_LIVE_NATIVE_PATTERN:-^(TestNativePopoverReturnsChoice|TestDoubleClickMaximizes|TestNavigationPolicyHookRefuses|TestCSPIsEnforced|TestAWebViewHasNoRouteOut|TestBrowserDispatchFollowsOpenerPolicy)$}"
-		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit
+		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
 	fi
 
 	policies=(frostmail lodge)
@@ -598,11 +598,11 @@ done
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-(cd ../web && corepack pnpm install --frozen-lockfile)
-(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
 (cd .. && CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-fixture" ./desktop)
 CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-tests" .
 if [[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]]; then
+	(cd ../web && corepack pnpm install --frozen-lockfile)
+	(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
 	CGO_ENABLED=1 "${GOCMD:-go}" build -tags production -o "$work/gallery" .
 fi
 export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 GDK_SCALE=1 GDK_DPI_SCALE=1 GTK_THEME=Adwaita
