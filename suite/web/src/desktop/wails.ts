@@ -1,4 +1,3 @@
-import type { Call } from "@wailsio/runtime";
 import type { Chrome, Desktop, DialogAnswer } from "./index.js";
 
 const service = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
@@ -32,7 +31,7 @@ export function isWailsWindow() {
   );
 }
 
-type Runtime = { Call: { ByName: (...args: Parameters<typeof Call.ByName>) => Promise<unknown> } };
+type Runtime = { Call: { ByName: (name: string, ...args: unknown[]) => Promise<unknown> } };
 
 // Wails serves its build of @wailsio/runtime here, so a browser-only app
 // need not install the optional peer or bundle a second copy of the runtime.
