@@ -110,6 +110,7 @@ esac
       BACKOFF_CALLS: backoff,
       ACTIVATION: activation,
       NATIVE_DROP: nativeDrop ?? "",
+      SUITE_LIVE_COUNT: "1",
       SUITE_LIVE_NATIVE_PATTERN: "",
       SUITE_LIVE_POLICY: "frostmail",
       SUITE_LIVE_PROBE: "",

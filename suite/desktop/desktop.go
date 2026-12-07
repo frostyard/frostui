@@ -93,7 +93,7 @@ type Role struct {
 	// or the exact development URL.
 	Path string
 	// ClosesWith names the owner role. All open instances of this role
-	// close when a window of the owner role closes.
+	// receive a dependent close when a window of the owner role closes.
 	ClosesWith string
 	// KeepSize selects the one singleton role whose size and maximized
 	// state are saved at Options.WindowStatePath.
