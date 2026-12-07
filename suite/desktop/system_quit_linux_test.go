@@ -387,18 +387,32 @@ func closeUnlessClosed(ch chan struct{}) {
 }
 
 func TestEveryEndUsesOneTeardown(t *testing.T) {
-	for _, end := range []string{"overflow", "connection lost", "session closed", "owner change", "app end"} {
+	for _, end := range []string{"overflow", "connection lost", "session closed", "owner change", "app end", "idle connection lost", "idle app end"} {
 		t.Run(end, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				idle := strings.HasPrefix(end, "idle ")
 				bus := &fakeSessionBus{version: 3}
 				release := make(chan struct{})
 				defer closeUnlessClosed(release)
+				if idle {
+					close(release)
+				}
 				f := startMonitorFixture(t, bus, time.Now, func(portalStateChange) { <-release })
+				if idle {
+					defer func() {
+						f.cancel()
+						bus.disconnect()
+						// Wake a broken select without delivering another state.
+						bus.emit(closedSignal(bus.session + "_other"))
+						synctest.Wait()
+					}()
+				}
 				f.assertListening(t)
 				bus.emit(stateSignal(fakePortalOwner, bus.session, sessionRunning))
 				synctest.Wait()
-				if len(f.states) != 1 {
-					t.Fatal("monitor did not reach the dispatch barrier")
+				f.assertListening(t)
+				if len(f.states) != 1 || f.states[0].state != sessionRunning || len(bus.closes) != 0 {
+					t.Fatalf("listener did not reach its checkpoint: states=%v closes=%v", f.states, bus.closes)
 				}
 				var want error
 				switch end {
@@ -407,22 +421,24 @@ func TestEveryEndUsesOneTeardown(t *testing.T) {
 						bus.emit(stateSignal(fakePortalOwner, bus.session, sessionQueryEnd))
 					}
 					want = errPortalIngressFull
-				case "connection lost":
+				case "connection lost", "idle connection lost":
 					bus.disconnect()
 					want = context.Canceled
 				case "session closed":
 					bus.emit(closedSignal(bus.session))
 				case "owner change":
 					bus.emit(ownerChange(sessionPortal, fakePortalOwner, ""))
-				case "app end":
+				case "app end", "idle app end":
 					f.cancel()
 					want = context.Canceled
 				}
-				synctest.Wait()
-				if len(bus.closes) != 0 {
-					t.Fatalf("closed before teardown could run: %v", bus.closes)
+				if !idle {
+					synctest.Wait()
+					if len(bus.closes) != 0 {
+						t.Fatalf("closed before teardown could run: %v", bus.closes)
+					}
+					close(release)
 				}
-				close(release)
 				synctest.Wait()
 				assertOnePortalTeardown(t, bus)
 				if err := f.ended(t); !errors.Is(err, want) || len(f.states) != 1 {
@@ -431,38 +447,23 @@ func TestEveryEndUsesOneTeardown(t *testing.T) {
 			})
 		})
 	}
-	for _, end := range []string{"idle connection lost", "idle app end"} {
-		t.Run(end, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				bus := &fakeSessionBus{version: 3}
-				f := startMonitorFixture(t, bus, time.Now, nil)
-				f.assertListening(t)
-				defer func() {
-					f.cancel()
-					bus.disconnect()
-					// Wake a broken select without delivering another state.
-					bus.emit(closedSignal(bus.session + "_other"))
-					synctest.Wait()
-				}()
-				bus.emit(stateSignal(fakePortalOwner, bus.session, sessionRunning))
-				synctest.Wait()
-				f.assertListening(t)
-				if len(f.states) != 1 || f.states[0].state != sessionRunning || len(bus.closes) != 0 {
-					t.Fatalf("listener did not settle in its idle select: states=%v closes=%v", f.states, bus.closes)
-				}
-				if end == "idle connection lost" {
-					bus.disconnect()
-				} else {
-					f.cancel()
-				}
-				synctest.Wait()
-				assertOnePortalTeardown(t, bus)
-				if err := f.ended(t); !errors.Is(err, context.Canceled) || len(f.states) != 1 {
-					t.Fatalf("idle end returned err=%v states=%v; want cancellation and no additional state", err, f.states)
-				}
-			})
+	t.Run("selected state after overflow", func(t *testing.T) {
+		ctx, end := context.WithCancelCause(t.Context())
+		defer end(nil)
+		in := portalIngress{time.Now, make(chan receivedPortalSignal, 1), end}
+		session := dbus.ObjectPath("/session/fixture")
+		bus := &fakeSessionBus{ctx: t.Context(), receive: in.receive}
+		m := systemQuitMonitor{bus: bus, owner: fakePortalOwner, session: session, signals: in.queue}
+		bus.emit(stateSignal(fakePortalOwner, session, sessionQueryEnd))
+		bus.emit(stateSignal(fakePortalOwner, session, sessionEnding))
+		// Choose the queued arm directly, not by racing two ready select arms.
+		stop, err := m.handleSelectedSignal(ctx, <-m.signals, func(portalStateChange) {
+			t.Error("selected queued state was dispatched after overflow")
 		})
-	}
+		if !stop || !errors.Is(err, errPortalIngressFull) {
+			t.Fatalf("selected queued state returned stop=%t err=%v; want overflow", stop, err)
+		}
+	})
 	t.Run("godbus cannot close the socket", func(t *testing.T) {
 		socket, peer := net.Pipe()
 		defer peer.Close()

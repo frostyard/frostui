@@ -146,7 +146,7 @@ func runSystemQuitMonitor(lifetime context.Context,
 	if err != nil {
 		return err
 	}
-	var pending []portalStateChange
+	var pending []receivedPortalSignal
 	var registerErr error
 	registered = make(chan struct{})
 	go func() {
@@ -172,7 +172,7 @@ func (m *systemQuitMonitor) teardown() error {
 	return m.bus.Close()
 }
 
-func (m *systemQuitMonitor) register(ctx context.Context) ([]portalStateChange, error) {
+func (m *systemQuitMonitor) register(ctx context.Context) ([]receivedPortalSignal, error) {
 	if err := m.bus.start(); err != nil {
 		return nil, fmt.Errorf("start private session bus connection: %w", err)
 	}
@@ -241,8 +241,8 @@ func (m *systemQuitMonitor) register(ctx context.Context) ([]portalStateChange, 
 	return m.waitForResponse(ctx, request)
 }
 
-func (m *systemQuitMonitor) waitForResponse(ctx context.Context, request dbus.ObjectPath) ([]portalStateChange, error) {
-	var pending []portalStateChange
+func (m *systemQuitMonitor) waitForResponse(ctx context.Context, request dbus.ObjectPath) ([]receivedPortalSignal, error) {
+	var pending []receivedPortalSignal
 	for {
 		select {
 		case <-ctx.Done():
@@ -253,11 +253,11 @@ func (m *systemQuitMonitor) waitForResponse(ctx context.Context, request dbus.Ob
 			if m.monitorClosed(sig.Signal) {
 				return nil, errors.New("session monitor ended during creation")
 			}
-			if state, ok := m.stateChange(sig); ok {
+			if _, ok := m.stateChange(sig); ok {
 				if len(pending) == portalQueueSize {
 					return nil, errPortalIngressFull
 				}
-				pending = append(pending, state)
+				pending = append(pending, sig)
 			}
 			if sig.Sender != m.owner || sig.Path != request || sig.Name != portalRequest+".Response" {
 				continue
@@ -275,46 +275,41 @@ func (m *systemQuitMonitor) waitForResponse(ctx context.Context, request dbus.Ob
 	}
 }
 
-func (m *systemQuitMonitor) listen(ctx context.Context, pending []portalStateChange, observe func(portalStateChange)) error {
-	deliver := func(state portalStateChange) error {
-		if err := m.ended(ctx); err != nil {
-			return err
-		}
-		observe(state)
-		return nil
-	}
-	for _, state := range pending {
-		if err := deliver(state); err != nil {
+func (m *systemQuitMonitor) listen(ctx context.Context, pending []receivedPortalSignal, observe func(portalStateChange)) error {
+	for _, sig := range pending {
+		if end, err := m.handleSelectedSignal(ctx, sig, observe); end {
 			return err
 		}
 	}
 	for {
-		if err := m.ended(ctx); err != nil {
-			return err
-		}
 		select {
 		case <-ctx.Done():
 			return context.Cause(ctx)
 		case <-m.bus.Context().Done():
 			return m.bus.Context().Err()
 		case sig := <-m.signals:
-			if m.monitorClosed(sig.Signal) {
-				return nil
-			}
-			if state, ok := m.stateChange(sig); ok {
-				if err := deliver(state); err != nil {
-					return err
-				}
+			if end, err := m.handleSelectedSignal(ctx, sig, observe); end {
+				return err
 			}
 		}
 	}
 }
 
-func (m *systemQuitMonitor) ended(ctx context.Context) error {
+func (m *systemQuitMonitor) handleSelectedSignal(ctx context.Context, sig receivedPortalSignal, observe func(portalStateChange)) (bool, error) {
+	// A select may choose a queued signal even when a stop is also ready.
 	if err := context.Cause(ctx); err != nil {
-		return err
+		return true, err
 	}
-	return m.bus.Context().Err()
+	if err := m.bus.Context().Err(); err != nil {
+		return true, err
+	}
+	if m.monitorClosed(sig.Signal) {
+		return true, nil
+	}
+	if state, ok := m.stateChange(sig); ok {
+		observe(state)
+	}
+	return false, nil
 }
 
 func (m *systemQuitMonitor) monitorClosed(sig dbus.Signal) bool {

@@ -1,7 +1,0 @@
-{
-  "date": "2026-12-07",
-  "scope": "suite desktop",
-  "correction": "Exercise Linux desktop.New with an inert monitor connector to catch indirect startup wiring that a source name scan misses.",
-  "evidence": "frostyard/frostui P5-S6b1a review round 1, blocker B2 at abcb8942e50b2c457dabe745b07d9c748a906cbf",
-  "promoted_to": "suite/desktop/system_quit_startup_linux_test.go:TestProductionDoesNotStartTheMonitorYet"
-}
