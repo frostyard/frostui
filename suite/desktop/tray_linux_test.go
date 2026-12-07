@@ -11,7 +11,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-func TestTrayCloseRequiresRegisteredOwningItem(t *testing.T) {
+func TestNoTrayHostMeansCloseQuits(t *testing.T) {
 	const item = ":1.20/StatusNotifierItem"
 	for _, tt := range []struct {
 		name  string

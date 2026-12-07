@@ -41,7 +41,7 @@ func (o inertObject) CallWithContext(_ context.Context, method string, _ dbus.Fl
 	return o.reply(method, args)
 }
 
-func TestNativeNotificationDispatchesClick(t *testing.T) {
+func TestNotificationClickCarriesAppID(t *testing.T) {
 	const owner = ":1.20"
 	clicks := make(chan [2]string, 2)
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}}, Notifications: NotificationCallbacks{
