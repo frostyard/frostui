@@ -96,12 +96,15 @@ func assertNoProductionMonitorWiring(t *testing.T) {
 				if nativeConnectorAlias(path, node) {
 					return false
 				}
-				if id, ok := node.(*ast.Ident); ok && blocked[id.Name] &&
-					(!isFunc || id != fn.Name) &&
-					!(path == "native_linux.go" && isFunc && fn.Name.Name == "openSystemQuitBus" &&
-						(id.Name == "newPortalConnection" || id.Name == "sessionPortalBus")) {
-					t.Errorf("%s: production monitor wiring references %s", fset.Position(id.Pos()), id.Name)
+				id, ok := node.(*ast.Ident)
+				if !ok || !blocked[id.Name] || isFunc && id == fn.Name {
+					return true
 				}
+				if path == "native_linux.go" && isFunc && fn.Name.Name == "openSystemQuitBus" &&
+					(id.Name == "newPortalConnection" || id.Name == "sessionPortalBus") {
+					return true
+				}
+				t.Errorf("%s: production monitor wiring references %s", fset.Position(id.Pos()), id.Name)
 				return true
 			})
 		}
