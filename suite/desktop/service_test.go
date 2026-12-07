@@ -2,6 +2,8 @@ package desktop
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"reflect"
 	"regexp"
@@ -57,6 +59,107 @@ func TestDesktopServiceRejectsForeignWindow(t *testing.T) {
 	}
 	if shown, err := service.Print(ctx); shown || err == nil {
 		t.Fatalf("foreign print returned (%v, %v), want an error", shown, err)
+	}
+}
+
+func TestLaunchRefusesUnlistedID(t *testing.T) {
+	const allowed = "org.example.Allowed.desktop"
+	ids := []string{allowed}
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}}, LaunchIDs: ids})
+	ids[0] = "org.example.NotAllowed.desktop"
+	window := openFixture(t, d, "main", "", nil)
+	ctx := context.WithValue(t.Context(), application.WindowKey, window)
+	s := newPageDesktop(d)
+	var called []string
+	s.launch = func(id string) error {
+		called = append(called, id)
+		return fs.ErrNotExist
+	}
+	for _, id := range []string{ids[0], "org.example.Allowed", "org.example.allowed.desktop", "./" + allowed} {
+		if err := s.Launch(ctx, id); err == nil || errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("unlisted ID %q got %v, want allow-list refusal", id, err)
+		}
+	}
+	foreign := context.WithValue(t.Context(), application.WindowKey, &fakeWindow{options: window.options})
+	if err := s.Launch(foreign, allowed); err == nil || len(called) != 0 {
+		t.Fatalf("unlisted or foreign calls invoked launch: calls=%v foreign error=%v", called, err)
+	}
+	if err := s.Launch(ctx, allowed); !errors.Is(err, fs.ErrNotExist) || !slices.Equal(called, []string{allowed}) {
+		t.Fatalf("allowed missing entry: error=%v calls=%v", err, called)
+	}
+}
+
+func TestSchemeOverrideReachesEveryWindow(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}, {Name: "editor"}, {Name: "preview"}}, Scheme: "light"})
+	s := newPageDesktop(d)
+	s.appearance = func(context.Context) (string, uint32) { return "#767676", 1 }
+	first := openFixture(t, d, "main", "", nil)
+	second := openFixture(t, d, "editor", "", nil)
+	ctx := context.WithValue(t.Context(), application.WindowKey, first)
+	check := func(w *fakeWindow, want string, changes int) {
+		t.Helper()
+		chrome, err := s.Chrome(context.WithValue(t.Context(), application.WindowKey, w))
+		if err != nil || chrome.Scheme != want || chrome.Accent != "#767676" || len(w.scripts) != changes {
+			t.Fatalf("%s: scheme=%q accent=%q changes=%v err=%v; want %q and %d changes",
+				w.Name(), chrome.Scheme, chrome.Accent, w.scripts, err, want, changes)
+		}
+	}
+	check(first, "light", 0)
+	check(second, "light", 0)
+	dark := "dark"
+	foreign := context.WithValue(t.Context(), application.WindowKey, &fakeWindow{options: first.options})
+	if err := s.SetScheme(foreign, &dark); err == nil {
+		t.Fatal("foreign window set the scheme")
+	}
+	if err := s.SetScheme(ctx, &dark); err != nil {
+		t.Fatal(err)
+	}
+	check(first, "dark", 1)
+	check(second, "dark", 1)
+	third := openFixture(t, d, "preview", "", nil)
+	check(third, "dark", 0)
+	s.appearance = func(context.Context) (string, uint32) { return "#767676", 2 }
+	if err := s.SetScheme(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	check(first, "light", 2)
+	check(second, "light", 2)
+	check(third, "light", 1)
+}
+
+func TestNotificationClickCarriesAppID(t *testing.T) {
+	var clicks [][2]string
+	d := fixtureDesktop(t, Options{
+		Roles: []Role{{Name: "main"}},
+		Notifications: NotificationCallbacks{
+			AppID: func(id string) string { return "org.example." + id },
+			Click: func(appID, id string) { clicks = append(clicks, [2]string{appID, id}) },
+		},
+	})
+	window := openFixture(t, d, "main", "", nil)
+	var actions []func()
+	d.notify = func(_ context.Context, identity notificationIdentity, request notificationRequest, click func()) error {
+		if identity.appID != "org.example."+request.ID {
+			t.Fatalf("notification %q submitted as %q", request.ID, identity.appID)
+		}
+		actions = append(actions, click)
+		return nil
+	}
+	s := newPageDesktop(d)
+	ctx := context.WithValue(t.Context(), application.WindowKey, window)
+	for _, id := range []string{"Saved", "Ready"} {
+		if err := s.Notify(ctx, notificationRequest{ID: id, Title: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(clicks) != 0 || len(actions) != 2 || actions[0] == nil || actions[1] == nil {
+		t.Fatalf("before native activation: clicks=%v actions=%d", clicks, len(actions))
+	}
+	actions[1]()
+	actions[0]()
+	want := [][2]string{{"org.example.Ready", "Ready"}, {"org.example.Saved", "Saved"}}
+	if !slices.Equal(clicks, want) {
+		t.Fatalf("clicks = %v, want %v", clicks, want)
 	}
 }
 

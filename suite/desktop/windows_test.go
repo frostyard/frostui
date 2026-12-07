@@ -18,6 +18,7 @@ type fakeWindow struct {
 	application.Window
 	options       application.WebviewWindowOptions
 	listeners     map[events.WindowEventType]func(*application.WindowEvent)
+	hooks         map[events.WindowEventType]func(*application.WindowEvent)
 	raised        []string
 	closes        int
 	width, height int
@@ -33,8 +34,26 @@ func (w *fakeWindow) Show() application.Window {
 func (w *fakeWindow) UnMinimise() { w.raised = append(w.raised, "unminimise") }
 func (w *fakeWindow) Focus()      { w.raised = append(w.raised, "focus") }
 func (w *fakeWindow) Close() {
-	w.closes++
-	w.emit(events.Common.WindowClosing)
+	event := application.NewWindowEvent()
+	if hook := w.hooks[events.Common.WindowClosing]; hook != nil {
+		hook(event)
+	}
+	if !event.IsCancelled() {
+		w.closes++
+		w.emit(events.Common.WindowClosing)
+	}
+}
+func (w *fakeWindow) Hide() application.Window {
+	w.raised = append(w.raised, "hide")
+	return w
+}
+
+func (w *fakeWindow) RegisterHook(event events.WindowEventType, fn func(*application.WindowEvent)) func() {
+	if w.hooks == nil {
+		w.hooks = make(map[events.WindowEventType]func(*application.WindowEvent))
+	}
+	w.hooks[event] = fn
+	return func() { delete(w.hooks, event) }
 }
 
 func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }
@@ -112,6 +131,53 @@ func TestChromeChangeTargetsOnlyLiveRole(t *testing.T) {
 	owner.emit(event)
 	if len(owner.scripts) != 1 || len(foreign.scripts) != 0 {
 		t.Fatalf("change reached closed or foreign window: closed=%v foreign=%v", owner.scripts, foreign.scripts)
+	}
+}
+
+func TestFileDropOnlyToOptedInRole(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", FileDrop: true, Many: true}, {Name: "preview"}}})
+	owner := openFixture(t, d, "editor", "one", nil)
+	peer := openFixture(t, d, "editor", "two", nil)
+	optedOut := openFixture(t, d, "preview", "", nil)
+	paths := []string{`/tmp/one"'.txt`, "/tmp/two\n.txt"}
+	if !d.fileDropped(owner, paths) {
+		t.Fatal("drop was rejected by the opted-in origin")
+	}
+	if d.fileDropped(optedOut, paths) || d.fileDropped(&fakeWindow{options: owner.options}, paths) {
+		t.Fatal("drop was accepted by an opted-out or foreign window")
+	}
+	owner.Close()
+	if d.fileDropped(owner, paths) || d.fileDropped(peer, []string{""}) {
+		t.Fatal("drop was accepted after close or without a path")
+	}
+	const script = `window.dispatchEvent(new CustomEvent("frostui:file-drop",{detail:{"paths":["/tmp/one\"'.txt","/tmp/two\n.txt"]}}))`
+	if !slices.Equal(owner.scripts, []string{script}) || len(peer.scripts) != 0 || len(optedOut.scripts) != 0 {
+		t.Fatalf("drop did not reach just its origin: owner=%v peer=%v opted-out=%v", owner.scripts, peer.scripts, optedOut.scripts)
+	}
+}
+
+func TestNoTrayHostMeansCloseQuits(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main", CloseToTray: true}, {Name: "editor"}}})
+	main := openFixture(t, d, "main", "", nil)
+	editor := openFixture(t, d, "editor", "", nil)
+	hosted := true
+	d.trayHosted = func() bool { return hosted }
+	quits := 0
+	d.quit = func() { quits++ }
+	main.Close()
+	if main.closes != 0 || !slices.Equal(main.raised, []string{"hide"}) || quits != 0 {
+		t.Fatalf("hosted close: closes=%d actions=%v quits=%d", main.closes, main.raised, quits)
+	}
+	if _, live := d.WindowContext(main); !live {
+		t.Fatal("hiding to the tray ended the main window's lifetime")
+	}
+	hosted = false
+	main.Close()
+	if main.closes != 1 || !slices.Equal(main.raised, []string{"hide"}) || quits != 1 {
+		t.Fatalf("close without a host: closes=%d actions=%v quits=%d", main.closes, main.raised, quits)
+	}
+	if _, live := d.WindowContext(editor); !live {
+		t.Fatal("fixture did not exercise the explicit quit with another window still open")
 	}
 }
 

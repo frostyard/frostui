@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -20,4 +21,16 @@ func popupMenu(context.Context, application.Window, []menuEntry, int, int) (stri
 
 func confirmNative(context.Context, application.Window, dialogRequest, bool) (dialogAnswer, error) {
 	return cancel, nil
+}
+
+func nativeTrayProbe(context.Context) func() bool { return nil }
+
+func launchDesktopEntry(string) error {
+	return errors.New("desktop entry launch is unavailable on this build")
+}
+
+func nativeNotifications(*Desktop) notificationSender {
+	return func(context.Context, notificationIdentity, notificationRequest, func()) error {
+		return errors.New("desktop notifications are unavailable on this build")
+	}
 }

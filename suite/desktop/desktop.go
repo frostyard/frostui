@@ -2,14 +2,17 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -44,11 +47,15 @@ type Options struct {
 	// OnSecondLaunch receives Wails' complete argument list for each subsequent launch.
 	OnSecondLaunch func([]string)
 
-	// Quit and desktop callback configuration for the close and desktop services.
+	// QuitParticipants and QuitTimeout configure close negotiation.
 	QuitParticipants map[string]func(context.Context) bool
 	QuitTimeout      time.Duration
 	Tray             TrayCallbacks
 	Notifications    NotificationCallbacks
+	// LaunchIDs lists exact Linux desktop entry IDs, including ".desktop".
+	LaunchIDs []string
+	// Scheme is the app's initial override: "light", "dark", or "" for the desktop's.
+	Scheme string
 }
 
 // WebKitWorkarounds enables selected WebKitGTK CPU rendering paths on Linux.
@@ -59,6 +66,8 @@ type WebKitWorkarounds struct {
 
 // TrayCallbacks supplies the app's tray menu, count and click handling.
 type TrayCallbacks struct {
+	// Icon is the app's PNG tray icon. Without an icon there is no tray.
+	Icon  []byte
 	Menu  func() *application.Menu
 	Count func() int
 	Click func()
@@ -88,6 +97,10 @@ type Role struct {
 	// KeepSize selects the one singleton role whose size and maximized
 	// state are saved at Options.WindowStatePath.
 	KeepSize bool
+	// FileDrop opts the role into native file drops.
+	FileDrop bool
+	// CloseToTray marks a main role that hides instead of closing when its tray is hosted.
+	CloseToTray bool
 }
 
 type roleConfig struct {
@@ -97,17 +110,23 @@ type roleConfig struct {
 
 // Desktop owns the role windows of one Wails application.
 type Desktop struct {
-	app      *application.App
-	options  Options
-	roles    map[string]roleConfig
-	keeper   *windowKeeper
-	policy   windowPolicy
-	attach   func(application.Window, windowPolicy)
-	sink     *connectionSink
-	presses  sync.Map
-	lifetime context.Context
+	app        *application.App
+	options    Options
+	roles      map[string]roleConfig
+	keeper     *windowKeeper
+	policy     windowPolicy
+	attach     func(application.Window, windowPolicy)
+	sink       *connectionSink
+	presses    sync.Map
+	lifetime   context.Context
+	launchIDs  map[string]struct{}
+	tray       *application.SystemTray
+	trayHosted func() bool
+	quit       func()
+	notify     notificationSender
 
 	mu     sync.Mutex
+	scheme string
 	nextID uint64
 	opened map[string]*roleWindow
 	create func(application.WebviewWindowOptions) application.Window
@@ -181,12 +200,18 @@ func (d *Desktop) startWails() error {
 		}
 	}
 	d.initializeWails(application.New(d.wailsConfiguration()))
-	return installNative(d)
+	if err := installNative(d); err != nil {
+		return err
+	}
+	d.startTray()
+	d.notify = nativeNotifications(d)
+	return nil
 }
 
 func (d *Desktop) initializeWails(app *application.App) {
 	d.app = app
 	d.lifetime = app.Context()
+	d.quit = app.Quit
 	if d.sink != nil {
 		// Wails cancels this context even if App.Run fails before shutdown.
 		context.AfterFunc(d.app.Context(), d.sink.close)
@@ -290,6 +315,23 @@ func newDesktop(options Options) (*Desktop, error) {
 		}
 	}
 	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow), lifetime: context.Background()}
+	if err := validateScheme(options.Scheme); err != nil {
+		return nil, err
+	}
+	d.scheme = options.Scheme
+	if len(options.Tray.Icon) != 0 {
+		if _, err := png.Decode(bytes.NewReader(options.Tray.Icon)); err != nil {
+			return nil, fmt.Errorf("invalid desktop tray icon: %w", err)
+		}
+		d.options.Tray.Icon = slices.Clone(options.Tray.Icon)
+	}
+	d.launchIDs = make(map[string]struct{}, len(options.LaunchIDs))
+	for _, id := range options.LaunchIDs {
+		if !validLaunchID(id) {
+			return nil, fmt.Errorf("invalid desktop entry ID %q", id)
+		}
+		d.launchIDs[id] = struct{}{}
+	}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
 	}

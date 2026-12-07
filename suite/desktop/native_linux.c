@@ -12,6 +12,40 @@ extern int suiteClickAction(char *, double, double, gboolean);
 extern void suiteMenuChoice(uintptr_t, char *);
 extern void suiteDialogChoice(uintptr_t, gboolean);
 extern void suiteGTKChromeChanged(guint);
+extern gboolean suiteFileDropped(guint, char **, guint);
+
+static gboolean accept_file_drop(GtkDropTarget *target, GdkDrop *drop, gpointer data) {
+	// A local GdkDrag comes from this process, not a desktop file manager.
+	if (gdk_drop_get_drag(drop) == NULL) {
+		return gdk_content_formats_contain_gtype(gdk_drop_get_formats(drop), GDK_TYPE_FILE_LIST);
+	}
+	g_signal_stop_emission_by_name(target, "accept");
+	return FALSE;
+}
+
+static gboolean receive_file_drop(GtkDropTarget *target, const GValue *value, double x, double y, gpointer id) {
+	if (!G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST)) return FALSE;
+	GdkFileList *list = g_value_get_boxed(value);
+	GSList *files = list == NULL ? NULL : gdk_file_list_get_files(list);
+	guint count = 0;
+	char **paths = g_new(char *, g_slist_length(files));
+	for (GSList *file = files; file != NULL; file = file->next) {
+		char *path = g_file_get_path(G_FILE(file->data));
+		if (path != NULL) paths[count++] = path;
+	}
+	gboolean handled = count != 0 && suiteFileDropped(GPOINTER_TO_UINT(id), paths, count);
+	for (guint i = 0; i < count; i++) g_free(paths[i]);
+	g_free(paths);
+	return handled;
+}
+
+void suite_file_drops(WebKitWebView *view, guint id) {
+	GtkDropTarget *target = gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(target), GTK_PHASE_CAPTURE);
+	g_signal_connect(target, "accept", G_CALLBACK(accept_file_drop), NULL);
+	g_signal_connect(target, "drop", G_CALLBACK(receive_file_drop), GUINT_TO_POINTER(id));
+	gtk_widget_add_controller(GTK_WIDGET(view), GTK_EVENT_CONTROLLER(target));
+}
 
 static void confirm_chosen(GtkDialog *dialog, int response, gpointer token) {
 	suiteDialogChoice((uintptr_t)token, response == GTK_RESPONSE_ACCEPT);

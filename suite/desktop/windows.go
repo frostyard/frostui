@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -229,12 +230,15 @@ func (d *Desktop) windowOptions(entry *roleWindow, page string) application.Webv
 
 // The GTK view is attached while Wails may still be returning the new role
 // window. Both the reserved candidate and the confirmed window own its frame.
-func (d *Desktop) ownsNativeWindow(w application.Window) bool {
+func (d *Desktop) nativeRole(w application.Window) (Role, bool) {
 	name := w.Name()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	entry := d.opened[name]
-	return entry != nil && (entry.window == w || entry.creating[w] != nil)
+	if entry != nil && (entry.window == w || entry.creating[w] != nil) {
+		return entry.role, true
+	}
+	return Role{}, false
 }
 
 // Wails calls this before it runs the new window.
@@ -258,6 +262,14 @@ func (d *Desktop) windowCreated(window application.Window) {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		d.windowClosed(entry, window, lifetime)
 	})
+	if entry.role.CloseToTray {
+		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+			if _, owned := d.WindowContext(window); owned && d.trayHosted != nil && d.trayHosted() {
+				event.Cancel()
+				window.Hide()
+			}
+		})
+	}
 	for _, event := range []events.WindowEventType{
 		events.Common.WindowFocus, events.Common.WindowMaximise, events.Common.WindowUnMaximise,
 		events.Linux.WindowDidResize,
@@ -304,6 +316,33 @@ func (d *Desktop) chromeChanged(window application.Window) {
 	}
 }
 
+// Drop paths can only come from native code, not the page-facing service.
+func (d *Desktop) fileDropped(window application.Window, paths []string) bool {
+	name := window.Name()
+	d.mu.Lock()
+	entry := d.opened[name]
+	optedIn := entry != nil && entry.window == window && entry.role.FileDrop &&
+		entry.lifetime != nil && entry.lifetime.ctx.Err() == nil
+	d.mu.Unlock()
+	if !optedIn {
+		return false
+	}
+	var local []string
+	for _, path := range paths {
+		if path != "" && utf8.ValidString(path) {
+			local = append(local, path)
+		}
+	}
+	if len(local) == 0 {
+		return false
+	}
+	payload, _ := json.Marshal(struct {
+		Paths []string `json:"paths"`
+	}{local})
+	window.ExecJS(`window.dispatchEvent(new CustomEvent("frostui:file-drop",{detail:` + string(payload) + `}))`)
+	return true
+}
+
 func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lifetime *windowLifetime) {
 	d.mu.Lock()
 	lifetime.closed = true
@@ -331,5 +370,8 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 	}
 	for _, dependent := range dependents {
 		dependent.Close()
+	}
+	if entry.role.CloseToTray && d.lifetime.Err() == nil {
+		d.quit()
 	}
 }

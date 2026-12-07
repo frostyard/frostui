@@ -153,6 +153,36 @@
       "why": "governance: checks the named service binding contract and role-window ownership"
     },
     {
+      "glob": "suite/desktop/launch_linux.go",
+      "level": "L2",
+      "why": "auth: GIO launches a desktop entry selected by the app-owned allow-list"
+    },
+    {
+      "glob": "suite/desktop/launch_linux_test.go",
+      "level": "L2",
+      "why": "governance: confines Linux launch tests to an isolated inert desktop entry"
+    },
+    {
+      "glob": "suite/desktop/notification.go",
+      "level": "L2",
+      "why": "auth: binds app-owned notification IDs to the corresponding click callbacks"
+    },
+    {
+      "glob": "suite/desktop/notification_linux.go",
+      "level": "L2",
+      "why": "auth: routes notification activation only from the session bus server that issued the native ID"
+    },
+    {
+      "glob": "suite/desktop/tray_linux.go",
+      "level": "L2",
+      "why": "auth: the session bus watcher determines whether the app can hide to its own tray item"
+    },
+    {
+      "glob": "suite/desktop/tray.go",
+      "level": "L2",
+      "why": "auth: wires native tray availability and activation to the app's role windows"
+    },
+    {
       "glob": "suite/web/src/desktop/wails.ts",
       "level": "L2",
       "why": "auth: loads the native runtime only in a top-level Wails window and routes page calls to the desktop service"

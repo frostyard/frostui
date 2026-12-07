@@ -13,6 +13,7 @@ import {
   type Desktop,
   type DialogAnswer,
 } from "@frostyard/frostui/desktop";
+import { followLodge, type Scheme } from "@frostyard/frostui/theme";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -185,7 +186,18 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
   const noFallback = () => {
     throw new Error("called the browser adapter");
   };
-  for (const key of ["window", "popupMenu", "print", "openFile", "saveFile", "ask", "warn"] as const) {
+  for (const key of [
+    "window",
+    "popupMenu",
+    "print",
+    "openFile",
+    "saveFile",
+    "ask",
+    "warn",
+    "launch",
+    "notify",
+    "setScheme",
+  ] as const) {
     browser[key] = noFallback;
   }
   const menu = { x: 10, y: 20, items: [{ id: "copy", label: "Copy", disabled: true }] };
@@ -194,15 +206,20 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
   const save = { title: "Save", directory: "/target", filename: "notes.txt" };
   const question = { title: "Proceed?", confirmLabel: "Proceed", cancelLabel: "Wait" };
   const warning = { title: "Warning", description: "Read this" };
+  const entry = "org.example.App.desktop";
+  const notification = { id: "saved", title: "Saved" };
+  const missing = new Error("desktop entry not found");
   const byName = vi
     .fn()
+    .mockResolvedValue(undefined)
     .mockResolvedValueOnce(undefined)
     .mockResolvedValueOnce("copy")
     .mockResolvedValueOnce(true)
     .mockResolvedValueOnce("/source/a")
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce("affirm")
-    .mockResolvedValueOnce("cancel");
+    .mockResolvedValueOnce("cancel")
+    .mockRejectedValueOnce(missing);
   try {
     const desktop = createWailsDesktop(browser, async () => ({ Call: { ByName: byName } }));
     await desktop.window(command);
@@ -212,6 +229,10 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
     expect(await desktop.saveFile(save)).toBeNull();
     expect(await desktop.ask(question)).toBe("affirm");
     expect(await desktop.warn(warning)).toBe("cancel");
+    await expect(desktop.launch(entry)).rejects.toBe(missing);
+    await desktop.notify(notification);
+    await desktop.setScheme("dark");
+    await desktop.setScheme(null);
     expect(byName.mock.calls).toEqual([
       [`${serviceName}Window`, command],
       [`${serviceName}PopupMenu`, menu],
@@ -220,8 +241,70 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
       [`${serviceName}SaveFile`, save],
       [`${serviceName}Ask`, question],
       [`${serviceName}Warn`, warning],
+      [`${serviceName}Launch`, entry],
+      [`${serviceName}Notify`, notification],
+      [`${serviceName}SetScheme`, "dark"],
+      [`${serviceName}SetScheme`, null],
     ]);
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("Wails adapter: loads on the first drop subscription and only delivers typed native file events", () => {
+  vi.stubGlobal("_wails", wailsHost);
+  const load = vi.fn(async () => ({ Call: { ByName: vi.fn() } }));
+  const listener = vi.fn();
+  const paths = ["/tmp/one.txt", "/tmp/two.txt"];
+  try {
+    const desktop = createWailsDesktop(createBrowserDesktop(), load);
+    const event = () => new CustomEvent("frostui:file-drop", { detail: { paths } });
+    expect(load).not.toHaveBeenCalled();
+    const stop = desktop.onFileDrop(listener);
+    window.dispatchEvent(new Event("drop"));
+    window.dispatchEvent(new CustomEvent("frostui:file-drop", { detail: { paths: [42] } }));
+    expect(listener).not.toHaveBeenCalled();
+    window.dispatchEvent(event());
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ paths });
+    stop();
+    window.dispatchEvent(event());
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("desktop: a Lodge frame remains on the browser adapter and follows Lodge's scheme", async () => {
+  vi.stubGlobal("_wails", wailsHost);
+  vi.stubGlobal("top", {});
+  const browser = createBrowserDesktop();
+  const load = vi.fn();
+  const root = document.createElement("div");
+  let update = (_event: { scheme: Scheme }) => {};
+  const stop = followLodge(
+    {
+      theme: "light",
+      on: (_type, listener) => {
+        update = listener;
+        return () => {};
+      },
+    },
+    root,
+  );
+  try {
+    const desktop = createWailsDesktop(browser, load);
+    expect(desktop).toBe(browser);
+    await desktop.setScheme("dark");
+    expect(root.dataset.theme).toBe("light");
+    update({ scheme: "dark" });
+    await desktop.setScheme(null);
+    expect(root.dataset.theme).toBe("dark");
+    await expect(desktop.launch("org.example.App.desktop")).rejects.toThrow("unavailable in a browser");
+    await expect(desktop.notify({ id: "one", title: "One" })).rejects.toThrow("unavailable in a browser");
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    stop();
     vi.unstubAllGlobals();
   }
 });
@@ -268,7 +351,8 @@ it("DesktopProvider: runtime readiness and native changes refresh chrome and HTM
     scheme: "dark",
     accent: "#888888",
   };
-  const byName = vi.fn().mockResolvedValueOnce(initial).mockResolvedValueOnce(changed);
+  const reset = { ...changed, scheme: undefined };
+  const byName = vi.fn().mockResolvedValueOnce(initial).mockResolvedValueOnce(changed).mockResolvedValueOnce(reset);
   load.mockResolvedValue({ Call: { ByName: byName } });
   const view = render(
     <DesktopProvider>
@@ -294,7 +378,11 @@ it("DesktopProvider: runtime readiness and native changes refresh chrome and HTM
     expect(root.style.getPropertyValue("--accent")).toBe("#888888");
     expect(root.style.getPropertyValue("--accent-contrast")).toBe("#02131f");
     expect(root.style.getPropertyValue("--focus-ring")).toBe("#888888");
-    expect(byName.mock.calls).toEqual([[`${serviceName}Chrome`], [`${serviceName}Chrome`]]);
+    await act(async () => {
+      window.dispatchEvent(new Event("frostui:chrome-change"));
+    });
+    expect(root.dataset.theme).toBeUndefined();
+    expect(byName.mock.calls).toEqual([[`${serviceName}Chrome`], [`${serviceName}Chrome`], [`${serviceName}Chrome`]]);
     expect(load).toHaveBeenCalledTimes(1);
   } finally {
     view.unmount();

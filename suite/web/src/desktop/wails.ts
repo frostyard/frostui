@@ -1,3 +1,4 @@
+import { applyScheme } from "../theme.js";
 import type { Chrome, Desktop, DialogAnswer } from "./index.js";
 import { loadWailsRuntime } from "./runtime.js";
 
@@ -11,6 +12,9 @@ const methods = {
   saveFile: "SaveFile",
   ask: "Ask",
   warn: "Warn",
+  launch: "Launch",
+  notify: "Notify",
+  setScheme: "SetScheme",
 } as const;
 
 export const runtimeReady = "wails:runtime-config-ready";
@@ -35,9 +39,9 @@ export function isWailsWindow() {
 export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
   if (!isWailsWindow()) return browser;
   let runtime: ReturnType<typeof loadWailsRuntime> | undefined;
+  const getRuntime = () => (runtime ??= load());
   async function call<T>(method: keyof typeof methods, ...args: unknown[]): Promise<T> {
-    runtime ??= load();
-    const { Call } = await runtime;
+    const { Call } = await getRuntime();
     return (await Call.ByName(`${service}${methods[method]}`, ...args)) as T;
   }
 
@@ -89,6 +93,29 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
     saveFile: (request = {}) => call<string | null>("saveFile", request),
     ask: (request) => call<DialogAnswer>("ask", request),
     warn: (request) => call<DialogAnswer>("warn", request),
+    onFileDrop(listener) {
+      const receive = (event: Event) => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (
+          typeof detail !== "object" ||
+          detail === null ||
+          !("paths" in detail) ||
+          !Array.isArray(detail.paths) ||
+          detail.paths.length === 0 ||
+          !detail.paths.every((path: unknown) => typeof path === "string" && path.length > 0)
+        )
+          return;
+        listener({ paths: detail.paths });
+      };
+      window.addEventListener("frostui:file-drop", receive);
+      // Wails queues window JavaScript until the runtime sends its ready message.
+      void getRuntime().catch((error) => console.error("Could not start desktop file drops", error));
+      return () => window.removeEventListener("frostui:file-drop", receive);
+    },
+    launch: (id) => call<void>("launch", id),
+    notify: (request) => call<void>("notify", request),
+    setScheme: (scheme) => call<void>("setScheme", scheme),
   } satisfies Desktop;
 }
 
@@ -101,9 +128,10 @@ function luminance(color: string) {
   return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0);
 }
 
-export function applyDesktopAppearance(root: HTMLElement, { accent, scheme }: Chrome) {
+export function applyDesktopAppearance(root: HTMLElement, { accent, scheme, platform }: Chrome) {
   const previousScheme = root.getAttribute("data-theme");
-  if (scheme) root.dataset.theme = scheme;
+  const appliesScheme = platform !== "browser" || scheme !== undefined;
+  if (appliesScheme) applyScheme(root, scheme ?? null);
   const previousColors = new Map<string, [string, string]>();
   if (accent && /^#[\da-f]{6}$/i.test(accent)) {
     const light = luminance(accent) + 0.05;
@@ -120,7 +148,7 @@ export function applyDesktopAppearance(root: HTMLElement, { accent, scheme }: Ch
     }
   }
   return () => {
-    if (scheme && root.dataset.theme === scheme) {
+    if (appliesScheme && root.getAttribute("data-theme") === (scheme ?? null)) {
       if (previousScheme === null) delete root.dataset.theme;
       else root.dataset.theme = previousScheme;
     }

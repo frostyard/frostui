@@ -81,13 +81,18 @@ TypeScript and has no React or Wails runtime imports.
 | `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
 | `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
 | `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
+| `onFileDrop(listener)` | Listen for typed `{ paths }` events from native file drops on this opted-in role window. Returns an unsubscribe function. In-page `drop` events never call this listener. The browser adapter emits no native drops. |
+| `launch(id)` | Launch an exact app-allow-listed Linux desktop entry ID, with `.desktop`. Refused or missing entries reject the promise; other platforms and browsers reject as unavailable. |
+| `notify({ id, title, body? })` | Post a notification with the given app-defined ID, title and optional plain-text body. Native click handling belongs to the Go app. The promise rejects when notification support is unavailable, including in browsers. |
+| `setScheme(scheme)` | Set `"light"`, `"dark"` or `null` (follow the desktop) across the app's role windows. The browser adapter leaves the page's theme alone. |
 | `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
 
 `Chrome` has a platform, ordered `layout.left` and `layout.right` button
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
 The browser snapshot has empty button lists, a null double-click action
 and no window menu. Wails snapshots may also contain the portal's accent
-and scheme. `nativeDoubleClick` means the host handles the title-bar
+and effective scheme (an app override, otherwise the portal preference).
+`nativeDoubleClick` means the host handles the title-bar
 gesture itself; `TitleBar` then leaves it to the host without suppressing
 caption button commands.
 
@@ -112,7 +117,9 @@ and Escape cancels. The app decides what to do with the answer. An absent
 host yields `"cancel"`. The gallery injects fixed Linux layouts through
 the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
 
-The default Wails provider applies a known desktop scheme as `data-theme`.
+The default Wails provider applies a known effective scheme as `data-theme`,
+and removes its override when the desktop has no preference. A Lodge frame
+uses the browser adapter, so its `followLodge` theme wins.
 It replaces the accent, accent foreground and focus ring only if `#ffffff`
 or `#02131f` reaches at least 4.5:1 on the desktop accent. Otherwise the
 kit palette remains in place. The controls token bridge uses the same
