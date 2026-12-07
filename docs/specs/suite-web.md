@@ -87,6 +87,12 @@ TypeScript and has no React or Wails runtime imports.
 | `notify({ id, title, body? })` | Post a notification with the given app-defined ID, title and optional plain-text body. Native click handling belongs to the Go app. The promise rejects when notification support is unavailable, including in browsers. |
 | `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
 
+Wails delivers requests only to the opted-in role window that can answer
+them. Its adapter forwards the answer, including any refusal reason, to
+that window's `Desktop` service. IDs for previous requests have no effect.
+The `systemQuit` kind is supported by the adapter, but no native route
+sends it yet.
+
 `Chrome` has a platform, ordered `layout.left` and `layout.right` button
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
 The browser snapshot has empty button lists, a null double-click action

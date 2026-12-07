@@ -229,6 +229,62 @@ func TestDesktopServiceReachesPage(t *testing.T) {
 	p.expect(t, "CHROME maximized")
 }
 
+func TestGalleryWizardRefusesCloseWhileRunning(t *testing.T) {
+	dir := os.Getenv("SUITE_NATIVE_GALLERY_DIR")
+	if dir == "" {
+		t.Fatal("SUITE_NATIVE_GALLERY_DIR is required")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(dir, "gallery"),
+		"-probe", "wizard-close", "-dist", filepath.Join(dir, "dist"), "-events", "/proc/self/fd/1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		cancel()
+		_ = cmd.Wait()
+		if t.Failed() {
+			t.Log(stderr.String())
+		}
+	}()
+	p := &nativeProbe{ctx: ctx, events: bufio.NewScanner(out), pid: strconv.Itoa(cmd.Process.Pid)}
+	next := func(prefix string) string {
+		t.Helper()
+		for p.events.Scan() {
+			line := p.events.Text()
+			if strings.HasPrefix(line, "invalid") || strings.HasPrefix(line, "violation") {
+				t.Fatal(line)
+			}
+			if strings.Contains(line, prefix) {
+				return line
+			}
+		}
+		t.Fatalf("wizard stopped waiting for %q: %v, %v", prefix, p.events.Err(), ctx.Err())
+		return ""
+	}
+	coords := strings.Fields(next("wizard-close-ready "))
+	if len(coords) != 3 {
+		t.Fatalf("wizard close target coordinates: %v", coords)
+	}
+	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid)
+	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+	p.click(t, coords[1], coords[2], "1")
+	if line := next(`msg="desktop close refused"`); !strings.Contains(line, `role=wizard reason="Applying device settings."`) {
+		t.Fatalf("Go did not record the wizard refusal reason: %s", line)
+	}
+	p.command(t, "xdotool", "key", "F8")
+	if line := next("wizard-reason "); line != "wizard-reason Applying device settings." {
+		t.Fatalf("wizard did not show the refusal reason: %q", line)
+	}
+}
+
 const (
 	maxVert = "_NET_WM_STATE_MAXIMIZED_VERT"
 	maxHorz = "_NET_WM_STATE_MAXIMIZED_HORZ"

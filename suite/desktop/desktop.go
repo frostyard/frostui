@@ -47,11 +47,12 @@ type Options struct {
 	// OnSecondLaunch receives Wails' complete argument list for each subsequent launch.
 	OnSecondLaunch func([]string)
 
-	// Quit and desktop callback configuration for the close and desktop services.
+	// QuitParticipants is reserved; a role opts into page negotiation with MayRefuseClose.
 	QuitParticipants map[string]func(context.Context) bool
-	QuitTimeout      time.Duration
-	Tray             TrayCallbacks
-	Notifications    NotificationCallbacks
+	// QuitTimeout bounds close negotiation. Nonpositive values use ten seconds.
+	QuitTimeout   time.Duration
+	Tray          TrayCallbacks
+	Notifications NotificationCallbacks
 	// LaunchIDs lists exact Linux desktop entry IDs, including ".desktop".
 	LaunchIDs []string
 	// Scheme is the app's initial override: "light", "dark", or "" for the desktop's.
@@ -101,6 +102,8 @@ type Role struct {
 	FileDrop bool
 	// CloseToTray hides the role window instead of closing it when its tray is hosted.
 	CloseToTray bool
+	// MayRefuseClose lets the role's page decide whether it can close.
+	MayRefuseClose bool
 }
 
 type roleConfig struct {
@@ -125,12 +128,17 @@ type Desktop struct {
 	quit       func()
 	notify     notificationSender
 
-	mu     sync.Mutex
-	scheme string
-	nextID uint64
-	opened map[string]*roleWindow
-	create func(application.WebviewWindowOptions) application.Window
-	invoke func(func())
+	mu            sync.Mutex
+	scheme        string
+	nextID        uint64
+	opened        map[string]*roleWindow
+	create        func(application.WebviewWindowOptions) application.Window
+	invoke        func(func())
+	closeID       uint64
+	closeVotes    map[*roleWindow]*closeVote
+	quitRound     *quitRound
+	quitCommitted bool
+	closeTimer    func(time.Duration, func()) func() bool
 }
 
 // New constructs the process's Wails application. Call it before App.Run.
@@ -230,6 +238,7 @@ func (d *Desktop) initializeWails(app *application.App) {
 
 func (d *Desktop) wailsConfiguration() application.Options {
 	options := wailsOptions(d.options)
+	options.ShouldQuit = d.shouldQuit
 	service := newPageDesktop(d)
 	if d.options.CSD && nativePolicyProven {
 		service.decorations = decorationSettings

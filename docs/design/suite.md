@@ -420,7 +420,7 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
-  - **A quit from the system** reaches the kit on Linux from the desktop
+  - **A quit from the system** will reach the kit on Linux in P5-S6b from the desktop
     portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3;
     [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
     At Query End the kit asks the windows, requests a logout hold that
@@ -443,6 +443,9 @@ popup, file-dialog, confirmation and print calls. P5-S5a adds
 notifications and Go-owned tray behavior, including close-to-tray when
 the app's tray item is hosted. P5-S5b adds role-scoped file drops,
 allow-listed desktop entry launch, and the app-wide scheme override.
+P5-S6 wires role-scoped close requests and answers and Wails app quit.
+Its live gallery checks that the running wizard refuses through Go and
+displays the same reason. No native route produces `systemQuit` yet.
 See the [desktop spec](../specs/suite.md#desktop)
 and [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 The list also holds later steps' calls:
@@ -484,8 +487,8 @@ its options:
 - the window-state file's path. The schema of Frostmail's `window.json` is
   kept: `width`, `height`, `maximised`. It keeps a size and no place, on
   every platform;
-- the windows that take part in a quit, and how long a quit waits for
-  them;
+- the roles that may refuse a close (`MayRefuseClose`), and how long
+  negotiation waits (`QuitTimeout`);
 - the tray's menu, its count and its click, and a notification's IDs and
   click, each as a callback;
 - the exact desktop entry IDs that may be launched, the initial scheme

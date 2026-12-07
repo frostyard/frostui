@@ -188,7 +188,13 @@ func (s *pageDesktop) Window(ctx context.Context, command windowCommand) error {
 	case "toggleMaximize":
 		s.desktop.invoke(window.ToggleMaximise)
 	case "close":
-		window.Close()
+		name := window.Name()
+		s.desktop.mu.Lock()
+		entry := s.desktop.opened[name]
+		s.desktop.mu.Unlock()
+		if entry != nil {
+			s.desktop.closeWindow(entry, window, closeTitleBar, false)
+		}
 	case "windowMenu":
 		if err := checkPoint(command.X, command.Y); err != nil {
 			return err
@@ -199,6 +205,18 @@ func (s *pageDesktop) Window(ctx context.Context, command windowCommand) error {
 	default:
 		return fmt.Errorf("unknown desktop window command %q", command.Kind)
 	}
+	return nil
+}
+
+func (s *pageDesktop) AnswerClose(ctx context.Context, answer closeAnswer) error {
+	window, _, err := s.owner(ctx)
+	if err != nil {
+		return err
+	}
+	if answer.Kind != "allow" && answer.Kind != "refuse" {
+		return fmt.Errorf("unknown desktop close answer %q", answer.Kind)
+	}
+	s.desktop.answerClose(window, answer)
 	return nil
 }
 

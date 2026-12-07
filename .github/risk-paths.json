@@ -143,6 +143,16 @@
       "why": "auth: the window creation hook receives the page policy and supplies the bridge owner lifetime"
     },
     {
+      "glob": "suite/desktop/close.go",
+      "level": "L2",
+      "why": "auth: role-scoped close votes gate window closure and application shutdown"
+    },
+    {
+      "glob": "suite/desktop/close_test.go",
+      "level": "L2",
+      "why": "governance: guards role scoping and atomic app quit"
+    },
+    {
       "glob": "suite/desktop/service.go",
       "level": "L2",
       "why": "auth: restricts page-facing window commands and native dialogs to their calling role window"

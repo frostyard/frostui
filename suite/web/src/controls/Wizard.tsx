@@ -72,11 +72,13 @@ export function Wizard({
   useLayoutEffect(
     () =>
       desktop.onCloseRequest(({ id }) => {
-        void desktop.answerClose(
+        if (running && desktop.isDesktop()) setReason(runningReason);
+        const answer = desktop.answerClose(
           running
             ? { id, kind: "refuse", ...(runningReason === undefined ? {} : { reason: runningReason }) }
             : { id, kind: "allow" },
         );
+        void answer?.catch((error) => console.error("Could not answer the desktop close request", error));
       }),
     [desktop, running, runningReason],
   );

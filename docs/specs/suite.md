@@ -43,7 +43,7 @@ its original page data. A matching request during creation returns
 `ErrWindowOpening`, allowing a Wails creation callback to open a different
 instance without waiting on its own creation. When an owner role's window
 closes, each open window whose role names that owner in `ClosesWith`
-closes as well.
+receives a dependent close. An opted-in dependent can refuse and stay open.
 
 `Desktop.WindowContext(window)` returns the lifetime context once Wails
 returns the exact window created by `Open`. It returns false for a nil,
@@ -73,10 +73,22 @@ at startup; the kit registers an empty menu so it can be populated later.
 item's title. A click calls the app, or raises its close-to-tray windows
 if no callback was supplied. Closing a role marked `CloseToTray` hides
 it only while a desktop host has registered the app's tray item.
-Otherwise the window closes and the app quits, even with other roles
-open. Hiding keeps the window and its page alive. A dependent window
-still closes with its `ClosesWith` owner, without hiding or asking the
-app to quit. Other builds have no native tray support yet.
+Otherwise the close requests an app quit, even with other roles open.
+The initiating window sees its original close kind; other participants see
+`appQuit`. Hiding keeps the window and its page alive and asks nothing.
+A dependent close neither hides the window nor requests an app quit.
+Other builds have no native tray support yet.
+
+Only a role with `MayRefuseClose` asks its page. Each request carries an
+increasing numeric ID and a kind: `titleBar` for the page's window close
+command, `compositor` for a native window close, `dependent` for an owner
+closing, or `appQuit` for an app quit. `systemQuit` is reserved for native
+system quit; the Linux route is separate work in
+[P5-S6b](../plans/suite.md#phase-5--linuxs-desktop-large).
+An app quit through Wails closes no windows until every eligible role
+window agrees. A gone window counts as agreed; a timeout counts as a
+refusal. `Options.QuitTimeout` bounds each negotiation and defaults to ten
+seconds. Go logs a refusal with its reason when supplied.
 
 On Linux with GTK 4 and cgo, suite role windows use a client-side frame
 if `CSD` is enabled. Draggable content uses the GTK title-bar double-click
@@ -113,6 +125,7 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 | Named service methods | Behavior |
 | --- | --- |
 | `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes and portal appearance changes notify the affected page to refresh its snapshot. |
+| `AnswerClose` | Allow or refuse the caller's pending close request, with its ID and an optional refusal reason. Stale, duplicate and other windows' request IDs have no effect. |
 | `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. |
 | `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
 | `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
@@ -120,9 +133,6 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 | `Launch` | On GTK 4 Linux, start the exact allow-listed desktop entry via GIO. A refused ID, missing entry, unavailable native support or launch failure is an error. |
 | `SetScheme` | Apply `light` or `dark` to the app's role windows. Pass JSON `null` to reset. Other values are rejected. |
 | `Notify` | On GTK 4 Linux, post a notification with an app-chosen notification ID, title and optional plain-text body. `Notifications.AppID` can choose its desktop app ID; without that callback the kit uses `Options.ID`. The native default action calls `Notifications.Click` with both IDs. Unavailable notification support is an error. |
-
-Close negotiation remains a separate step in
-[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 The development URL requires a build without the `production` tag.
 `AdditionalCSP` adds an enforced policy alongside the app-source content

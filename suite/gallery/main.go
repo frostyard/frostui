@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"time"
 
+	"github.com/frostyard/frostui/suite/desktop"
 	"github.com/frostyard/frostui/suite/jobs"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -31,12 +33,12 @@ func run() error {
 	base := flag.Bool("base", false, "include the optional base.css layer")
 	dist := flag.String("dist", "web/dist", "built gallery web assets")
 	eventPath := flag.String("events", "", "capture runner event pipe")
-	probe := flag.String("probe", "", "test probe: csp or not-ready")
+	probe := flag.String("probe", "", "test probe: csp, not-ready or wizard-close")
 	flag.Parse()
 	if *scheme != "light" && *scheme != "dark" {
 		return errors.New("scheme must be light or dark")
 	}
-	if *probe != "" && *probe != "csp" && *probe != "not-ready" {
+	if *probe != "" && *probe != "csp" && *probe != "not-ready" && *probe != "wizard-close" {
 		return errors.New("unknown gallery probe")
 	}
 	if _, err := os.Stat(*dist + "/index.html"); err != nil {
@@ -63,6 +65,9 @@ func run() error {
 	demo := &galleryJobs{}
 	distFS := os.DirFS(*dist)
 	assets := demo.routes(http.FileServer(http.FS(distFS)))
+	if *probe == "wizard-close" {
+		return runWizardClose(galleryAssets(assets, frostmailPolicy, eventWriter), "/?"+query.Encode())
+	}
 	options := application.Options{Name: windowTitle, Assets: application.AssetOptions{DisableLogging: true}}
 	start := "/?" + query.Encode()
 	var serveLodge func()
@@ -102,4 +107,20 @@ func run() error {
 		DevToolsEnabled: false,
 	})
 	return app.Run()
+}
+
+func runWizardClose(assets http.Handler, path string) error {
+	d, err := desktop.New(desktop.Options{
+		ID: "org.frostyard.frostui.wizard", Name: windowTitle, CSD: true,
+		Assets: application.AssetOptions{Handler: assets, DisableLogging: true},
+		Roles:  []desktop.Role{{Name: "wizard", Title: "Gallery Wizard", Path: path, Width: 800, Height: 380, MayRefuseClose: true}},
+	})
+	if err != nil {
+		return err
+	}
+	d.App().Logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
+	if _, err := d.Open("wizard", "", nil); err != nil {
+		return err
+	}
+	return d.App().Run()
 }

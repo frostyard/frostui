@@ -8,17 +8,18 @@ fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 
 require_native_passes() {
-	local label=$1 log=$2 status=$3 passes=0 native_case
+	local label=$1 log=$2 status=$3 passes=0 native_case count
 	shift 3
 	for native_case in "$@"; do
-		if grep -q "^--- PASS: $native_case (" "$log"; then
-			((passes+=1))
-		else
-			printf 'suite-live: missing successful native test result: %s\n' "$native_case" >&2
+		count=$(grep -c "^--- PASS: $native_case (" "$log" || true)
+		passes=$((passes+count))
+		if ((count != native_count)); then
+			printf 'suite-live: missing successful native test result: %s (%d/%d)\n' "$native_case" "$count" "$native_count" >&2
+			status=1
 		fi
 	done
-	printf 'suite-live: %s passed %d/%d\n' "$label" "$passes" "$#"
-	((status == 0 && passes == $#)) || fail "$label incomplete or failed"
+	printf 'suite-live: %s passed %d/%d\n' "$label" "$passes" "$(($#*native_count))"
+	((status == 0)) || fail "$label incomplete or failed"
 }
 
 wm_ready() {
@@ -132,25 +133,28 @@ if [[ ${1:-} == --session ]]; then
 	}
 
 	if [[ ${3:-} == --native-tests ]]; then
+		native_count=${SUITE_LIVE_COUNT:-1}
+		[[ $native_count =~ ^[1-9][0-9]{0,2}$ ]] || fail 'SUITE_LIVE_COUNT must be 1–999'
 		if ! timeout "$limit" bash "$0" --wait-wm "$work/native-wm.log"; then
 			cat "$work/native-wm.log" >&2 || true
 			fail 'Openbox did not become ready for native desktop tests'
 		fi
-		native_cases=(TestDesktopStartupWiresNativeServices TestNativePopoverReturnsChoice TestDesktopServiceReachesPage TestDesktopProbeRejectsWrongReply TestDoubleClickMaximizes TestDoubleClickHonorsGTKSetting
+		native_cases=(TestDesktopStartupWiresNativeServices TestNativePopoverReturnsChoice TestDesktopServiceReachesPage TestGalleryWizardRefusesCloseWhileRunning TestDesktopProbeRejectsWrongReply TestDoubleClickMaximizes TestDoubleClickHonorsGTKSetting
 			TestNavigationPolicyHookRefuses TestCSPIsEnforced TestAWebViewHasNoRouteOut
 			TestBrowserDispatchFollowsOpenerPolicy TestNativeNewWindowFollowsOpenerPolicy
 			TestDragReleaseDoesNotAuthorizeBrowserDispatch TestProxyInstalledBeforeFirstLoad TestPagePolicyAppliesToBothRoleViews)
 		printf -v native_pattern '%s|' "${native_cases[@]}"
 		native_status=0
-		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" "$work/native-tests" -test.v -test.timeout=2m \
+		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" SUITE_NATIVE_GALLERY_DIR="$work" "$work/native-tests" -test.v \
+			-test.count="$native_count" -test.timeout="$((2*native_count))m" \
 			-test.run "${SUITE_LIVE_NATIVE_PATTERN:-^(${native_pattern%|})$}" | tee "$work/native-tests.log" ||
 			native_status=$?
 		require_native_passes "native tests" "$work/native-tests.log" "$native_status" "${native_cases[@]}"
-		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
 		native_status=0
-		"$work/native-fixture" -test.v -test.timeout=30s -test.run '^TestNativeFileDropWiring$' |
+		"$work/native-fixture" -test.v -test.count="$native_count" -test.timeout="$((30*native_count))s" -test.run '^TestNativeFileDropWiring$' |
 			tee "$work/native-drop-tests.log" || native_status=$?
 		require_native_passes "native drop tests" "$work/native-drop-tests.log" "$native_status" TestNativeFileDropWiring
+		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
 	fi
 
 	policies=(frostmail lodge)
@@ -626,11 +630,9 @@ trap 'rm -rf -- "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 (cd .. && CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-fixture" ./desktop)
 CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-tests" .
-if [[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]]; then
-	(cd ../web && corepack pnpm install --frozen-lockfile)
-	(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
-	CGO_ENABLED=1 "${GOCMD:-go}" build -tags production -o "$work/gallery" .
-fi
+(cd ../web && corepack pnpm install --frozen-lockfile)
+(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
+CGO_ENABLED=1 "${GOCMD:-go}" build -tags production -o "$work/gallery" .
 export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 GDK_SCALE=1 GDK_DPI_SCALE=1 GTK_THEME=Adwaita
 export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 LIBGL_ALWAYS_SOFTWARE=1
 export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"

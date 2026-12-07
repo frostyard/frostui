@@ -29,11 +29,13 @@ type roleWindow struct {
 }
 
 type windowLifetime struct {
-	ctx          context.Context
-	cancel       context.CancelFunc
-	closed       bool
-	sizeObserved bool
-	keptSize     windowState
+	ctx           context.Context
+	cancel        context.CancelFunc
+	closed        bool
+	closeApproved bool
+	closePending  closeKind
+	sizeObserved  bool
+	keptSize      windowState
 }
 
 // Open opens a window at the role's page with optional JSON in its role query.
@@ -48,6 +50,10 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 	}
 
 	d.mu.Lock()
+	if d.quitCommitted {
+		d.mu.Unlock()
+		return nil, errors.New("desktop is quitting")
+	}
 	for _, entry := range d.opened {
 		if entry.role.Name == roleName && (!role.Many || (key != "" && key == entry.key)) {
 			window := entry.window
@@ -71,11 +77,12 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 	// release it if encoding fails or an app callback panics.
 	defer func() {
 		d.mu.Lock()
-		defer d.mu.Unlock()
 		if entry.window == nil {
 			delete(d.opened, entry.name)
 			entry.finishCreation(nil)
 		}
+		d.mu.Unlock()
+		d.advanceQuit()
 	}()
 	page, err := roleURL(role.page, data)
 	if err != nil {
@@ -97,12 +104,17 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 			d.keeper.observe(0, 0, size.Maximised)
 		}
 	}
-	closePending := entry.closingWithOwner && !closed
+	var pending closeKind
+	if entry.closingWithOwner {
+		pending = closeDependent
+	} else if entry.lifetime != nil {
+		pending = entry.lifetime.closePending
+	}
 	d.mu.Unlock()
 	if closed {
 		d.windowClosed(entry, window, entry.lifetime)
-	} else if closePending {
-		window.Close()
+	} else if pending != "" {
+		d.closeWindow(entry, window, pending, false)
 	}
 	return window, nil
 }
@@ -262,20 +274,11 @@ func (d *Desktop) windowCreated(window application.Window) {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		d.windowClosed(entry, window, lifetime)
 	})
-	if entry.role.CloseToTray {
-		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-			d.mu.Lock()
-			closingWithOwner := entry.closingWithOwner
-			d.mu.Unlock()
-			if closingWithOwner {
-				return
-			}
-			if _, owned := d.WindowContext(window); owned && d.trayHosted != nil && d.trayHosted() {
-				event.Cancel()
-				window.Hide()
-			}
-		})
-	}
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if !d.closeWindow(entry, window, closeCompositor, true) {
+			event.Cancel()
+		}
+	})
 	for _, event := range []events.WindowEventType{
 		events.Common.WindowFocus, events.Common.WindowMaximise, events.Common.WindowUnMaximise,
 		events.Linux.WindowDidResize,
@@ -357,28 +360,29 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 		return
 	}
 	entry.closed = true
-	closingWithOwner := entry.closingWithOwner
 	delete(d.opened, entry.name)
-	var dependents []application.Window
-	for _, other := range d.opened {
-		if other.role.ClosesWith != entry.role.Name {
-			continue
-		}
-		// Wails dispatches the close after Close returns, or after Open
-		// completes for a window still in creation.
-		other.closingWithOwner = true
-		if other.window != nil {
-			dependents = append(dependents, other.window)
+	if vote := d.closeVotes[entry]; vote != nil {
+		d.removeCloseVote(entry, vote)
+	}
+	dependents := make(map[*roleWindow]application.Window)
+	if d.quitRound == nil && !d.quitCommitted {
+		for _, other := range d.opened {
+			if other.role.ClosesWith != entry.role.Name {
+				continue
+			}
+			if other.window == nil {
+				other.closingWithOwner = true
+			} else {
+				dependents[other] = other.window
+			}
 		}
 	}
 	d.mu.Unlock()
 	if entry.role.KeepSize && d.keeper != nil {
 		d.keeper.flush()
 	}
-	for _, dependent := range dependents {
-		dependent.Close()
+	for other, dependent := range dependents {
+		d.closeWindow(other, dependent, closeDependent, false)
 	}
-	if entry.role.CloseToTray && !closingWithOwner && d.lifetime.Err() == nil {
-		d.quit()
-	}
+	d.advanceQuit()
 }
