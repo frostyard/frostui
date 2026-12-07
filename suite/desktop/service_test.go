@@ -95,8 +95,9 @@ func TestLaunchRefusesUnlistedID(t *testing.T) {
 
 func TestLaunchRejectsInvalidConfiguredIDs(t *testing.T) {
 	for _, id := range []string{"", ".desktop", "App", "../App.desktop", `dir\App.desktop`, "bad\x00.desktop", "bad\n.desktop", "\xff.desktop"} {
-		if _, err := newDesktop(Options{Roles: []Role{{Name: "main"}}, LaunchIDs: []string{id}}); err == nil {
-			t.Errorf("accepted invalid configured desktop entry ID %q", id)
+		_, err := newDesktop(Options{ID: "org.example.fixture", Roles: []Role{{Name: "main"}}, LaunchIDs: []string{id}})
+		if err == nil || !strings.Contains(err.Error(), "invalid desktop entry ID") {
+			t.Errorf("invalid configured desktop entry ID %q: got %v, want launch ID validation error", id, err)
 		}
 	}
 }
@@ -156,8 +157,9 @@ func TestSchemeOverrideReachesEveryWindow(t *testing.T) {
 	}
 	check(second, "dark", 3)
 	check(third, "dark", 2)
-	if _, err := newDesktop(Options{Roles: []Role{{Name: "main"}}, Scheme: "system"}); err == nil {
-		t.Fatal("accepted invalid initial scheme")
+	_, err := newDesktop(Options{ID: "org.example.fixture", Roles: []Role{{Name: "main"}}, Scheme: "system"})
+	if err == nil || !strings.Contains(err.Error(), "invalid desktop scheme") {
+		t.Fatalf("invalid initial scheme: got %v, want scheme validation error", err)
 	}
 }
 
