@@ -3,7 +3,7 @@
 This contract governs `github.com/frostyard/frostui/suite`, the Go side of
 the kit for frostyard's apps on Wails v3
 ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)):
-its module boundary, imports, exported API, desktop core, job queue and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
+its module boundary, imports, exported API, desktop core, bridge, job queue and release tag. Its web half is `suite/web`, pinned by [its own spec](suite-web.md); apps
 consume the module through their go.mod ([the design](../design/suite.md)).
 The web package's [desktop contract](suite-web.md#desktop) includes a
 browser adapter that runs independently of this Go module.
@@ -15,10 +15,10 @@ browser adapter that runs independently of this Go module.
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Direct requirements | Wails v3.0.0 for the desktop core. Godbus becomes direct with its first import in suite code. |
+| Direct requirements | Wails v3.0.0 for the desktop core and bridge. Godbus becomes direct with its first import in suite code. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
-| Targets | The desktop package uses Wails on Linux with cgo, Windows and macOS. The jobs package is platform-independent. |
-| API pin | `suite/api.txt`, including `suite/desktop` and `suite/jobs` |
+| Targets | The desktop and bridge packages use Wails on Linux with cgo, Windows and macOS. The jobs package is platform-independent. |
+| API pin | `suite/api.txt`, including `suite/desktop`, `suite/bridge` and `suite/jobs` |
 
 ### Desktop
 
@@ -44,6 +44,14 @@ its original page data. A matching request during creation returns
 instance without waiting on its own creation. When an owner role's window
 closes, each open window whose role names that owner in `ClosesWith`
 closes as well.
+
+`Desktop.WindowContext(window)` returns the lifetime context once Wails
+returns the exact window created by `Open`. It returns false for a nil,
+foreign, still opening or closed window. `Desktop.AwaitWindowContext(ctx,
+window)` lets a stream arriving during native creation wait for that
+confirmation. It returns false if the caller, window or app is canceled,
+or if the window is unowned. The window creation hook attaches policy
+and event handlers before the page runs.
 
 One singleton role can set `KeepSize`. When the app supplies
 `WindowStatePath`, the kit reads and writes `width`, `height` and
@@ -83,6 +91,35 @@ allows a completed press to dispatch `http`, `https`, `mailto` and the
 schemes named in `OpenSchemes` to the system handler. Native attachment
 of the window policy and proxy is scheduled per platform in the
 [desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large).
+
+### Bridge
+
+`bridge.Register(desktop, name, maxLineBytes, dialer)` registers a Wails
+stream for an initialized desktop, under an app-chosen name of 1 to 256
+bytes. The maximum must be positive and the dialer is required. Register
+before opening the page. Wails replaces any handler already registered
+under that name for subsequent opens.
+
+`bridge.Dialer` is `func(context.Context, application.Window) (net.Conn, error)`.
+The bridge calls it once per page-opened stream, with the owning role
+window and a context canceled on window or stream close. A foreign or
+windowless stream is refused before dialing. The dialer honors cancellation,
+returns a fresh connection on success, and handles daemon selection,
+credentials and any greeting. The app owns JSON-RPC and decides when to
+open another stream.
+
+Each Wails data frame carries one line's payload. The bridge appends LF
+when writing to the daemon and removes just LF when reading from it.
+Empty payloads and opaque bytes, including CR, are preserved. The
+app's maximum counts payload bytes in both directions, excluding LF.
+A page frame containing LF, an overlong line, or a daemon line cut off
+before LF ends the stream without forwarding the invalid line. Wails'
+own stream limits still apply.
+
+When either endpoint ends or copying fails, the bridge cancels the
+context, closes the transport and stream, and waits for both copy loops.
+It never reconnects. See [the bridge design](../design/suite.md#the-bridge)
+and [P5-S7](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 ### Jobs
 

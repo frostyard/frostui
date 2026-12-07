@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,8 +20,19 @@ type roleWindow struct {
 	role         Role
 	key          string
 	window       application.Window
+	lifetime     *windowLifetime
+	creating     map[application.Window]*windowLifetime
+	ready        chan struct{}
 	closed       bool
 	closePending bool
+}
+
+type windowLifetime struct {
+	ctx          context.Context
+	cancel       context.CancelFunc
+	closed       bool
+	sizeObserved bool
+	keptSize     windowState
 }
 
 // Open opens a window at the role's page with optional JSON in its role query.
@@ -49,7 +61,7 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 		}
 	}
 	d.nextID++
-	entry := &roleWindow{name: fmt.Sprintf("role-%d", d.nextID), role: role.Role, key: key}
+	entry := &roleWindow{name: fmt.Sprintf("role-%d", d.nextID), role: role.Role, key: key, ready: make(chan struct{})}
 	d.opened[entry.name] = entry
 	d.mu.Unlock()
 
@@ -61,21 +73,99 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 		defer d.mu.Unlock()
 		if entry.window == nil {
 			delete(d.opened, entry.name)
+			entry.finishCreation(nil)
 		}
 	}()
 	page, err := roleURL(role.page, data)
 	if err != nil {
 		return nil, err
 	}
+	d.mu.Lock()
+	entry.creating = make(map[application.Window]*windowLifetime)
+	d.mu.Unlock()
 	window := d.create(d.windowOptions(entry, page))
 	d.mu.Lock()
-	entry.window = window
-	closePending := entry.closePending && !entry.closed
+	entry.finishCreation(window)
+	closed := entry.lifetime != nil && entry.lifetime.closed
+	if entry.lifetime != nil && entry.lifetime.sizeObserved {
+		size := entry.lifetime.keptSize
+		if size.Width != 0 {
+			d.keeper.observe(size.Width, size.Height, false)
+		}
+		if size.Maximised || size.Width == 0 {
+			d.keeper.observe(0, 0, size.Maximised)
+		}
+	}
+	closePending := entry.closePending && !closed
 	d.mu.Unlock()
-	if closePending {
+	if closed {
+		d.windowClosed(entry, window, entry.lifetime)
+	} else if closePending {
 		window.Close()
 	}
 	return window, nil
+}
+
+// Confirm ownership using the exact window returned by NewWithOptions. A
+// creation hook may have seen other windows with the reserved name.
+func (entry *roleWindow) finishCreation(window application.Window) {
+	entry.window = window
+	entry.lifetime = entry.creating[window]
+	for candidate, lifetime := range entry.creating {
+		if candidate != window {
+			lifetime.cancel()
+		}
+	}
+	entry.creating = nil
+	close(entry.ready)
+}
+
+// WindowContext returns the lifetime context of an open role window.
+// It reports false for a nil, foreign, still opening or closed window.
+func (d *Desktop) WindowContext(window application.Window) (context.Context, bool) {
+	if window == nil {
+		return nil, false
+	}
+	name := window.Name()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	entry := d.opened[name]
+	if entry == nil || entry.window != window || entry.lifetime == nil || entry.lifetime.ctx.Err() != nil {
+		return nil, false
+	}
+	return entry.lifetime.ctx, true
+}
+
+// AwaitWindowContext returns the owning role context for a stream that may
+// arrive while Wails is still returning the window from creation. Cancellation
+// or an unowned or closed window returns false.
+func (d *Desktop) AwaitWindowContext(ctx context.Context, window application.Window) (context.Context, bool) {
+	if window == nil {
+		return nil, false
+	}
+	name := window.Name()
+	d.mu.Lock()
+	var ready <-chan struct{}
+	var candidate context.Context
+	if entry := d.opened[name]; entry != nil {
+		if lifetime := entry.creating[window]; lifetime != nil {
+			ready, candidate = entry.ready, lifetime.ctx
+		}
+	}
+	d.mu.Unlock()
+	if ready != nil {
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return nil, false
+		case <-candidate.Done():
+			return nil, false
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, false
+	}
+	return d.WindowContext(window)
 }
 
 func resolveRolePath(base *url.URL, path string) (string, error) {
@@ -143,15 +233,20 @@ func (d *Desktop) windowCreated(window application.Window) {
 		d.attach(window, d.policy)
 	}
 
+	name := window.Name()
 	d.mu.Lock()
-	entry := d.opened[window.Name()]
-	d.mu.Unlock()
-	if entry == nil {
+	entry := d.opened[name]
+	if entry == nil || entry.creating == nil || entry.creating[window] != nil {
+		d.mu.Unlock()
 		return
 	}
+	ctx, cancel := context.WithCancel(d.lifetime)
+	lifetime := &windowLifetime{ctx: ctx, cancel: cancel}
+	entry.creating[window] = lifetime
+	d.mu.Unlock()
 
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
-		d.windowClosed(entry)
+		d.windowClosed(entry, window, lifetime)
 	})
 	if entry.role.KeepSize && d.keeper != nil {
 		observe := func(*application.WindowEvent) {
@@ -163,8 +258,16 @@ func (d *Desktop) windowCreated(window application.Window) {
 				maximised := window.IsMaximised()
 				d.mu.Lock()
 				defer d.mu.Unlock()
-				if !entry.closed {
+				switch {
+				case lifetime.closed:
+				case entry.window == window:
 					d.keeper.observe(width, height, maximised)
+				case entry.creating[window] == lifetime:
+					lifetime.sizeObserved = true
+					if !maximised && entry.role.acceptsSize(width, height) {
+						lifetime.keptSize.Width, lifetime.keptSize.Height = width, height
+					}
+					lifetime.keptSize.Maximised = maximised
 				}
 			})
 		}
@@ -177,9 +280,11 @@ func (d *Desktop) windowCreated(window application.Window) {
 	}
 }
 
-func (d *Desktop) windowClosed(entry *roleWindow) {
+func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lifetime *windowLifetime) {
 	d.mu.Lock()
-	if entry.closed {
+	lifetime.closed = true
+	lifetime.cancel()
+	if entry.window != window || entry.closed {
 		d.mu.Unlock()
 		return
 	}

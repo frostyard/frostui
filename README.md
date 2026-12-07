@@ -37,9 +37,10 @@ awaits the app's Next and Cancel decisions, and guards window close while a step
 Apps can feed the command center's console and the web
 [job card](docs/specs/suite-web.md#jobs) from the suite's
 [serial Go queue](docs/specs/suite.md#jobs). The [Go desktop core](docs/specs/suite.md#desktop)
-creates Wails role windows, forwards arguments from subsequent launches
+creates Wails role windows, forwards arguments from subsequent launches,
 restores a window’s size and maximized state, and applies content policies
-to embedded assets and app routes.
+to embedded assets and app routes. The [Go bridge](docs/specs/suite.md#bridge)
+relays each page-opened Wails stream to its own app-dialed daemon connection.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes

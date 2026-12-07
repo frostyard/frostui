@@ -30,6 +30,8 @@ console stream for the web package's [job controls](docs/specs/suite-web.md#jobs
 The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
 windows, single-instance argument forwarding, kept window size and asset
 content policy.
+The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
+role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
 names `workspaceui` or `suite`.
@@ -327,7 +329,8 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-  `suite/go.mod` directly requires Wails v3 (v3.0.0) for `suite/desktop`.
+  `suite/go.mod` directly requires Wails v3 (v3.0.0) for `suite/desktop`
+  and `suite/bridge`.
   Godbus is indirect until suite code imports it.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:

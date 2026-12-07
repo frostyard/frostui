@@ -140,7 +140,12 @@
     {
       "glob": "suite/desktop/windows.go",
       "level": "L2",
-      "why": "auth: the window creation hook receives the page policy"
+      "why": "auth: the window creation hook receives the page policy and supplies the bridge owner lifetime"
+    },
+    {
+      "glob": "suite/bridge/**",
+      "level": "L2",
+      "why": "auth: the per-window daemon transport and its framing boundary"
     },
     {
       "glob": "suite/desktop/policy.go",

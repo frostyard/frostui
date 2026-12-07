@@ -85,17 +85,21 @@ field suite/jobs.State.BatchDone int
 field suite/jobs.State.Current uint64
 field suite/jobs.State.History []JobView
 field suite/jobs.State.Stopping bool
+func suite/bridge.Register(*desktop.Desktop, string, int, Dialer) error
 func suite/desktop.New(Options) (*Desktop, error)
 func suite/jobs.New(Options) *Queue
 func suite/jobs.WailsEmitter(func(name string, data ...any) bool) Emitter
 method (*Desktop) suite/desktop.App() *application.App
+method (*Desktop) suite/desktop.AwaitWindowContext(context.Context, application.Window) (context.Context, bool)
 method (*Desktop) suite/desktop.Open(string, string, any) (application.Window, error)
+method (*Desktop) suite/desktop.WindowContext(application.Window) (context.Context, bool)
 method (*Progress) suite/jobs.Log(Level, string, ...any)
 method (*Progress) suite/jobs.Set(float64, string)
 method (*Queue) suite/jobs.CancelAll()
 method (*Queue) suite/jobs.ClearConsole()
 method (*Queue) suite/jobs.Enqueue(...Job)
 method (*Queue) suite/jobs.Snapshot() Snapshot
+type suite/bridge.Dialer func(context.Context, application.Window) (net.Conn, error)
 type suite/desktop.AppRoute struct
 type suite/desktop.Desktop struct
 type suite/desktop.NotificationCallbacks struct
