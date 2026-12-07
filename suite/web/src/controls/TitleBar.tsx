@@ -15,7 +15,7 @@ const controls =
 /** A title or toolbar with the caption buttons and gestures of the current chrome. */
 export function TitleBar({ children, className }: TitleBarProps) {
   const desktop = useDesktop();
-  const { platform, layout, maximized, doubleClick } = useChrome();
+  const { platform, layout, maximized, doubleClick, nativeDoubleClick } = useChrome();
 
   function onDoubleClick(event: MouseEvent<HTMLElement>) {
     const { target, currentTarget } = event;
@@ -72,7 +72,7 @@ export function TitleBar({ children, className }: TitleBarProps) {
       className={["frostui-title-bar", className].filter(Boolean).join(" ")}
       data-slot="title-bar"
       data-platform={platform}
-      onDoubleClick={platform === "browser" ? undefined : onDoubleClick}
+      onDoubleClick={platform === "browser" || nativeDoubleClick ? undefined : onDoubleClick}
     >
       {captionButtons("left", layout.left)}
       <div data-slot="title-bar-content">{children}</div>

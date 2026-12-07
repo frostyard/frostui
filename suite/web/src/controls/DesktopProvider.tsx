@@ -1,5 +1,14 @@
-import { createContext, type ReactNode, type RefObject, useContext, useMemo, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import { createBrowserDesktop, type Desktop } from "../desktop/index.js";
+import { applyDesktopAppearance, createWailsDesktop, isWailsWindow, runtimeReady } from "../desktop/wails.js";
 import type { ConfirmDialogHandle } from "./ConfirmDialog.js";
 
 const DesktopContext = createContext<Desktop | null>(null);
@@ -12,17 +21,43 @@ export type DesktopProviderProps = {
 };
 
 export function DesktopProvider({ children, desktop, confirmDialog }: DesktopProviderProps) {
-  const value = useMemo(
-    () =>
-      desktop ??
-      createBrowserDesktop({
-        confirm: (request) =>
-          confirmDialog?.current?.request({ ...request, onConfirm: () => {} }) ?? Promise.resolve(false),
-      }),
-    [desktop, confirmDialog],
+  const host = useSyncExternalStore(
+    desktop ? ignoreSubscription : subscribeRuntime,
+    desktop ? notWails : isWailsWindow,
+    notWails,
   );
+  const value = useMemo(() => {
+    if (desktop) return desktop;
+    const browser = createBrowserDesktop({
+      confirm: (request) =>
+        confirmDialog?.current?.request({ ...request, onConfirm: () => {} }) ?? Promise.resolve(false),
+    });
+    return host ? createWailsDesktop(browser) : browser;
+  }, [desktop, confirmDialog, host]);
+
+  useEffect(() => {
+    if (desktop || !host) return;
+    let restore = () => {};
+    const update = () => {
+      restore();
+      restore = applyDesktopAppearance(document.documentElement, value.chrome());
+    };
+    const unsubscribe = value.onChromeChange(update);
+    update();
+    return () => {
+      unsubscribe();
+      restore();
+    };
+  }, [desktop, host, value]);
 
   return <DesktopContext.Provider value={value}>{children}</DesktopContext.Provider>;
+}
+
+const notWails = () => false;
+const ignoreSubscription = () => () => {};
+function subscribeRuntime(listener: () => void) {
+  window.addEventListener(runtimeReady, listener);
+  return () => window.removeEventListener(runtimeReady, listener);
 }
 
 export function useDesktop(): Desktop {

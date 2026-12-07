@@ -33,7 +33,7 @@ blue ([ADR-0019](https://github.com/frostyard/lodge/blob/main/docs/adr/0019-the-
 | `@frostyard/frostui/fonts.css` | `src/fonts.css` | no |
 | `@frostyard/frostui/theme` | `src/theme.ts` | no |
 | `@frostyard/frostui/keymap` | `src/keymap.ts` | no |
-| `@frostyard/frostui/desktop` | `src/desktop/index.ts` | no |
+| `@frostyard/frostui/desktop` | `src/desktop/index.ts` (desktop contract and browser adapter) | no |
 | `@frostyard/frostui/react` | `src/react/index.ts` | yes |
 | `@frostyard/frostui/controls` | `src/controls/index.tsx` | yes |
 
@@ -44,6 +44,8 @@ dependencies are exact pins imported through `./controls`. The legacy
 `./react` keeps its existing optional peers (`lucide-react` ^1,
 `react` ^19 and `react-dom` ^19). An app using `./controls` supplies
 React and React DOM ^19. The CSS, `./theme`, `./keymap` and `./desktop` require no React.
+`@wailsio/runtime` ^3 is an optional peer; the Wails adapter loads the copy
+served by the host only inside a top-level Wails window.
 
 `test/exports.test.ts` holds the export contract:
 
@@ -64,23 +66,30 @@ React and React DOM ^19. The CSS, `./theme`, `./keymap` and `./desktop` require 
 
 [Phase 4, P4-S1](../plans/suite.md#phase-4--the-shells-medium) implements
 the browser side of the [desktop design](../design/suite.md#desktop-integration).
+[Phase 5, P5-S4](../plans/suite.md#phase-5--linuxs-desktop-large) adds
+the adapter to the [named Desktop service](suite.md#desktop).
 The public `./desktop` subpath exports `Desktop`, its request, answer and
 chrome types, and `createBrowserDesktop(options?)`. It uses plain
 TypeScript and has no React or Wails runtime imports.
 
 | Desktop member | Contract |
 | --- | --- |
-| `isDesktop()` | Returns false in a browser or embedded frame. |
+| `isDesktop()` | Returns true only for the Wails adapter. It returns false in a browser or embedded frame. |
 | `chrome()`, `onChromeChange(listener)` | Read a snapshot and subscribe to changes. The snapshot keeps its identity until the chrome changes, and a listener reads the updated snapshot. The subscription returns an unsubscribe function. |
 | `window(command)` | Accepts `minimize`, `toggleMaximize`, `close` and `windowMenu` (with a viewport point). Each command is a no-op in a browser. |
 | `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser always answers `null`, so the app can show `DropdownMenu`. |
-| `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. Answer `"affirm"` only after the app's confirmation callback resolves true, and `"cancel"` when it resolves false or is absent. |
+| `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
+| `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
+| `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
 | `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
 
 `Chrome` has a platform, ordered `layout.left` and `layout.right` button
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
 The browser snapshot has empty button lists, a null double-click action
-and no window menu.
+and no window menu. Wails snapshots may also contain the portal's accent
+and scheme. `nativeDoubleClick` means the host handles the title-bar
+gesture itself; `TitleBar` then leaves it to the host without suppressing
+caption button commands.
 
 The `BrowserDesktop` returned by `createBrowserDesktop` also exposes
 `requestClose(kind)` to exercise page policy in a browser fixture.
@@ -92,8 +101,9 @@ still pending after the last listener unsubscribes, resolves with a
 refusal. Otherwise, the browser fixture waits for the page's answer.
 The result is available to the fixture without closing the browser.
 
-In `./controls`, `DesktopProvider` accepts an injected `desktop` or
-creates a browser adapter. `useDesktop()` reads the nearest provider,
+In `./controls`, `DesktopProvider` prefers an injected `desktop`, then the
+Wails adapter when the top-level runtime initializes, otherwise the
+browser adapter. `useDesktop()` reads the nearest provider,
 and `useChrome()` reads its current chrome and follows changes, replacing
 its subscription when the adapter changes. For the default browser adapter,
 the app mounts its own `ConfirmDialog` under `ControlsProvider` and supplies
@@ -101,6 +111,12 @@ its ref as `confirmDialog`. The dialog keeps Cancel as its initial focus
 and Escape cancels. The app decides what to do with the answer. An absent
 host yields `"cancel"`. The gallery injects fixed Linux layouts through
 the provider using `?chrome=close-only`, `?chrome=right` or `?chrome=left`.
+
+The default Wails provider applies a known desktop scheme as `data-theme`.
+It replaces the accent, accent foreground and focus ring only if `#ffffff`
+or `#02131f` reaches at least 4.5:1 on the desktop accent. Otherwise the
+kit palette remains in place. The controls token bridge uses the same
+accent and focus tokens; the set of aliases does not change.
 
 ### TitleBar
 

@@ -10,7 +10,10 @@ export type Chrome = Readonly<{
   layout: Readonly<{ left: readonly WindowButton[]; right: readonly WindowButton[] }>;
   maximized: boolean;
   doubleClick: "toggleMaximize" | "minimize" | null;
+  nativeDoubleClick?: boolean;
   windowMenu: boolean;
+  accent?: string;
+  scheme?: "light" | "dark";
 }>;
 
 export type PopupMenuRequest = {
@@ -27,6 +30,8 @@ export type DialogRequest = {
 };
 
 export type DialogAnswer = "affirm" | "cancel";
+export type OpenFileRequest = { title?: string; directory?: string };
+export type SaveFileRequest = OpenFileRequest & { filename?: string };
 
 export type CloseKind = "titleBar" | "compositor" | "dependent" | "appQuit" | "systemQuit";
 export type CloseRequest = Readonly<{ id: number; kind: CloseKind }>;
@@ -42,6 +47,9 @@ export interface Desktop {
   window(command: WindowCommand): void | Promise<void>;
   /** A selected item ID, or null so the page can use DropdownMenu. */
   popupMenu(request: PopupMenuRequest): Promise<string | null>;
+  print(): void | Promise<void>;
+  openFile(request?: OpenFileRequest): Promise<string | null>;
+  saveFile(request?: SaveFileRequest): Promise<string | null>;
   ask(request: DialogRequest): Promise<DialogAnswer>;
   warn(request: DialogRequest): Promise<DialogAnswer>;
   onCloseRequest(listener: (request: CloseRequest) => void): () => void;
@@ -83,6 +91,9 @@ export function createBrowserDesktop({ confirm }: BrowserDesktopOptions = {}): B
     onChromeChange: () => () => {},
     window: () => {},
     popupMenu: async () => null,
+    print: () => window.print(),
+    openFile: async () => null,
+    saveFile: async () => null,
     ask,
     warn: ask,
     onCloseRequest(listener) {

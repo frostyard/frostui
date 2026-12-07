@@ -135,6 +135,13 @@ it("TitleBar: the drag region excludes controls", () => {
   fireEvent.doubleClick(bar);
   expect(minimize.window).toHaveBeenCalledExactlyOnceWith({ kind: "minimize" });
 
+  const native = fixture(chromeLayouts.right, { nativeDoubleClick: true });
+  view.rerender(scene(native, content));
+  fireEvent.doubleClick(bar);
+  expect(native.window).not.toHaveBeenCalled();
+  fireEvent.click(within(bar).getByRole("button", { name: "Maximize" }));
+  expect(native.window).toHaveBeenCalledExactlyOnceWith({ kind: "toggleMaximize" });
+
   const disabled = fixture(chromeLayouts["close-only"], { doubleClick: null });
   view.rerender(scene(disabled, content));
   fireEvent.doubleClick(bar);

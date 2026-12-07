@@ -22,6 +22,7 @@ type fakeWindow struct {
 	closes        int
 	width, height int
 	maximised     bool
+	scripts       []string
 }
 
 func (w *fakeWindow) Name() string { return w.options.Name }
@@ -38,6 +39,12 @@ func (w *fakeWindow) Close() {
 
 func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }
 func (w *fakeWindow) IsMaximised() bool { return w.maximised }
+func (w *fakeWindow) ToggleMaximise()   { w.maximised = !w.maximised }
+func (w *fakeWindow) ExecJS(js string)  { w.scripts = append(w.scripts, js) }
+func (w *fakeWindow) Minimise() application.Window {
+	w.raised = append(w.raised, "minimise")
+	return w
+}
 
 func (w *fakeWindow) emit(event events.WindowEventType) {
 	if listener := w.listeners[event]; listener != nil {
@@ -86,6 +93,26 @@ func openFixture(t *testing.T, d *Desktop, role, key string, data any) *fakeWind
 		t.Fatal(err)
 	}
 	return window.(*fakeWindow)
+}
+
+func TestChromeChangeTargetsOnlyLiveRole(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "editor", Many: true}}})
+	owner := openFixture(t, d, "editor", "one", nil)
+	peer := openFixture(t, d, "editor", "two", nil)
+	foreign := &fakeWindow{options: owner.options}
+	d.windowCreated(foreign)
+	event := events.Common.WindowMaximise
+	owner.emit(event)
+	const script = `window.dispatchEvent(new Event("frostui:chrome-change"))`
+	if !slices.Equal(owner.scripts, []string{script}) || len(peer.scripts) != 0 {
+		t.Fatalf("owned change did not reach just its window: owner=%v peer=%v", owner.scripts, peer.scripts)
+	}
+	d.chromeChanged(foreign)
+	owner.Close()
+	owner.emit(event)
+	if len(owner.scripts) != 1 || len(foreign.scripts) != 0 {
+		t.Fatalf("change reached closed or foreign window: closed=%v foreign=%v", owner.scripts, foreign.scripts)
+	}
 }
 
 func TestRoleWindowsOpenOnceOrMany(t *testing.T) {

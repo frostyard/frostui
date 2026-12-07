@@ -60,11 +60,15 @@
     "react-resizable-panels": "4.27.0"
   },
   "peerDependencies": {
+    "@wailsio/runtime": "^3.0.0",
     "lucide-react": "^1",
     "react": "^19",
     "react-dom": "^19"
   },
   "peerDependenciesMeta": {
+    "@wailsio/runtime": {
+      "optional": true
+    },
     "lucide-react": {
       "optional": true
     },

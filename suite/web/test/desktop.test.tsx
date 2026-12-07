@@ -16,7 +16,13 @@ import {
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { loadWailsRuntime } from "../src/desktop/runtime.js";
+import { applyDesktopAppearance, createWailsDesktop } from "../src/desktop/wails.js";
 import { setupControlsHarness } from "./controls-harness.js";
+
+vi.mock("../src/desktop/runtime.js", () => ({ loadWailsRuntime: vi.fn() }));
+const serviceName = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
+const wailsHost = { environment: { OS: "linux" }, invoke: () => {} };
 
 it("desktop: the browser adapter draws no window buttons", async () => {
   const desktop = createBrowserDesktop();
@@ -114,6 +120,110 @@ describe("browser confirmation", () => {
     await expect(answer).resolves.toBe("cancel");
     await expect(createBrowserDesktop().ask({ title: "Continue?" })).resolves.toBe("cancel");
   });
+
+  it("ask: cancel is the default and Escape cancels", async () => {
+    const host = createRef<ConfirmDialogHandle>();
+    const onAnswer = vi.fn<(result: Promise<DialogAnswer>) => void>();
+    render(
+      <ControlsProvider>
+        <DesktopProvider confirmDialog={host}>
+          <OpenDialog onAnswer={onAnswer} />
+          <ConfirmDialog ref={host} />
+        </DesktopProvider>
+      </ControlsProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    const panel = await screen.findByRole("alertdialog", { name: "Discard changes?" });
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep editing" }));
+    await act(async () => fireEvent.keyDown(panel, { key: "Escape" }));
+    await expect(onAnswer.mock.lastCall?.[0]).resolves.toBe("cancel");
+  });
+});
+
+it("accent: picks the contrast color at 4.5:1 or keeps the kit's accent", () => {
+  const root = document.createElement("main");
+  const chrome = createBrowserDesktop().chrome();
+  for (const [accent, foreground] of [
+    ["#767676", "#ffffff"],
+    ["#777777", ""],
+    ["#888888", "#02131f"],
+  ] as const) {
+    const restore = applyDesktopAppearance(root, { ...chrome, accent, scheme: "dark" });
+    expect(root.style.getPropertyValue("--accent")).toBe(foreground ? accent : "");
+    expect(root.style.getPropertyValue("--accent-contrast")).toBe(foreground);
+    expect(root.style.getPropertyValue("--focus-ring")).toBe(foreground ? accent : "");
+    expect(root.dataset.theme).toBe("dark");
+    restore();
+    expect(root.style.getPropertyValue("--accent")).toBe("");
+    expect(root.dataset.theme).toBeUndefined();
+  }
+});
+
+it("print: uses window.print when the desktop shows no dialog", async () => {
+  vi.stubGlobal("_wails", wailsHost);
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const byName = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const load = vi.fn(async () => ({ Call: { ByName: byName } }));
+  try {
+    const desktop = createWailsDesktop(createBrowserDesktop(), load);
+    expect(load).not.toHaveBeenCalled();
+    await expect(desktop.print()).resolves.toBeUndefined();
+    expect(byName).toHaveBeenCalledWith("github.com/frostyard/frostui/suite/desktop.pageDesktop.Print");
+    expect(print).toHaveBeenCalledTimes(1);
+    await desktop.print();
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("Wails adapter: forwards every desktop call by name and arguments", async () => {
+  vi.stubGlobal("_wails", wailsHost);
+  const browser = createBrowserDesktop();
+  const noFallback = () => {
+    throw new Error("called the browser adapter");
+  };
+  for (const key of ["window", "popupMenu", "print", "openFile", "saveFile", "ask", "warn"] as const) {
+    browser[key] = noFallback;
+  }
+  const menu = { x: 10, y: 20, items: [{ id: "copy", label: "Copy", disabled: true }] };
+  const command = { kind: "windowMenu", x: 7, y: 9 } as const;
+  const open = { title: "Open", directory: "/source" };
+  const save = { title: "Save", directory: "/target", filename: "notes.txt" };
+  const question = { title: "Proceed?", confirmLabel: "Proceed", cancelLabel: "Wait" };
+  const warning = { title: "Warning", description: "Read this" };
+  const byName = vi
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce("copy")
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce("/source/a")
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce("affirm")
+    .mockResolvedValueOnce("cancel");
+  try {
+    const desktop = createWailsDesktop(browser, async () => ({ Call: { ByName: byName } }));
+    await desktop.window(command);
+    expect(await desktop.popupMenu(menu)).toBe("copy");
+    await desktop.print();
+    expect(await desktop.openFile(open)).toBe("/source/a");
+    expect(await desktop.saveFile(save)).toBeNull();
+    expect(await desktop.ask(question)).toBe("affirm");
+    expect(await desktop.warn(warning)).toBe("cancel");
+    expect(byName.mock.calls).toEqual([
+      [`${serviceName}Window`, command],
+      [`${serviceName}PopupMenu`, menu],
+      [`${serviceName}Print`],
+      [`${serviceName}OpenFile`, open],
+      [`${serviceName}SaveFile`, save],
+      [`${serviceName}Ask`, question],
+      [`${serviceName}Warn`, warning],
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 function chromeSource(initial: Chrome) {
@@ -145,6 +255,55 @@ function Layout() {
     </output>
   );
 }
+
+it("DesktopProvider: runtime readiness and native changes refresh chrome and HTML appearance", async () => {
+  const load = vi.mocked(loadWailsRuntime);
+  const root = document.documentElement;
+  const base = createBrowserDesktop().chrome();
+  const initial: Chrome = { ...base, platform: "linux", scheme: "light", accent: "#767676" };
+  const changed: Chrome = {
+    ...initial,
+    layout: { left: [], right: ["close"] },
+    maximized: true,
+    scheme: "dark",
+    accent: "#888888",
+  };
+  const byName = vi.fn().mockResolvedValueOnce(initial).mockResolvedValueOnce(changed);
+  load.mockResolvedValue({ Call: { ByName: byName } });
+  const view = render(
+    <DesktopProvider>
+      <Layout />
+    </DesktopProvider>,
+  );
+  try {
+    expect(screen.getByRole("status").textContent).toBe("browser: ");
+    expect(load).not.toHaveBeenCalled();
+    vi.stubGlobal("_wails", wailsHost);
+    await act(async () => {
+      window.dispatchEvent(new Event("wails:runtime-config-ready"));
+    });
+    expect(screen.getByRole("status").textContent).toBe("linux: ");
+    expect(root.dataset.theme).toBe("light");
+    expect(root.style.getPropertyValue("--accent")).toBe("#767676");
+    expect(root.style.getPropertyValue("--accent-contrast")).toBe("#ffffff");
+    await act(async () => {
+      window.dispatchEvent(new Event("frostui:chrome-change"));
+    });
+    expect(screen.getByRole("status").textContent).toBe("linux: close");
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.style.getPropertyValue("--accent")).toBe("#888888");
+    expect(root.style.getPropertyValue("--accent-contrast")).toBe("#02131f");
+    expect(root.style.getPropertyValue("--focus-ring")).toBe("#888888");
+    expect(byName.mock.calls).toEqual([[`${serviceName}Chrome`], [`${serviceName}Chrome`]]);
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+    load.mockReset();
+  }
+  expect(root.dataset.theme).toBeUndefined();
+  expect(root.style.getPropertyValue("--accent")).toBe("");
+});
 
 it("useChrome: follows the provider's changes", () => {
   const browser = createBrowserDesktop().chrome();

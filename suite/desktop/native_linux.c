@@ -10,6 +10,27 @@ extern void suiteClearPress(guint);
 extern void suiteObserveProxyLifecycle(guint, gboolean);
 extern int suiteClickAction(char *, double, double, gboolean);
 extern void suiteMenuChoice(uintptr_t, char *);
+extern void suiteDialogChoice(uintptr_t, gboolean);
+extern void suiteGTKChromeChanged(guint);
+
+static void confirm_chosen(GtkDialog *dialog, int response, gpointer token) {
+	suiteDialogChoice((uintptr_t)token, response == GTK_RESPONSE_ACCEPT);
+}
+
+GtkWindow *suite_confirm(GtkWindow *win, const char *title, const char *description,
+	const char *cancel, const char *affirm, gboolean warning, uintptr_t token) {
+	GtkWidget *dialog = gtk_message_dialog_new(win, GTK_DIALOG_MODAL,
+		warning ? GTK_MESSAGE_WARNING : GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE, "%s", title);
+	gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s", description);
+	gtk_window_set_title(GTK_WINDOW(dialog), title);
+	gtk_dialog_add_button(GTK_DIALOG(dialog), affirm, GTK_RESPONSE_ACCEPT);
+	GtkWidget *cancel_button = gtk_dialog_add_button(GTK_DIALOG(dialog), cancel, GTK_RESPONSE_CANCEL);
+	gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+	gtk_window_set_focus(GTK_WINDOW(dialog), cancel_button);
+	g_signal_connect(dialog, "response", G_CALLBACK(confirm_chosen), (gpointer)token);
+	gtk_window_present(GTK_WINDOW(dialog));
+	return GTK_WINDOW(dialog);
+}
 
 static guint window_added;
 static gulong window_hook;
@@ -199,6 +220,10 @@ static void decorate_after_wails(GtkWindow *win) {
 	gtk_window_set_decorated(win, TRUE);
 }
 
+static void decoration_changed(GtkSettings *settings, GParamSpec *property, WebKitWebView *view) {
+	suiteGTKChromeChanged(GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(view), "windowid")));
+}
+
 void suite_configure(WebKitWebView *view, GtkWindow *win, guint id, const char *proxy, char **languages, gboolean csd) {
 	if (g_object_get_data(G_OBJECT(view), "suite-configured") != NULL) return;
 	g_object_set_data(G_OBJECT(view), "suite-configured", GINT_TO_POINTER(1));
@@ -236,6 +261,11 @@ void suite_configure(WebKitWebView *view, GtkWindow *win, guint id, const char *
 		gtk_window_set_decorated(win, TRUE);
 		g_signal_connect_swapped(win, "notify::decorated", G_CALLBACK(decorate_after_wails), win);
 		g_object_set_data(G_OBJECT(view), "suite-csd", GINT_TO_POINTER(1));
+		GtkSettings *settings = gtk_settings_get_default();
+		if (settings != NULL) {
+			g_signal_connect_object(settings, "notify::gtk-decoration-layout", G_CALLBACK(decoration_changed), view, 0);
+			g_signal_connect_object(settings, "notify::gtk-titlebar-double-click", G_CALLBACK(decoration_changed), view, 0);
+		}
 	}
 }
 

@@ -21,14 +21,17 @@ same outline.
 
 The same gate runs the Go-side native desktop tests under Openbox with
 an inert local page. xdotool selects and dismisses a GTK popover. The Go
-side checks the callbacks and title-bar decisions. xprop checks that a
+side checks the callbacks and title-bar decisions. A page also opens a
+popover by its Desktop binding, receives the selected ID, and confirms that
+Return and Escape cancel a native question while clicking OK affirms it.
+Maximizing the window also sends a chrome change to the page. xprop checks that a
 draggable double-click sets both maximize atoms, a non-draggable double-click
 leaves the state unchanged, and the GTK minimize setting hides the window.
 The tests cover CSP, loopback isolation, and opener policy for pointer,
 keyboard and drag input. Two same-document sink requests bracket an absence
 check after refused navigation. Both role views check proxy order and
 first-document image traffic. `SUITE_LIVE_NATIVE_PATTERN='^Test'` runs just
-this leg; the gate still requires all eleven named passes.
+this leg; the gate still requires all thirteen named passes.
 
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and

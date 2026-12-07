@@ -74,9 +74,25 @@ if `CSD` is enabled. Draggable content uses the GTK title-bar double-click
 setting and opens the compositor's window menu on a secondary click.
 WebKitGTK uses the desktop language list for spelling. Internal desktop
 helpers read GTK's decoration layout and the settings portal's accent and
-scheme. The GTK popover reports the selected item ID or an empty result
-when dismissed. The page-facing desktop service is scheduled in
-[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
+scheme.
+
+`desktop.New` registers the `Desktop` page service alongside any app-owned
+services. Wails supplies the calling window; the service refuses calls
+without an open suite role window, and does not accept a target role or ID
+from the page. `TestDesktopMethodNames` checks the Wails names in
+`github.com/frostyard/frostui/suite/desktop.pageDesktop` against the
+[web adapter](suite-web.md#desktop).
+
+| Named service methods | Behavior |
+| --- | --- |
+| `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes and portal appearance changes notify the affected page to refresh its snapshot. |
+| `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. |
+| `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
+| `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
+| `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Other builds return `cancel` until their native dialogs are implemented. |
+
+Tray, notifications, file drops and close negotiations remain separate
+steps in [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 The development URL requires a build without the `production` tag.
 `AdditionalCSP` adds an enforced policy alongside the app-source content
@@ -107,6 +123,9 @@ platforms is scheduled in the
 [desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 ### Bridge
+
+The [Desktop service](#desktop) uses named calls for window actions. It
+does not pass through the daemon-stream bridge described below.
 
 `bridge.Register(desktop, name, maxLineBytes, dialer)` registers a Wails
 stream for an initialized desktop, under an app-chosen name of 1 to 256

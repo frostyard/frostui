@@ -1,5 +1,6 @@
 import "./style.css";
 import { Button, ControlsProvider, DesktopProvider } from "@frostyard/frostui/controls";
+import { createBrowserDesktop } from "@frostyard/frostui/desktop";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { BrowserMenus, checkBrowserMenuKeys } from "./browser-menus.jsx";
@@ -31,7 +32,7 @@ const status = params.get("example") === "status";
 const palette = params.get("example") === "palette" ? {} : undefined;
 const settings = params.get("example") === "settings";
 const standalone = tabsSearch || toolbar || shortcutHelp || status || palette || settings;
-const desktop = fixtureDesktop(params.get("chrome"));
+const desktop = fixtureDesktop(params.get("chrome")) ?? createBrowserDesktop();
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");

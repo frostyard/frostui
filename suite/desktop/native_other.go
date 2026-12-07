@@ -17,3 +17,7 @@ func windowMenu(application.Window)                     {}
 func popupMenu(context.Context, application.Window, []menuEntry, int, int, func()) (string, error) {
 	return "", nil
 }
+
+func confirmNative(context.Context, application.Window, dialogRequest, bool) (dialogAnswer, error) {
+	return cancel, nil
+}

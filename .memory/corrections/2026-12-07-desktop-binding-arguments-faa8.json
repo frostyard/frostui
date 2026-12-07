@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Check named desktop call arguments and results in addition to the binding set. Verify role-specific commands and the exact options passed to each chooser, including the suggested save filename.",
+  "evidence": "frostyard/frostui feat/suite-desktop-service, cross-review round 1 of head 1a42ee1d62cee85bb42a8bd571052dcf9ced2700.",
+  "promoted_to": "suite/desktop/service_test.go"
+}

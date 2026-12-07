@@ -258,6 +258,14 @@ func (d *Desktop) windowCreated(window application.Window) {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		d.windowClosed(entry, window, lifetime)
 	})
+	for _, event := range []events.WindowEventType{
+		events.Common.WindowFocus, events.Common.WindowMaximise, events.Common.WindowUnMaximise,
+		events.Linux.WindowDidResize,
+	} {
+		window.OnWindowEvent(event, func(*application.WindowEvent) {
+			d.chromeChanged(window)
+		})
+	}
 	if entry.role.KeepSize && d.keeper != nil {
 		observe := func(*application.WindowEvent) {
 			d.invoke(func() {
@@ -287,6 +295,12 @@ func (d *Desktop) windowCreated(window application.Window) {
 		} {
 			window.OnWindowEvent(event, observe)
 		}
+	}
+}
+
+func (d *Desktop) chromeChanged(window application.Window) {
+	if _, owned := d.WindowContext(window); owned {
+		window.ExecJS(`window.dispatchEvent(new Event("frostui:chrome-change"))`)
 	}
 }
 

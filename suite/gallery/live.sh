@@ -122,7 +122,7 @@ if [[ ${1:-} == --session ]]; then
 			cat "$work/native-wm.log" >&2 || true
 			fail 'Openbox did not become ready for native desktop tests'
 		fi
-		native_cases=(TestNativePopoverReturnsChoice TestDoubleClickMaximizes TestDoubleClickHonorsGTKSetting
+		native_cases=(TestNativePopoverReturnsChoice TestDesktopServiceReachesPage TestDesktopProbeRejectsWrongReply TestDoubleClickMaximizes TestDoubleClickHonorsGTKSetting
 			TestNavigationPolicyHookRefuses TestCSPIsEnforced TestAWebViewHasNoRouteOut
 			TestBrowserDispatchFollowsOpenerPolicy TestNativeNewWindowFollowsOpenerPolicy
 			TestDragReleaseDoesNotAuthorizeBrowserDispatch TestProxyInstalledBeforeFirstLoad TestPagePolicyAppliesToBothRoleViews)

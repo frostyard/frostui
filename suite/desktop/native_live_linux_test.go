@@ -59,6 +59,9 @@ func runNativeFixture(mode string) error {
 	}
 	origin, hint := os.Getenv("SUITE_NATIVE_CANARY"), os.Getenv("SUITE_NATIVE_HINT")
 	frameFixture := csd || mode == "popover"
+	if mode == "desktop" {
+		observePopupShown = func() { fmt.Println("MENU READY") }
+	}
 	var sinkMu sync.Mutex
 	var sinkRequests []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -191,7 +194,7 @@ func runNativeFixture(mode string) error {
 }
 
 const nativePolicyFixtureJS = `
-import { Browser } from "/wails/runtime.js";
+import { Browser, Call } from "/wails/runtime.js";
 const report = (event) => fetch("/report?event=" + encodeURIComponent(event));
 function control(tag, label, top) {
 	const node = document.createElement(tag);
@@ -271,6 +274,22 @@ if (mode === "drag") {
 if (mode === "sink") {
 	const node = link(origin.replace("http:", "https:") + "/pressed", 60);
 	node.addEventListener("click", (event) => report("LINK PRESSED " + event.isTrusted + " " + node.href));
+}
+if (mode === "desktop") {
+	const call = (name, ...args) => Call.ByName("github.com/frostyard/frostui/suite/desktop.pageDesktop." + name, ...args);
+	const check = (name, label, top, request) => button(label, top, async () => {
+		try {
+			await report(name + " " + JSON.stringify(await call(name, request)));
+		} catch (error) {
+			await report(name + " ERROR " + error);
+		}
+	});
+	check("PopupMenu", "Open native menu", 20, { x: 30, y: 65, items: [{ id: "picked", label: "Pick this" }] });
+	check("Ask", "Open native question", 140, { title: "Native question" });
+	window.addEventListener("frostui:chrome-change", async () => {
+		if ((await call("Chrome")).maximized) await report("CHROME maximized");
+	});
+	button("Maximize", 200, () => call("Window", { kind: "toggleMaximize" }));
 }
 if (!["navigate", "two-views"].includes(mode)) await report("READY");
 if (mode === "sink") {
