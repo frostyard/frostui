@@ -136,7 +136,8 @@ describe("browser confirmation", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     const panel = await screen.findByRole("alertdialog", { name: "Discard changes?" });
-    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep editing" }));
+    const cancel = within(panel).getByRole("button", { name: "Keep editing" });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
     await act(async () => fireEvent.keyDown(panel, { key: "Escape" }));
     await expect(onAnswer.mock.lastCall?.[0]).resolves.toBe("cancel");
   });
