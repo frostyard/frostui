@@ -15,7 +15,7 @@ import {
 } from "@frostyard/frostui/desktop";
 import { followLodge, type Scheme } from "@frostyard/frostui/theme";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { applyDesktopAppearance } from "../src/controls/DesktopProvider.js";
 import { loadWailsRuntime } from "../src/desktop/runtime.js";
@@ -276,6 +276,12 @@ it("Wails adapter: loads on the first drop subscription and only delivers typed 
   }
 });
 
+function CaptureDesktop({ capture }: { capture: (desktop: Desktop) => void }) {
+  const desktop = useDesktop();
+  useEffect(() => capture(desktop), [capture, desktop]);
+  return null;
+}
+
 it("desktop: a Lodge frame remains on the browser adapter and follows Lodge's scheme", async () => {
   vi.stubGlobal("_wails", wailsHost);
   vi.stubGlobal("top", {});
@@ -293,13 +299,13 @@ it("desktop: a Lodge frame remains on the browser adapter and follows Lodge's sc
     },
   });
   let desktop: Desktop | undefined;
-  function Page() {
-    desktop = useDesktop();
-    return null;
-  }
   const view = render(
     <DesktopProvider>
-      <Page />
+      <CaptureDesktop
+        capture={(value) => {
+          desktop = value;
+        }}
+      />
     </DesktopProvider>,
   );
   try {
