@@ -29,8 +29,9 @@ The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
 console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
 The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
 windows, single-instance argument forwarding, kept window size and asset
-content policy. On Linux with GTK 4 it also supplies native window chrome,
-menu primitives and WebKitGTK page policy enforcement.
+content policy. On Linux with GTK 4 its page service supplies native window
+chrome, menus and confirmation, with a browser print fallback and WebKitGTK
+page policy enforcement.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the

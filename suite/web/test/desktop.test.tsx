@@ -16,6 +16,7 @@ import {
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { applyDesktopAppearance, createWailsDesktop } from "../src/desktop/wails.js";
 import { setupControlsHarness } from "./controls-harness.js";
 
 it("desktop: the browser adapter draws no window buttons", async () => {
@@ -114,6 +115,63 @@ describe("browser confirmation", () => {
     await expect(answer).resolves.toBe("cancel");
     await expect(createBrowserDesktop().ask({ title: "Continue?" })).resolves.toBe("cancel");
   });
+
+  it("ask: cancel is the default and Escape cancels", async () => {
+    const host = createRef<ConfirmDialogHandle>();
+    const onAnswer = vi.fn<(result: Promise<DialogAnswer>) => void>();
+    render(
+      <ControlsProvider>
+        <DesktopProvider confirmDialog={host}>
+          <OpenDialog onAnswer={onAnswer} />
+          <ConfirmDialog ref={host} />
+        </DesktopProvider>
+      </ControlsProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    const panel = await screen.findByRole("alertdialog", { name: "Discard changes?" });
+    expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Keep editing" }));
+    await act(async () => fireEvent.keyDown(panel, { key: "Escape" }));
+    await expect(onAnswer.mock.lastCall?.[0]).resolves.toBe("cancel");
+  });
+});
+
+it("accent: picks the contrast color at 4.5:1 or keeps the kit's accent", () => {
+  const root = document.createElement("main");
+  const chrome = createBrowserDesktop().chrome();
+  for (const [accent, foreground] of [
+    ["#767676", "#ffffff"],
+    ["#777777", ""],
+    ["#888888", "#02131f"],
+  ] as const) {
+    const restore = applyDesktopAppearance(root, { ...chrome, accent, scheme: "dark" });
+    expect(root.style.getPropertyValue("--accent")).toBe(foreground ? accent : "");
+    expect(root.style.getPropertyValue("--accent-contrast")).toBe(foreground);
+    expect(root.style.getPropertyValue("--focus-ring")).toBe(foreground ? accent : "");
+    expect(root.dataset.theme).toBe("dark");
+    restore();
+    expect(root.style.getPropertyValue("--accent")).toBe("");
+    expect(root.dataset.theme).toBeUndefined();
+  }
+});
+
+it("print: uses window.print when the desktop shows no dialog", async () => {
+  vi.stubGlobal("_wails", { environment: { OS: "linux" }, invoke: () => {} });
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const byName = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const load = vi.fn(async () => ({ Call: { ByName: byName } }));
+  try {
+    const desktop = createWailsDesktop(createBrowserDesktop(), load);
+    expect(load).not.toHaveBeenCalled();
+    await expect(desktop.print()).resolves.toBeUndefined();
+    expect(byName).toHaveBeenCalledWith("github.com/frostyard/frostui/suite/desktop.pageDesktop.Print");
+    expect(print).toHaveBeenCalledTimes(1);
+    await desktop.print();
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 function chromeSource(initial: Chrome) {

@@ -40,7 +40,7 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Env = append(os.Environ(), "SUITE_NATIVE_FIXTURE="+mode)
 	var canary *net.TCPListener
-	if mode != "popover" && mode != "maximize" {
+	if mode != "popover" && mode != "maximize" && mode != "desktop" {
 		canary = localCanary(t)
 		// Native test observers are inert, and the fixture cannot find a real opener.
 		cmd.Env = append(cmd.Env, "SUITE_NATIVE_CANARY=http://"+canary.Addr().String(), "PATH="+t.TempDir())
@@ -82,6 +82,9 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 		return p
 	}
 	p.show(t)
+	if mode == "desktop" {
+		return p
+	}
 	if _, err := fmt.Fprintln(p.input, "frame"); err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +155,21 @@ func TestNativePopoverReturnsChoice(t *testing.T) {
 	p.openMenu(t)
 	p.command(t, "xdotool", "mousemove", "--window", p.window, "280", "120", "click", "1")
 	p.expect(t, `CHOICE "" <nil>`)
+}
+
+func TestDesktopServiceReachesPage(t *testing.T) {
+	p := newNativeProbe(t, "desktop", "")
+	p.click(t, "70", "35", "1")
+	p.expect(t, "MENU READY")
+	p.click(t, "65", "89", "1")
+	p.expect(t, `PopupMenu "picked"`)
+	for _, key := range []string{"Return", "Escape"} {
+		p.click(t, "70", "155", "1")
+		dialog := p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--name", "^Native question$")
+		p.command(t, "xdotool", "windowactivate", "--sync", dialog)
+		p.command(t, "xdotool", "key", key)
+		p.expect(t, `Ask "cancel"`)
+	}
 }
 
 const (

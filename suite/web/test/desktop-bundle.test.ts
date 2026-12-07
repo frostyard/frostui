@@ -58,16 +58,21 @@ async function buildDesktop(plugins: Plugin[] = []) {
   }
 }
 
-it("./desktop loads no @wailsio/runtime", async () => {
+async function browserBundle() {
   const { output, unexpected, reached } = await buildDesktop();
   expect(reached).toContain(adapter);
   expect(unexpected).toEqual([]);
   const chunk = output.find((file) => file.type === "chunk" && file.isEntry);
   if (chunk?.type !== "chunk") throw new Error("expected a browser entry chunk");
   const document = { body: { textContent: "" } };
-  runInNewContext(chunk.code, { document });
+  const window = { top: {}, _wails: { invoke: () => {} } };
+  window.top = window;
+  runInNewContext(chunk.code, { document, window });
   expect(JSON.parse(document.body.textContent)).toEqual({ isDesktop: false, layout: { left: [], right: [] } });
-});
+}
+
+it("./desktop loads no @wailsio/runtime", browserBundle);
+it("./desktop does not load @wailsio/runtime in a browser", browserBundle);
 
 it.each([
   ["split", `globalThis.runtimeProbe = () => import("${runtime}");`],

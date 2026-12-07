@@ -11,3 +11,4 @@ void suite_window_menu(GtkWindow *);
 GtkPopover *suite_popup(GtkWindow *, GMenu *, GSimpleActionGroup *, int x, int y, uintptr_t token);
 void suite_add_action(GSimpleActionGroup *, GMenu *, const char *, const char *, const char *, int, gboolean, uintptr_t);
 void suite_close_popup(GtkPopover *);
+GtkWindow *suite_confirm(GtkWindow *, const char *, const char *, const char *, const char *, gboolean, uintptr_t);

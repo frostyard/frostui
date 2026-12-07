@@ -19,11 +19,15 @@
   },
   "desktopExport": { "types": "./src/desktop/index.ts", "default": "./src/desktop/index.ts" },
   "peerDependencies": {
+    "@wailsio/runtime": "^3.0.0",
     "lucide-react": "^1",
     "react": "^19",
     "react-dom": "^19"
   },
   "peerDependenciesMeta": {
+    "@wailsio/runtime": {
+      "optional": true
+    },
     "lucide-react": {
       "optional": true
     },
@@ -125,5 +129,5 @@
     "src/controls/toolbar-fit.ts"
   ],
   "keymapPackedFiles": ["src/keymap.ts"],
-  "desktopPackedFiles": ["src/desktop/index.ts"]
+  "desktopPackedFiles": ["src/desktop/index.ts", "src/desktop/wails.ts"]
 }

@@ -33,6 +33,7 @@ var (
 	observeTitlebarDecision  func(x, y float64, draggable bool, action string)
 	observeNavigationRefusal func(id uint, newWindow bool, target string)
 	observeProxyLifecycle    func(id uint, installed bool)
+	observePopupShown        func()
 )
 
 func installNative(d *Desktop) error {
@@ -44,6 +45,7 @@ func installNative(d *Desktop) error {
 		nativeDesktop.Store(nil)
 		C.suite_uninstall()
 	})
+	go d.watchPortalAppearance()
 	return nil
 }
 
@@ -166,6 +168,67 @@ func decorationSettings() (layout, action string) {
 	return layout, action
 }
 
+//export suiteGTKChromeChanged
+func suiteGTKChromeChanged(id C.guint) {
+	if d := nativeDesktop.Load(); d != nil {
+		if w, ok := d.app.Window.GetByID(uint(id)); ok {
+			d.chromeChanged(w)
+		}
+	}
+}
+
+const (
+	portalService   = "org.freedesktop.portal.Desktop"
+	portalPath      = "/org/freedesktop/portal/desktop"
+	portalSettings  = "org.freedesktop.portal.Settings"
+	appearanceGroup = "org.freedesktop.appearance"
+)
+
+func (d *Desktop) watchPortalAppearance() {
+	bus, err := dbus.SessionBus()
+	if err != nil {
+		return // The kit uses its own palette when the portal is unavailable.
+	}
+	updates := make(chan *dbus.Signal, 1)
+	bus.Signal(updates)
+	defer bus.RemoveSignal(updates)
+	match := []dbus.MatchOption{
+		dbus.WithMatchSender(portalService), dbus.WithMatchObjectPath(portalPath),
+		dbus.WithMatchInterface(portalSettings), dbus.WithMatchMember("SettingChanged"),
+		dbus.WithMatchArg(0, appearanceGroup),
+	}
+	ctx, stop := context.WithTimeout(d.lifetime, time.Second)
+	err = bus.AddMatchSignalContext(ctx, match...)
+	stop()
+	if err != nil {
+		d.app.Logger.Debug("watching desktop appearance", "err", err)
+		return
+	}
+	defer func() {
+		ctx, stop := context.WithTimeout(context.Background(), time.Second)
+		defer stop()
+		if err := bus.RemoveMatchSignalContext(ctx, match...); err != nil {
+			d.app.Logger.Debug("stopping desktop appearance watch", "err", err)
+		}
+	}()
+	for {
+		select {
+		case <-d.lifetime.Done():
+			return
+		case signal, ok := <-updates:
+			if !ok {
+				return
+			}
+			if signal.Name != portalSettings+".SettingChanged" || len(signal.Body) != 3 || signal.Body[0] != appearanceGroup {
+				continue
+			}
+			for _, w := range d.app.Window.GetAll() {
+				d.chromeChanged(w)
+			}
+		}
+	}
+}
+
 func portalAppearance(ctx context.Context) (string, uint32) {
 	bus, err := dbus.SessionBus()
 	if err != nil {
@@ -173,10 +236,10 @@ func portalAppearance(ctx context.Context) (string, uint32) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	obj := bus.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
+	obj := bus.Object(portalService, portalPath)
 	read := func(key string) any {
 		var v dbus.Variant
-		if err := obj.CallWithContext(ctx, "org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", key).Store(&v); err != nil {
+		if err := obj.CallWithContext(ctx, portalSettings+".ReadOne", 0, appearanceGroup, key).Store(&v); err != nil {
 			return nil
 		}
 		return appearanceValue(v)
@@ -276,6 +339,9 @@ func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x
 	if shown != nil {
 		shown()
 	}
+	if observePopupShown != nil {
+		observePopupShown()
+	}
 	select {
 	case answer := <-choice:
 		return answer, nil
@@ -321,6 +387,53 @@ func suiteMenuChoice(raw C.uintptr_t, id *C.char) {
 	}
 	select {
 	case choice <- C.GoString(id):
+	default:
+	}
+}
+
+func confirmNative(ctx context.Context, w application.Window, request dialogRequest, warning bool) (dialogAnswer, error) {
+	if err := ctx.Err(); err != nil {
+		return cancel, err
+	}
+	var dialog *C.GtkWindow
+	choice := make(chan dialogAnswer, 1)
+	token := cgo.NewHandle(choice)
+	defer token.Delete()
+	application.InvokeSync(func() {
+		win := (*C.GtkWindow)(w.NativeWindow())
+		if win == nil || ctx.Err() != nil {
+			return
+		}
+		title, description := C.CString(request.Title), C.CString(request.Description)
+		no, yes := C.CString(request.CancelLabel), C.CString(request.ConfirmLabel)
+		defer C.free(unsafe.Pointer(title))
+		defer C.free(unsafe.Pointer(description))
+		defer C.free(unsafe.Pointer(no))
+		defer C.free(unsafe.Pointer(yes))
+		dialog = C.suite_confirm(win, title, description, no, yes, gtkBool(warning), C.uintptr_t(token))
+	})
+	if dialog == nil {
+		return cancel, errors.New("desktop confirmation requires a native role window")
+	}
+	defer application.InvokeSync(func() { C.gtk_window_destroy(dialog) })
+	select {
+	case answer := <-choice:
+		return answer, ctx.Err()
+	case <-ctx.Done():
+		return cancel, ctx.Err()
+	}
+}
+
+//export suiteDialogChoice
+func suiteDialogChoice(raw C.uintptr_t, confirmed C.gboolean) {
+	token := cgo.Handle(raw)
+	choice := token.Value().(chan dialogAnswer)
+	answer := cancel
+	if confirmed != 0 {
+		answer = affirm
+	}
+	select {
+	case choice <- answer:
 	default:
 	}
 }

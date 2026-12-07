@@ -205,6 +205,9 @@ func (d *Desktop) initializeWails(app *application.App) {
 
 func (d *Desktop) wailsConfiguration() application.Options {
 	options := wailsOptions(d.options)
+	options.Services = append(options.Services, application.NewServiceWithOptions(
+		&pageDesktop{desktop: d}, application.ServiceOptions{Name: "Desktop"},
+	))
 	options.Assets.Middleware = application.ChainMiddleware(
 		func(next http.Handler) http.Handler {
 			return policyMiddleware(next, d.options.AdditionalCSP, d.options.AppRoutes)

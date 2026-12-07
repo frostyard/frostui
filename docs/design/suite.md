@@ -397,9 +397,10 @@ appearance and spelling. The gallery's Go tests open the popover and
 check its choice and dismissal, and use the compositor state to verify
 title-bar double-click. P5-S3b attaches the Linux policy and sink before
 WebKitGTK loads a page and routes browser dispatch through the kit opener.
-Its gallery checks lift the refusal on GTK 4 Linux builds only. The phase
-also schedules service bindings, tray and notifications, close and quit
-rules, and bridge.
+Its gallery checks lift the refusal on GTK 4 Linux builds only. P5-S4
+binds the role-window Desktop service and wires its Wails adapter. The
+live gate checks that a GTK popover's selected item reaches its calling
+page and that native confirmation cancels on Return and Escape.
 
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments
@@ -426,7 +427,10 @@ rules, and bridge.
     agrees only after its draft is durably saved, or the user has chosen
     to close without saving.
 
-It binds 1 service, `Desktop`, whose methods a page calls by name:
+It binds one service, `Desktop`, whose methods a page calls by name
+against its own role window. P5-S4 implements the window, chrome,
+popup, file-dialog, confirmation and print calls. The list also holds
+the later steps' calls:
 - the window's commands;
 - `chrome`, the title bar's facts;
 - a popover menu at a point, which answers with the chosen item;
@@ -480,12 +484,13 @@ for a popup menu so the caller can show `DropdownMenu`, and uses the app's
 `ConfirmDialog` for questions and warnings.
 
 `./controls` holds `DesktopProvider` and its `useDesktop` and `useChrome`
-hooks. The provider defaults to the browser adapter, and the gallery
-can inject fixture chrome for a shell through that provider.
-
-[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
-adds the Wails adapter, the rest of the desktop service calls and
-`@wailsio/runtime` as an optional peer loaded inside Wails windows.
+hooks. The provider selects the Wails adapter after the top-level native
+runtime initializes; it otherwise uses the browser adapter. The gallery
+can still inject fixture chrome. The Wails adapter loads the host's copy
+of `@wailsio/runtime` on demand; ordinary pages and frames do not fetch it.
+Chrome notifications target the originating role for window changes and
+the affected roles for settings changes. A page refreshes its snapshot
+before notifying its listeners.
 
 **What each platform does:**
 
