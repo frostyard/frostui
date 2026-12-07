@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -70,22 +71,30 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	p.expect(t, "READY")
 	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", strconv.Itoa(cmd.Process.Pid))
 	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+	if _, err := fmt.Fprintln(p.input, "frame"); err != nil {
+		t.Fatal(err)
+	}
+	if mode == "popover" {
+		p.expect(t, "FRAME decorated=true titlebar=false", "FRAME decorated=false titlebar=false")
+	} else {
+		p.expect(t, "FRAME decorated=true titlebar=true")
+	}
 	return p
 }
 
-func (p *nativeProbe) expect(t *testing.T, want string) {
+func (p *nativeProbe) expect(t *testing.T, want ...string) {
 	t.Helper()
 	for p.events.Scan() {
 		event := p.events.Text()
-		if event == want {
+		if slices.Contains(want, event) {
 			t.Log(event)
 			return
 		}
-		if strings.HasPrefix(event, "CHOICE ") || strings.HasPrefix(event, "DECISION ") {
-			t.Fatalf("wanted %s, fixture reported %s", want, event)
+		if strings.HasPrefix(event, "CHOICE ") || strings.HasPrefix(event, "DECISION ") || strings.HasPrefix(event, "FRAME ") {
+			t.Fatalf("wanted %s, fixture reported %s", strings.Join(want, " or "), event)
 		}
 	}
-	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", want, p.events.Err(), p.ctx.Err())
+	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", strings.Join(want, " or "), p.events.Err(), p.ctx.Err())
 }
 
 func (p *nativeProbe) command(t *testing.T, name string, args ...string) string {

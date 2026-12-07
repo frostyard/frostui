@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Check the GTK client's decorated and titlebar properties in the native fixture. Under Openbox, X11 maximize state does not establish that the GTK client frame exists.",
+  "evidence": "frostyard/frostui#224, cross-review round 2 of head 7750fcf867bad62240f505fdfe3242fbecee674c.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

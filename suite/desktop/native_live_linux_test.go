@@ -64,6 +64,15 @@ func runNativeFixture(csd bool) error {
 		defer d.app.Quit()
 		commands := bufio.NewScanner(os.Stdin)
 		for commands.Scan() {
+			if commands.Text() == "frame" {
+				decorated, titlebar, err := nativeFrame(window)
+				if err != nil {
+					fmt.Printf("FRAME error: %v\n", err)
+				} else {
+					fmt.Printf("FRAME decorated=%t titlebar=%t\n", decorated, titlebar)
+				}
+				continue
+			}
 			if commands.Text() != "menu" || csd {
 				continue
 			}

@@ -177,6 +177,19 @@ func windowMenu(w application.Window) {
 	})
 }
 
+func nativeFrame(w application.Window) (decorated, titlebar bool, err error) {
+	application.InvokeSync(func() {
+		win := (*C.GtkWindow)(w.NativeWindow())
+		if win == nil {
+			err = errors.New("inspect frame: GTK window unavailable")
+			return
+		}
+		decorated = C.gtk_window_get_decorated(win) != 0
+		titlebar = C.gtk_window_get_titlebar(win) != nil
+	})
+	return
+}
+
 func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x, y int, shown func()) (string, error) {
 	if len(entries) == 0 {
 		return "", nil
