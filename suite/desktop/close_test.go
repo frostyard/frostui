@@ -110,6 +110,61 @@ func TestQuitAsksAllEvenWhenTheFirstAnswerRefuses(t *testing.T) {
 	})
 }
 
+func TestQuitWaitsForWindowBeingCreated(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, first, second := quitFixture(t)
+		beginQuit(t, d)
+		submitCloseAnswer(t, d, first, closeRequestAt(t, first, 0, closeAppQuit).ID, "allow")
+		secondID := closeRequestAt(t, second, 0, closeAppQuit).ID
+		var third *fakeWindow
+		quits := 0
+		d.quit = func() {
+			quits++
+			first.Close()
+			second.Close()
+			third.Close()
+		}
+		restore := afterFixtureCreation(d, func(w *fakeWindow) {
+			third = w
+			submitCloseAnswer(t, d, second, secondID, "allow")
+			if quits != 0 || first.closes != 0 || second.closes != 0 || third.closes != 0 {
+				t.Fatal("quit closed a window while the third window was still being created")
+			}
+		})
+		defer restore()
+		openFixture(t, d, "editor", "three", nil)
+		if len(third.scripts) == 0 {
+			t.Fatal("newly created window was not asked to join the pending quit")
+		}
+		request := closeRequestAt(t, third, 0, closeAppQuit)
+		if quits != 0 || first.closes != 0 || second.closes != 0 || third.closes != 0 {
+			t.Fatal("quit closed a window before the third window agreed")
+		}
+		submitCloseAnswer(t, d, third, request.ID, "allow")
+		if quits != 1 || first.closes != 1 || second.closes != 1 || third.closes != 1 {
+			t.Fatalf("all windows agreed: quits=%d closes=%d/%d/%d, want 1 each",
+				quits, first.closes, second.closes, third.closes)
+		}
+	})
+}
+
+func TestQuitAnswerMustComeFromItsWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, first, second := quitFixture(t)
+		beginQuit(t, d)
+		a, b := closeRequestAt(t, first, 0, closeAppQuit), closeRequestAt(t, second, 0, closeAppQuit)
+		submitCloseAnswer(t, d, second, a.ID, "allow")
+		submitCloseAnswer(t, d, second, b.ID, "allow")
+		if first.closes != 0 || second.closes != 0 {
+			t.Fatal("foreign answer satisfied another window's quit vote")
+		}
+		submitCloseAnswer(t, d, first, a.ID, "allow")
+		if first.closes != 1 || second.closes != 1 {
+			t.Fatal("both calling windows agreed but quit did not close them")
+		}
+	})
+}
+
 func TestTimeoutIsRefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, first, second := quitFixture(t)
@@ -133,6 +188,46 @@ func TestTimeoutIsRefusal(t *testing.T) {
 		beginQuit(t, d)
 		closeRequestAt(t, second, 1, closeAppQuit)
 	})
+}
+
+func TestStandaloneCloseTimeoutRefusesAndExpiresTheAnswer(t *testing.T) {
+	const timeout = 2 * time.Second
+	d := fixtureDesktop(t, Options{QuitTimeout: timeout, Roles: []Role{{Name: "editor", MayRefuseClose: true}}})
+	var expire func()
+	d.closeTimer = func(delay time.Duration, run func()) func() bool {
+		if delay != timeout {
+			t.Errorf("standalone close timeout = %v, want %v", delay, timeout)
+		}
+		expire = run
+		return func() bool { return true }
+	}
+	w := openFixture(t, d, "editor", "", nil)
+	w.Close()
+	first := closeRequestAt(t, w, 0, closeCompositor)
+	if expire == nil {
+		t.Fatal("standalone close did not schedule its timeout")
+	}
+	expire()
+	if w.closes != 0 {
+		t.Fatal("standalone close timeout let the window close")
+	}
+	submitCloseAnswer(t, d, w, first.ID, "allow")
+	if w.closes != 0 {
+		t.Fatal("late answer approved an expired standalone close")
+	}
+	w.Close()
+	fresh := closeRequestAt(t, w, 1, closeCompositor)
+	if fresh.ID <= first.ID {
+		t.Fatalf("fresh standalone close ID = %d, want greater than %d", fresh.ID, first.ID)
+	}
+	submitCloseAnswer(t, d, w, first.ID, "allow")
+	if w.closes != 0 {
+		t.Fatal("expired answer approved the fresh standalone close")
+	}
+	submitCloseAnswer(t, d, w, fresh.ID, "allow")
+	if w.closes != 1 {
+		t.Fatal("fresh standalone close was not approved by its own answer")
+	}
 }
 
 func TestStaleAnswerIgnored(t *testing.T) {
