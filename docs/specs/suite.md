@@ -97,7 +97,8 @@ At Query End, the kit asks the windows with `systemQuit` and concurrently
 requests a logout hold (flag 1) with a reason naming `Options.Name`. It
 waits no more than 500 ms for that request and calls `QueryEndResponse`
 within the portal's one second, regardless of the window answers. A
-duplicate Query End joins the active round.
+duplicate Query End joins the active round. A retired round cannot
+acknowledge a later Query End for the same session.
 
 A timely handle means only that a hold was requested, not that logout is
 held. On agreement the kit releases its requests and quits. A refusal

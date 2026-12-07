@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Test both early window decisions while the first logout hold request is still pending, including acknowledgement order.",
+  "evidence": "frostyard/frostui feat/suite-p5-s6b-system-quit, cross-review round 1 of ad7d2c939c2cbe22f4f606024c8b64ceec8b3575",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const (
@@ -89,9 +90,12 @@ type fakeSessionBus struct {
 	missing, badMonitor    bool
 	badSession, earlyQuery bool
 
-	mu     sync.Mutex
-	calls  []fakePortalCall
-	closed bool
+	mu             sync.Mutex
+	calls          []fakePortalCall
+	closed         bool
+	nextObject     func()
+	onResponseSend func()
+	monitorReply   chan *dbus.Signal
 }
 
 func (b *fakeSessionBus) Names() []string              { return []string{":1.7"} }
@@ -107,6 +111,13 @@ func (b *fakeSessionBus) Close() error {
 }
 func (b *fakeSessionBus) BusObject() dbus.BusObject { return b.Object(busDaemon, busDaemonPath) }
 func (b *fakeSessionBus) Object(peer string, path dbus.ObjectPath) dbus.BusObject {
+	b.mu.Lock()
+	next := b.nextObject
+	b.nextObject = nil
+	b.mu.Unlock()
+	if next != nil {
+		next()
+	}
 	return &fakeSessionObject{bus: b, peer: peer, path: path}
 }
 func (b *fakeSessionBus) matching(method string) []fakePortalCall {
@@ -157,8 +168,13 @@ func (o *fakeSessionObject) CallWithContext(ctx context.Context, method string, 
 		if b.badMonitor {
 			code = 2
 		}
-		b.signals <- &dbus.Signal{Sender: o.peer, Path: handle, Name: portalRequest + ".Response",
+		response := &dbus.Signal{Sender: o.peer, Path: handle, Name: portalRequest + ".Response",
 			Body: []any{code, map[string]dbus.Variant{"session_handle": dbus.MakeVariant(session)}}}
+		if b.monitorReply != nil {
+			b.monitorReply <- response
+		} else {
+			b.signals <- response
+		}
 		return &dbus.Call{Body: []any{handle}}
 	case portalInhibit + ".Inhibit":
 		hold := fakeHoldCall{flags: args[1].(uint32), reason: args[2].(map[string]dbus.Variant)["reason"].Value().(string),
@@ -178,6 +194,9 @@ func (o *fakeSessionObject) CallWithContext(ctx context.Context, method string, 
 }
 
 func (o *fakeSessionObject) GoWithContext(ctx context.Context, method string, flags dbus.Flags, _ chan *dbus.Call, args ...any) *dbus.Call {
+	if method == portalInhibit+".QueryEndResponse" && o.bus.onResponseSend != nil {
+		o.bus.onResponseSend()
+	}
 	call := o.CallWithContext(ctx, method, flags, args...)
 	call.Done = make(chan *dbus.Call, 1)
 	call.Done <- call
@@ -527,4 +546,250 @@ func TestNoInhibitPortalMeansNoSystemRoute(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestRetiredQueryEndCannotAcknowledgeItsSuccessor(t *testing.T) {
+	for _, mode := range []string{"canceled timer", "timely reply", "late reply", "queued send"} {
+		t.Run(mode, func(t *testing.T) {
+			withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+				method := portalInhibit + ".QueryEndResponse"
+				f.bus.onResponseSend = func() {
+					if f.d.mu.TryLock() {
+						f.d.mu.Unlock()
+						t.Error("acknowledgement send was not serialized with round retirement")
+					}
+				}
+				f.state(sessionQueryEnd)
+				a := f.holdCall(t)
+				var timer *manualPortalTimer
+				for candidate := range f.time.timers {
+					if candidate.deadline.Equal(f.time.now().Add(500 * time.Millisecond)) {
+						timer = candidate
+					}
+				}
+				if timer == nil {
+					t.Fatal("first hold did not have a deadline")
+				}
+				releaseSend := make(chan struct{})
+				defer close(releaseSend)
+				if mode == "queued send" {
+					f.bus.nextObject = func() { <-releaseSend }
+					a.returns(firstHold)
+				}
+				f.time.advance(250 * time.Millisecond)
+				f.state(sessionRunning)
+				f.state(sessionQueryEnd)
+				b := f.holdCall(t)
+				switch mode {
+				case "canceled timer":
+					if f.time.timers[timer] {
+						t.Error("retiring the round did not cancel its first hold timer")
+					}
+					f.time.advance(250 * time.Millisecond)
+					timer.run() // The scheduler may already have taken a timer's callback.
+					synctest.Wait()
+				case "late reply":
+					f.time.advance(251 * time.Millisecond)
+					a.returns(firstHold)
+					f.wantCloses(t, firstHold)
+				case "timely reply":
+					a.returns(firstHold)
+					f.wantCloses(t, firstHold)
+				case "queued send":
+					releaseSend <- struct{}{}
+					synctest.Wait()
+					f.wantCloses(t, firstHold)
+				}
+				if n := len(f.bus.matching(method)); n != 0 {
+					t.Fatalf("retired round acknowledged its successor before the successor's reply or bound: %d responses", n)
+				}
+				if mode == "canceled timer" {
+					f.time.advance(250 * time.Millisecond)
+				} else {
+					b.returns(secondHold)
+				}
+				if n := len(f.bus.matching(method)); n != 1 {
+					t.Fatalf("successor sent %d acknowledgements, want exactly one", n)
+				}
+			})
+		})
+	}
+}
+
+func TestWailsStartupRegistersAndCreatesSystemQuitMonitor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := fixtureDesktop(t, Options{})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		clock := &manualPortalClock{timers: make(map[*manualPortalTimer]bool)}
+		bus := &fakeSessionBus{clock: clock, version: 3}
+		var started func(*slog.Logger)
+		startup := systemQuitStartup{
+			onEvent: func(got *Desktop, event events.ApplicationEventType, run func(*slog.Logger)) {
+				if got != d || d.lifetime != ctx || event != events.Common.ApplicationStarted {
+					t.Error("monitor registered before Wails initialization or for the wrong event")
+				}
+				started = run
+			},
+			connect: func(context.Context) (sessionPortalBus, error) { return bus, nil },
+			clock:   systemQuitClock{clock.now, clock.after},
+		}
+		err := d.startWails(func(d *Desktop) error { d.lifetime = ctx; return nil }, startup)
+		if err != nil || started == nil {
+			t.Fatalf("Wails startup did not register the system quit monitor callback: %v", err)
+		}
+		go started(slog.New(slog.DiscardHandler))
+		synctest.Wait()
+		if n := len(bus.matching(portalInhibit + ".CreateMonitor")); n != 1 {
+			t.Fatalf("Wails startup sent %d CreateMonitor calls, want one", n)
+		}
+		cancel()
+		synctest.Wait()
+		if !bus.closed {
+			t.Fatal("system quit monitor outlived Wails")
+		}
+	})
+}
+
+func TestInvalidTeardownSignalsKeepTheRefusalHold(t *testing.T) {
+	for _, name := range []string{"Session.Closed", "NameOwnerChanged"} {
+		t.Run(name, func(t *testing.T) {
+			withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+				f.state(sessionQueryEnd)
+				f.holdCall(t).returns(firstHold)
+				f.answer(t, f.first, "refuse", "Saving edits")
+				f.holdCall(t).returns(secondHold)
+				sig := &dbus.Signal{Sender: ":1.99", Path: f.session, Name: portalSession + ".Closed"}
+				if name == "NameOwnerChanged" {
+					sig.Path, sig.Name = busDaemonPath, busDaemon+".NameOwnerChanged"
+					sig.Body = []any{sessionPortal, fakePortalOwner, ""}
+				}
+				f.bus.signals <- sig
+				synctest.Wait()
+				if f.bus.closed || len(f.bus.matching(portalRequest+".Close")) != 1 {
+					t.Fatal("invalid sender stopped the monitor or released the active refusal hold")
+				}
+				f.state(sessionRunning)
+				f.wantCloses(t, firstHold, secondHold)
+			})
+		})
+	}
+}
+
+func TestMonitorCreationWaitsForItsPortalResponse(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := fixtureDesktop(t, Options{})
+		d.lifetime = t.Context()
+		clock := &manualPortalClock{timers: make(map[*manualPortalTimer]bool)}
+		bus := &fakeSessionBus{clock: clock, version: 3, monitorReply: make(chan *dbus.Signal, 1)}
+		type result struct {
+			monitor *systemQuitMonitor
+			err     error
+		}
+		done := make(chan result, 1)
+		go func() {
+			monitor, err := openSystemQuitMonitor(d, bus, systemQuitClock{clock.now, clock.after}, slog.New(slog.DiscardHandler))
+			done <- result{monitor, err}
+		}()
+		synctest.Wait()
+		select {
+		case valid := <-bus.monitorReply:
+			invalid := *valid
+			invalid.Sender = ":1.99"
+			bus.signals <- &invalid
+			synctest.Wait()
+			if len(done) != 0 || bus.closed {
+				t.Fatal("invalid sender resolved monitor creation before the portal response")
+			}
+			bus.signals <- valid
+			synctest.Wait()
+			select {
+			case got := <-done:
+				if got.err != nil || got.monitor == nil {
+					t.Fatalf("authenticated portal response did not establish the monitor: %v", got.err)
+				}
+				if err := got.monitor.bus.Close(); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				t.Fatal("authenticated portal response did not resolve monitor creation")
+			}
+		default:
+			t.Fatal("monitor setup did not send CreateMonitor")
+		}
+	})
+}
+
+func TestEarlyWindowDecisionWaitsForQueryEndResponse(t *testing.T) {
+	t.Run("refusal", func(t *testing.T) {
+		withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+			f.state(sessionQueryEnd)
+			first := f.holdCall(t)
+			const reason = "Saving edits before logout"
+			f.answer(t, f.first, "refuse", reason)
+			if len(f.bus.holds) != 0 {
+				t.Fatal("early refusal requested its hold before Query End response")
+			}
+			first.returns(firstHold)
+			second := f.holdCall(t)
+			if second.reason != reason || len(f.bus.matching(portalInhibit+".QueryEndResponse")) != 1 {
+				t.Fatalf("early refusal lost its reason or ran before acknowledgement: %q", second.reason)
+			}
+			second.returns(secondHold)
+			f.wantCloses(t, firstHold)
+		})
+	})
+	t.Run("agreement", func(t *testing.T) {
+		withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+			f.state(sessionQueryEnd)
+			first := f.holdCall(t)
+			quit := f.d.quit
+			f.d.quit = func() {
+				if len(f.bus.matching(portalInhibit+".QueryEndResponse")) != 1 {
+					t.Error("early agreement quit before Query End response")
+				}
+				quit()
+			}
+			f.answer(t, f.first, "allow", "")
+			f.answer(t, f.second, "allow", "")
+			if f.first.closes != 0 || f.second.closes != 0 {
+				t.Fatal("early agreement bypassed the pending first response")
+			}
+			first.returns(firstHold)
+			f.wantCloses(t, firstHold)
+			if f.first.closes != 1 || f.second.closes != 1 {
+				t.Fatal("early agreement did not quit after acknowledgement")
+			}
+		})
+	})
+}
+
+func TestQueryEndSupersedesPendingAppQuit(t *testing.T) {
+	withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+		beginQuit(t, f.d)
+		old := closeRequestAt(t, f.first, 0, closeAppQuit)
+		f.state(sessionQueryEnd)
+		f.holdCall(t).returns(firstHold)
+		fresh := closeRequestAt(t, f.first, 1, closeSystemQuit)
+		closeRequestAt(t, f.second, 1, closeSystemQuit)
+		submitCloseAnswer(t, f.d, f.first, old.ID, "allow")
+		f.answer(t, f.second, "allow", "")
+		if fresh.ID <= old.ID || f.first.closes != 0 || f.second.closes != 0 {
+			t.Fatal("old app quit vote was accepted for the system quit")
+		}
+		f.answer(t, f.first, "allow", "")
+		if f.first.closes != 1 || f.second.closes != 1 {
+			t.Fatal("fresh system votes did not quit the app")
+		}
+	})
+}
+
+func TestNewerInhibitPortalOpensMonitor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, err := newSystemQuitFixture(t, func(b *fakeSessionBus) { b.version = 4 })
+		defer f.cancel()
+		if err != nil || f.systemQuitMonitor == nil || len(f.bus.matching(portalInhibit+".CreateMonitor")) != 1 {
+			t.Fatalf("Inhibit version 4 did not open a monitor: %v", err)
+		}
+	})
 }

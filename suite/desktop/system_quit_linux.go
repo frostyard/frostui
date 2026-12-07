@@ -44,6 +44,12 @@ type systemQuitClock struct {
 	after func(time.Duration, func()) func() bool
 }
 
+type systemQuitStartup struct {
+	onEvent func(*Desktop, events.ApplicationEventType, func(*slog.Logger))
+	connect func(context.Context) (sessionPortalBus, error)
+	clock   systemQuitClock
+}
+
 type systemQuitMonitor struct {
 	d       *Desktop
 	bus     sessionPortalBus
@@ -60,29 +66,42 @@ type systemQuitMonitor struct {
 type systemQuitRound struct {
 	vote      *quitRound
 	hold      dbus.ObjectPath
+	stopFirst func() bool
 	firstDone bool
 	responded bool
 	agreed    bool
 	refusal   string
 }
 
-func (d *Desktop) startSystemQuitMonitor() {
-	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+func nativeSystemQuitStartup() systemQuitStartup {
+	return systemQuitStartup{
+		onEvent: func(d *Desktop, event events.ApplicationEventType, start func(*slog.Logger)) {
+			d.app.Event.OnApplicationEvent(event, func(*application.ApplicationEvent) {
+				start(d.app.Logger)
+			})
+		},
+		connect: func(ctx context.Context) (sessionPortalBus, error) {
+			return dbus.ConnectSessionBus(dbus.WithContext(ctx), dbus.WithSignalHandler(dbus.NewSequentialSignalHandler()))
+		},
+		clock: systemQuitClock{time.Now, func(delay time.Duration, run func()) func() bool {
+			return time.AfterFunc(delay, run).Stop
+		}},
+	}
+}
+
+func (d *Desktop) startSystemQuitMonitor(startup systemQuitStartup) {
+	startup.onEvent(d, events.Common.ApplicationStarted, func(log *slog.Logger) {
 		if d.lifetime.Err() != nil {
 			return
 		}
-		bus, err := dbus.ConnectSessionBus(dbus.WithContext(d.lifetime),
-			dbus.WithSignalHandler(dbus.NewSequentialSignalHandler()))
+		bus, err := startup.connect(d.lifetime)
 		if err != nil {
-			d.app.Logger.Debug("system quit monitor unavailable", "err", err)
+			log.Debug("system quit monitor unavailable", "err", err)
 			return
 		}
-		clock := systemQuitClock{time.Now, func(delay time.Duration, run func()) func() bool {
-			return time.AfterFunc(delay, run).Stop
-		}}
-		m, err := openSystemQuitMonitor(d, bus, clock, d.app.Logger)
+		m, err := openSystemQuitMonitor(d, bus, startup.clock, log)
 		if err != nil {
-			d.app.Logger.Debug("system quit monitor unavailable", "err", err)
+			log.Debug("system quit monitor unavailable", "err", err)
 			return
 		}
 		m.listen()
@@ -251,8 +270,9 @@ func (m *systemQuitMonitor) beginRoundLocked() {
 		r.vote.system = func(allow bool, reason string) {
 			if allow {
 				r.agreed = true
-				m.round = nil
-				m.quitWhenRespondedLocked(r)
+				if r.responded {
+					m.endRoundLocked()
+				}
 			} else {
 				if reason == "" {
 					reason = "A window refused to close"
@@ -274,11 +294,21 @@ func (m *systemQuitMonitor) endRoundLocked() {
 		return
 	}
 	m.round = nil
+	if r.stopFirst != nil {
+		r.stopFirst()
+	}
 	if r.vote != nil && m.d.quitRound == r.vote {
 		m.d.cancelQuitLocked(r.vote)
 	}
-	if r.hold != "" {
-		go m.closeHold(r.hold)
+	if r.hold != "" || r.agreed {
+		go func() {
+			if r.hold != "" {
+				m.closeHold(r.hold)
+			}
+			if r.agreed {
+				m.d.quit()
+			}
+		}()
 	}
 }
 
@@ -296,6 +326,9 @@ func (m *systemQuitMonitor) requestHoldLocked(r *systemQuitRound, reason string,
 		defer m.d.mu.Unlock()
 		expire()
 	})
+	if first {
+		r.stopFirst = stop
+	}
 	go func() {
 		// Keep reading until a reply or bus teardown, even past the decision deadline.
 		var handle dbus.ObjectPath
@@ -341,31 +374,32 @@ func (m *systemQuitMonitor) respondLocked(r *systemQuitRound) {
 	r.firstDone = true
 	go func() {
 		ctx, cancel := context.WithTimeout(m.d.lifetime, portalIOTime)
-		call := m.bus.Object(m.owner, portalDesktop).GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, m.session)
-		m.d.mu.Lock()
-		r.responded = true
-		if m.round == r && r.refusal != "" {
-			m.requestHoldLocked(r, r.refusal, false)
-		}
-		m.quitWhenRespondedLocked(r)
-		m.d.mu.Unlock()
 		defer cancel()
-		if reply := <-call.Done; reply.Err != nil {
-			m.log.Debug("send Query End response", "err", reply.Err)
+		portal := m.bus.Object(m.owner, portalDesktop)
+		if call := m.dispatchQueryEnd(ctx, r, portal); call != nil {
+			if reply := <-call.Done; reply.Err != nil {
+				m.log.Debug("send Query End response", "err", reply.Err)
+			}
 		}
 	}()
 }
 
-func (m *systemQuitMonitor) quitWhenRespondedLocked(r *systemQuitRound) {
-	if !r.agreed || !r.responded {
-		return
+func (m *systemQuitMonitor) dispatchQueryEnd(ctx context.Context, r *systemQuitRound, portal dbus.BusObject) *dbus.Call {
+	m.d.mu.Lock()
+	defer m.d.mu.Unlock()
+	if m.round != r || ctx.Err() != nil {
+		return nil
 	}
-	go func() {
-		if r.hold != "" {
-			m.closeHold(r.hold)
-		}
-		m.d.quit()
-	}()
+	// The protocol identifies only the session, not the round. Serialize
+	// validation through the write (but not the reply) with round retirement.
+	call := portal.GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, m.session)
+	r.responded = true
+	if r.agreed {
+		m.endRoundLocked()
+	} else if r.refusal != "" {
+		m.requestHoldLocked(r, r.refusal, false)
+	}
+	return call
 }
 
 func (m *systemQuitMonitor) closeHold(handle dbus.ObjectPath) {

@@ -143,7 +143,9 @@ type Desktop struct {
 
 // New constructs the process's Wails application. Call it before App.Run.
 func New(options Options) (*Desktop, error) {
-	return startDesktop(options, nativePagePlatform(), openSink, (*Desktop).startWails)
+	return startDesktop(options, nativePagePlatform(), openSink, func(d *Desktop) error {
+		return d.startWails((*Desktop).initializeNativeWails, nativeSystemQuitStartup())
+	})
 }
 
 func startDesktop(
@@ -198,7 +200,15 @@ func startDesktop(
 	return d, nil
 }
 
-func (d *Desktop) startWails() error {
+func (d *Desktop) startWails(initialize func(*Desktop) error, startup systemQuitStartup) error {
+	if err := initialize(d); err != nil {
+		return err
+	}
+	d.startSystemQuitMonitor(startup)
+	return nil
+}
+
+func (d *Desktop) initializeNativeWails() error {
 	if application.Get() != nil {
 		return errors.New("a Wails application already exists")
 	}
@@ -213,7 +223,6 @@ func (d *Desktop) startWails() error {
 	}
 	d.startTray()
 	d.notify = nativeNotifications(d)
-	d.startSystemQuitMonitor()
 	return nil
 }
 
