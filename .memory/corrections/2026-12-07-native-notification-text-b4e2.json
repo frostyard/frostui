@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Assert the exact native notification body: use named entities for markup delimiters and leave both quotes literal.",
+  "evidence": "P5-S5a cross-review round 1, B2, head 1e67aa73c7c0cb5597b9177ffa5f7cbdff24a2e7.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

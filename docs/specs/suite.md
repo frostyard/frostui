@@ -74,8 +74,9 @@ item's title. A click calls the app, or raises its close-to-tray windows
 if no callback was supplied. Closing a role marked `CloseToTray` hides
 it only while a desktop host has registered the app's tray item.
 Otherwise the window closes and the app quits, even with other roles
-open. Hiding keeps the window and its page alive. Other builds have no
-native tray support yet.
+open. Hiding keeps the window and its page alive. A dependent window
+still closes with its `ClosesWith` owner, without hiding or asking the
+app to quit. Other builds have no native tray support yet.
 
 On Linux with GTK 4 and cgo, suite role windows use a client-side frame
 if `CSD` is enabled. Draggable content uses the GTK title-bar double-click

@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +17,8 @@ const (
 	notificationService = "org.freedesktop.Notifications"
 	notificationPath    = "/org/freedesktop/Notifications"
 )
+
+var notificationBodyEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 type notificationBus interface {
 	Connected() bool
@@ -138,7 +140,7 @@ func notificationSenderOn(lifetime context.Context, connect func(context.Context
 		}
 		var id uint32
 		err = bus.Object(owner, notificationPath).CallWithContext(ctx, notificationService+".Notify", 0,
-			identity.name, uint32(0), "", request.Title, html.EscapeString(request.Body), actions,
+			identity.name, uint32(0), "", request.Title, notificationBodyEscaper.Replace(request.Body), actions,
 			map[string]dbus.Variant{"desktop-entry": dbus.MakeVariant(identity.appID)}, int32(-1)).Store(&id)
 		if err != nil {
 			return fmt.Errorf("show desktop notification: %w", err)

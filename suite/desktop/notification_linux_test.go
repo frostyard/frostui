@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"testing/synctest"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -41,7 +42,12 @@ func (o inertObject) CallWithContext(_ context.Context, method string, _ dbus.Fl
 }
 
 func TestNotificationClickCarriesAppID(t *testing.T) {
+	synctest.Test(t, checkNotificationClick)
+}
+
+func checkNotificationClick(t *testing.T) {
 	const owner = ":1.20"
+	const body = `Bob's "notes" < & >`
 	clicks := make(chan [2]string, 2)
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}}, Notifications: NotificationCallbacks{
 		AppID: func(id string) string { return "org.example." + id },
@@ -49,6 +55,7 @@ func TestNotificationClickCarriesAppID(t *testing.T) {
 	}})
 	ctx := context.WithValue(t.Context(), application.WindowKey, openFixture(t, d, "main", "", nil))
 	var id uint32 = 40
+	offeredDefault := make(map[uint32]bool)
 	bus := &inertBus{object: func(dest string, path dbus.ObjectPath) dbus.BusObject {
 		return inertObject{reply: func(method string, args []any) *dbus.Call {
 			switch {
@@ -59,6 +66,14 @@ func TestNotificationClickCarriesAppID(t *testing.T) {
 					t.Errorf("native desktop entry = %v, want %s", got, want)
 				}
 				id++
+				if got, want := args[4], `Bob's "notes" &lt; &amp; &gt;`; got != want {
+					t.Errorf("native notification body = %q, want %q", got, want)
+				}
+				actions, _ := args[5].([]string)
+				offeredDefault[id] = slices.Equal(actions, []string{"default", ""})
+				if !offeredDefault[id] {
+					t.Errorf("native notification actions = %q, want [default \"\"]", actions)
+				}
 				return &dbus.Call{Body: []any{id}}
 			default:
 				return &dbus.Call{Err: errors.New("unexpected notification request: " + method)}
@@ -73,7 +88,7 @@ func TestNotificationClickCarriesAppID(t *testing.T) {
 	}()
 	service := newPageDesktop(d)
 	for _, key := range []string{"Saved", "Ready"} {
-		if err := service.Notify(ctx, notificationRequest{ID: key, Title: key}); err != nil {
+		if err := service.Notify(ctx, notificationRequest{ID: key, Title: key, Body: body}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -81,11 +96,15 @@ func TestNotificationClickCarriesAppID(t *testing.T) {
 		t.Fatal("expected two native IDs, a signal subscription and no click before activation")
 	}
 	for i, key := range []string{"Ready", "Saved"} {
-		bus.signals <- notificationSignal(owner, "ActionInvoked", 42-uint32(i), "default")
-		// The last send cannot complete until the listener moves past the click.
-		for range cap(bus.signals) + 1 {
-			bus.signals <- &dbus.Signal{}
+		nativeID := 42 - uint32(i)
+		if offeredDefault[nativeID] {
+			select {
+			case bus.signals <- notificationSignal(owner, "ActionInvoked", nativeID, "default"):
+			default:
+				t.Fatal("native notification signal buffer could not accept a click")
+			}
 		}
+		synctest.Wait()
 		select {
 		case got := <-clicks:
 			if want := [2]string{"org.example." + key, key}; got != want {

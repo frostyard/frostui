@@ -178,6 +178,18 @@ func (p *nativeProbe) openMenu(t *testing.T) {
 	p.expect(t, menuReady)
 }
 
+func TestDesktopStartupWiresNativeServices(t *testing.T) {
+	binary := os.Getenv("SUITE_NATIVE_FIXTURE_BIN")
+	if binary == "" {
+		t.Fatal("SUITE_NATIVE_FIXTURE_BIN is required")
+	}
+	cmd := exec.CommandContext(t.Context(), binary)
+	cmd.Env = append(os.Environ(), "SUITE_NATIVE_FIXTURE=startup")
+	if output, err := cmd.CombinedOutput(); err != nil || !bytes.Contains(output, []byte("NATIVE STARTUP WIRED")) {
+		t.Fatalf("native startup fixture: %v\n%s", err, output)
+	}
+}
+
 func TestNativePopoverReturnsChoice(t *testing.T) {
 	p := newNativeProbe(t, "popover", "")
 	p.openMenu(t)

@@ -4,11 +4,16 @@ package desktop
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,6 +36,9 @@ func TestMain(m *testing.M) {
 }
 
 func runNativeFixture(mode string) error {
+	if mode == "startup" {
+		return checkNativeStartup()
+	}
 	csd := mode == "maximize"
 	if csd {
 		observeTitlebarDecision = func(x, y float64, draggable bool, action string) {
@@ -200,6 +208,42 @@ func runNativeFixture(mode string) error {
 		}
 	}()
 	return d.App().Run()
+}
+
+func checkNativeStartup() error {
+	var icon bytes.Buffer
+	if err := png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		return err
+	}
+	d, err := New(Options{ID: "org.example.suitestartup", Name: "Startup", Tray: TrayCallbacks{Icon: icon.Bytes()}})
+	if err != nil {
+		return err
+	}
+	defer d.sink.close()
+	if d.quit == nil || reflect.ValueOf(d.quit).Pointer() != reflect.ValueOf(d.App().Quit).Pointer() {
+		return errors.New("startup did not wire the Wails quit callback")
+	}
+	if d.notify == nil {
+		return errors.New("startup did not wire the native notification sender")
+	}
+	if d.trayHosted == nil {
+		return errors.New("startup did not wire the native tray host probe")
+	}
+	tray, ok := d.tray.(*application.SystemTray)
+	if !ok || tray.Label() != "Startup" {
+		return errors.New("startup did not create and refresh the Wails tray")
+	}
+	// Before App.Run, Wails has stored these settings but has not exported
+	// a tray on the bus. Inspect them without starting a real tray service.
+	value := reflect.ValueOf(tray).Elem()
+	if stored := value.FieldByName("icon"); !stored.IsValid() || !bytes.Equal(stored.Bytes(), icon.Bytes()) {
+		return errors.New("startup did not set the Wails tray icon")
+	}
+	if click := value.FieldByName("clickHandler"); !click.IsValid() || click.Pointer() != reflect.ValueOf(d.trayClicked).Pointer() {
+		return errors.New("startup did not wire the Wails tray click callback")
+	}
+	fmt.Println("NATIVE STARTUP WIRED")
+	return nil
 }
 
 const nativePolicyFixtureJS = `

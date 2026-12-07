@@ -359,6 +359,35 @@ func TestClosesWith(t *testing.T) {
 	}
 }
 
+func TestCloseWithOwnerBypassesHostedTray(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{
+		{Name: "owner"},
+		{Name: "dependent", ClosesWith: "owner", CloseToTray: true},
+	}})
+	d.trayHosted = func() bool { return true }
+	quits := 0
+	d.quit = func() { quits++ }
+	owner := openFixture(t, d, "owner", "", nil)
+	dependent := openFixture(t, d, "dependent", "", nil)
+	lifetime, live := d.WindowContext(dependent)
+	if !live {
+		t.Fatal("dependent was not open")
+	}
+	dependent.Close()
+	if dependent.closes != 0 || !slices.Equal(dependent.raised, []string{"hide"}) || lifetime.Err() != nil || quits != 0 {
+		t.Fatal("direct close did not hide the dependent without closing it or quitting")
+	}
+	owner.Close()
+	if _, live := d.WindowContext(dependent); live || lifetime.Err() != context.Canceled || dependent.closes != 1 {
+		t.Fatalf("owner close did not close the dependent and its lifetime: live=%v err=%v closes=%d",
+			live, lifetime.Err(), dependent.closes)
+	}
+	d.trayClicked()
+	if quits != 0 || !slices.Equal(dependent.raised, []string{"hide"}) {
+		t.Fatalf("owner close quit the app or tray click raised the closed dependent: quits=%d actions=%v", quits, dependent.raised)
+	}
+}
+
 func TestOpenFromCreationCallback(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{
 		{Name: "owner", Title: "Owner"},
@@ -443,8 +472,10 @@ func TestOpenWhileMatchingWindowIsPending(t *testing.T) {
 func TestClosesWithPendingDependent(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{
 		{Name: "owner"},
-		{Name: "dependent", ClosesWith: "owner"},
+		{Name: "dependent", ClosesWith: "owner", CloseToTray: true},
 	}})
+	d.trayHosted = func() bool { return true }
+	d.quit = func() { t.Error("closing a pending dependent quit the app") }
 	owner := openFixture(t, d, "owner", "", nil)
 	create := d.create
 	d.create = func(options application.WebviewWindowOptions) application.Window {
