@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ type nativeProbe struct {
 	window string
 }
 
-func newNativeProbe(t *testing.T, mode string) *nativeProbe {
+func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	t.Helper()
 	binary := os.Getenv("SUITE_NATIVE_FIXTURE_BIN")
 	if binary == "" {
@@ -33,6 +34,18 @@ func newNativeProbe(t *testing.T, mode string) *nativeProbe {
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Env = append(os.Environ(), "SUITE_NATIVE_FIXTURE="+mode)
+	if action != "" {
+		config := t.TempDir()
+		gtk := filepath.Join(config, "gtk-4.0")
+		if err := os.Mkdir(gtk, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		settings := "[Settings]\ngtk-double-click-distance=5\ngtk-titlebar-double-click=" + action + "\n"
+		if err := os.WriteFile(filepath.Join(gtk, "settings.ini"), []byte(settings), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd.Env = append(cmd.Env, "XDG_CONFIG_HOME="+config)
+	}
 	var diagnostics bytes.Buffer
 	cmd.Stderr = &diagnostics
 	input, err := cmd.StdinPipe()
@@ -68,7 +81,7 @@ func (p *nativeProbe) expect(t *testing.T, want string) {
 			t.Log(event)
 			return
 		}
-		if strings.HasPrefix(event, "CHOICE ") {
+		if strings.HasPrefix(event, "CHOICE ") || strings.HasPrefix(event, "DECISION ") {
 			t.Fatalf("wanted %s, fixture reported %s", want, event)
 		}
 	}
@@ -93,7 +106,7 @@ func (p *nativeProbe) openMenu(t *testing.T) {
 }
 
 func TestNativePopoverReturnsChoice(t *testing.T) {
-	p := newNativeProbe(t, "popover")
+	p := newNativeProbe(t, "popover", "")
 	p.openMenu(t)
 	p.command(t, "xdotool", "mousemove", "--window", p.window, "65", "89", "click", "1")
 	p.expect(t, `CHOICE "picked" <nil>`)
@@ -102,28 +115,70 @@ func TestNativePopoverReturnsChoice(t *testing.T) {
 	p.expect(t, `CHOICE "" <nil>`)
 }
 
-func TestDoubleClickMaximizes(t *testing.T) {
-	p := newNativeProbe(t, "maximize")
-	p.command(t, "xdotool", "mousemove", "--window", p.window, "130", "20", "click", "--repeat", "2", "--delay", "40", "1")
+const (
+	maxVert = "_NET_WM_STATE_MAXIMIZED_VERT"
+	maxHorz = "_NET_WM_STATE_MAXIMIZED_HORZ"
+	hidden  = "_NET_WM_STATE_HIDDEN"
+)
+
+func (p *nativeProbe) click(t *testing.T, x, y, count string) {
+	t.Helper()
+	p.command(t, "xdotool", "mousemove", "--window", p.window, x, y, "click", "--repeat", count, "--delay", "40", "1")
+}
+
+func (p *nativeProbe) waitForState(t *testing.T, atoms ...string) string {
+	t.Helper()
 	ticks := time.NewTicker(20 * time.Millisecond)
 	defer ticks.Stop()
-	var state []byte
+	var state string
 	for {
 		current, err := exec.CommandContext(p.ctx, "xprop", "-id", p.window, "_NET_WM_STATE").Output()
 		if err == nil {
-			state = current
+			state = strings.TrimSpace(string(current))
 		} else if p.ctx.Err() == nil {
 			t.Fatalf("read X11 window state: %v", err)
 		}
-		if bytes.Contains(state, []byte("_NET_WM_STATE_MAXIMIZED_VERT")) &&
-			bytes.Contains(state, []byte("_NET_WM_STATE_MAXIMIZED_HORZ")) {
-			t.Log(strings.TrimSpace(string(state)))
-			return
+		present := true
+		for _, atom := range atoms {
+			present = present && strings.Contains(state, atom)
+		}
+		if present {
+			t.Log(state)
+			return state
 		}
 		select {
 		case <-ticks.C:
 		case <-p.ctx.Done():
-			t.Fatalf("did not observe both maximize atoms; last X11 state: %s", state)
+			t.Fatalf("did not observe window state %v; last X11 state: %s", atoms, state)
 		}
 	}
+}
+
+func TestDoubleClickMaximizes(t *testing.T) {
+	p := newNativeProbe(t, "maximize", "toggle-maximize")
+	state := p.command(t, "xprop", "-id", p.window, "_NET_WM_STATE")
+	if strings.Contains(state, maxVert) || strings.Contains(state, maxHorz) {
+		t.Fatalf("window started maximized: %s", state)
+	}
+	// If a single press acts, its decision precedes the distant double-click.
+	p.click(t, "40", "20", "1")
+	p.click(t, "130", "20", "2")
+	p.expect(t, "DECISION 130 20 true toggle-maximize")
+	maximized := p.waitForState(t, maxVert, maxHorz)
+
+	p.click(t, "130", "120", "2")
+	p.expect(t, "DECISION 130 120 false none")
+	if state := p.command(t, "xprop", "-id", p.window, "_NET_WM_STATE"); state != maximized {
+		t.Fatalf("non-draggable double-click changed window state from %s to %s", maximized, state)
+	}
+}
+
+func TestDoubleClickHonorsGTKSetting(t *testing.T) {
+	p := newNativeProbe(t, "maximize", "minimize")
+	if state := p.command(t, "xprop", "-id", p.window, "_NET_WM_STATE"); strings.Contains(state, hidden) {
+		t.Fatalf("window started hidden: %s", state)
+	}
+	p.click(t, "130", "20", "2")
+	p.expect(t, "DECISION 130 20 true minimize")
+	p.waitForState(t, hidden)
 }

@@ -26,6 +26,9 @@ import (
 
 var nativeDesktop atomic.Pointer[Desktop]
 
+// Set only by the live fixture before GTK starts.
+var observeTitlebarDecision func(x, y float64, draggable bool, action string)
+
 func installNative(d *Desktop) error {
 	if C.suite_install() == 0 {
 		return errors.New("register GTK window integration")
@@ -79,8 +82,15 @@ func gtkBool(v bool) C.gboolean {
 }
 
 //export suiteClickAction
-func suiteClickAction(action *C.char) C.int {
-	switch doubleClickSetting(C.GoString(action)) {
+func suiteClickAction(setting *C.char, x, y C.double, draggable C.gboolean) C.int {
+	action := "none"
+	if draggable != 0 {
+		action = doubleClickSetting(C.GoString(setting))
+	}
+	if observeTitlebarDecision != nil {
+		observeTitlebarDecision(float64(x), float64(y), draggable != 0, action)
+	}
+	switch action {
 	case "toggle-maximize":
 		return 1
 	case "minimize":

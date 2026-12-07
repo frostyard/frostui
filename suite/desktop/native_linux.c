@@ -3,7 +3,7 @@
 #include "native_linux.h"
 
 extern void suiteConfigureView(WebKitWebView *, GtkWindow *, guint);
-extern int suiteClickAction(char *);
+extern int suiteClickAction(char *, double, double, gboolean);
 extern void suiteMenuChoice(uintptr_t, char *);
 
 static guint window_added;
@@ -74,16 +74,20 @@ void suite_window_menu(GtkWindow *win) {
 }
 
 static void titlebar_action(GObject *object, GAsyncResult *result, gpointer data) {
+	GdkEvent *event = data;
 	WebKitWebView *view = WEBKIT_WEB_VIEW(object);
 	JSCValue *value = webkit_web_view_evaluate_javascript_finish(view, result, NULL);
 	GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(view));
-	if (value != NULL && jsc_value_to_boolean(value) && GTK_IS_WINDOW(root)) {
+	if (value != NULL && GTK_IS_WINDOW(root)) {
 		GtkWindow *win = GTK_WINDOW(root);
-		if (gdk_button_event_get_button(data) == GDK_BUTTON_SECONDARY) {
-			show_window_menu(win, data);
+		gboolean draggable = jsc_value_to_boolean(value);
+		if (gdk_button_event_get_button(event) == GDK_BUTTON_SECONDARY) {
+			if (draggable) show_window_menu(win, event);
 		} else {
+			double x = 0, y = 0;
+			gdk_event_get_position(event, &x, &y);
 			char *action = suite_click_setting();
-			switch (suiteClickAction(action)) {
+			switch (suiteClickAction(action, x, y, draggable)) {
 			case 1:
 				if (gtk_window_is_maximized(win)) gtk_window_unmaximize(win);
 				else gtk_window_maximize(win);
@@ -94,7 +98,7 @@ static void titlebar_action(GObject *object, GAsyncResult *result, gpointer data
 		}
 	}
 	g_clear_object(&value);
-	gdk_event_unref(data);
+	gdk_event_unref(event);
 }
 
 typedef struct { gint64 at; double x, y; } Press;

@@ -138,8 +138,8 @@ func UnexpectedExport() {}
 	}
 }
 
-// moduleRequireProblems checks the module line and Wails as the one direct
-// requirement. Transitive dependencies may appear with // indirect.
+// moduleRequireProblems checks the module line and the two direct
+// requirements. Transitive dependencies may appear with // indirect.
 func moduleRequireProblems(gomod []byte) []string {
 	text := strings.ReplaceAll(string(gomod), "\r\n", "\n")
 	var problems []string
@@ -192,7 +192,9 @@ func TestModuleRequiresOnlyWailsAndGodbus(t *testing.T) {
 func TestModuleRequireProblemsFixture(t *testing.T) {
 	module := "module " + suiteModule + "\n\ngo 1.27.4\n\n"
 	wails := "require " + wailsModule + " v3.0.0\n"
+	godbus := "require " + godbusModule + " v5.2.2\n"
 	block := "require (\n\t" + wailsModule + " v3.0.0\n\t" + godbusModule + " v5.2.2"
+	extra := "example.org/elsewhere v1.0.0\n"
 	for text, want := range map[string]int{
 		module + wails: 1,
 		strings.ReplaceAll(module+block+"\n)\n", "\n", "\r\n"): 0,
@@ -200,9 +202,11 @@ func TestModuleRequireProblemsFixture(t *testing.T) {
 		module + block + "\n)\n":                               0,
 		"module example.org/other\n" + block + "\n)\n":         1,
 		"module example.org/other\r\n" + block + "\n)\n":       1,
-		module: 1,
-		module + "require " + godbusModule + " v5.2.2\n":          1,
-		module + wails + "require example.org/elsewhere v1.0.0\n": 1,
+		module:                                  1,
+		module + godbus:                         1,
+		module + wails + godbus:                 0,
+		module + block + "\n\t" + extra + ")\n": 1,
+		module + wails + godbus + "require " + extra: 1,
 	} {
 		if got := len(moduleRequireProblems([]byte(text))); got != want {
 			t.Errorf("moduleRequireProblems(%q) reported %d problems, want %d", text, got, want)

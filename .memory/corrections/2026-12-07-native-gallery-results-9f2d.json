@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite gallery",
+  "correction": "The native live gate requires a successful result for every named case; a successful Go test process does not prove the selector matched.",
+  "evidence": "frostyard/frostui feat/p5-s3a-linux-window-menus, cross-review round 1 of head caa22f01d997510dc5c4e6876ff830dcb0cc587e.",
+  "promoted_to": "suite/gallery/live.sh"
+}

@@ -28,6 +28,11 @@ func TestMain(m *testing.M) {
 }
 
 func runNativeFixture(csd bool) error {
+	if csd {
+		observeTitlebarDecision = func(x, y float64, draggable bool, action string) {
+			fmt.Printf("DECISION %.0f %.0f %t %s\n", x, y, draggable, action)
+		}
+	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -35,8 +40,9 @@ func runNativeFixture(csd bool) error {
 		}
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, `<!doctype html><title>Native window fixture</title>
-			<style>body {margin:0} header {height:46px; --wails-draggable:drag}</style>
-			<header>Native window fixture</header>`)
+			<style>body {margin:0} header {height:46px; --wails-draggable:drag}
+			main {height:180px; --wails-draggable:no-drag}</style>
+			<header>Native window fixture</header><main>Content</main>`)
 	})
 	d, err := New(Options{
 		ID: "org.example.suitenativeprobe", CSD: csd,
