@@ -227,6 +227,16 @@ func checkNativeStartup() error {
 		return err
 	}
 	defer d.sink.close()
+	var launcherWired bool
+	for _, registered := range d.App().Config().Services {
+		if service, ok := registered.Instance().(*pageDesktop); ok {
+			launcherWired = service.launch != nil &&
+				reflect.ValueOf(service.launch).Pointer() == reflect.ValueOf(launchDesktopEntry).Pointer()
+		}
+	}
+	if !launcherWired {
+		return errors.New("startup did not wire the Desktop service to the native GIO launcher")
+	}
 	if d.quit == nil || reflect.ValueOf(d.quit).Pointer() != reflect.ValueOf(d.App().Quit).Pointer() {
 		return errors.New("startup did not wire the Wails quit callback")
 	}

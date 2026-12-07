@@ -29,10 +29,7 @@ func runDropReceiver() error {
 				import "/wails/runtime.js";
 				const report = (event) => fetch("/drop-report?" + new URLSearchParams({ event }));
 				const drops = [];
-				window.addEventListener("frostui:file-drop", (event) => {
-					drops.push(event.detail);
-					report("DROP DELIVERED " + location.pathname + " " + JSON.stringify(event.detail));
-				});
+				window.addEventListener("frostui:file-drop", (event) => drops.push(event.detail));
 				window.addEventListener("suite:inspect-drops", () =>
 					report("DROP STATE " + location.pathname + " " + JSON.stringify(drops)));
 				await report("DROP READY " + location.pathname);
@@ -130,20 +127,22 @@ func TestNativeFileDropWiring(t *testing.T) {
 		})
 		return input, bufio.NewScanner(output)
 	}
-	expect := func(events *bufio.Scanner, prefix string, want ...string) {
+	read := func(events *bufio.Scanner, prefix string) string {
 		t.Helper()
 		for events.Scan() {
 			got := events.Text()
 			if strings.HasPrefix(got, prefix) {
-				for _, item := range want {
-					if got == item {
-						return
-					}
-				}
-				t.Fatalf("want %q, got %q", strings.Join(want, " or "), got)
+				return got
 			}
 		}
-		t.Fatalf("waiting for %q: scanner=%v context=%v", want, events.Err(), ctx.Err())
+		t.Fatalf("waiting for %q: scanner=%v context=%v", prefix, events.Err(), ctx.Err())
+		return ""
+	}
+	expect := func(events *bufio.Scanner, prefix, want string) {
+		t.Helper()
+		if got := read(events, prefix); got != want {
+			t.Fatalf("want %q, got %q", want, got)
+		}
 	}
 	xdo := func(args ...string) string {
 		t.Helper()
@@ -176,7 +175,7 @@ func TestNativeFileDropWiring(t *testing.T) {
 	destination := window("Suite Drop Receiver")
 	xdo("windowmove", window("Suite Drop Preview"), "440", "460")
 	xdo("windowmove", destination, "440", "100")
-	drag := func(sourceEvents *bufio.Scanner, accept string, outcome ...string) {
+	drag := func(sourceEvents *bufio.Scanner, accept string) string {
 		t.Helper()
 		source := window("Suite Drop Source")
 		xdo("windowmove", source, "40", "100", "windowactivate", "--sync", source)
@@ -187,18 +186,28 @@ func TestNativeFileDropWiring(t *testing.T) {
 		xdo("mousemove", "--sync", "--window", destination, "120", "115")
 		expect(receiver, "DROP ACCEPT", accept)
 		xdo("mouseup", "1")
-		expect(sourceEvents, "DRAG FINISHED", outcome...)
+		return read(sourceEvents, "DRAG FINISHED")
 	}
 	send("local")
-	drag(receiver, "DROP ACCEPT local=1 accepted=0", "DRAG FINISHED accepted=0", "DRAG FINISHED accepted=1")
+	drag(receiver, "DROP ACCEPT local=1 accepted=0")
 	send("read-editor")
 	expect(receiver, "DROP STATE", "DROP STATE / []")
 	// Close the fixture's local source before looking for the other process.
 	send("close-local")
 	expect(receiver, "DROP SOURCE CLOSED", "DROP SOURCE CLOSED")
 	_, remote := start("drop-source")
-	drag(remote, "DROP ACCEPT local=0 accepted=1", "DRAG FINISHED accepted=1")
-	expect(receiver, "DROP DELIVERED", `DROP DELIVERED / {"paths":["/suite-inert-drop.txt"]}`)
+	outcome := drag(remote, "DROP ACCEPT local=0 accepted=1")
+	// GTK has finished the drop and queued its WebKit script before the source
+	// reports completion. Query both views even when no drop event was sent.
+	send("read-editor")
+	editorState := read(receiver, "DROP STATE / ")
 	send("read-preview")
-	expect(receiver, "DROP STATE", "DROP STATE /preview []")
+	previewState := read(receiver, "DROP STATE /preview ")
+	const wantEditor = `DROP STATE / [{"paths":["/suite-inert-drop.txt","/suite-inert-second.txt"]}]`
+	if editorState != wantEditor || previewState != "DROP STATE /preview []" {
+		t.Fatalf("delivered drop state: editor=%q preview=%q; want editor=%q preview empty", editorState, previewState, wantEditor)
+	}
+	if outcome != "DRAG FINISHED accepted=1" {
+		t.Fatalf("external drag did not complete successfully: %s", outcome)
+	}
 }

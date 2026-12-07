@@ -39,11 +39,15 @@ static GtkWindow *fixture_drag_source(void) {
 	GtkWidget *label = gtk_label_new("Inert file drag source");
 	gtk_window_set_child(GTK_WINDOW(win), label);
 
-	GFile *file = g_file_new_for_path("/suite-inert-drop.txt");
+	GFile *files[] = {
+		g_file_new_for_path("/suite-inert-drop.txt"),
+		g_file_new_for_uri("https://example.invalid/suite-inert-drop.txt"),
+		g_file_new_for_path("/suite-inert-second.txt"),
+	};
 	GValue value = G_VALUE_INIT;
 	g_value_init(&value, GDK_TYPE_FILE_LIST);
-	g_value_take_boxed(&value, gdk_file_list_new_from_array(&file, 1));
-	g_object_unref(file);
+	g_value_take_boxed(&value, gdk_file_list_new_from_array(files, G_N_ELEMENTS(files)));
+	for (guint i = 0; i < G_N_ELEMENTS(files); i++) g_object_unref(files[i]);
 	GdkContentProvider *provider = gdk_content_provider_new_for_value(&value);
 	g_value_unset(&value);
 	GtkEventController *press = gtk_event_controller_legacy_new();

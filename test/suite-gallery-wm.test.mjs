@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url));
 
-function runSession(t, mode, activation = "ready") {
+function runSession(t, mode, activation = "ready", nativeDrop) {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-wm-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -17,6 +17,20 @@ function runSession(t, mode, activation = "ready") {
     writeFileSync(file, `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
 
   writeCommand(join(bin, "openbox"), "exit 0");
+  if (nativeDrop !== undefined) {
+    writeCommand(join(dir, "native-tests"), `
+pattern=\${4:2:-2}
+IFS='|' read -ra tests <<< "$pattern"
+printf -- '--- PASS: %s (0.00s)\\n' "\${tests[@]}"
+`);
+    writeCommand(join(dir, "native-fixture"), `
+case "$NATIVE_DROP:$4" in
+  'selected:^TestNativeFileDropWiring$') printf -- '--- PASS: TestNativeFileDropWiring (0.00s)\\n' ;;
+  *) printf 'testing: warning: no tests to run\\n' ;;
+esac
+printf 'PASS\\n'
+`);
+  }
   writeCommand(join(dir, "gallery"), `
 while [[ $1 != -events ]]; do shift; done
 printf 'armed\\nlayout 40 50\\nfocus primary solid 2 2 618AA0 3.72 1.76\\nfocus danger solid 2 2 618AA0 3.72 1.89\\ninvalid fixture reached capture verification\\n' > "$2"
@@ -85,7 +99,7 @@ esac
   const backoff = join(dir, "backoff");
   writeFileSync(calls, "");
   writeFileSync(backoff, "");
-  const result = spawnSync("bash", [script, "--session", dir], {
+  const result = spawnSync("bash", [script, "--session", dir, ...(nativeDrop === undefined ? [] : ["--native-tests"])], {
     encoding: "utf8",
     env: {
       ...process.env,
@@ -95,6 +109,8 @@ esac
       INPUT_CALLS: calls,
       BACKOFF_CALLS: backoff,
       ACTIVATION: activation,
+      NATIVE_DROP: nativeDrop ?? "",
+      SUITE_LIVE_NATIVE_PATTERN: "",
       SUITE_LIVE_POLICY: "frostmail",
       SUITE_LIVE_PROBE: "",
       SUITE_LIVE_TIMEOUT: "3",
@@ -151,4 +167,16 @@ test("gallery does not resend input after activation succeeds", (t) => {
   assert.match(result.stderr, /could not send primary keyboard focus/);
   assert.deepEqual(result.calls.slice(1), ["getactivewindow", "key Tab"]);
   assert.deepEqual(result.backoff, []);
+});
+
+test("gallery requires a named native drop PASS even when the binary exits zero", (t) => {
+  const passed = runSession(t, "ready", "ready", "selected");
+  assert.match(passed.stdout, /native drop tests passed 1\/1/);
+  assert.match(passed.stderr, /invalid fixture reached capture verification/);
+  const zeroMatch = runSession(t, "ready", "ready", "zero-match");
+  assert.equal(zeroMatch.status, 1);
+  assert.match(zeroMatch.stdout, /no tests to run/);
+  assert.match(zeroMatch.stdout, /native drop tests passed 0\/1/);
+  assert.match(zeroMatch.stderr, /missing successful native test result: TestNativeFileDropWiring/);
+  assert.doesNotMatch(zeroMatch.stderr, /invalid fixture reached capture verification/);
 });
