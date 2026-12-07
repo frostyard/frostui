@@ -4,7 +4,8 @@ Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md),
 [ADR-0018](../adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md),
-[ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md).
+[ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md),
+[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md).
 Contracts: the web package's [spec](../specs/suite-web.md) moves here from
 lodge, and the Go module's [spec](../specs/suite.md) pins its imports, its
 API and its tag. Each grows with the exports it pins.
@@ -419,6 +420,15 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
+  - **A quit from the system** reaches the kit on Linux from the desktop
+    portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3;
+    [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
+    At Query End the kit asks the windows, requests a logout hold that
+    names the app, and answers the portal within its second. Agreement
+    releases the hold and quits. A refusal requests a second hold with the
+    window's reason, and the first goes only once the second has a handle.
+    A late handle is closed on arrival. The portal proves no hold, so a
+    hold is best effort.
   - **A quit asks every window that may refuse, and closes none until all
     have agreed**, so a later refusal leaves no window half-closed. A
     window that does not answer within the app's timeout has refused. A
@@ -542,6 +552,8 @@ exports nothing.
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
   - no tray host: no tray, and closing the main window quits;
+  - no Inhibit portal of version 3: no quit from the system, and the
+    session ends the app as it would without the kit;
   - no spelling languages.
 
 **Page policy.** The kit holds it, and an app adds to it, never removes

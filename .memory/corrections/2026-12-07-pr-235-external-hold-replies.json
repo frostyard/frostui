@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "A plan step that relies on an external hold or acknowledgement specifies delayed, failed and unavailable replies, its deadline in each case and what it claims without proof; a new external integration of that kind gets an ADR first.",
+  "evidence": "frostyard/frostui#235, owner review round 1 at d117a41dc5f736719b4450da24f80a37c7418434",
+  "promoted_to": "AGENTS.md"
+}
