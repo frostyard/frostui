@@ -139,9 +139,11 @@ func TestUntrustedRoutesRefusedWithoutPolicy(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "without a proven page policy") {
 		t.Fatalf("unproven fixture did not refuse untrusted routes: %v", err)
 	}
-	_, err = New(options)
-	if err == nil || !strings.Contains(err.Error(), "without a proven page policy") {
-		t.Fatalf("production path did not refuse untrusted routes: %v", err)
+	if !nativePolicyProven {
+		_, err = New(options)
+		if err == nil || !strings.Contains(err.Error(), "without a proven page policy") {
+			t.Fatalf("production path did not refuse untrusted routes: %v", err)
+		}
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -170,15 +171,15 @@ func moduleRequireProblems(gomod []byte) []string {
 			direct = append(direct, fields[0])
 		}
 	}
-	if len(direct) != 1 || direct[0] != wailsModule {
-		problems = append(problems, fmt.Sprintf("go.mod requires %q directly; the desktop core requires only %s directly", direct, wailsModule))
+	slices.Sort(direct)
+	if !slices.Equal(direct, []string{godbusModule, wailsModule}) {
+		problems = append(problems, fmt.Sprintf("go.mod requires %q directly; the desktop core requires %s and %s directly", direct, wailsModule, godbusModule))
 	}
 	return problems
 }
 
-// TestModuleRequiresOnlyWails keeps the desktop core's sole direct
-// requirement. Godbus becomes direct with the suite's first godbus import.
-func TestModuleRequiresOnlyWails(t *testing.T) {
+// TestModuleRequiresOnlyWailsAndGodbus checks the desktop dependencies.
+func TestModuleRequiresOnlyWailsAndGodbus(t *testing.T) {
 	data, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatal(err)
@@ -193,13 +194,13 @@ func TestModuleRequireProblemsFixture(t *testing.T) {
 	wails := "require " + wailsModule + " v3.0.0\n"
 	block := "require (\n\t" + wailsModule + " v3.0.0\n\t" + godbusModule + " v5.2.2"
 	for text, want := range map[string]int{
-		module + wails: 0,
-		strings.ReplaceAll(module+wails, "\n", "\r\n"):            0,
-		module + block + " // indirect\n)\n":                      0,
-		module + block + "\n)\n":                                  1,
-		"module example.org/other\n" + wails:                      1,
-		"module example.org/other\r\n" + wails:                    1,
-		module:                                                    1,
+		module + wails: 1,
+		strings.ReplaceAll(module+block+"\n)\n", "\n", "\r\n"): 0,
+		module + block + " // indirect\n)\n":                   1,
+		module + block + "\n)\n":                               0,
+		"module example.org/other\n" + block + "\n)\n":         1,
+		"module example.org/other\r\n" + block + "\n)\n":       1,
+		module: 1,
 		module + "require " + godbusModule + " v5.2.2\n":          1,
 		module + wails + "require example.org/elsewhere v1.0.0\n": 1,
 	} {

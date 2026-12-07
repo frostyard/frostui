@@ -104,6 +104,7 @@ type Desktop struct {
 	policy   windowPolicy
 	attach   func(application.Window, windowPolicy)
 	sink     *connectionSink
+	presses  sync.Map
 	lifetime context.Context
 
 	mu     sync.Mutex
@@ -180,7 +181,7 @@ func (d *Desktop) startWails() error {
 		}
 	}
 	d.initializeWails(application.New(d.wailsConfiguration()))
-	return nil
+	return installNative(d)
 }
 
 func (d *Desktop) initializeWails(app *application.App) {
@@ -214,6 +215,7 @@ func (d *Desktop) wailsConfiguration() application.Options {
 			}
 			return next
 		},
+		d.browserRuntime,
 	)
 	if d.sink != nil {
 		options.OnShutdown = d.sink.close

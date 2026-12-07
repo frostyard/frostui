@@ -216,6 +216,8 @@ suite-check: suite-web-check
 # The live gate runs in its own hosted job. Serialize the local suite checks
 # because suite-check and suite-live share the suite/web frozen install.
 .NOTPARALLEL: ci suite-ci
+
+# Run the native desktop proofs and the existing gallery tours under Openbox.
 suite-live:
 	GOCMD="$(GOCMD)" bash suite/gallery/live.sh
 

@@ -19,6 +19,11 @@ computed `:focus-visible` style: solid, 2px wide, offset 2px, and at least
 3:1 against the window surface. The two `base.css` modes must report the
 same outline.
 
+The Linux gate also runs the native desktop tests in the Openbox session.
+The Go fixture uses the shipped desktop package and inert local pages.
+The tests drive GTK and WebKitGTK with xdotool, inspect the window state
+with xprop, and record browser dispatch with a test-local opener.
+
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and
 settled keyboard focus and hover. Before sending input, it uses `xprop`

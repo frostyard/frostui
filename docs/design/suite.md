@@ -390,10 +390,12 @@ The [desktop core](../specs/suite.md#desktop) implements
 [P5-S1](../plans/suite.md#phase-5--linuxs-desktop-large): application
 identity, role windows, single-instance forwarding and kept window size.
 P5-S2 adds the asset policy, the window-policy decisions, the opener and
-the loopback sink. All platforms refuse untrusted app routes while native
-policy attachment and proof are pending. The same phase schedules Linux's
-native frame and policy attachment, service bindings, tray and
-notifications, close and quit rules, and bridge.
+the loopback sink. P5-S3 attaches the policy and sink before navigation
+in each Linux GTK 4 web view. The live Openbox tests exercise navigation,
+CSP, the sink and both the native and Wails runtime opener paths. Linux
+with GTK 4 and cgo accepts untrusted app routes. Other builds refuse
+them pending their native proof. The same phase schedules service
+bindings, tray and notifications, close and quit rules, and bridge.
 
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments

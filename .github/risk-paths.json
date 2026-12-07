@@ -148,6 +148,31 @@
       "why": "auth: the per-window daemon transport and its framing boundary"
     },
     {
+      "glob": "suite/desktop/browser.go",
+      "level": "L2",
+      "why": "auth: Wails browser dispatch through the desktop opener and native press check"
+    },
+    {
+      "glob": "suite/desktop/native_linux.*",
+      "level": "L2",
+      "why": "auth: GTK and WebKitGTK integration attaches the window policy and sink before navigation"
+    },
+    {
+      "glob": "suite/desktop/native_other.go",
+      "level": "L2",
+      "why": "auth: fail-closed fallback without proven native policy"
+    },
+    {
+      "glob": "suite/desktop/native_live_linux_test.go",
+      "level": "L2",
+      "why": "governance: fixture using the shipped native window, opener and policy"
+    },
+    {
+      "glob": "suite/gallery/native_live_linux_test.go",
+      "level": "L2",
+      "why": "governance: real-window desktop policy and opener verification"
+    },
+    {
       "glob": "suite/desktop/policy.go",
       "level": "L2",
       "why": "auth: the asset, route, navigation and new-window policies"

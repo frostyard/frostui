@@ -74,8 +74,8 @@ The development URL requires a build without the `production` tag.
 security policy (CSP). Both apply to each asset response. `AppRoutes`
 mounts handlers at exact paths or subtrees, each with its own CSP. Mark a
 route `Untrusted` when it serves content from outside the app.
-`desktop.New` currently refuses those routes on every platform while
-native policy proof is pending.
+`desktop.New` accepts those routes on Linux with GTK 4 and cgo. Other
+platform builds refuse them pending native policy proof.
 
 Outside development-URL mode, `desktop.New` starts a loopback sink before
 window creation. It closes connections without replying or forwarding.
@@ -88,9 +88,13 @@ callbacks to return.
 The window policy admits the exact app origin and, in development-URL
 mode, the configured development origin. It refuses new windows and
 allows a completed press to dispatch `http`, `https`, `mailto` and the
-schemes named in `OpenSchemes` to the system handler. Native attachment
-of the window policy and proxy is scheduled per platform in the
-[desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large).
+schemes named in `OpenSchemes` to the system handler. The Linux kit sets
+the sink as the WebKitGTK network session's proxy before each view's
+first navigation. That proxy covers loopback addresses. Wails runtime
+browser opens use the same opener. A runtime request can consume one
+completed primary click from its own view within 500 ms. The
+[desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large) tracks
+native policy proof on the remaining platforms.
 
 ### Bridge
 
@@ -195,10 +199,9 @@ with a JSON parser, not a text pattern.
    `jobs.WailsEmitter`. The callback has the Wails v3 method signature
    `func(string, ...any) bool`. Pass the job event as one data argument
    so the page receives the payload directly. Wails returns true when
-   a hook cancels the event. `TestModuleRequiresOnlyWails` checks that
-   Wails is the suite module's sole direct requirement. When suite code
-   first imports godbus, update the manifest and the guard in the same
-   change. Dependencies marked indirect by `go mod tidy` are accounted
+   a hook cancels the event. `TestModuleRequiresOnlyWailsAndGodbus` checks
+   the direct Wails and godbus requirements. Godbus reads the Linux
+   appearance portal. Dependencies marked indirect by `go mod tidy` are accounted
    for separately. Imports in the nested gallery module count only toward
    the gallery's own manifest.
 3. `suite/api.txt` pins every export in every package, one declaration per
