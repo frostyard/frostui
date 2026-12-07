@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "A guard rule written as a blanket ban must keep the narrow exceptions the passing baseline already has (the bus adapter's alias and constructor names in native_linux.go), or the prescribed port fails it; name each exception and forbid only call sites that start the code.",
+  "evidence": "frostyard/frostui#244, owner review round 1 at f06308ffd2570268b6483858e7568b816fc33c44",
+  "promoted_to": "AGENTS.md"
+}

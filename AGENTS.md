@@ -387,7 +387,9 @@ guard covers every way the framework can call into it, not only the
 constructor: a lifecycle hook (such as a Wails `ServiceStartup`) on a
 registered type can start it from `App.Run`. The dormant code's file
 declares no method on a type declared elsewhere, and the guard's fixture
-shows the exact mutant failing on an assertion.
+shows the exact mutant failing on an assertion. The guard names each
+exception the passing baseline keeps (such as an adapter that only
+declares the connection) and forbids call sites that start the code.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
