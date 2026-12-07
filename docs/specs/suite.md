@@ -95,8 +95,8 @@ session can start or end the round. Missing or older portals, failed
 monitors and other platforms have no system-quit route.
 At Query End, the kit asks the windows with `systemQuit` and concurrently
 requests a logout hold (flag 1) with a reason naming `Options.Name`. It
-waits no more than 500 ms for that request and calls `QueryEndResponse`
-within the portal's one second, regardless of the window answers. A
+waits no more than 500 ms from signal receipt for that request and calls
+`QueryEndResponse` within the portal's one second, regardless of the window answers. A
 duplicate Query End joins the active round. A retired round cannot
 acknowledge a later Query End for the same session.
 The response deadline applies to a working transport. If a pending write
@@ -104,7 +104,8 @@ cannot finish by the deadline, or crosses round retirement, the kit
 disconnects its private monitor without blocking window negotiation.
 
 A timely handle means only that a hold was requested, not that logout is
-held. On agreement the kit releases its requests and quits. A refusal
+held. Agreement stops new window opens and survives a lost acknowledgement;
+the kit releases its requests, or disconnects the monitor, and quits. A refusal
 or timeout keeps the app open and requests a second hold with the
 refusal reason. Only a second handle within its own 500 ms bound
 replaces the first; otherwise the first stays until Running or Ending.

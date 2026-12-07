@@ -75,7 +75,7 @@ func (d *Desktop) closeWindow(entry *roleWindow, window application.Window, kind
 		}
 		return true
 	}
-	if entry.lifetime.closeApproved || d.quitCommitted {
+	if entry.lifetime.closeApproved || d.quitCommitted && d.quitRound == nil {
 		d.mu.Unlock()
 		return native
 	}
@@ -197,8 +197,9 @@ func (d *Desktop) logCloseRefusal(role, reason string) {
 func (d *Desktop) shouldQuit() bool {
 	d.mu.Lock()
 	if d.quitCommitted {
+		ready := d.quitRound == nil
 		d.mu.Unlock()
-		return true
+		return ready
 	}
 	started := d.startQuitLocked(closeAppQuit, nil, "")
 	d.mu.Unlock()
@@ -243,6 +244,7 @@ func (d *Desktop) cancelQuitLocked(round *quitRound) {
 }
 
 func (d *Desktop) finishQuitLocked(round *quitRound, allow bool, reason string) {
+	d.quitCommitted = allow
 	if allow && round.system != nil {
 		round.stop()
 		round.agreed = true
@@ -250,7 +252,6 @@ func (d *Desktop) finishQuitLocked(round *quitRound, allow bool, reason string) 
 		return
 	}
 	d.cancelQuitLocked(round)
-	d.quitCommitted = allow
 	if round.system != nil {
 		round.system(allow, reason)
 	}

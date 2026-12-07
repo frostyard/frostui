@@ -555,9 +555,11 @@ func TestRetiredQueryEndCannotAcknowledgeItsSuccessor(t *testing.T) {
 }
 
 func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
-	systemQuitCases(t, []string{"deadline", "retirement"}, func(t *testing.T, f *systemQuitFixture, mode string) {
+	systemQuitCases(t, []string{"deadline", "retirement", "write failure", "disconnect"}, func(t *testing.T, f *systemQuitFixture, mode string) {
 		release := make(chan struct{})
 		defer close(release)
+		quitDone, quit := make(chan struct{}, 1), f.d.quit
+		f.d.quit = func() { quit(); quitDone <- struct{}{} }
 		f.bus.onResponseSend = func() {
 			select {
 			case <-f.bus.Context().Done():
@@ -578,18 +580,112 @@ func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
 			t.Fatal("ShouldQuit bypassed the pending portal acknowledgement")
 		}
 		advancePortalTime(949 * time.Millisecond)
-		if f.bus.Context().Err() != nil || f.first.closes != 0 {
+		if f.bus.Context().Err() != nil || len(quitDone) != 0 {
 			t.Fatal("pending portal write disconnected early or let agreement quit")
 		}
-		if mode == "retirement" {
+		switch mode {
+		case "retirement":
 			f.state(sessionRunning)
-		} else {
+		case "deadline":
 			advancePortalTime(time.Millisecond)
+		case "write failure":
+			f.bus.abort()
+			synctest.Wait()
+		case "disconnect":
+			f.bus.signals <- &dbus.Signal{Sender: fakePortalOwner, Path: f.session, Name: portalSession + ".Closed"}
+			synctest.Wait()
 		}
 		f.state(sessionQueryEnd)
-		if f.bus.Context().Err() == nil || len(f.bus.holds) != 0 || f.d.shouldQuit() ||
+		if f.bus.Context().Err() == nil || len(f.bus.holds) != 0 ||
 			len(f.bus.matching(portalInhibit+".QueryEndResponse")) != 0 {
 			t.Fatal("stalled write did not fail closed, or escaped into a later round")
+		}
+		if len(quitDone) != 1 {
+			t.Fatal("transport failure discarded unanimous agreement")
+		}
+	})
+}
+
+func TestSystemQuitAdmissionWhileAcknowledgementPending(t *testing.T) {
+	withSystemQuit(t, func(t *testing.T, f *systemQuitFixture) {
+		hold := f.query(t)
+		reserved, finish := make(chan *fakeWindow, 1), make(chan struct{})
+		defer close(finish)
+		restore := afterFixtureCreation(f.d, func(w *fakeWindow) { reserved <- w; <-finish })
+		go func() { openFixture(t, f.d, "editor", "reserved", nil) }()
+		third := <-reserved
+		f.answer(t, f.first, "allow", "")
+		f.answer(t, f.second, "allow", "")
+		if f.d.quitCommitted {
+			t.Fatal("quit committed while a prior Open was still reserved")
+		}
+		finish <- struct{}{}
+		synctest.Wait()
+		restore()
+		f.answer(t, third, "allow", "")
+		if w, err := f.d.Open("editor", "too-late", nil); w != nil || err == nil || err.Error() != "desktop is quitting" {
+			t.Errorf("Open after commitment and before acknowledgement = %v, %v; want quitting error", w, err)
+		}
+		hold.returns(firstHold)
+		if f.first.closes != 1 || f.second.closes != 1 {
+			t.Fatal("reserved window agreement did not complete quit")
+		}
+	})
+}
+
+func TestDisconnectedMonitorDoesNotQuitWithoutAgreement(t *testing.T) {
+	systemQuitCases(t, []string{"undecided", "refused"}, func(t *testing.T, f *systemQuitFixture, mode string) {
+		f.query(t)
+		if mode == "refused" {
+			f.answer(t, f.first, "refuse", "Saving edits")
+		}
+		f.bus.abort()
+		synctest.Wait()
+		if f.d.quitCommitted || f.first.closes != 0 || f.second.closes != 0 {
+			t.Fatal("monitor disconnect quit without unanimous agreement")
+		}
+	})
+}
+
+func TestQueryEndUsesReceiptDeadline(t *testing.T) {
+	systemQuitCases(t, []string{"hold budget", "hold elapsed", "write budget", "expired"}, func(t *testing.T, f *systemQuitFixture, mode string) {
+		f.d.mu.Lock()
+		received := time.Now()
+		elapsed := 400 * time.Millisecond
+		switch mode {
+		case "hold elapsed":
+			elapsed = 700 * time.Millisecond
+		case "expired":
+			elapsed = portalAckTime
+		}
+		// Mutex waits cannot advance synctest time. Hold the lock through the
+		// delay, then resume handling the signal with its original timestamp.
+		advancePortalTime(elapsed)
+		f.d.mu.Unlock()
+		if mode == "write budget" {
+			f.bus.onResponseSend = func() { <-f.bus.Context().Done() }
+		}
+		f.handleSignal(stateSignal(fakePortalOwner, f.session, sessionQueryEnd), received)
+		if mode != "hold elapsed" {
+			advancePortalTime(100 * time.Millisecond)
+		} else {
+			synctest.Wait()
+		}
+		sent := len(f.bus.matching(portalInhibit + ".QueryEndResponse"))
+		switch mode {
+		case "hold budget", "hold elapsed":
+			if sent != 1 {
+				t.Fatal("desktop lock delay extended the first hold past 500 ms from receipt")
+			}
+		case "write budget":
+			advancePortalTime(450 * time.Millisecond)
+			if f.bus.Context().Err() == nil {
+				t.Fatal("desktop lock delay extended the write deadline past 950 ms from receipt")
+			}
+		case "expired":
+			if sent != 0 || f.bus.Context().Err() == nil {
+				t.Fatal("expired receipt started a fresh acknowledgement budget")
+			}
 		}
 	})
 }

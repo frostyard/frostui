@@ -257,7 +257,7 @@ func (m *systemQuitMonitor) listen() {
 			if !ok || m.monitorClosed(sig) {
 				return
 			}
-			m.handleSignal(sig)
+			m.handleSignal(sig, time.Now())
 		}
 	}
 }
@@ -272,7 +272,7 @@ func (m *systemQuitMonitor) monitorClosed(sig *dbus.Signal) bool {
 	return sig.Body[0] == sessionPortal && sig.Body[1] == m.owner
 }
 
-func (m *systemQuitMonitor) handleSignal(sig *dbus.Signal) {
+func (m *systemQuitMonitor) handleSignal(sig *dbus.Signal, received time.Time) {
 	if sig.Sender != m.owner || sig.Path != portalDesktop || sig.Name != portalInhibit+".StateChanged" || len(sig.Body) != 2 {
 		return
 	}
@@ -296,12 +296,12 @@ func (m *systemQuitMonitor) handleSignal(sig *dbus.Signal) {
 	if status != sessionQueryEnd {
 		m.endRoundLocked()
 	} else if m.round == nil && m.bus.Context().Err() == nil && m.d.lifetime.Err() == nil && !m.d.quitCommitted {
-		m.beginRoundLocked()
+		m.beginRoundLocked(received)
 	}
 }
 
-func (m *systemQuitMonitor) beginRoundLocked() {
-	r := &systemQuitRound{ackDeadline: time.Now().Add(portalAckTime)}
+func (m *systemQuitMonitor) beginRoundLocked(received time.Time) {
+	r := &systemQuitRound{ackDeadline: received.Add(portalAckTime)}
 	m.round = r
 	// A logout asks with its own cause even if a manual quit was pending.
 	if pending := m.d.quitRound; pending != nil {
@@ -338,12 +338,9 @@ func (m *systemQuitMonitor) endRoundLocked() {
 	if r.stopFirst != nil {
 		r.stopFirst()
 	}
-	if r.vote != nil && m.d.quitRound == r.vote {
+	quit := r.vote != nil && r.vote.agreed
+	if !quit && r.vote != nil && m.d.quitRound == r.vote {
 		m.d.cancelQuitLocked(r.vote)
-	}
-	quit := r.vote != nil && r.vote.agreed && r.responded
-	if quit {
-		m.d.quitCommitted = true
 	}
 	if r.hold != "" || quit {
 		go func() {
@@ -351,6 +348,9 @@ func (m *systemQuitMonitor) endRoundLocked() {
 				m.closeHold(r.hold)
 			}
 			if quit {
+				m.d.mu.Lock()
+				m.d.cancelQuitLocked(r.vote)
+				m.d.mu.Unlock()
 				m.d.quit()
 			}
 		}()
@@ -359,6 +359,9 @@ func (m *systemQuitMonitor) endRoundLocked() {
 
 func (m *systemQuitMonitor) requestHoldLocked(r *systemQuitRound, reason string, first bool) {
 	deadline := time.Now().Add(portalHoldTime)
+	if first {
+		deadline = r.ackDeadline.Add(portalHoldTime - portalAckTime)
+	}
 	expire := func() {
 		if first {
 			m.respondLocked(r)
@@ -366,7 +369,7 @@ func (m *systemQuitMonitor) requestHoldLocked(r *systemQuitRound, reason string,
 			m.log.Warn("system quit refusal could not hold logout", "reason", r.refusal)
 		}
 	}
-	stop := m.after(portalHoldTime, func() {
+	stop := m.after(time.Until(deadline), func() {
 		m.d.mu.Lock()
 		defer m.d.mu.Unlock()
 		expire()

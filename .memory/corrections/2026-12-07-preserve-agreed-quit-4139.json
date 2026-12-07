@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Finish an agreed quit after portal cleanup even if the acknowledgement cannot be sent.",
+  "evidence": "P5-S6b cross-review round 3, agreement on transport failure, head 9c0c16ca2e82d11200d5decd1ac0eeb548af8588.",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}
