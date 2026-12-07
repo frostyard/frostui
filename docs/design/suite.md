@@ -419,6 +419,12 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
+  - **A quit from the system** reaches the kit on Linux from the desktop
+    portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3).
+    At Query End the kit holds logout, answers the portal within its second,
+    and asks the windows. Agreement releases the hold and quits; a refusal
+    keeps it, with the window's reason, until the session returns to
+    Running.
   - **A quit asks every window that may refuse, and closes none until all
     have agreed**, so a later refusal leaves no window half-closed. A
     window that does not answer within the app's timeout has refused. A
@@ -537,6 +543,8 @@ exports nothing.
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
   - no tray host: no tray, and closing the main window quits;
+  - no Inhibit portal of version 3: no quit from the system, and the
+    session ends the app as it would without the kit;
   - no spelling languages.
 
 **Page policy.** The kit holds it, and an app adds to it, never removes
