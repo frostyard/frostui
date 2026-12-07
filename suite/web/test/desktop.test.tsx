@@ -17,8 +17,9 @@ import { followLodge, type Scheme } from "@frostyard/frostui/theme";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { applyDesktopAppearance } from "../src/controls/DesktopProvider.js";
 import { loadWailsRuntime } from "../src/desktop/runtime.js";
-import { applyDesktopAppearance, createWailsDesktop } from "../src/desktop/wails.js";
+import { createWailsDesktop } from "../src/desktop/wails.js";
 import { setupControlsHarness } from "./controls-harness.js";
 
 vi.mock("../src/desktop/runtime.js", () => ({ loadWailsRuntime: vi.fn() }));

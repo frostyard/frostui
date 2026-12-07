@@ -1,4 +1,3 @@
-import { applyScheme } from "../theme.js";
 import type { Chrome, Desktop, DialogAnswer } from "./index.js";
 import { loadWailsRuntime } from "./runtime.js";
 
@@ -117,41 +116,4 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
     notify: (request) => call<void>("notify", request),
     setScheme: (scheme) => call<void>("setScheme", scheme),
   } satisfies Desktop;
-}
-
-function luminance(color: string) {
-  const rgb = Number.parseInt(color.slice(1), 16);
-  const linear = (shift: number) => {
-    const s = ((rgb >> shift) & 255) / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0);
-}
-
-export function applyDesktopAppearance(root: HTMLElement, { accent, scheme, platform }: Chrome) {
-  const previousScheme = root.getAttribute("data-theme");
-  const appliesScheme = platform !== "browser" || scheme !== undefined;
-  if (appliesScheme) applyScheme(root, scheme ?? null);
-  const previousColors = new Map<string, [string, string]>();
-  if (accent && /^#[\da-f]{6}$/i.test(accent)) {
-    const light = luminance(accent) + 0.05;
-    const contrast = 1.05 / light >= 4.5 ? "#ffffff" : light / (luminance("#02131f") + 0.05) >= 4.5 ? "#02131f" : null;
-    if (contrast) {
-      for (const [token, value] of Object.entries({
-        "--accent": accent,
-        "--accent-contrast": contrast,
-        "--focus-ring": accent,
-      })) {
-        previousColors.set(token, [root.style.getPropertyValue(token), root.style.getPropertyPriority(token)]);
-        root.style.setProperty(token, value);
-      }
-    }
-  }
-  return () => {
-    if (appliesScheme && root.getAttribute("data-theme") === (scheme ?? null)) {
-      if (previousScheme === null) delete root.dataset.theme;
-      else root.dataset.theme = previousScheme;
-    }
-    for (const [token, [value, priority]] of previousColors) root.style.setProperty(token, value, priority);
-  };
 }
