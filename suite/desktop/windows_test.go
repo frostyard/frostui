@@ -24,6 +24,7 @@ type fakeWindow struct {
 	width, height int
 	maximised     bool
 	scripts       []string
+	onScript      func()
 }
 
 func (w *fakeWindow) Name() string { return w.options.Name }
@@ -59,7 +60,12 @@ func (w *fakeWindow) RegisterHook(event events.WindowEventType, fn func(*applica
 func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }
 func (w *fakeWindow) IsMaximised() bool { return w.maximised }
 func (w *fakeWindow) ToggleMaximise()   { w.maximised = !w.maximised }
-func (w *fakeWindow) ExecJS(js string)  { w.scripts = append(w.scripts, js) }
+func (w *fakeWindow) ExecJS(js string) {
+	w.scripts = append(w.scripts, js)
+	if w.onScript != nil {
+		w.onScript()
+	}
+}
 func (w *fakeWindow) Minimise() application.Window {
 	w.raised = append(w.raised, "minimise")
 	return w

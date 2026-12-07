@@ -95,6 +95,21 @@ func TestRefusalAfterAnotherAgreedClosesNone(t *testing.T) {
 	})
 }
 
+func TestQuitAsksAllEvenWhenTheFirstAnswerRefuses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, first, second := quitFixture(t)
+		for _, w := range []*fakeWindow{first, second} {
+			w.onScript = func() {
+				submitCloseAnswer(t, d, w, closeRequestAt(t, w, 0, closeAppQuit).ID, "refuse")
+			}
+		}
+		beginQuit(t, d)
+		if len(first.scripts) != 1 || len(second.scripts) != 1 || first.closes != 0 || second.closes != 0 {
+			t.Fatal("an immediate refusal skipped a participant or closed a window")
+		}
+	})
+}
+
 func TestTimeoutIsRefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, first, second := quitFixture(t)

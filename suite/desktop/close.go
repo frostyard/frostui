@@ -36,11 +36,13 @@ type closeVote struct {
 }
 
 type quitRound struct {
-	kind       closeKind
-	source     *roleWindow
-	sourceKind closeKind
-	asked      map[*roleWindow]bool
-	stop       func() bool
+	kind        closeKind
+	source      *roleWindow
+	sourceKind  closeKind
+	asked       map[*roleWindow]bool
+	stop        func() bool
+	dispatching bool
+	refused     bool
 }
 
 func (d *Desktop) afterCloseTimeout(run func()) func() bool {
@@ -163,6 +165,8 @@ func (d *Desktop) finishCloseVote(entry *roleWindow, vote *closeVote, allow bool
 	if vote.round != nil {
 		if allow {
 			vote.round.asked[entry] = true
+		} else if vote.round.dispatching {
+			vote.round.refused = true
 		} else {
 			d.cancelQuitLocked(vote.round)
 		}
@@ -235,7 +239,12 @@ func (d *Desktop) cancelQuitLocked(round *quitRound) {
 func (d *Desktop) advanceQuit() {
 	d.mu.Lock()
 	round := d.quitRound
-	if round == nil {
+	if round == nil || round.dispatching {
+		d.mu.Unlock()
+		return
+	}
+	if round.refused {
+		d.cancelQuitLocked(round)
 		d.mu.Unlock()
 		return
 	}
@@ -261,11 +270,19 @@ func (d *Desktop) advanceQuit() {
 		d.cancelQuitLocked(round)
 		d.quitCommitted = true
 	}
+	round.dispatching = len(votes) != 0
 	d.mu.Unlock()
 	for entry, vote := range votes {
 		d.sendCloseVote(entry, vote)
 	}
 	if ready {
 		d.quit()
+	} else if len(votes) != 0 {
+		// Record answers immediately, but finish sending this batch before
+		// committing a decision, even if a page refused during dispatch.
+		d.mu.Lock()
+		round.dispatching = false
+		d.mu.Unlock()
+		d.advanceQuit()
 	}
 }
