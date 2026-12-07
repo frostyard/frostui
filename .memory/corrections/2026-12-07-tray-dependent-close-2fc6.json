@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Distinguish closing with an owner from a direct close so a dependent neither hides to the tray nor quits the app.",
+  "evidence": "P5-S5a cross-review round 1, B3, head 1e67aa73c7c0cb5597b9177ffa5f7cbdff24a2e7.",
+  "promoted_to": "suite/desktop/windows_test.go"
+}

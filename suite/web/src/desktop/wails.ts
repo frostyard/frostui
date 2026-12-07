@@ -11,6 +11,7 @@ const methods = {
   saveFile: "SaveFile",
   ask: "Ask",
   warn: "Warn",
+  notify: "Notify",
 } as const;
 
 export const runtimeReady = "wails:runtime-config-ready";
@@ -89,6 +90,7 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
     saveFile: (request = {}) => call<string | null>("saveFile", request),
     ask: (request) => call<DialogAnswer>("ask", request),
     warn: (request) => call<DialogAnswer>("warn", request),
+    notify: (request) => call<void>("notify", request),
   } satisfies Desktop;
 }
 

@@ -16,15 +16,15 @@ import (
 var ErrWindowOpening = errors.New("desktop window is opening")
 
 type roleWindow struct {
-	name         string
-	role         Role
-	key          string
-	window       application.Window
-	lifetime     *windowLifetime
-	creating     map[application.Window]*windowLifetime
-	ready        chan struct{}
-	closed       bool
-	closePending bool
+	name             string
+	role             Role
+	key              string
+	window           application.Window
+	lifetime         *windowLifetime
+	creating         map[application.Window]*windowLifetime
+	ready            chan struct{}
+	closed           bool
+	closingWithOwner bool
 }
 
 type windowLifetime struct {
@@ -96,7 +96,7 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 			d.keeper.observe(0, 0, size.Maximised)
 		}
 	}
-	closePending := entry.closePending && !closed
+	closePending := entry.closingWithOwner && !closed
 	d.mu.Unlock()
 	if closed {
 		d.windowClosed(entry, window, entry.lifetime)
@@ -258,6 +258,20 @@ func (d *Desktop) windowCreated(window application.Window) {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		d.windowClosed(entry, window, lifetime)
 	})
+	if entry.role.CloseToTray {
+		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+			d.mu.Lock()
+			closingWithOwner := entry.closingWithOwner
+			d.mu.Unlock()
+			if closingWithOwner {
+				return
+			}
+			if _, owned := d.WindowContext(window); owned && d.trayHosted != nil && d.trayHosted() {
+				event.Cancel()
+				window.Hide()
+			}
+		})
+	}
 	for _, event := range []events.WindowEventType{
 		events.Common.WindowFocus, events.Common.WindowMaximise, events.Common.WindowUnMaximise,
 		events.Linux.WindowDidResize,
@@ -313,17 +327,19 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 		return
 	}
 	entry.closed = true
+	closingWithOwner := entry.closingWithOwner
 	delete(d.opened, entry.name)
 	var dependents []application.Window
 	for _, other := range d.opened {
 		if other.role.ClosesWith != entry.role.Name {
 			continue
 		}
-		if other.window == nil {
-			other.closePending = true
-			continue
+		// Wails dispatches the close after Close returns, or after Open
+		// completes for a window still in creation.
+		other.closingWithOwner = true
+		if other.window != nil {
+			dependents = append(dependents, other.window)
 		}
-		dependents = append(dependents, other.window)
 	}
 	d.mu.Unlock()
 	if entry.role.KeepSize && d.keeper != nil {
@@ -331,5 +347,8 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 	}
 	for _, dependent := range dependents {
 		dependent.Close()
+	}
+	if entry.role.CloseToTray && !closingWithOwner && d.lifetime.Err() == nil {
+		d.quit()
 	}
 }

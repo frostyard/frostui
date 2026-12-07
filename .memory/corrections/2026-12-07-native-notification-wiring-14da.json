@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Drive the native notification sender and listener with inert bus responses to guard callback dispatch for the returned ID.",
+  "evidence": "frostyard/frostui feat/suite-p5-s5-desktop-service, cross-review round 2 of head fb093ed862296887eed3fc6756d35a15d41cfe71, B2.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

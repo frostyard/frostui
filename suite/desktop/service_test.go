@@ -60,6 +60,26 @@ func TestDesktopServiceRejectsForeignWindow(t *testing.T) {
 	}
 }
 
+func TestNotifyRefusesForeignWindow(t *testing.T) {
+	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "main"}}})
+	owner := openFixture(t, d, "main", "", nil)
+	calls := 0
+	d.notify = func(context.Context, notificationIdentity, notificationRequest, func()) error {
+		calls++
+		return nil
+	}
+	service := newPageDesktop(d)
+	req := notificationRequest{ID: "saved", Title: "Saved"}
+	foreign := &fakeWindow{options: owner.options}
+	err := service.Notify(context.WithValue(t.Context(), application.WindowKey, foreign), req)
+	if err == nil || calls != 0 {
+		t.Fatalf("foreign Notify: error=%v sender calls=%d, want refusal without dispatch", err, calls)
+	}
+	if err := service.Notify(context.WithValue(t.Context(), application.WindowKey, owner), req); err != nil || calls != 1 {
+		t.Fatalf("role Notify: error=%v sender calls=%d, want one dispatch", err, calls)
+	}
+}
+
 func TestDesktopWindowCommands(t *testing.T) {
 	d := fixtureDesktop(t, Options{CSD: true, Roles: []Role{{Name: "editor", Many: true}}})
 	window := openFixture(t, d, "editor", "one", nil)

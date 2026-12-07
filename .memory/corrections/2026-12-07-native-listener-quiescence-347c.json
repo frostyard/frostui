@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Use a bounded nonblocking signal send and synctest.Wait so the guard reaches its assertion even if no listener was launched.",
+  "evidence": "P5-S5a cross-review round 1, B5, head 1e67aa73c7c0cb5597b9177ffa5f7cbdff24a2e7.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

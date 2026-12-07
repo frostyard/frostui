@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Assert that native Notify offers exactly the default action pair, and have the fake server emit a click only when offered.",
+  "evidence": "P5-S5a cross-review round 1, B4, head 1e67aa73c7c0cb5597b9177ffa5f7cbdff24a2e7.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

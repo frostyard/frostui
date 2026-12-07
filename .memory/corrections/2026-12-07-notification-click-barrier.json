@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Drain the inert notification listener past each click with a channel barrier so missing callback wiring fails immediately on an assertion.",
+  "evidence": "P5-S5a acceptance criteria in docs/plans/suite.md; follow-up to cross-review round 2 B2 on feat/suite-p5-s5-desktop-service.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

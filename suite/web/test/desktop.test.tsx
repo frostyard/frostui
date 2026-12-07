@@ -185,7 +185,7 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
   const noFallback = () => {
     throw new Error("called the browser adapter");
   };
-  for (const key of ["window", "popupMenu", "print", "openFile", "saveFile", "ask", "warn"] as const) {
+  for (const key of ["window", "popupMenu", "print", "openFile", "saveFile", "ask", "warn", "notify"] as const) {
     browser[key] = noFallback;
   }
   const menu = { x: 10, y: 20, items: [{ id: "copy", label: "Copy", disabled: true }] };
@@ -194,6 +194,7 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
   const save = { title: "Save", directory: "/target", filename: "notes.txt" };
   const question = { title: "Proceed?", confirmLabel: "Proceed", cancelLabel: "Wait" };
   const warning = { title: "Warning", description: "Read this" };
+  const notification = { id: "saved", title: "Saved" };
   const byName = vi
     .fn()
     .mockResolvedValueOnce(undefined)
@@ -202,7 +203,8 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
     .mockResolvedValueOnce("/source/a")
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce("affirm")
-    .mockResolvedValueOnce("cancel");
+    .mockResolvedValueOnce("cancel")
+    .mockResolvedValueOnce(undefined);
   try {
     const desktop = createWailsDesktop(browser, async () => ({ Call: { ByName: byName } }));
     await desktop.window(command);
@@ -212,6 +214,7 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
     expect(await desktop.saveFile(save)).toBeNull();
     expect(await desktop.ask(question)).toBe("affirm");
     expect(await desktop.warn(warning)).toBe("cancel");
+    await desktop.notify(notification);
     expect(byName.mock.calls).toEqual([
       [`${serviceName}Window`, command],
       [`${serviceName}PopupMenu`, menu],
@@ -220,10 +223,17 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
       [`${serviceName}SaveFile`, save],
       [`${serviceName}Ask`, question],
       [`${serviceName}Warn`, warning],
+      [`${serviceName}Notify`, notification],
     ]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("browser adapter: reports that native notifications are unavailable", async () => {
+  await expect(createBrowserDesktop().notify({ id: "saved", title: "Saved" })).rejects.toThrow(
+    "unavailable in a browser",
+  );
 });
 
 function chromeSource(initial: Chrome) {
