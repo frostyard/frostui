@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Refine records 94c3 and f8d2: use same-document fetches, not a second navigation, to bracket the absence check; at READY verify a static first-document image reached the sink and not its direct canary.",
+  "evidence": "P5-S3b round-two blocking review B1 and B4 of head 85a68dfed7a5f13f88f8f0f2f2a89e0533943d44",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

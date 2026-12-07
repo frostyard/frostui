@@ -3,6 +3,11 @@
 #include "native_linux.h"
 
 extern void suiteConfigureView(WebKitWebView *, GtkWindow *, guint);
+extern gboolean suiteAllowNavigation(char *);
+extern void suiteRefusedNavigation(guint, gboolean, char *, gboolean);
+extern void suitePress(guint);
+extern void suiteClearPress(guint);
+extern void suiteObserveProxyLifecycle(guint, gboolean);
 extern int suiteClickAction(char *, double, double, gboolean);
 extern void suiteMenuChoice(uintptr_t, char *);
 
@@ -38,8 +43,7 @@ static gboolean observe_window(GSignalInvocationHint *hint, guint n, const GValu
 	return TRUE;
 }
 
-// Observe Wails' GTK 4 view as it is packed so the frame is set before
-// the window is shown.
+// Wails packs the GTK 4 view synchronously before its first load_uri call.
 gboolean suite_install(void) {
 	gpointer klass = g_type_class_ref(GTK_TYPE_APPLICATION);
 	window_added = g_signal_lookup("window-added", GTK_TYPE_APPLICATION);
@@ -52,6 +56,23 @@ gboolean suite_install(void) {
 
 void suite_uninstall(void) {
 	if (window_hook != 0) g_signal_remove_emission_hook(window_added, window_hook);
+}
+
+static gboolean decide(WebKitWebView *view, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, gpointer id) {
+	gboolean new_window = type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION;
+	if (!new_window && type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
+	WebKitNavigationAction *action = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+	WebKitURIRequest *request = webkit_navigation_action_get_request(action);
+	const char *uri = request == NULL ? NULL : webkit_uri_request_get_uri(request);
+	if (!new_window && suiteAllowNavigation((char *)uri)) return FALSE;
+	webkit_policy_decision_ignore(decision);
+	suiteRefusedNavigation(GPOINTER_TO_UINT(id), new_window, (char *)uri, webkit_navigation_action_is_user_gesture(action));
+	return TRUE;
+}
+
+static GtkWidget *create(WebKitWebView *view, WebKitNavigationAction *action, gpointer data) {
+	// Only decide-policy can dispatch to the opener.
+	return NULL;
 }
 
 static char *setting(const char *name) {
@@ -135,15 +156,70 @@ static void pressed(GtkGestureClick *click, int count, double x, double y, WebKi
 	g_free(js);
 }
 
+static gboolean browser_input(GtkEventControllerLegacy *controller, GdkEvent *event, gpointer id) {
+	GdkEventType type = gdk_event_get_event_type(event);
+	if ((type != GDK_BUTTON_PRESS && type != GDK_BUTTON_RELEASE) || gdk_button_event_get_button(event) != GDK_BUTTON_PRIMARY) return FALSE;
+	if (type == GDK_BUTTON_PRESS) {
+		g_object_set_data_full(G_OBJECT(controller), "suite-down", gdk_event_ref(event), (GDestroyNotify)gdk_event_unref);
+		suiteClearPress(GPOINTER_TO_UINT(id));
+	} else {
+		GdkEvent *down = g_object_steal_data(G_OBJECT(controller), "suite-down");
+		if (down != NULL) {
+			double x1, y1, x2, y2;
+			GtkWidget *view = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));
+			if (gdk_event_get_surface(down) == gdk_event_get_surface(event) &&
+			    gdk_event_get_position(down, &x1, &y1) && gdk_event_get_position(event, &x2, &y2) &&
+			    !gtk_drag_check_threshold(view, (int)x1, (int)y1, (int)x2, (int)y2)) {
+				suitePress(GPOINTER_TO_UINT(id));
+			}
+			gdk_event_unref(down);
+		}
+	}
+	return FALSE;
+}
+
+static void forget_press(WebKitWebView *view, WebKitLoadEvent event, GtkEventController *input) {
+	if (event == WEBKIT_LOAD_STARTED) {
+		g_object_set_data(G_OBJECT(input), "suite-down", NULL);
+		suiteClearPress(GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(view), "windowid")));
+	}
+}
+
+static void view_disposed(gpointer id, GObject *view) { suiteClearPress(GPOINTER_TO_UINT(id)); }
+
+static void first_load(WebKitWebView *view, WebKitLoadEvent event, gpointer id) {
+	if (event != WEBKIT_LOAD_STARTED) return;
+	g_signal_handlers_disconnect_by_func(view, first_load, id);
+	suiteObserveProxyLifecycle(GPOINTER_TO_UINT(id), FALSE);
+}
+
 static void decorate_after_wails(GtkWindow *win) {
 	if (gtk_window_get_decorated(win)) return;
 	g_signal_handlers_disconnect_by_func(win, decorate_after_wails, win);
 	gtk_window_set_decorated(win, TRUE);
 }
 
-void suite_configure(WebKitWebView *view, GtkWindow *win, char **languages, gboolean csd) {
+void suite_configure(WebKitWebView *view, GtkWindow *win, guint id, const char *proxy, char **languages, gboolean csd) {
 	if (g_object_get_data(G_OBJECT(view), "suite-configured") != NULL) return;
 	g_object_set_data(G_OBJECT(view), "suite-configured", GINT_TO_POINTER(1));
+	gpointer key = GUINT_TO_POINTER(id);
+	g_signal_connect(view, "load-changed", G_CALLBACK(first_load), key);
+	if (proxy != NULL) {
+		WebKitNetworkProxySettings *settings = webkit_network_proxy_settings_new(proxy, NULL);
+		webkit_network_session_set_proxy_settings(webkit_web_view_get_network_session(view), WEBKIT_NETWORK_PROXY_MODE_CUSTOM, settings);
+		webkit_network_proxy_settings_free(settings);
+		suiteObserveProxyLifecycle(id, TRUE);
+	}
+	g_object_weak_ref(G_OBJECT(view), view_disposed, key);
+	g_signal_connect(view, "decide-policy", G_CALLBACK(decide), key);
+	g_signal_connect(view, "create", G_CALLBACK(create), NULL);
+	GtkEventController *input = gtk_event_controller_legacy_new();
+	gtk_event_controller_set_propagation_phase(input, GTK_PHASE_CAPTURE);
+	g_signal_connect(input, "event", G_CALLBACK(browser_input), key);
+	gtk_widget_add_controller(GTK_WIDGET(view), input);
+	g_signal_connect_object(view, "load-changed", G_CALLBACK(forget_press), input, 0);
+
+	if (languages == NULL) return;
 	g_object_set_data(G_OBJECT(win), "suite-webview", view);
 	WebKitWebContext *context = webkit_web_view_get_context(view);
 	webkit_web_context_set_spell_checking_languages(context, (const char *const *)languages);

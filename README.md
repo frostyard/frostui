@@ -40,7 +40,8 @@ Apps can feed the command center's console and the web
 creates Wails role windows, forwards arguments from subsequent launches,
 restores a window’s size and maximized state, and applies content policies
 to embedded assets and app routes. On Linux with GTK 4 it also configures
-the client-side frame and WebKitGTK spelling. The [Go bridge](docs/specs/suite.md#bridge)
+the client-side frame and WebKitGTK spelling, and enforces navigation,
+network isolation and browser-opening policy. The [Go bridge](docs/specs/suite.md#bridge)
 relays each page-opened Wails stream to its own app-dialed daemon connection.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and

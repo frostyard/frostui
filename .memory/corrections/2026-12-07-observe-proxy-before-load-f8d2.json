@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "For each real view, observe the native proxy setter completing before the view's first WebKit load-start signal.",
+  "evidence": "P5-S3b round-one blocking review B4 of head 46302595dc790898f57e7866153183ee3d650052",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

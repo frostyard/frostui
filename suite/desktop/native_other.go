@@ -8,6 +8,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+const nativePolicyProven = false
+
 func installNative(*Desktop) error                      { return nil }
 func decorationSettings() (string, string)              { return "", "" }
 func portalAppearance(context.Context) (string, uint32) { return "", 0 }

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/desktop",
+  "correction": "Guard the opener with missing or expired presses, rejected schemes, and one-shot dispatch after an actual allowed press. Compare the full opener call list.",
+  "evidence": "P5-S3b owner brief: prior blocking review of opener press lifecycle evidence",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

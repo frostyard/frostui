@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Drive a pointer release beyond the GTK drag threshold, verify that it requests dispatch without opening anything, and verify a stationary release opens once.",
+  "evidence": "P5-S3b round-one blocking review B3 of head 46302595dc790898f57e7866153183ee3d650052",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Observe the native policy hook refusing the exact off-origin target and show the original page still responds; no loopback contact alone could be the proxy.",
+  "evidence": "P5-S3b owner brief: prior blocking review of native navigation evidence",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

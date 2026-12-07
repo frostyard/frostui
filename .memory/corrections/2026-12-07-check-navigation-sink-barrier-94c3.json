@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "After an off-origin refusal, complete a same-view load and a positive sink request, then assert the sink never saw the refused target.",
+  "evidence": "P5-S3b round-one blocking review B1 of head 46302595dc790898f57e7866153183ee3d650052",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

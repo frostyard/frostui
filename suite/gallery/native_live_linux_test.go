@@ -6,8 +6,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +25,8 @@ type nativeProbe struct {
 	input  io.Writer
 	events *bufio.Scanner
 	window string
+	pid    string
+	canary *net.TCPListener
 }
 
 func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
@@ -35,6 +39,12 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Env = append(os.Environ(), "SUITE_NATIVE_FIXTURE="+mode)
+	var canary *net.TCPListener
+	if mode != "popover" && mode != "maximize" {
+		canary = localCanary(t)
+		// Native test observers are inert, and the fixture cannot find a real opener.
+		cmd.Env = append(cmd.Env, "SUITE_NATIVE_CANARY=http://"+canary.Addr().String(), "PATH="+t.TempDir())
+	}
 	if action != "" {
 		config := t.TempDir()
 		gtk := filepath.Join(config, "gtk-4.0")
@@ -67,10 +77,11 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 			t.Log(diagnostics.String())
 		}
 	})
-	p := &nativeProbe{ctx: ctx, input: input, events: bufio.NewScanner(output)}
-	p.expect(t, "READY")
-	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", strconv.Itoa(cmd.Process.Pid))
-	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+	p := &nativeProbe{ctx: ctx, input: input, events: bufio.NewScanner(output), pid: strconv.Itoa(cmd.Process.Pid), canary: canary}
+	if canary != nil {
+		return p
+	}
+	p.show(t)
 	if _, err := fmt.Fprintln(p.input, "frame"); err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +91,13 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 		p.expect(t, "FRAME decorated=true titlebar=true")
 	}
 	return p
+}
+
+func (p *nativeProbe) show(t *testing.T) {
+	t.Helper()
+	p.expect(t, "READY")
+	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid)
+	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
 }
 
 func (p *nativeProbe) expect(t *testing.T, want ...string) {
@@ -95,6 +113,18 @@ func (p *nativeProbe) expect(t *testing.T, want ...string) {
 		}
 	}
 	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", strings.Join(want, " or "), p.events.Err(), p.ctx.Err())
+}
+
+func (p *nativeProbe) expectEvent(t *testing.T, description string, match func(string) bool) string {
+	t.Helper()
+	for p.events.Scan() {
+		if event := p.events.Text(); match(event) {
+			t.Log(event)
+			return event
+		}
+	}
+	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", description, p.events.Err(), p.ctx.Err())
+	return ""
 }
 
 func (p *nativeProbe) command(t *testing.T, name string, args ...string) string {
@@ -190,4 +220,214 @@ func TestDoubleClickHonorsGTKSetting(t *testing.T) {
 	p.click(t, "130", "20", "2")
 	p.expect(t, "DECISION 130 20 true minimize")
 	p.waitForState(t, hidden)
+}
+
+func TestNavigationPolicyHookRefuses(t *testing.T) {
+	p := newNativeProbe(t, "navigate", "")
+	id := p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+	p.checkNavigation(t, "probe", id)
+}
+
+func TestProxyInstalledBeforeFirstLoad(t *testing.T) {
+	p := newNativeProbe(t, "navigate", "")
+	p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+}
+
+func TestPagePolicyAppliesToBothRoleViews(t *testing.T) {
+	p := newNativeProbe(t, "two-views", "")
+	first := p.awaitRoleView(t, "probe", "^Suite Native Probe$")
+	firstWindow := p.window
+	p.checkNavigation(t, "probe", first)
+	if _, err := fmt.Fprintln(p.input, "second"); err != nil {
+		t.Fatal(err)
+	}
+	second := p.awaitRoleView(t, "second", "^Suite Second Native Probe$")
+	if second == first || p.window == firstWindow {
+		t.Fatalf("second role reused the first view: first ID/window %s/%s; second %s/%s", first, firstWindow, second, p.window)
+	}
+	p.checkNavigation(t, "second", second)
+}
+
+func (p *nativeProbe) awaitRoleView(t *testing.T, role, title string) string {
+	t.Helper()
+	var id, ready string
+	var got []string
+	p.expectEvent(t, role+" role ID and READY", func(event string) bool {
+		switch {
+		case strings.HasPrefix(event, "ROLE "+role+" "):
+			id = strings.TrimPrefix(event, "ROLE "+role+" ")
+		case strings.HasPrefix(event, "READY "+role+" SINKS "):
+			ready = event
+		case strings.HasPrefix(event, "VIEW "):
+			got = append(got, event)
+		case strings.HasPrefix(event, "FIXTURE ERROR "):
+			t.Fatal(event)
+		}
+		return ready != "" && id != ""
+	})
+	noCanaryConnection(t, p.canary)
+	if !strings.Contains(ready, strconv.Quote("GET http://"+p.canary.Addr().String()+"/first/"+role+".png HTTP/1.1")) {
+		t.Fatalf("first document's image missed the sink: %s", ready)
+	}
+	if want := []string{"VIEW " + id + " PROXY INSTALLED", "VIEW " + id + " FIRST LOAD"}; !slices.Equal(got, want) {
+		t.Fatalf("role %s view %s lifecycle: got %q, want %q", role, id, got, want)
+	}
+	t.Log(got)
+	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid, "--name", "--all", title)
+	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+	return id
+}
+
+func (p *nativeProbe) checkNavigation(t *testing.T, role, id string) {
+	t.Helper()
+	origin := "http://" + p.canary.Addr().String()
+	target := origin + "/off-origin-" + role
+	p.click(t, "70", "73", "1")
+	p.expect(t, "REFUSED NAVIGATION "+id+" "+target)
+	// Each marker comes from the same document after its own sink request settles.
+	for _, step := range []string{"-1", "-2"} {
+		marker := role + step
+		p.click(t, "70", "110", "1")
+		prefix := "SETTLED " + marker + " SINKS "
+		event := p.expectEvent(t, prefix, func(event string) bool { return strings.HasPrefix(event, prefix) })
+		if !strings.Contains(event, strconv.Quote("GET "+origin+"/sink-"+marker+" HTTP/1.1")) || strings.Contains(event, target) {
+			t.Fatalf("role %s must reach the sink for its barrier, not the refused navigation: %s", role, event)
+		}
+		noCanaryConnection(t, p.canary)
+	}
+}
+
+func TestCSPIsEnforced(t *testing.T) {
+	p := newNativeProbe(t, "csp", "")
+	var inline, remote, ready bool
+	for p.events.Scan() {
+		event := p.events.Text()
+		switch {
+		case event == "INLINE_RAN":
+			t.Fatal("inline script ran")
+		case event == "BLOCKED inline":
+			inline = true
+			t.Log(event)
+		case strings.HasPrefix(event, "BLOCKED http://"+p.canary.Addr().String()):
+			remote = true
+			t.Log(event)
+		case event == "READY":
+			ready = true
+		}
+		if inline && remote && ready {
+			noCanaryConnection(t, p.canary)
+			return
+		}
+	}
+	t.Fatalf("missing CSP evidence: inline=%t remote=%t ready=%t (scan error: %v)", inline, remote, ready, p.events.Err())
+}
+
+func TestAWebViewHasNoRouteOut(t *testing.T) {
+	hint := localCanary(t)
+	t.Setenv("SUITE_NATIVE_HINT", "https://"+hint.Addr().String())
+	p := newNativeProbe(t, "sink", "")
+	p.show(t)
+	p.expect(t, "SINK CONNECT "+hint.Addr().String()+" HTTP/1.1")
+	p.click(t, "70", "73", "1")
+	press := "LINK PRESSED true https://" + p.canary.Addr().String() + "/pressed"
+	connect := "SINK CONNECT " + p.canary.Addr().String() + " HTTP/1.1"
+	found := map[string]bool{}
+	for p.events.Scan() {
+		event := p.events.Text()
+		if event == press || event == connect {
+			found[event] = true
+			t.Log(event)
+		}
+		if found[press] && found[connect] {
+			noCanaryConnection(t, hint)
+			noCanaryConnection(t, p.canary)
+			return
+		}
+	}
+	t.Fatalf("missing trusted link press or matching sink request: %v (scan error: %v)", found, p.events.Err())
+}
+
+func TestBrowserDispatchFollowsOpenerPolicy(t *testing.T) {
+	p := newNativeProbe(t, "browser", "")
+	p.expectOpener(t, "OPEN resolved https://example.invalid/no-press", `[]`)
+	p.show(t)
+	p.click(t, "70", "73", "1")
+	p.expectOpener(t, "OPEN rejected suite-fixture:blocked", `[]`)
+	p.expectOpener(t, "OPEN resolved https://example.invalid/after-denial", `[]`)
+	p.click(t, "70", "115", "1")
+	p.expectOpener(t, "OPEN resolved https://example.invalid/allowed", `["https://example.invalid/allowed"]`)
+	p.expectOpener(t, "OPEN resolved https://example.invalid/repeated", `["https://example.invalid/allowed"]`)
+}
+
+func TestNativeNewWindowFollowsOpenerPolicy(t *testing.T) {
+	p := newNativeProbe(t, "new-window", "")
+	p.expect(t, "FOCUSED https://example.invalid/keyboard")
+	p.show(t)
+	before := p.command(t, "xdotool", "search", "--pid", p.pid)
+	p.command(t, "xdotool", "key", "Return")
+	p.expectOpener(t, "REFUSED NEW https://example.invalid/keyboard", `[]`)
+	p.assertUnchangedWindows(t, before)
+	p.click(t, "70", "73", "1")
+	p.expectOpener(t, "REFUSED NEW suite-fixture:blocked", `[]`)
+	p.assertUnchangedWindows(t, before)
+	p.click(t, "70", "115", "1")
+	p.expectOpener(t, "REFUSED NEW https://example.invalid/allowed", `["https://example.invalid/allowed"]`)
+	p.click(t, "70", "155", "1")
+	p.expect(t, "STILL HERE")
+	p.assertUnchangedWindows(t, before)
+}
+
+func (p *nativeProbe) assertUnchangedWindows(t *testing.T, before string) {
+	t.Helper()
+	if windows := p.command(t, "xdotool", "search", "--pid", p.pid); windows != before {
+		t.Fatalf("new-window request changed the app's X11 windows: %q, want %q", windows, before)
+	}
+}
+
+func TestDragReleaseDoesNotAuthorizeBrowserDispatch(t *testing.T) {
+	p := newNativeProbe(t, "drag", "toggle-maximize")
+	p.show(t)
+	p.command(t, "xdotool", "mousemove", "--window", p.window, "60", "73", "mousedown", "1",
+		"mousemove", "--window", p.window, "140", "73", "mouseup", "1")
+	p.expectOpener(t, "OPEN resolved pointer=true:80 https://example.invalid/drag", `[]`)
+	p.click(t, "60", "73", "1")
+	p.expectOpener(t, "OPEN resolved pointer=true:0 https://example.invalid/click", `["https://example.invalid/click"]`)
+}
+
+func (p *nativeProbe) expectOpener(t *testing.T, decision, opened string) {
+	t.Helper()
+	target := decision[strings.LastIndexByte(decision, ' ')+1:]
+	want := decision + " OPENED " + opened
+	event := p.expectEvent(t, want, func(event string) bool {
+		return (strings.HasPrefix(event, "OPEN ") || strings.HasPrefix(event, "REFUSED NEW ")) &&
+			strings.Contains(event, " "+target+" OPENED ")
+	})
+	if event != want {
+		t.Fatalf("opener decision and calls: got %q, want %q", event, want)
+	}
+}
+
+func localCanary(t *testing.T) *net.TCPListener {
+	t.Helper()
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	return listener
+}
+
+func noCanaryConnection(t *testing.T, listener *net.TCPListener) {
+	t.Helper()
+	if err := listener.SetDeadline(time.Now().Add(150 * time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := listener.Accept()
+	if conn != nil {
+		_ = conn.Close()
+		t.Fatalf("web view connected to loopback canary %s", listener.Addr())
+	}
+	if !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("read canary connections: %v", err)
+	}
 }

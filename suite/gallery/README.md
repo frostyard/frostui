@@ -24,9 +24,11 @@ an inert local page. xdotool selects and dismisses a GTK popover. The Go
 side checks the callbacks and title-bar decisions. xprop checks that a
 draggable double-click sets both maximize atoms, a non-draggable double-click
 leaves the state unchanged, and the GTK minimize setting hides the window.
-The gate requires a named pass for each of the three native cases. Set
-`SUITE_LIVE_NATIVE_PATTERN='^(TestNativePopoverReturnsChoice|TestDoubleClickMaximizes|TestDoubleClickHonorsGTKSetting)$'`
-to run just this leg; even with an explicit selector, all three cases must pass.
+The tests cover CSP, loopback isolation, and opener policy for pointer,
+keyboard and drag input. Two same-document sink requests bracket an absence
+check after refused navigation. Both role views check proxy order and
+first-document image traffic. `SUITE_LIVE_NATIVE_PATTERN='^Test'` runs just
+this leg; the gate still requires all eleven named passes.
 
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and

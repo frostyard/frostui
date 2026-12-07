@@ -24,14 +24,20 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+const nativePolicyProven = true
+
 var nativeDesktop atomic.Pointer[Desktop]
 
 // Set only by the live fixture before GTK starts.
-var observeTitlebarDecision func(x, y float64, draggable bool, action string)
+var (
+	observeTitlebarDecision  func(x, y float64, draggable bool, action string)
+	observeNavigationRefusal func(id uint, newWindow bool, target string)
+	observeProxyLifecycle    func(id uint, installed bool)
+)
 
 func installNative(d *Desktop) error {
 	if C.suite_install() == 0 {
-		return errors.New("register GTK window integration")
+		return errors.New("register GTK window integration and page policy")
 	}
 	nativeDesktop.Store(d)
 	d.app.OnShutdown(func() {
@@ -47,8 +53,14 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 	if d == nil {
 		return
 	}
+	var proxy *C.char
+	if d.policy.proxy != "" {
+		proxy = C.CString(d.policy.proxy)
+		defer C.free(unsafe.Pointer(proxy))
+	}
 	w, ok := d.app.Window.GetByID(uint(id))
 	if !ok || !d.ownsNativeWindow(w) {
+		C.suite_configure(view, win, id, proxy, nil, 0)
 		return
 	}
 	var languages []*C.char
@@ -71,7 +83,7 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 		}
 	}()
 	languages = append(languages, nil)
-	C.suite_configure(view, win, &languages[0], gtkBool(d.options.CSD))
+	C.suite_configure(view, win, id, proxy, &languages[0], gtkBool(d.options.CSD))
 }
 
 func gtkBool(v bool) C.gboolean {
@@ -79,6 +91,50 @@ func gtkBool(v bool) C.gboolean {
 		return 1
 	}
 	return 0
+}
+
+//export suiteAllowNavigation
+func suiteAllowNavigation(uri *C.char) C.gboolean {
+	d := nativeDesktop.Load()
+	return gtkBool(d != nil && d.policy.allowNavigation(C.GoString(uri)))
+}
+
+//export suiteRefusedNavigation
+func suiteRefusedNavigation(id C.guint, newWindow C.gboolean, uri *C.char, gesture C.gboolean) {
+	d := nativeDesktop.Load()
+	if d == nil {
+		return
+	}
+	target := C.GoString(uri)
+	if newWindow != 0 && gesture != 0 {
+		if _, err := d.policy.allowNewWindow(target, d.consumePress(uint(id), time.Now())); err != nil {
+			d.app.Logger.Debug("refused web view opener dispatch", "err", err)
+		}
+	}
+	if observeNavigationRefusal != nil {
+		observeNavigationRefusal(uint(id), newWindow != 0, target)
+	}
+}
+
+//export suiteObserveProxyLifecycle
+func suiteObserveProxyLifecycle(id C.guint, installed C.gboolean) {
+	if observeProxyLifecycle != nil {
+		observeProxyLifecycle(uint(id), installed != 0)
+	}
+}
+
+//export suitePress
+func suitePress(id C.guint) {
+	if d := nativeDesktop.Load(); d != nil {
+		d.presses.Store(uint(id), time.Now())
+	}
+}
+
+//export suiteClearPress
+func suiteClearPress(id C.guint) {
+	if d := nativeDesktop.Load(); d != nil {
+		d.presses.Delete(uint(id))
+	}
 }
 
 //export suiteClickAction
