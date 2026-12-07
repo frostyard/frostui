@@ -82,6 +82,11 @@ describe("the sources", () => {
       cmdk: "1.1.1",
       "react-resizable-panels": "4.27.0",
     });
-    expect(pkg.peerDependencies).toEqual({ "lucide-react": "^1", react: "^19", "react-dom": "^19" });
+    expect(pkg.peerDependencies).toEqual({
+      "@wailsio/runtime": "^3.0.0",
+      "lucide-react": "^1",
+      react: "^19",
+      "react-dom": "^19",
+    });
   });
 });
