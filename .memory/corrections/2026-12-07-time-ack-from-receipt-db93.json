@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Budget the first hold and acknowledgement from receipt of Query End, before window lock contention.",
+  "evidence": "P5-S6b cross-review round 3, deadline origin, head 9c0c16ca2e82d11200d5decd1ac0eeb548af8588.",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

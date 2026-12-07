@@ -1,0 +1,336 @@
+package desktop
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+const (
+	sessionPortal   = "org.freedesktop.portal.Desktop"
+	portalDesktop   = "/org/freedesktop/portal/desktop"
+	portalInhibit   = "org.freedesktop.portal.Inhibit"
+	portalRequest   = "org.freedesktop.portal.Request"
+	portalSession   = "org.freedesktop.portal.Session"
+	busDaemon       = "org.freedesktop.DBus"
+	busDaemonPath   = "/org/freedesktop/DBus"
+	portalAckTime   = time.Second
+	portalWriteTime = 450 * time.Millisecond
+	portalIOTime    = 2 * time.Second
+
+	sessionRunning  uint32 = 1
+	sessionQueryEnd uint32 = 2
+	sessionEnding   uint32 = 3
+)
+
+type sessionPortalBus interface {
+	BusObject() dbus.BusObject
+	Object(string, dbus.ObjectPath) dbus.BusObject
+	Names() []string
+	Signal(chan<- *dbus.Signal)
+	AddMatchSignalContext(context.Context, ...dbus.MatchOption) error
+	Context() context.Context
+	abort()
+	Close() error
+}
+
+func portalAfter(delay time.Duration, run func()) func() bool {
+	return time.AfterFunc(delay, run).Stop
+}
+
+type portalSocket struct {
+	net.Conn
+	close func() error
+}
+
+func (s *portalSocket) Write(p []byte) (int, error) {
+	if err := s.SetWriteDeadline(time.Now().Add(portalWriteTime)); err != nil {
+		return 0, errors.Join(err, s.Close())
+	}
+	n, err := s.Conn.Write(p)
+	if err != nil {
+		err = errors.Join(err, s.Close())
+	}
+	return n, err
+}
+
+func (s *portalSocket) Close() error { return s.close() }
+
+type portalConnection struct {
+	*dbus.Conn
+	socket *portalSocket
+}
+
+func (c portalConnection) abort() { _ = c.socket.Close() }
+
+func connectSystemQuitBus(lifetime context.Context) (sessionPortalBus, error) {
+	ctx, cancel := context.WithTimeout(lifetime, portalIOTime)
+	defer cancel()
+	raw, err := sessionPortalSocket(ctx)
+	if err != nil {
+		return nil, err
+	}
+	busCtx, end := context.WithCancel(lifetime)
+	socket := &portalSocket{Conn: raw, close: sync.OnceValue(func() error { end(); return raw.Close() })}
+	stopSetup := context.AfterFunc(ctx, func() { _ = socket.Close() })
+	conn, err := dbus.NewConn(socket, dbus.WithContext(busCtx), dbus.WithSignalHandler(dbus.NewSequentialSignalHandler()))
+	if err == nil {
+		err = conn.Auth(nil)
+	}
+	if err == nil {
+		err = conn.Hello()
+	}
+	stopSetup()
+	if err != nil {
+		return nil, errors.Join(err, socket.Close())
+	}
+	return portalConnection{conn, socket}, nil
+}
+
+type systemQuitMonitor struct {
+	lifetime context.Context
+	bus      sessionPortalBus
+	log      *slog.Logger
+	now      func() time.Time
+	after    func(time.Duration, func()) func() bool
+	owner    string
+	session  dbus.ObjectPath
+	signals  chan *dbus.Signal
+
+	mu      sync.Mutex // Never held across window or file work, or a bus write.
+	round   *systemQuitRound
+	answers sync.WaitGroup
+}
+
+type systemQuitRound struct {
+	ackDeadline time.Time
+	sending     bool
+}
+
+func (d *Desktop) startSystemQuitMonitor() {
+	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		log := d.app.Logger
+		if d.lifetime.Err() != nil {
+			return
+		}
+		bus, err := connectSystemQuitBus(d.lifetime)
+		if err != nil {
+			log.Debug("system quit monitor unavailable", "err", err)
+			return
+		}
+		m, err := openSystemQuitMonitor(d.lifetime, bus, log)
+		if err != nil {
+			log.Debug("system quit monitor unavailable", "err", err)
+			return
+		}
+		m.listen()
+	})
+}
+
+func openSystemQuitMonitor(lifetime context.Context, bus sessionPortalBus, log *slog.Logger) (_ *systemQuitMonitor, err error) {
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, bus.Close())
+		}
+	}()
+	ctx, cancel := context.WithTimeout(lifetime, portalIOTime)
+	defer cancel()
+	m := &systemQuitMonitor{lifetime: lifetime, bus: bus, now: time.Now, after: portalAfter, log: log, signals: make(chan *dbus.Signal, 16)}
+	bus.Signal(m.signals)
+	if err := bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(busDaemon), dbus.WithMatchObjectPath(busDaemonPath),
+		dbus.WithMatchInterface(busDaemon), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, sessionPortal)); err != nil {
+		return nil, err
+	}
+	broker := bus.BusObject()
+	const getOwner = busDaemon + ".GetNameOwner"
+	err = broker.CallWithContext(ctx, getOwner, 0, sessionPortal).Store(&m.owner)
+	var busErr dbus.Error
+	if errors.As(err, &busErr) && busErr.Name == "org.freedesktop.DBus.Error.NameHasNoOwner" {
+		if err = broker.CallWithContext(ctx, busDaemon+".StartServiceByName", 0, sessionPortal, uint32(0)).Err; err != nil {
+			return nil, err
+		}
+		err = broker.CallWithContext(ctx, getOwner, 0, sessionPortal).Store(&m.owner)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("resolve session portal owner: %w", err)
+	}
+	if !strings.HasPrefix(m.owner, ":") {
+		return nil, fmt.Errorf("invalid session portal owner %q", m.owner)
+	}
+
+	portal := bus.Object(m.owner, portalDesktop)
+	var version dbus.Variant
+	if err := portal.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, portalInhibit, "version").Store(&version); err != nil {
+		return nil, err
+	}
+	if v, ok := version.Value().(uint32); !ok || v < 3 {
+		return nil, fmt.Errorf("unsupported Inhibit portal version for Query End: %v", version.Value())
+	}
+	names := bus.Names()
+	if len(names) == 0 || !strings.HasPrefix(names[0], ":") {
+		return nil, errors.New("session bus has no unique client name")
+	}
+	client := strings.ReplaceAll(names[0][1:], ".", "_")
+	token := "frostui_" + rand.Text()
+	request := dbus.ObjectPath(portalDesktop + "/request/" + client + "/" + token)
+	m.session = dbus.ObjectPath(portalDesktop + "/session/" + client + "/" + token)
+
+	// The response may arrive before CreateMonitor returns its request handle.
+	for _, match := range []struct {
+		path          dbus.ObjectPath
+		iface, member string
+	}{
+		{request, portalRequest, "Response"},
+		{portalDesktop, portalInhibit, "StateChanged"},
+		{m.session, portalSession, "Closed"},
+	} {
+		if err := bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(m.owner), dbus.WithMatchObjectPath(match.path),
+			dbus.WithMatchInterface(match.iface), dbus.WithMatchMember(match.member)); err != nil {
+			return nil, err
+		}
+	}
+	var handle dbus.ObjectPath
+	if err := portal.CallWithContext(ctx, portalInhibit+".CreateMonitor", 0, "", map[string]dbus.Variant{
+		"handle_token": dbus.MakeVariant(token), "session_handle_token": dbus.MakeVariant(token),
+	}).Store(&handle); err != nil {
+		return nil, err
+	}
+	if handle != request {
+		return nil, fmt.Errorf("unexpected monitor request handle %q", handle)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case sig, ok := <-m.signals:
+			if !ok || m.monitorClosed(sig) {
+				return nil, errors.New("session monitor disconnected during creation")
+			}
+			if sig.Sender != m.owner || sig.Path != request || sig.Name != portalRequest+".Response" {
+				continue
+			}
+			var code uint32
+			var results map[string]dbus.Variant
+			if err := dbus.Store(sig.Body, &code, &results); err != nil {
+				return nil, err
+			}
+			if session, ok := results["session_handle"].Value().(string); code != 0 || !ok || session != string(m.session) {
+				return nil, fmt.Errorf("invalid session monitor response (code %d, session %q)", code, session)
+			}
+			return m, nil
+		}
+	}
+}
+
+func (m *systemQuitMonitor) listen() {
+	defer func() {
+		m.mu.Lock()
+		m.round = nil
+		m.bus.abort()
+		m.mu.Unlock()
+		if err := m.bus.Close(); err != nil {
+			m.log.Debug("close system quit monitor bus", "err", err)
+		}
+		m.answers.Wait()
+	}()
+	for {
+		select {
+		case <-m.lifetime.Done():
+			return
+		case <-m.bus.Context().Done():
+			return
+		case sig, ok := <-m.signals:
+			if !ok || m.monitorClosed(sig) {
+				return
+			}
+			m.handleSignal(sig, m.now())
+		}
+	}
+}
+
+func (m *systemQuitMonitor) monitorClosed(sig *dbus.Signal) bool {
+	if sig.Sender == m.owner && sig.Path == m.session && sig.Name == portalSession+".Closed" {
+		return true
+	}
+	if sig.Sender != busDaemon || sig.Path != busDaemonPath || sig.Name != busDaemon+".NameOwnerChanged" || len(sig.Body) != 3 {
+		return false
+	}
+	return sig.Body[0] == sessionPortal && sig.Body[1] == m.owner
+}
+
+func (m *systemQuitMonitor) handleSignal(sig *dbus.Signal, received time.Time) {
+	if sig.Sender != m.owner || sig.Path != portalDesktop || sig.Name != portalInhibit+".StateChanged" || len(sig.Body) != 2 {
+		return
+	}
+	session, _ := sig.Body[0].(dbus.ObjectPath)
+	state, _ := sig.Body[1].(map[string]dbus.Variant)
+	status, _ := state["session-state"].Value().(uint32)
+	if session != m.session || status < sessionRunning || status > sessionEnding {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if status != sessionQueryEnd {
+		if m.round != nil && m.round.sending {
+			// The method carries no round ID. Disconnect before retiring an
+			// in-flight write so it cannot acknowledge a later round.
+			m.bus.abort()
+		}
+		m.round = nil
+		return
+	}
+	if m.round == nil && m.bus.Context().Err() == nil && m.lifetime.Err() == nil {
+		r := &systemQuitRound{ackDeadline: received.Add(portalAckTime)}
+		m.round = r
+		m.answers.Go(func() { m.respond(r) })
+	}
+}
+
+func (m *systemQuitMonitor) respond(r *systemQuitRound) {
+	ctx, cancel := context.WithTimeout(m.lifetime, portalIOTime)
+	defer cancel()
+	portal := m.bus.Object(m.owner, portalDesktop)
+	m.mu.Lock()
+	if m.round != r || ctx.Err() != nil || m.bus.Context().Err() != nil {
+		m.mu.Unlock()
+		return
+	}
+	remaining := r.ackDeadline.Sub(m.now())
+	if remaining <= 0 {
+		m.bus.abort()
+		m.mu.Unlock()
+		return
+	}
+	r.sending = true
+	stop := m.after(remaining, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.round == r && r.sending {
+			m.bus.abort()
+		}
+	})
+	m.mu.Unlock()
+
+	// godbus writes synchronously even in GoWithContext. Do not hold the
+	// monitor lock while writing or waiting for the method reply.
+	call := portal.GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, m.session)
+	m.mu.Lock()
+	if !stop() && m.round == r && r.sending {
+		m.bus.abort()
+	}
+	r.sending = false
+	m.mu.Unlock()
+	if err := (<-call.Done).Err; err != nil {
+		m.log.Debug("send Query End response", "err", err)
+	}
+}

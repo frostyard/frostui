@@ -5,11 +5,16 @@ package desktop
 import (
 	"context"
 	"errors"
+	"net"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const nativePolicyProven = false
+
+func sessionPortalSocket(context.Context) (net.Conn, error) {
+	return nil, errors.New("bounded session bus transport is unavailable on this build")
+}
 
 func installNative(*Desktop) error                      { return nil }
 func decorationSettings() (string, string)              { return "", "" }

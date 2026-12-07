@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Observe the native portal startup path from Desktop.New on an isolated bus and test the production hold timer with virtual time.",
+  "evidence": "frostyard/frostui feat/suite-p5-s6b-system-quit, cross-review round 2 of 28d0c4b6eed481e8852149a7c4ab81f785b27b6f",
+  "promoted_to": "suite/desktop/native_live_linux_test.go"
+}

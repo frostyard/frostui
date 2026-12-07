@@ -61,6 +61,7 @@ type windowKeeper struct {
 	path     string
 	role     Role
 	schedule func(time.Duration, func()) func()
+	write    func(string, windowState) error
 	warn     func(error)
 
 	mu       sync.Mutex
@@ -71,7 +72,7 @@ type windowKeeper struct {
 
 func newWindowKeeper(path string, role Role) *windowKeeper {
 	return &windowKeeper{
-		path: path, role: role, state: readWindowState(path),
+		path: path, role: role, state: readWindowState(path), write: writeWindowState,
 		schedule: func(delay time.Duration, f func()) func() {
 			timer := time.AfterFunc(delay, f)
 			return func() { timer.Stop() }
@@ -130,7 +131,7 @@ func (k *windowKeeper) flushLocked() error {
 	if k.state == (windowState{}) || k.state == readWindowState(k.path) {
 		return nil
 	}
-	return writeWindowState(k.path, k.state)
+	return k.write(k.path, k.state)
 }
 
 func (k *windowKeeper) report(err error) {
