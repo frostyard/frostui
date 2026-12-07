@@ -88,7 +88,7 @@ func newNativeProbe(t *testing.T, mode string) *nativeProbe {
 	return &nativeProbe{ctx: ctx, events: events, opener: opener, canary: canary, pid: cmd.Process.Pid}
 }
 
-func (p *nativeProbe) wait(t *testing.T, want string) {
+func (p *nativeProbe) wait(t *testing.T, want string) string {
 	t.Helper()
 	var observed []string
 	for {
@@ -99,7 +99,7 @@ func (p *nativeProbe) wait(t *testing.T, want string) {
 			}
 			if strings.Contains(line, want) {
 				t.Log(line)
-				return
+				return line
 			}
 			observed = append(observed, line)
 		case <-p.ctx.Done():
@@ -148,8 +148,12 @@ func TestDoubleClickMaximizes(t *testing.T) {
 	p.show(t)
 	p.click(t, "130", "20", "--repeat", "2", "--delay", "40")
 	p.poll(t, "both maximize atoms", func() bool {
-		state := p.command(t, "xprop", "-id", p.window, "_NET_WM_STATE")
-		return strings.Contains(state, "_NET_WM_STATE_MAXIMIZED_VERT") && strings.Contains(state, "_NET_WM_STATE_MAXIMIZED_HORZ")
+		state, err := exec.CommandContext(p.ctx, "xprop", "-id", p.window, "_NET_WM_STATE").Output()
+		if err != nil && p.ctx.Err() == nil {
+			t.Fatalf("read X11 window state: %v", err)
+		}
+		return bytes.Contains(state, []byte("_NET_WM_STATE_MAXIMIZED_VERT")) &&
+			bytes.Contains(state, []byte("_NET_WM_STATE_MAXIMIZED_HORZ"))
 	})
 }
 
@@ -202,7 +206,9 @@ func TestBrowserDispatchFollowsOpenerPolicy(t *testing.T) {
 	p.wait(t, "OPEN resolved https://example.invalid/no-press")
 	p.show(t)
 	p.click(t, "70", "73")
-	p.wait(t, "OPEN rejected suite-fixture:blocked")
+	if result := p.wait(t, " suite-fixture:blocked"); result != "OPEN rejected suite-fixture:blocked" {
+		t.Fatalf("unlisted browser scheme was accepted: %q", result)
+	}
 	if data, err := os.ReadFile(p.opener); err == nil || !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("unexpected opener dispatch before an allowed press: %q (%v)", data, err)
 	}
