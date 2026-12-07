@@ -7,7 +7,7 @@ frostui is a Go module that gives desktop apps on [MyGo](https://github.com/egoi
 
 **Status:** pre-release. Until v1, a minor version may change the API, and each change is listed in the [design doc](docs/design/frostui.md#api-changes).
 
-**Documentation:** [pkg.go.dev/github.com/frostyard/frostui](https://pkg.go.dev/github.com/frostyard/frostui)
+**Documentation:** [pkg.go.dev/github.com/frostyard/frostui](https://pkg.go.dev/github.com/frostyard/frostui), [pkg.go.dev/github.com/frostyard/frostui/workspaceui](https://pkg.go.dev/github.com/frostyard/frostui/workspaceui)
 
 ![The command-center example in the middle of a sync](docs/images/commandcenter.png)
 
