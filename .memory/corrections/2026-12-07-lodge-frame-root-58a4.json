@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite web scheme",
+  "correction": "Mount DesktopProvider in the frame test and check Lodge's scheme on the same document root the provider could change.",
+  "evidence": "P5-S5b scoped review of 91cff457; detached Lodge root assertion",
+  "promoted_to": "suite/web/test/desktop.test.tsx"
+}

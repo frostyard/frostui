@@ -7,6 +7,20 @@ set -euo pipefail
 fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 
+require_native_passes() {
+	local label=$1 log=$2 status=$3 passes=0 native_case
+	shift 3
+	for native_case in "$@"; do
+		if grep -q "^--- PASS: $native_case (" "$log"; then
+			((passes+=1))
+		else
+			printf 'suite-live: missing successful native test result: %s\n' "$native_case" >&2
+		fi
+	done
+	printf 'suite-live: %s passed %d/%d\n' "$label" "$passes" "$#"
+	((status == 0 && passes == $#)) || fail "$label incomplete or failed"
+}
+
 wm_ready() {
 	local root child line supporting='' atoms=''
 	local check='^_NET_SUPPORTING_WM_CHECK\(WINDOW\): window id # (0x[[:xdigit:]]+)$'
@@ -131,17 +145,12 @@ if [[ ${1:-} == --session ]]; then
 		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" "$work/native-tests" -test.v -test.timeout=2m \
 			-test.run "${SUITE_LIVE_NATIVE_PATTERN:-^(${native_pattern%|})$}" | tee "$work/native-tests.log" ||
 			native_status=$?
-		native_passes=0
-		for native_case in "${native_cases[@]}"; do
-			if grep -q "^--- PASS: $native_case (" "$work/native-tests.log"; then
-				((native_passes+=1))
-			else
-				printf 'suite-live: missing successful native test result: %s\n' "$native_case" >&2
-			fi
-		done
-		printf 'suite-live: native tests passed %d/%d\n' "$native_passes" "${#native_cases[@]}"
-		((native_status == 0 && native_passes == ${#native_cases[@]})) || fail 'native desktop tests incomplete or failed'
+		require_native_passes "native tests" "$work/native-tests.log" "$native_status" "${native_cases[@]}"
 		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
+		native_status=0
+		"$work/native-fixture" -test.v -test.timeout=30s -test.run '^TestNativeFileDropWiring$' |
+			tee "$work/native-drop-tests.log" || native_status=$?
+		require_native_passes "native drop tests" "$work/native-drop-tests.log" "$native_status" TestNativeFileDropWiring
 	fi
 
 	policies=(frostmail lodge)

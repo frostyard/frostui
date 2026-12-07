@@ -7,8 +7,9 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
-import { createBrowserDesktop, type Desktop } from "../desktop/index.js";
-import { applyDesktopAppearance, createWailsDesktop, isWailsWindow, runtimeReady } from "../desktop/wails.js";
+import { type Chrome, createBrowserDesktop, type Desktop } from "../desktop/index.js";
+import { applyDesktopAccent, createWailsDesktop, isWailsWindow, runtimeReady } from "../desktop/wails.js";
+import { applyScheme } from "../theme.js";
 import type { ConfirmDialogHandle } from "./ConfirmDialog.js";
 
 const DesktopContext = createContext<Desktop | null>(null);
@@ -76,4 +77,19 @@ export function useChrome() {
     [desktop],
   );
   return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+export function applyDesktopAppearance(root: HTMLElement, chrome: Chrome) {
+  const { scheme, platform } = chrome;
+  const previousScheme = root.getAttribute("data-theme");
+  const appliesScheme = platform !== "browser" || scheme !== undefined;
+  if (appliesScheme) applyScheme(root, scheme ?? null);
+  const restoreAccent = applyDesktopAccent(root, chrome);
+  return () => {
+    if (appliesScheme && root.getAttribute("data-theme") === (scheme ?? null)) {
+      if (previousScheme === null) delete root.dataset.theme;
+      else root.dataset.theme = previousScheme;
+    }
+    restoreAccent();
+  };
 }

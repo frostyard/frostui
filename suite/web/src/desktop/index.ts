@@ -1,3 +1,5 @@
+import type { Scheme } from "../theme.js";
+
 export type WindowButton = "minimize" | "maximize" | "close";
 export type WindowCommand =
   | { kind: "minimize" }
@@ -13,9 +15,10 @@ export type Chrome = Readonly<{
   nativeDoubleClick?: boolean;
   windowMenu: boolean;
   accent?: string;
-  scheme?: "light" | "dark";
+  scheme?: Scheme;
 }>;
 
+export type FileDrop = Readonly<{ paths: readonly string[] }>;
 export type NotificationRequest = Readonly<{ id: string; title: string; body?: string }>;
 
 export type PopupMenuRequest = {
@@ -54,7 +57,10 @@ export interface Desktop {
   saveFile(request?: SaveFileRequest): Promise<string | null>;
   ask(request: DialogRequest): Promise<DialogAnswer>;
   warn(request: DialogRequest): Promise<DialogAnswer>;
+  onFileDrop(listener: (drop: FileDrop) => void): () => void;
+  launch(id: string): Promise<void>;
   notify(request: NotificationRequest): Promise<void>;
+  setScheme(scheme: Scheme | null): Promise<void>;
   onCloseRequest(listener: (request: CloseRequest) => void): () => void;
   answerClose(answer: CloseAnswer): void | Promise<void>;
 }
@@ -99,9 +105,14 @@ export function createBrowserDesktop({ confirm }: BrowserDesktopOptions = {}): B
     saveFile: async () => null,
     ask,
     warn: ask,
+    onFileDrop: () => () => {},
+    launch: async () => {
+      throw new Error("Desktop entry launch is unavailable in a browser");
+    },
     notify: async () => {
       throw new Error("Desktop notifications are unavailable in a browser");
     },
+    setScheme: async () => {},
     onCloseRequest(listener) {
       listeners.add(listener);
       return () => {

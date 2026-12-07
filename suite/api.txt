@@ -24,6 +24,7 @@ field suite/desktop.Options.CSD bool
 field suite/desktop.Options.Description string
 field suite/desktop.Options.DevelopmentURL string
 field suite/desktop.Options.ID string
+field suite/desktop.Options.LaunchIDs []string
 field suite/desktop.Options.Name string
 field suite/desktop.Options.Notifications NotificationCallbacks
 field suite/desktop.Options.OnSecondLaunch func([]string)
@@ -31,12 +32,14 @@ field suite/desktop.Options.OpenSchemes []string
 field suite/desktop.Options.QuitParticipants map[string]func(context.Context) bool
 field suite/desktop.Options.QuitTimeout time.Duration
 field suite/desktop.Options.Roles []Role
+field suite/desktop.Options.Scheme string
 field suite/desktop.Options.SinkObserver func(io.Reader)
 field suite/desktop.Options.Tray TrayCallbacks
 field suite/desktop.Options.WebKit WebKitWorkarounds
 field suite/desktop.Options.WindowStatePath string
 field suite/desktop.Role.CloseToTray bool
 field suite/desktop.Role.ClosesWith string
+field suite/desktop.Role.FileDrop bool
 field suite/desktop.Role.Height int
 field suite/desktop.Role.KeepSize bool
 field suite/desktop.Role.Many bool
@@ -95,6 +98,7 @@ method (*Desktop) suite/desktop.App() *application.App
 method (*Desktop) suite/desktop.AwaitWindowContext(context.Context, application.Window) (context.Context, bool)
 method (*Desktop) suite/desktop.Open(string, string, any) (application.Window, error)
 method (*Desktop) suite/desktop.RefreshTray()
+method (*Desktop) suite/desktop.SetScheme(string) error
 method (*Desktop) suite/desktop.WindowContext(application.Window) (context.Context, bool)
 method (*Progress) suite/jobs.Log(Level, string, ...any)
 method (*Progress) suite/jobs.Set(float64, string)

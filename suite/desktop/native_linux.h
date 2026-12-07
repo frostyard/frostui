@@ -5,6 +5,7 @@
 gboolean suite_install(void);
 void suite_uninstall(void);
 void suite_configure(WebKitWebView *, GtkWindow *, guint, const char *, char **, gboolean);
+void suite_file_drops(WebKitWebView *, guint);
 char *suite_layout(void);
 char *suite_click_setting(void);
 void suite_window_menu(GtkWindow *);

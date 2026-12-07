@@ -43,8 +43,11 @@ to embedded assets and app routes. On Linux with GTK 4 it also configures
 the client-side frame and WebKitGTK spelling, and enforces navigation,
 network isolation and browser-opening policy, and supports a hosted tray.
 The [desktop adapter](docs/specs/suite-web.md#desktop)
-connects the calling page to native window controls, menus, dialogs and notifications in Wails
-while keeping the browser defaults. The [Go bridge](docs/specs/suite.md#bridge)
+connects the calling page to native window controls, menus, dialogs and
+notifications in Wails. On Linux it also supports role-scoped file drops
+and allow-listed desktop entry launch. The app can override the desktop
+color scheme across its windows; browser and Lodge frames keep their
+existing defaults. The [Go bridge](docs/specs/suite.md#bridge)
 relays each page-opened Wails stream to its own app-dialed daemon connection.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and

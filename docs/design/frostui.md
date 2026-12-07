@@ -897,6 +897,11 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 
 ## API changes
 
+2026-12-07: the [suite desktop service](suite.md#desktop-integration) adds
+`Role.FileDrop`, `Options.LaunchIDs`, `Options.Scheme` and `Desktop.SetScheme`
+on the Go side. The [web desktop adapter](../specs/suite-web.md#desktop)
+adds a typed file-drop subscription, launch and scheme methods.
+
 2026-11-24: the embedded icon set supports `cpu` and its `cpu-symbolic`
 form, with no Go signature or lookup order change. See
 [The kit's icon set](#the-kits-icon-set) and

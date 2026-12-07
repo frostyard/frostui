@@ -431,7 +431,9 @@ It binds one service, `Desktop`, whose methods a page calls by name
 against its own role window. P5-S4 implements the window, chrome,
 popup, file-dialog, confirmation and print calls. P5-S5a adds
 notifications and Go-owned tray behavior, including close-to-tray when
-the app's tray item is hosted. See the [desktop spec](../specs/suite.md#desktop)
+the app's tray item is hosted. P5-S5b adds role-scoped file drops,
+allow-listed desktop entry launch, and the app-wide scheme override.
+See the [desktop spec](../specs/suite.md#desktop)
 and [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 The list also holds later steps' calls:
 - the window's commands;
@@ -475,7 +477,9 @@ its options:
 - the windows that take part in a quit, and how long a quit waits for
   them;
 - the tray's menu, its count and its click, and a notification's IDs and
-  click, each as a callback.
+  click, each as a callback;
+- the exact desktop entry IDs that may be launched, the initial scheme
+  override, and each role's file-drop opt-in.
 
 **Page.** `./desktop` is framework-free TypeScript. Its
 [web contract](../specs/suite-web.md#desktop) and
@@ -491,9 +495,10 @@ hooks. The provider selects the Wails adapter after the top-level native
 runtime initializes; it otherwise uses the browser adapter. The gallery
 can still inject fixture chrome. The Wails adapter loads the host's copy
 of `@wailsio/runtime` on demand; ordinary pages and frames do not fetch it.
-Chrome notifications target the originating role for window changes and
-the affected roles for settings changes. A page refreshes its snapshot
-before notifying its listeners.
+Chrome notifications target the originating role window for window
+changes and all open role windows for appearance changes. A page refreshes
+its snapshot before notifying its listeners. The provider updates the root
+theme only in a top-level Wails window, not in Lodge's frame.
 
 **What each platform does:**
 

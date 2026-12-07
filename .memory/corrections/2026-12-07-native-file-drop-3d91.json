@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop file drops",
+  "correction": "Verify that GTK attaches a dedicated file target only to opted-in roles, refuses local drags and delivers an external file only to the receiving page.",
+  "evidence": "P5-S5b scoped review of 91cff457; native opt-in and local-drag refusal",
+  "promoted_to": "suite/desktop/native_drop_live_linux_test.go"
+}

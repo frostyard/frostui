@@ -52,6 +52,10 @@ type Options struct {
 	QuitTimeout      time.Duration
 	Tray             TrayCallbacks
 	Notifications    NotificationCallbacks
+	// LaunchIDs lists exact Linux desktop entry IDs, including ".desktop".
+	LaunchIDs []string
+	// Scheme is the app's initial override: "light", "dark", or "" for the desktop's.
+	Scheme string
 }
 
 // WebKitWorkarounds enables selected WebKitGTK CPU rendering paths on Linux.
@@ -93,6 +97,8 @@ type Role struct {
 	// KeepSize selects the one singleton role whose size and maximized
 	// state are saved at Options.WindowStatePath.
 	KeepSize bool
+	// FileDrop opts the role into native file drops.
+	FileDrop bool
 	// CloseToTray hides the role window instead of closing it when its tray is hosted.
 	CloseToTray bool
 }
@@ -113,12 +119,14 @@ type Desktop struct {
 	sink       *connectionSink
 	presses    sync.Map
 	lifetime   context.Context
+	launchIDs  map[string]struct{}
 	tray       trayPresentation
 	trayHosted func() bool
 	quit       func()
 	notify     notificationSender
 
 	mu     sync.Mutex
+	scheme string
 	nextID uint64
 	opened map[string]*roleWindow
 	create func(application.WebviewWindowOptions) application.Window
@@ -307,11 +315,22 @@ func newDesktop(options Options) (*Desktop, error) {
 		}
 	}
 	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow), lifetime: context.Background()}
+	if err := validateScheme(options.Scheme); err != nil {
+		return nil, err
+	}
+	d.scheme = options.Scheme
 	if len(options.Tray.Icon) != 0 {
 		if _, err := png.Decode(bytes.NewReader(options.Tray.Icon)); err != nil {
 			return nil, fmt.Errorf("invalid desktop tray icon: %w", err)
 		}
 		d.options.Tray.Icon = slices.Clone(options.Tray.Icon)
+	}
+	d.launchIDs = make(map[string]struct{}, len(options.LaunchIDs))
+	for _, id := range options.LaunchIDs {
+		if !validLaunchID(id) {
+			return nil, fmt.Errorf("invalid desktop entry ID %q", id)
+		}
+		d.launchIDs[id] = struct{}{}
 	}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)

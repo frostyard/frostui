@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop launch",
+  "correction": "Verify the exact configured desktop entry allow-list, reject invalid configured IDs, and refuse Launch calls from foreign or closed windows.",
+  "evidence": "P5-S5b scoped review of 91cff457; launch ID validation and role ownership",
+  "promoted_to": "suite/desktop/service_test.go"
+}
