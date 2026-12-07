@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "A dormancy guard that stops at the constructor and skips function bodies in the dormant file misses a Wails lifecycle hook (ServiceStartup on a registered type) that App.Run calls later; the guard rejects methods in the dormant file on receivers declared elsewhere and proves the exact mutant fails.",
+  "evidence": "frostyard/frostui#244; final cross-family review of branch feat/suite-p5-s6b1a-session-monitor at cd7ffb6bd15e32b7cd51abed1e9a446856fcde3e",
+  "promoted_to": "AGENTS.md"
+}
