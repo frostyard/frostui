@@ -148,6 +148,26 @@
       "why": "auth: the per-window daemon transport and its framing boundary"
     },
     {
+      "glob": "suite/desktop/native_linux.*",
+      "level": "L2",
+      "why": "auth: GTK and WebKitGTK cgo callbacks map native input to window actions and return menu choices across the Go boundary"
+    },
+    {
+      "glob": "suite/desktop/native_other.go",
+      "level": "L2",
+      "why": "auth: the fallback keeps GTK window actions unavailable on builds without the native backend"
+    },
+    {
+      "glob": "suite/desktop/native_live_linux_test.go",
+      "level": "L2",
+      "why": "governance: the inert role-window fixture exercises native window and menu behavior"
+    },
+    {
+      "glob": "suite/gallery/native_live_linux_test.go",
+      "level": "L2",
+      "why": "governance: the Openbox tests check real GTK menu callbacks and compositor window state"
+    },
+    {
       "glob": "suite/desktop/policy.go",
       "level": "L2",
       "why": "auth: the asset, route, navigation and new-window policies"

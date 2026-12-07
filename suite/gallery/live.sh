@@ -117,6 +117,16 @@ if [[ ${1:-} == --session ]]; then
 		printf 'suite-live: %s / %s / base=%s %s\n' "$policy" "$scheme" "$base" "$event"
 	}
 
+	if [[ ${3:-} == --native-tests ]]; then
+		if ! timeout "$limit" bash "$0" --wait-wm "$work/native-wm.log"; then
+			cat "$work/native-wm.log" >&2 || true
+			fail 'Openbox did not become ready for native desktop tests'
+		fi
+		SUITE_NATIVE_FIXTURE_BIN="$work/native-fixture" "$work/native-tests" -test.v -test.timeout=2m \
+			-test.run "${SUITE_LIVE_NATIVE_PATTERN:-^(TestNativePopoverReturnsChoice|TestDoubleClickMaximizes)$}"
+		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
+	fi
+
 	policies=(frostmail lodge)
 	if [[ -n ${SUITE_LIVE_POLICY:-} ]]; then
 		[[ $SUITE_LIVE_POLICY == frostmail || $SUITE_LIVE_POLICY == lodge ]] || fail "unknown policy"
@@ -588,14 +598,18 @@ done
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-(cd ../web && corepack pnpm install --frozen-lockfile)
-(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
-CGO_ENABLED=1 "${GOCMD:-go}" build -tags production -o "$work/gallery" .
+(cd .. && CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-fixture" ./desktop)
+CGO_ENABLED=1 "${GOCMD:-go}" test -c -tags integration,production -o "$work/native-tests" .
+if [[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]]; then
+	(cd ../web && corepack pnpm install --frozen-lockfile)
+	(cd web && corepack pnpm install --frozen-lockfile && corepack pnpm run build --outDir "$work/dist")
+	CGO_ENABLED=1 "${GOCMD:-go}" build -tags production -o "$work/gallery" .
+fi
 export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 GDK_SCALE=1 GDK_DPI_SCALE=1 GTK_THEME=Adwaita
 export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 LIBGL_ALWAYS_SOFTWARE=1
 export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 unset WAYLAND_DISPLAY FRONTEND_DEVSERVER_URL
-xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96' dbus-run-session -- bash "$PWD/live.sh" --session "$work"
+xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96' dbus-run-session -- bash "$PWD/live.sh" --session "$work" --native-tests
 if [[ -n ${SUITE_LIVE_PICTURES:-} ]]; then
 	mkdir -p "$SUITE_LIVE_PICTURES"
 	cp -- "$work"/*.png "$SUITE_LIVE_PICTURES/"

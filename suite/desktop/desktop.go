@@ -180,7 +180,7 @@ func (d *Desktop) startWails() error {
 		}
 	}
 	d.initializeWails(application.New(d.wailsConfiguration()))
-	return nil
+	return installNative(d)
 }
 
 func (d *Desktop) initializeWails(app *application.App) {
