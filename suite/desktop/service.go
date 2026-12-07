@@ -7,6 +7,8 @@ import (
 	"math"
 	"runtime"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -19,11 +21,14 @@ type pageDesktop struct {
 	openFile    func(*application.OpenFileDialogOptions) (string, error)
 	saveFile    func(*application.SaveFileDialogOptions) (string, error)
 	showConfirm func(context.Context, application.Window, dialogRequest, bool) (dialogAnswer, error)
+	appearance  func(context.Context) (string, uint32)
+	launch      func(string) error
 }
 
 func newPageDesktop(d *Desktop) *pageDesktop {
 	return &pageDesktop{
 		desktop: d, showMenu: windowMenu, showConfirm: confirmNative,
+		appearance: portalAppearance, launch: launchDesktopEntry,
 		openFile: func(options *application.OpenFileDialogOptions) (string, error) {
 			return d.app.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
 		},
@@ -117,15 +122,49 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 		chrome.NativeDoubleClick = true
 		chrome.WindowMenu = true
 	}
-	accent, scheme := portalAppearance(ctx)
+	accent, scheme := s.appearance(ctx)
 	chrome.Accent = accent
-	switch scheme {
-	case 1:
-		chrome.Scheme = "dark"
-	case 2:
-		chrome.Scheme = "light"
+	s.desktop.mu.Lock()
+	chrome.Scheme = s.desktop.scheme
+	s.desktop.mu.Unlock()
+	if chrome.Scheme == "" {
+		switch scheme {
+		case 1:
+			chrome.Scheme = "dark"
+		case 2:
+			chrome.Scheme = "light"
+		}
 	}
 	return chrome, nil
+}
+
+func validLaunchID(id string) bool {
+	return id != ".desktop" && strings.HasSuffix(id, ".desktop") && utf8.ValidString(id) &&
+		!strings.ContainsAny(id, "/\\") && strings.IndexFunc(id, unicode.IsControl) == -1
+}
+
+func (s *pageDesktop) Launch(ctx context.Context, id string) error {
+	_, _, err := s.owner(ctx)
+	if err != nil {
+		return err
+	}
+	if _, allowed := s.desktop.launchIDs[id]; !allowed {
+		return fmt.Errorf("desktop entry %q is not allowed", id)
+	}
+	return s.launch(id)
+}
+
+func (s *pageDesktop) SetScheme(ctx context.Context, scheme *string) error {
+	if _, _, err := s.owner(ctx); err != nil {
+		return err
+	}
+	if scheme == nil {
+		return s.desktop.SetScheme("")
+	}
+	if *scheme == "" {
+		return errors.New("use null to reset the desktop scheme")
+	}
+	return s.desktop.SetScheme(*scheme)
 }
 
 func (s *pageDesktop) Notify(ctx context.Context, request notificationRequest) error {

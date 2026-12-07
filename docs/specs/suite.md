@@ -85,6 +85,24 @@ WebKitGTK uses the desktop language list for spelling. Internal desktop
 helpers read GTK's decoration layout and the settings portal's accent and
 scheme.
 
+On that Linux build, `Role.FileDrop` attaches a GTK file drop target to
+that role's view. It refuses local-process drags, ignores entries without
+a valid UTF-8 local path and sends a `FileDrop` payload only to the exact
+live role window that received the drop. Non-opted-in roles and other
+builds receive no native file-drop event.
+
+`Options.LaunchIDs` is an exact, case-sensitive list of desktop entry
+filenames including `.desktop`. Empty stems, paths, control characters
+and invalid UTF-8 are rejected at startup. The launch service never
+accepts a command or a path.
+
+`Options.Scheme` and Go `Desktop.SetScheme` take `light`, `dark` or `""`
+to follow the desktop. An invalid override is an error. The kit keeps
+the current choice in memory; persistence belongs to the app. A change
+notifies all open role windows, and newly opened windows read the same
+override. Reset returns to the portal's scheme when known, or the page's
+system media query otherwise. The override does not change the accent.
+
 `desktop.New` registers the `Desktop` page service alongside any app-owned
 services. Wails supplies the calling window; the service refuses calls
 without an open suite role window, and does not accept a target role or ID
@@ -99,10 +117,12 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 | `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
 | `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
 | `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Other builds return `cancel` until their native dialogs are implemented. |
+| `Launch` | On GTK 4 Linux, start the exact allow-listed desktop entry via GIO. A refused ID, missing entry, unavailable native support or launch failure is an error. |
+| `SetScheme` | Apply `light` or `dark` to the app's role windows. Pass JSON `null` to reset. Other values are rejected. |
 | `Notify` | On GTK 4 Linux, post a notification with an app-chosen notification ID, title and optional plain-text body. `Notifications.AppID` can choose its desktop app ID; without that callback the kit uses `Options.ID`. The native default action calls `Notifications.Click` with both IDs. Unavailable notification support is an error. |
 
-File drops, desktop-entry launch, scheme override and close negotiation
-remain separate steps in [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
+Close negotiation remains a separate step in
+[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 The development URL requires a build without the `production` tag.
 `AdditionalCSP` adds an enforced policy alongside the app-source content

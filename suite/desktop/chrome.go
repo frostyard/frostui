@@ -1,6 +1,51 @@
 package desktop
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+func validateScheme(scheme string) error {
+	switch scheme {
+	case "", "light", "dark":
+		return nil
+	default:
+		return fmt.Errorf("invalid desktop scheme %q", scheme)
+	}
+}
+
+// SetScheme applies the app's override to all its windows. Pass "" to follow
+// the desktop again. The app, not the kit, persists the choice if needed.
+func (d *Desktop) SetScheme(scheme string) error {
+	if err := validateScheme(scheme); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	if d.scheme == scheme {
+		d.mu.Unlock()
+		return nil
+	}
+	d.scheme = scheme
+	d.mu.Unlock()
+	d.broadcastChromeChange()
+	return nil
+}
+
+func (d *Desktop) broadcastChromeChange() {
+	d.mu.Lock()
+	windows := make([]application.Window, 0, len(d.opened))
+	for _, entry := range d.opened {
+		if entry.window != nil {
+			windows = append(windows, entry.window)
+		}
+	}
+	d.mu.Unlock()
+	for _, window := range windows {
+		d.chromeChanged(window)
+	}
+}
 
 func buttonsFromLayout(layout string) (left, right []string) {
 	if strings.TrimSpace(layout) == "" {

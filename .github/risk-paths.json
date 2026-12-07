@@ -153,6 +153,16 @@
       "why": "governance: checks the named service binding contract and role-window ownership"
     },
     {
+      "glob": "suite/desktop/launch_linux.go",
+      "level": "L2",
+      "why": "auth: passes only the allow-listed desktop entry ID to GIO to start another app"
+    },
+    {
+      "glob": "suite/desktop/launch_linux_test.go",
+      "level": "L2",
+      "why": "governance: verifies GIO dispatch against an isolated inert desktop entry"
+    },
+    {
       "glob": "suite/desktop/notification.go",
       "level": "L2",
       "why": "auth: binds app-owned notification IDs to the corresponding click callbacks"
@@ -221,6 +231,11 @@
       "glob": "suite/desktop/native_live_linux_test.go",
       "level": "L2",
       "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"
+    },
+    {
+      "glob": "suite/desktop/native_drop*_linux*.go",
+      "level": "L2",
+      "why": "governance: the Openbox fixture verifies native file drop opt-in and GTK drag origin"
     },
     {
       "glob": "suite/desktop/native_popup_fixture_linux.go",

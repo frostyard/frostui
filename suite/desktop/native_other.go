@@ -25,6 +25,10 @@ func confirmNative(context.Context, application.Window, dialogRequest, bool) (di
 
 func nativeTrayProbe(context.Context) func() bool { return nil }
 
+func launchDesktopEntry(string) error {
+	return errors.New("desktop entry launch is unavailable on this build")
+}
+
 func nativeNotifications(*Desktop) notificationSender {
 	return func(context.Context, notificationIdentity, notificationRequest, func()) error {
 		return errors.New("desktop notifications are unavailable on this build")

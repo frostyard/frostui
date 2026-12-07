@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop scheme",
+  "correction": "Verify that invalid schemes cannot change window appearance, and that foreign and closed windows cannot set the scheme.",
+  "evidence": "P5-S5b scoped review of 91cff457; scheme validation and role ownership",
+  "promoted_to": "suite/desktop/service_test.go"
+}

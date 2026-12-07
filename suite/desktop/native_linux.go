@@ -61,9 +61,17 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 		defer C.free(unsafe.Pointer(proxy))
 	}
 	w, ok := d.app.Window.GetByID(uint(id))
-	if !ok || !d.ownsNativeWindow(w) {
+	var role Role
+	if ok {
+		role, ok = d.nativeRole(w)
+	}
+	if !ok {
 		C.suite_configure(view, win, id, proxy, nil, 0)
 		return
+	}
+	if role.FileDrop {
+		// Wails' drop hook receives filenames from a page runtime call.
+		C.suite_file_drops(view, id)
 	}
 	var languages []*C.char
 	names := C.g_get_language_names()
@@ -86,6 +94,23 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 	}()
 	languages = append(languages, nil)
 	C.suite_configure(view, win, id, proxy, &languages[0], gtkBool(d.options.CSD))
+}
+
+//export suiteFileDropped
+func suiteFileDropped(id C.guint, paths **C.char, count C.guint) C.gboolean {
+	d := nativeDesktop.Load()
+	if d == nil {
+		return 0
+	}
+	w, ok := d.app.Window.GetByID(uint(id))
+	if !ok {
+		return 0
+	}
+	local := make([]string, 0, int(count))
+	for _, path := range unsafe.Slice(paths, int(count)) {
+		local = append(local, C.GoString(path))
+	}
+	return gtkBool(d.fileDropped(w, local))
 }
 
 func gtkBool(v bool) C.gboolean {
@@ -222,9 +247,7 @@ func (d *Desktop) watchPortalAppearance() {
 			if signal.Name != portalSettings+".SettingChanged" || len(signal.Body) != 3 || signal.Body[0] != appearanceGroup {
 				continue
 			}
-			for _, w := range d.app.Window.GetAll() {
-				d.chromeChanged(w)
-			}
+			d.broadcastChromeChange()
 		}
 	}
 }

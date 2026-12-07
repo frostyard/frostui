@@ -36,6 +36,13 @@ func TestMain(m *testing.M) {
 }
 
 func runNativeFixture(mode string) error {
+	switch mode {
+	case "drop-receiver":
+		return runDropReceiver()
+	case "drop-source":
+		runRemoteDropSource()
+		return nil
+	}
 	if mode == "startup" {
 		return checkNativeStartup()
 	}

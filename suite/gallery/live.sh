@@ -142,6 +142,8 @@ if [[ ${1:-} == --session ]]; then
 		printf 'suite-live: native tests passed %d/%d\n' "$native_passes" "${#native_cases[@]}"
 		((native_status == 0 && native_passes == ${#native_cases[@]})) || fail 'native desktop tests incomplete or failed'
 		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
+		"$work/native-fixture" -test.v -test.timeout=30s -test.run '^TestNativeFileDropWiring$' |
+			tee "$work/native-drop-tests.log"
 	fi
 
 	policies=(frostmail lodge)
