@@ -19,6 +19,15 @@ computed `:focus-visible` style: solid, 2px wide, offset 2px, and at least
 3:1 against the window surface. The two `base.css` modes must report the
 same outline.
 
+The same gate runs the Go-side native desktop tests under Openbox with
+an inert local page. xdotool selects and dismisses a GTK popover. The Go
+side checks the callbacks and title-bar decisions. xprop checks that a
+draggable double-click sets both maximize atoms, a non-draggable double-click
+leaves the state unchanged, and the GTK minimize setting hides the window.
+The gate requires a named pass for each of the three native cases. Set
+`SUITE_LIVE_NATIVE_PATTERN='^(TestNativePopoverReturnsChoice|TestDoubleClickMaximizes|TestDoubleClickHonorsGTKSetting)$'`
+to run just this leg; even with an explicit selector, all three cases must pass.
+
 The first page script arms a `securitypolicyviolation` listener. The verifier
 requires that acknowledgement, a ready layout after fonts and paint, and
 settled keyboard focus and hover. Before sending input, it uses `xprop`

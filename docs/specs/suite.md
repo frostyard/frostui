@@ -69,6 +69,15 @@ participants and timeout, tray menu, count and click, and notification
 identity and click. [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
 wires those inputs to the later close and desktop services.
 
+On Linux with GTK 4 and cgo, suite role windows use a client-side frame
+if `CSD` is enabled. Draggable content uses the GTK title-bar double-click
+setting and opens the compositor's window menu on a secondary click.
+WebKitGTK uses the desktop language list for spelling. Internal desktop
+helpers read GTK's decoration layout and the settings portal's accent and
+scheme. The GTK popover reports the selected item ID or an empty result
+when dismissed. The page-facing desktop service is scheduled in
+[Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
+
 The development URL requires a build without the `production` tag.
 `AdditionalCSP` adds an enforced policy alongside the app-source content
 security policy (CSP). Both apply to each asset response. `AppRoutes`
@@ -195,10 +204,9 @@ with a JSON parser, not a text pattern.
    `jobs.WailsEmitter`. The callback has the Wails v3 method signature
    `func(string, ...any) bool`. Pass the job event as one data argument
    so the page receives the payload directly. Wails returns true when
-   a hook cancels the event. `TestModuleRequiresOnlyWails` checks that
-   Wails is the suite module's sole direct requirement. When suite code
-   first imports godbus, update the manifest and the guard in the same
-   change. Dependencies marked indirect by `go mod tidy` are accounted
+   a hook cancels the event. `TestModuleRequiresOnlyWailsAndGodbus` checks
+   the suite module's two direct requirements. Godbus reads the Linux
+   appearance portal. Dependencies marked indirect by `go mod tidy` are accounted
    for separately. Imports in the nested gallery module count only toward
    the gallery's own manifest.
 3. `suite/api.txt` pins every export in every package, one declaration per

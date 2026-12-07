@@ -227,6 +227,16 @@ func (d *Desktop) windowOptions(entry *roleWindow, page string) application.Webv
 	return options
 }
 
+// The GTK view is attached while Wails may still be returning the new role
+// window. Both the reserved candidate and the confirmed window own its frame.
+func (d *Desktop) ownsNativeWindow(w application.Window) bool {
+	name := w.Name()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	entry := d.opened[name]
+	return entry != nil && (entry.window == w || entry.creating[w] != nil)
+}
+
 // Wails calls this before it runs the new window.
 func (d *Desktop) windowCreated(window application.Window) {
 	if d.attach != nil {

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "A live title-bar test checks the first selected action and its position, rejects an action on non-draggable content, and checks X11 state under both maximize and minimize GTK settings.",
+  "evidence": "frostyard/frostui feat/p5-s3a-linux-window-menus, cross-review round 1 of head caa22f01d997510dc5c4e6876ff830dcb0cc587e.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

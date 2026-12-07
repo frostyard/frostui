@@ -391,9 +391,12 @@ The [desktop core](../specs/suite.md#desktop) implements
 identity, role windows, single-instance forwarding and kept window size.
 P5-S2 adds the asset policy, the window-policy decisions, the opener and
 the loopback sink. All platforms refuse untrusted app routes while native
-policy attachment and proof are pending. The same phase schedules Linux's
-native frame and policy attachment, service bindings, tray and
-notifications, close and quit rules, and bridge.
+policy attachment and proof are pending. P5-S3a adds Linux's client-side
+frame, decoration settings, compositor menu, GTK popovers, portal
+appearance and spelling. The gallery's Go tests open the popover and
+check its choice and dismissal, and use the compositor state to verify
+title-bar double-click. The phase also schedules native policy attachment,
+service bindings, tray and notifications, close and quit rules, and bridge.
 
 **Go.** `desktop` builds the Wails application for the app:
 - its ID and its single instance, with the second launch's arguments

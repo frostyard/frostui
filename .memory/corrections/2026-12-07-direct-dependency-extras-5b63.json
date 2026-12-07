@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite dependency guard",
+  "correction": "Exercise extra direct dependencies with every required dependency present, in both a require block and standalone require directives.",
+  "evidence": "frostyard/frostui feat/p5-s3a-linux-window-menus, cross-review round 1 of head caa22f01d997510dc5c4e6876ff830dcb0cc587e.",
+  "promoted_to": "suite/imports_test.go"
+}

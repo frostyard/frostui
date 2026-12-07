@@ -1,0 +1,270 @@
+//go:build linux && cgo && !gtk3 && !server
+
+package desktop
+
+/*
+#cgo pkg-config: gtk4 webkitgtk-6.0
+#include "native_linux.h"
+*/
+import "C"
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"runtime/cgo"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+	"unsafe"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+var nativeDesktop atomic.Pointer[Desktop]
+
+// Set only by the live fixture before GTK starts.
+var observeTitlebarDecision func(x, y float64, draggable bool, action string)
+
+func installNative(d *Desktop) error {
+	if C.suite_install() == 0 {
+		return errors.New("register GTK window integration")
+	}
+	nativeDesktop.Store(d)
+	d.app.OnShutdown(func() {
+		nativeDesktop.Store(nil)
+		C.suite_uninstall()
+	})
+	return nil
+}
+
+//export suiteConfigureView
+func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
+	d := nativeDesktop.Load()
+	if d == nil {
+		return
+	}
+	w, ok := d.app.Window.GetByID(uint(id))
+	if !ok || !d.ownsNativeWindow(w) {
+		return
+	}
+	var languages []*C.char
+	names := C.g_get_language_names()
+	seen := make(map[string]bool)
+	for p := names; *p != nil; p = (**C.char)(unsafe.Add(unsafe.Pointer(p), unsafe.Sizeof(*p))) {
+		name, _, _ := strings.Cut(C.GoString(*p), ".")
+		name, _, _ = strings.Cut(name, "@")
+		if name != "C" && name != "POSIX" && !seen[name] {
+			seen[name] = true
+			languages = append(languages, C.CString(name))
+		}
+	}
+	if len(languages) == 0 {
+		languages = append(languages, C.CString("en_US"))
+	}
+	defer func() {
+		for _, language := range languages {
+			C.free(unsafe.Pointer(language))
+		}
+	}()
+	languages = append(languages, nil)
+	C.suite_configure(view, win, &languages[0], gtkBool(d.options.CSD))
+}
+
+func gtkBool(v bool) C.gboolean {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+//export suiteClickAction
+func suiteClickAction(setting *C.char, x, y C.double, draggable C.gboolean) C.int {
+	action := "none"
+	if draggable != 0 {
+		action = doubleClickSetting(C.GoString(setting))
+	}
+	if observeTitlebarDecision != nil {
+		observeTitlebarDecision(float64(x), float64(y), draggable != 0, action)
+	}
+	switch action {
+	case "toggle-maximize":
+		return 1
+	case "minimize":
+		return 2
+	default:
+		return 0
+	}
+}
+
+func decorationSettings() (layout, action string) {
+	application.InvokeSync(func() {
+		l, a := C.suite_layout(), C.suite_click_setting()
+		defer C.g_free(C.gpointer(l))
+		defer C.g_free(C.gpointer(a))
+		layout, action = C.GoString(l), C.GoString(a)
+	})
+	return layout, action
+}
+
+func portalAppearance(ctx context.Context) (string, uint32) {
+	bus, err := dbus.SessionBus()
+	if err != nil {
+		return "", 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	obj := bus.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
+	read := func(key string) any {
+		var v dbus.Variant
+		if err := obj.CallWithContext(ctx, "org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", key).Store(&v); err != nil {
+			return nil
+		}
+		return appearanceValue(v)
+	}
+	scheme, _ := read("color-scheme").(uint32)
+	if scheme > 2 {
+		scheme = 0
+	}
+	return accentHex(read("accent-color")), scheme
+}
+
+func appearanceValue(value any) any {
+	for {
+		v, ok := value.(dbus.Variant)
+		if !ok {
+			return value
+		}
+		value = v.Value()
+	}
+}
+
+func accentHex(value any) string {
+	var components []float64
+	switch rgb := appearanceValue(value).(type) {
+	case []float64:
+		components = rgb
+	case []any:
+		for _, part := range rgb {
+			f, ok := part.(float64)
+			if !ok {
+				return ""
+			}
+			components = append(components, f)
+		}
+	}
+	if len(components) != 3 {
+		return ""
+	}
+	var rgb [3]int
+	for i, part := range components {
+		if math.IsNaN(part) || part < 0 || part > 1 {
+			return ""
+		}
+		rgb[i] = int(math.Round(part * 255))
+	}
+	return fmt.Sprintf("#%02x%02x%02x", rgb[0], rgb[1], rgb[2])
+}
+
+func windowMenu(w application.Window) {
+	application.InvokeSync(func() {
+		if win := (*C.GtkWindow)(w.NativeWindow()); win != nil {
+			C.suite_window_menu(win)
+		}
+	})
+}
+
+func nativeFrame(w application.Window) (decorated, titlebar bool, err error) {
+	application.InvokeSync(func() {
+		win := (*C.GtkWindow)(w.NativeWindow())
+		if win == nil {
+			err = errors.New("inspect frame: GTK window unavailable")
+			return
+		}
+		decorated = C.gtk_window_get_decorated(win) != 0
+		titlebar = C.gtk_window_get_titlebar(win) != nil
+	})
+	return
+}
+
+func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x, y int, shown func()) (string, error) {
+	if len(entries) == 0 {
+		return "", nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	choice := make(chan string, 1)
+	token := cgo.NewHandle(choice)
+	var popover *C.GtkPopover
+	application.InvokeSync(func() {
+		win := (*C.GtkWindow)(w.NativeWindow())
+		if win == nil {
+			return
+		}
+		actions := C.g_simple_action_group_new()
+		defer C.g_object_unref(C.gpointer(actions))
+		var index int
+		menu := linuxMenu(actions, entries, token, &index)
+		defer C.g_object_unref(C.gpointer(menu))
+		popover = C.suite_popup(win, menu, actions, C.int(x), C.int(y), C.uintptr_t(token))
+	})
+	if popover == nil {
+		token.Delete()
+		return "", nil
+	}
+	defer application.InvokeSync(func() { C.suite_close_popup(popover) })
+	if shown != nil {
+		shown()
+	}
+	select {
+	case answer := <-choice:
+		return answer, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func linuxMenu(actions *C.GSimpleActionGroup, entries []menuEntry, token cgo.Handle, index *int) *C.GMenu {
+	menu := C.g_menu_new()
+	for _, entry := range entries {
+		label := C.CString(entry.label)
+		if len(entry.children) != 0 {
+			sub := linuxMenu(actions, entry.children, token, index)
+			C.g_menu_append_submenu(menu, label, (*C.GMenuModel)(unsafe.Pointer(sub)))
+			C.g_object_unref(C.gpointer(sub))
+		} else {
+			id := C.CString(entry.id)
+			*index++
+			action := C.CString("item" + strconv.Itoa(*index))
+			checked := C.int(-1)
+			if entry.checked != nil {
+				checked = 0
+				if *entry.checked {
+					checked = 1
+				}
+			}
+			C.suite_add_action(actions, menu, action, id, label, checked, gtkBool(entry.disabled), C.uintptr_t(token))
+			C.free(unsafe.Pointer(action))
+			C.free(unsafe.Pointer(id))
+		}
+		C.free(unsafe.Pointer(label))
+	}
+	return menu
+}
+
+//export suiteMenuChoice
+func suiteMenuChoice(raw C.uintptr_t, id *C.char) {
+	token := cgo.Handle(raw)
+	choice := token.Value().(chan string)
+	if id == nil {
+		token.Delete()
+	}
+	select {
+	case choice <- C.GoString(id):
+	default:
+	}
+}
