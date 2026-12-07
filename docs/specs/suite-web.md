@@ -87,7 +87,9 @@ TypeScript and has no React or Wails runtime imports.
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
 The browser snapshot has empty button lists, a null double-click action
 and no window menu. Wails snapshots may also contain the portal's accent
-and scheme.
+and scheme. `nativeDoubleClick` means the host handles the title-bar
+gesture itself; `TitleBar` then leaves it to the host without suppressing
+caption button commands.
 
 The `BrowserDesktop` returned by `createBrowserDesktop` also exposes
 `requestClose(kind)` to exercise page policy in a browser fixture.

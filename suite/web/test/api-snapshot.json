@@ -129,5 +129,5 @@
     "src/controls/toolbar-fit.ts"
   ],
   "keymapPackedFiles": ["src/keymap.ts"],
-  "desktopPackedFiles": ["src/desktop/index.ts", "src/desktop/wails.ts"]
+  "desktopPackedFiles": ["src/desktop/index.ts", "src/desktop/runtime.ts", "src/desktop/wails.ts"]
 }

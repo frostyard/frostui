@@ -158,6 +158,11 @@
       "why": "auth: loads the native runtime only in a top-level Wails window and routes page calls to the desktop service"
     },
     {
+      "glob": "suite/web/src/desktop/runtime.ts",
+      "level": "L2",
+      "why": "auth: selects the host-served native runtime entry point"
+    },
+    {
       "glob": "suite/bridge/**",
       "level": "L2",
       "why": "auth: the per-window daemon transport and its framing boundary"

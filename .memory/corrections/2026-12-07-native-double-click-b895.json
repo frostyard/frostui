@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Publish GTK double-click actions as valid page commands and keep GTK as the sole handler of its native gesture without disabling explicit caption commands.",
+  "evidence": "frostyard/frostui feat/suite-desktop-service, cross-review round 1 of head 1a42ee1d62cee85bb42a8bd571052dcf9ced2700.",
+  "promoted_to": "suite/web/test/TitleBar.test.tsx"
+}

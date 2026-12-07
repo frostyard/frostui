@@ -10,6 +10,7 @@ export type Chrome = Readonly<{
   layout: Readonly<{ left: readonly WindowButton[]; right: readonly WindowButton[] }>;
   maximized: boolean;
   doubleClick: "toggleMaximize" | "minimize" | null;
+  nativeDoubleClick?: boolean;
   windowMenu: boolean;
   accent?: string;
   scheme?: "light" | "dark";

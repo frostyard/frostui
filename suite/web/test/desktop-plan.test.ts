@@ -7,7 +7,7 @@ const titles = [
   "desktop: the browser adapter draws no window buttons",
   "desktop: ask in a browser uses the app's dialog and never affirms itself",
   "useChrome: follows the provider's changes",
-  "./desktop loads no @wailsio/runtime",
+  "./desktop does not load @wailsio/runtime in a browser",
 ];
 
 it("P4-S1: exact plan titles select all four desktop cases", () => {

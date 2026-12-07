@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Execute the production browser bundle and count dynamic runtime load attempts. An eager call to the actual hosted loader must fail even when the adapter still returns browser behavior.",
+  "evidence": "frostyard/frostui feat/suite-desktop-service, cross-review round 1 of head 1a42ee1d62cee85bb42a8bd571052dcf9ced2700.",
+  "promoted_to": "suite/web/test/desktop-bundle.test.ts"
+}

@@ -12,16 +12,36 @@ import (
 )
 
 // Keep the bindable methods separate from the Go-only desktop API.
-type pageDesktop struct{ desktop *Desktop }
+type pageDesktop struct {
+	desktop     *Desktop
+	decorations func() (string, string)
+	showMenu    func(application.Window)
+	openFile    func(*application.OpenFileDialogOptions) (string, error)
+	saveFile    func(*application.SaveFileDialogOptions) (string, error)
+	showConfirm func(context.Context, application.Window, dialogRequest, bool) (dialogAnswer, error)
+}
+
+func newPageDesktop(d *Desktop) *pageDesktop {
+	return &pageDesktop{
+		desktop: d, showMenu: windowMenu, showConfirm: confirmNative,
+		openFile: func(options *application.OpenFileDialogOptions) (string, error) {
+			return d.app.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
+		},
+		saveFile: func(options *application.SaveFileDialogOptions) (string, error) {
+			return d.app.Dialog.SaveFileWithOptions(options).PromptForSingleSelection()
+		},
+	}
+}
 
 type pageChrome struct {
-	Platform    string       `json:"platform"`
-	Layout      buttonLayout `json:"layout"`
-	Maximized   bool         `json:"maximized"`
-	DoubleClick *string      `json:"doubleClick"`
-	WindowMenu  bool         `json:"windowMenu"`
-	Accent      string       `json:"accent,omitempty"`
-	Scheme      string       `json:"scheme,omitempty"`
+	Platform          string       `json:"platform"`
+	Layout            buttonLayout `json:"layout"`
+	Maximized         bool         `json:"maximized"`
+	DoubleClick       *string      `json:"doubleClick"`
+	NativeDoubleClick bool         `json:"nativeDoubleClick,omitempty"`
+	WindowMenu        bool         `json:"windowMenu"`
+	Accent            string       `json:"accent,omitempty"`
+	Scheme            string       `json:"scheme,omitempty"`
 }
 
 type buttonLayout struct {
@@ -84,12 +104,17 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 		chrome.Platform = "macos"
 	}
 	s.desktop.invoke(func() { chrome.Maximized = window.IsMaximised() })
-	if s.desktop.options.CSD && nativePolicyProven {
-		layout, click := decorationSettings()
+	if s.decorations != nil {
+		layout, click := s.decorations()
 		chrome.Layout.Left, chrome.Layout.Right = buttonsFromLayout(layout)
-		if action := doubleClickSetting(click); action != "none" {
+		switch action := doubleClickSetting(click); action {
+		case "toggle-maximize":
+			command := "toggleMaximize"
+			chrome.DoubleClick = &command
+		case "minimize":
 			chrome.DoubleClick = &action
 		}
+		chrome.NativeDoubleClick = true
 		chrome.WindowMenu = true
 	}
 	accent, scheme := portalAppearance(ctx)
@@ -120,7 +145,7 @@ func (s *pageDesktop) Window(ctx context.Context, command windowCommand) error {
 			return err
 		}
 		if lifetime.Err() == nil && s.desktop.options.CSD {
-			windowMenu(window)
+			s.showMenu(window)
 		}
 	default:
 		return fmt.Errorf("unknown desktop window command %q", command.Kind)
@@ -181,9 +206,10 @@ func (s *pageDesktop) OpenFile(ctx context.Context, request fileRequest) (*strin
 	if err != nil {
 		return nil, err
 	}
-	dialog := s.desktop.app.Dialog.OpenFile().AttachToWindow(window).
-		SetTitle(request.Title).SetDirectory(request.Directory)
-	return pickedPath(dialog.PromptForSingleSelection())
+	return pickedPath(s.openFile(&application.OpenFileDialogOptions{
+		Title: request.Title, Directory: request.Directory,
+		CanChooseFiles: true, CanCreateDirectories: true, Window: window,
+	}))
 }
 
 func (s *pageDesktop) SaveFile(ctx context.Context, request fileRequest) (*string, error) {
@@ -191,12 +217,10 @@ func (s *pageDesktop) SaveFile(ctx context.Context, request fileRequest) (*strin
 	if err != nil {
 		return nil, err
 	}
-	dialog := s.desktop.app.Dialog.SaveFile()
-	dialog.SetOptions(&application.SaveFileDialogOptions{
+	return pickedPath(s.saveFile(&application.SaveFileDialogOptions{
 		Title: request.Title, Directory: request.Directory, Filename: request.Filename,
 		CanCreateDirectories: true, Window: window,
-	})
-	return pickedPath(dialog.PromptForSingleSelection())
+	}))
 }
 
 func (s *pageDesktop) Ask(ctx context.Context, request dialogRequest) (dialogAnswer, error) {
@@ -223,5 +247,5 @@ func (s *pageDesktop) confirm(ctx context.Context, request dialogRequest, warnin
 	}
 	ctx, stop := withWindowLifetime(ctx, lifetime)
 	defer stop()
-	return confirmNative(ctx, window, request, warning)
+	return s.showConfirm(ctx, window, request, warning)
 }

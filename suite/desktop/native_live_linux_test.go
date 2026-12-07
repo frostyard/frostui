@@ -286,6 +286,10 @@ if (mode === "desktop") {
 	});
 	check("PopupMenu", "Open native menu", 20, { x: 30, y: 65, items: [{ id: "picked", label: "Pick this" }] });
 	check("Ask", "Open native question", 140, { title: "Native question" });
+	window.addEventListener("frostui:chrome-change", async () => {
+		if ((await call("Chrome")).maximized) await report("CHROME maximized");
+	});
+	button("Maximize", 200, () => call("Window", { kind: "toggleMaximize" }));
 }
 if (!["navigate", "two-views"].includes(mode)) await report("READY");
 if (mode === "sink") {

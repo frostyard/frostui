@@ -1,4 +1,5 @@
 import type { Chrome, Desktop, DialogAnswer } from "./index.js";
+import { loadWailsRuntime } from "./runtime.js";
 
 const service = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
 const methods = {
@@ -31,18 +32,9 @@ export function isWailsWindow() {
   );
 }
 
-type Runtime = { Call: { ByName: (name: string, ...args: unknown[]) => Promise<unknown> } };
-
-// Wails serves its build of @wailsio/runtime here, so a browser-only app
-// need not install the optional peer or bundle a second copy of the runtime.
-const runtimeURL = "/wails/runtime.js";
-
-export function createWailsDesktop(
-  browser: Desktop,
-  load = (): Promise<Runtime> => import(/* @vite-ignore */ runtimeURL),
-) {
+export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
   if (!isWailsWindow()) return browser;
-  let runtime: Promise<Runtime> | undefined;
+  let runtime: ReturnType<typeof loadWailsRuntime> | undefined;
   async function call<T>(method: keyof typeof methods, ...args: unknown[]): Promise<T> {
     runtime ??= load();
     const { Call } = await runtime;

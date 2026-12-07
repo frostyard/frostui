@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Reject unexpected native Ask and PopupMenu replies as soon as they arrive, with the expected and received replies in the failure.",
+  "evidence": "frostyard/frostui feat/suite-desktop-service, cross-review round 1 of head 1a42ee1d62cee85bb42a8bd571052dcf9ced2700.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

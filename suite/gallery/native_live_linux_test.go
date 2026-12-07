@@ -105,17 +105,34 @@ func (p *nativeProbe) show(t *testing.T) {
 
 func (p *nativeProbe) expect(t *testing.T, want ...string) {
 	t.Helper()
+	event, err := p.readExpected(want...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log(event)
+}
+
+func (p *nativeProbe) readExpected(want ...string) (string, error) {
 	for p.events.Scan() {
 		event := p.events.Text()
 		if slices.Contains(want, event) {
-			t.Log(event)
-			return
+			return event, nil
 		}
-		if strings.HasPrefix(event, "CHOICE ") || strings.HasPrefix(event, "DECISION ") || strings.HasPrefix(event, "FRAME ") {
-			t.Fatalf("wanted %s, fixture reported %s", strings.Join(want, " or "), event)
+		switch kind, _, _ := strings.Cut(event, " "); kind {
+		case "CHOICE", "DECISION", "FRAME", "Ask", "PopupMenu":
+			return "", fmt.Errorf("wanted %s, fixture reported %s", strings.Join(want, " or "), event)
 		}
 	}
-	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", strings.Join(want, " or "), p.events.Err(), p.ctx.Err())
+	return "", fmt.Errorf("fixture stopped while waiting for %s (scan error: %v, context: %v)", strings.Join(want, " or "), p.events.Err(), p.ctx.Err())
+}
+
+func TestDesktopProbeRejectsWrongReply(t *testing.T) {
+	for _, pair := range [][2]string{{`Ask "cancel"`, `Ask "affirm"`}, {`PopupMenu null`, `PopupMenu "picked"`}} {
+		p := &nativeProbe{ctx: t.Context(), events: bufio.NewScanner(strings.NewReader(strings.Join(pair[:], "\n")))}
+		if got, err := p.readExpected(pair[1]); err == nil || !strings.Contains(err.Error(), "wanted "+pair[1]+", fixture reported "+pair[0]) {
+			t.Fatalf("wrong reply was not rejected immediately: %q, %v", got, err)
+		}
+	}
 }
 
 func (p *nativeProbe) expectEvent(t *testing.T, description string, match func(string) bool) string {
@@ -163,13 +180,27 @@ func TestDesktopServiceReachesPage(t *testing.T) {
 	p.expect(t, "MENU READY")
 	p.click(t, "65", "89", "1")
 	p.expect(t, `PopupMenu "picked"`)
-	for _, key := range []string{"Return", "Escape"} {
+	for _, key := range []string{"Return", "Escape", ""} {
 		p.click(t, "70", "155", "1")
 		dialog := p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--name", "^Native question$")
 		p.command(t, "xdotool", "windowactivate", "--sync", dialog)
-		p.command(t, "xdotool", "key", key)
-		p.expect(t, `Ask "cancel"`)
+		if key != "" {
+			p.command(t, "xdotool", "key", key)
+			p.expect(t, `Ask "cancel"`)
+		} else {
+			dimensions := p.command(t, "xdotool", "getwindowgeometry", "--shell", dialog)
+			_, size, _ := strings.Cut(dimensions, "WIDTH=")
+			var width, height int
+			_, err := fmt.Sscanf(size, "%d\nHEIGHT=%d", &width, &height)
+			if err != nil || width <= 120 || height <= 26 {
+				t.Fatalf("cannot locate the affirmative button: %s (%v)", dimensions, err)
+			}
+			p.command(t, "xdotool", "mousemove", "--window", dialog, strconv.Itoa(width-120), strconv.Itoa(height-26), "click", "1")
+			p.expect(t, `Ask "affirm"`)
+		}
 	}
+	p.click(t, "70", "215", "1")
+	p.expect(t, "CHROME maximized")
 }
 
 const (
