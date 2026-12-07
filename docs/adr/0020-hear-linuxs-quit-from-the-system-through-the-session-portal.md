@@ -50,6 +50,12 @@ portal, and holds logout as far as the portal allows.
      calls `QueryEndResponse`, always within 1 second of the signal.
 
    A Query End that arrives while one is in progress joins it.
+
+   The monitor times the answer from the signal's receipt. The answer and
+   the first hold wait on no window work and on no lock that window or
+   file work can hold, such as the app's window lock: the monitor keeps
+   its round in its own state, and the windows are asked apart from it.
+   Window work may wait on the monitor's state, never the reverse.
 3. **Requested, never proven.** A hold whose request replied with a handle
    is *requested*. A hold whose request failed, or did not reply in time, is
    *not established*. The kit claims no more than that, and nothing
@@ -94,7 +100,8 @@ portal, and holds logout as far as the portal allows.
   sends no Query End, and the app is ended as any process is.
 - The kit gains a D-Bus path that can hold the user's logout. Its file is
   an L2 (`auth:`) risk path, and its tests run against a fake bus with an
-  injected clock.
+  injected clock. The answer's timing is also tested with the window lock
+  really held, since an injected clock alone cannot show a wait on a lock.
 - macOS and Windows need their own source of a quit from the system. Their
   phases decide it; this decision covers Linux only.
 
@@ -114,8 +121,8 @@ portal, and holds logout as far as the portal allows.
 ## References
 
 - Shapes: [design/suite.md](../design/suite.md#desktop-integration),
-  [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b's PR),
-  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b)
+  [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b2's PR),
+  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1, P5-S6b2)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0012](0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)
 - Portal interface: [org.freedesktop.portal.Inhibit](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
