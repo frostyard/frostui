@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Preserve notification signal order under backpressure so a close cannot overtake its preceding click.",
+  "evidence": "frostyard/frostui feat/suite-p5-s5-desktop-service, cross-review round 1 lens addendum on head b7daff3d4ff76a7f6456e622ca05a7e1ec9c4bb5, B2; follow-up to 4aa5bbf7b84c971c856a18dc723e77f8dfa16bae.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

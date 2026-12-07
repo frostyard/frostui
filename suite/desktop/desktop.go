@@ -2,14 +2,17 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +62,8 @@ type WebKitWorkarounds struct {
 
 // TrayCallbacks supplies the app's tray menu, count and click handling.
 type TrayCallbacks struct {
+	// Icon is the app's PNG tray icon. Without an icon there is no tray.
+	Icon  []byte
 	Menu  func() *application.Menu
 	Count func() int
 	Click func()
@@ -88,6 +93,8 @@ type Role struct {
 	// KeepSize selects the one singleton role whose size and maximized
 	// state are saved at Options.WindowStatePath.
 	KeepSize bool
+	// CloseToTray hides the role window instead of closing it when its tray is hosted.
+	CloseToTray bool
 }
 
 type roleConfig struct {
@@ -97,15 +104,19 @@ type roleConfig struct {
 
 // Desktop owns the role windows of one Wails application.
 type Desktop struct {
-	app      *application.App
-	options  Options
-	roles    map[string]roleConfig
-	keeper   *windowKeeper
-	policy   windowPolicy
-	attach   func(application.Window, windowPolicy)
-	sink     *connectionSink
-	presses  sync.Map
-	lifetime context.Context
+	app        *application.App
+	options    Options
+	roles      map[string]roleConfig
+	keeper     *windowKeeper
+	policy     windowPolicy
+	attach     func(application.Window, windowPolicy)
+	sink       *connectionSink
+	presses    sync.Map
+	lifetime   context.Context
+	tray       trayPresentation
+	trayHosted func() bool
+	quit       func()
+	notify     notificationSender
 
 	mu     sync.Mutex
 	nextID uint64
@@ -181,12 +192,18 @@ func (d *Desktop) startWails() error {
 		}
 	}
 	d.initializeWails(application.New(d.wailsConfiguration()))
-	return installNative(d)
+	if err := installNative(d); err != nil {
+		return err
+	}
+	d.startTray()
+	d.notify = nativeNotifications(d)
+	return nil
 }
 
 func (d *Desktop) initializeWails(app *application.App) {
 	d.app = app
 	d.lifetime = app.Context()
+	d.quit = app.Quit
 	if d.sink != nil {
 		// Wails cancels this context even if App.Run fails before shutdown.
 		context.AfterFunc(d.app.Context(), d.sink.close)
@@ -290,6 +307,12 @@ func newDesktop(options Options) (*Desktop, error) {
 		}
 	}
 	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow), lifetime: context.Background()}
+	if len(options.Tray.Icon) != 0 {
+		if _, err := png.Decode(bytes.NewReader(options.Tray.Icon)); err != nil {
+			return nil, fmt.Errorf("invalid desktop tray icon: %w", err)
+		}
+		d.options.Tray.Icon = slices.Clone(options.Tray.Icon)
+	}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
 	}

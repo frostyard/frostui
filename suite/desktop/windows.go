@@ -258,6 +258,14 @@ func (d *Desktop) windowCreated(window application.Window) {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		d.windowClosed(entry, window, lifetime)
 	})
+	if entry.role.CloseToTray {
+		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+			if _, owned := d.WindowContext(window); owned && d.trayHosted != nil && d.trayHosted() {
+				event.Cancel()
+				window.Hide()
+			}
+		})
+	}
 	for _, event := range []events.WindowEventType{
 		events.Common.WindowFocus, events.Common.WindowMaximise, events.Common.WindowUnMaximise,
 		events.Linux.WindowDidResize,
@@ -331,5 +339,8 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 	}
 	for _, dependent := range dependents {
 		dependent.Close()
+	}
+	if entry.role.CloseToTray && d.lifetime.Err() == nil {
+		d.quit()
 	}
 }

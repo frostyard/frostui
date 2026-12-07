@@ -429,8 +429,11 @@ page and that native confirmation cancels on Return and Escape.
 
 It binds one service, `Desktop`, whose methods a page calls by name
 against its own role window. P5-S4 implements the window, chrome,
-popup, file-dialog, confirmation and print calls. The list also holds
-the later steps' calls:
+popup, file-dialog, confirmation and print calls. P5-S5a adds
+notifications and Go-owned tray behavior, including close-to-tray when
+the app's tray item is hosted. See the [desktop spec](../specs/suite.md#desktop)
+and [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
+The list also holds later steps' calls:
 - the window's commands;
 - `chrome`, the title bar's facts;
 - a popover menu at a point, which answers with the chosen item;

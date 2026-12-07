@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Guard close-to-tray with the app's registered item and test tray menu, count and activation wiring.",
+  "evidence": "frostyard/frostui feat/suite-p5-s5-desktop-service, cross-review round 1 of head b7daff3d4ff76a7f6456e622ca05a7e1ec9c4bb5, B3.",
+  "promoted_to": "suite/desktop/tray_linux_test.go"
+}

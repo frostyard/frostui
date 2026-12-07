@@ -18,6 +18,7 @@ type fakeWindow struct {
 	application.Window
 	options       application.WebviewWindowOptions
 	listeners     map[events.WindowEventType]func(*application.WindowEvent)
+	hooks         map[events.WindowEventType]func(*application.WindowEvent)
 	raised        []string
 	closes        int
 	width, height int
@@ -33,8 +34,26 @@ func (w *fakeWindow) Show() application.Window {
 func (w *fakeWindow) UnMinimise() { w.raised = append(w.raised, "unminimise") }
 func (w *fakeWindow) Focus()      { w.raised = append(w.raised, "focus") }
 func (w *fakeWindow) Close() {
-	w.closes++
-	w.emit(events.Common.WindowClosing)
+	event := application.NewWindowEvent()
+	if hook := w.hooks[events.Common.WindowClosing]; hook != nil {
+		hook(event)
+	}
+	if !event.IsCancelled() {
+		w.closes++
+		w.emit(events.Common.WindowClosing)
+	}
+}
+func (w *fakeWindow) Hide() application.Window {
+	w.raised = append(w.raised, "hide")
+	return w
+}
+
+func (w *fakeWindow) RegisterHook(event events.WindowEventType, fn func(*application.WindowEvent)) func() {
+	if w.hooks == nil {
+		w.hooks = make(map[events.WindowEventType]func(*application.WindowEvent))
+	}
+	w.hooks[event] = fn
+	return func() { delete(w.hooks, event) }
 }
 
 func (w *fakeWindow) Size() (int, int)  { return w.width, w.height }

@@ -81,6 +81,7 @@ TypeScript and has no React or Wails runtime imports.
 | `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
 | `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
 | `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
+| `notify({ id, title, body? })` | Post a notification with the given app-defined ID, title and optional plain-text body. Native click handling belongs to the Go app. The promise rejects when notification support is unavailable, including in browsers. |
 | `onCloseRequest(listener)`, `answerClose(answer)` | Listen for requests and answer with the matching numeric ID and an `allow` or `refuse` kind. A refusal can carry a reason. `onCloseRequest` returns an unsubscribe function. |
 
 `Chrome` has a platform, ordered `layout.left` and `layout.right` button

@@ -64,10 +64,18 @@ are coalesced, and close flushes them.
 App code chooses the state path, development URL and WebKit workarounds.
 The kit reads no environment variables. On Linux, each enabled workaround
 sets its corresponding WebKitGTK setting to `1` before Wails starts, and
-each disabled option leaves that setting alone. The app can supply quit
-participants and timeout, tray menu, count and click, and notification
-identity and click. [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large)
-wires those inputs to the later close and desktop services.
+each disabled option leaves that setting alone.
+
+On GTK 4 Linux, the app supplies a PNG `Tray.Icon` and optional menu,
+count and click callbacks. A configured menu callback can return `nil`
+at startup; the kit registers an empty menu so it can be populated later.
+`RefreshTray()` reads the menu and puts a positive count in the tray
+item's title. A click calls the app, or raises its close-to-tray windows
+if no callback was supplied. Closing a role marked `CloseToTray` hides
+it only while a desktop host has registered the app's tray item.
+Otherwise the window closes and the app quits, even with other roles
+open. Hiding keeps the window and its page alive. Other builds have no
+native tray support yet.
 
 On Linux with GTK 4 and cgo, suite role windows use a client-side frame
 if `CSD` is enabled. Draggable content uses the GTK title-bar double-click
@@ -90,9 +98,10 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 | `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
 | `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
 | `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Other builds return `cancel` until their native dialogs are implemented. |
+| `Notify` | On GTK 4 Linux, post a notification with an app-chosen notification ID, title and optional plain-text body. `Notifications.AppID` can choose its desktop app ID; without that callback the kit uses `Options.ID`. The native default action calls `Notifications.Click` with both IDs. Unavailable notification support is an error. |
 
-Tray, notifications, file drops and close negotiations remain separate
-steps in [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
+File drops, desktop-entry launch, scheme override and close negotiation
+remain separate steps in [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 The development URL requires a build without the `production` tag.
 `AdditionalCSP` adds an enforced policy alongside the app-source content

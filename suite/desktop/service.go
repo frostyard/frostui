@@ -128,6 +128,16 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 	return chrome, nil
 }
 
+func (s *pageDesktop) Notify(ctx context.Context, request notificationRequest) error {
+	_, lifetime, err := s.owner(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, stop := withWindowLifetime(ctx, lifetime)
+	defer stop()
+	return s.desktop.showNotification(ctx, request)
+}
+
 func (s *pageDesktop) Window(ctx context.Context, command windowCommand) error {
 	window, lifetime, err := s.owner(ctx)
 	if err != nil {

@@ -16,6 +16,8 @@ export type Chrome = Readonly<{
   scheme?: "light" | "dark";
 }>;
 
+export type NotificationRequest = Readonly<{ id: string; title: string; body?: string }>;
+
 export type PopupMenuRequest = {
   x: number;
   y: number;
@@ -52,6 +54,7 @@ export interface Desktop {
   saveFile(request?: SaveFileRequest): Promise<string | null>;
   ask(request: DialogRequest): Promise<DialogAnswer>;
   warn(request: DialogRequest): Promise<DialogAnswer>;
+  notify(request: NotificationRequest): Promise<void>;
   onCloseRequest(listener: (request: CloseRequest) => void): () => void;
   answerClose(answer: CloseAnswer): void | Promise<void>;
 }
@@ -96,6 +99,9 @@ export function createBrowserDesktop({ confirm }: BrowserDesktopOptions = {}): B
     saveFile: async () => null,
     ask,
     warn: ask,
+    notify: async () => {
+      throw new Error("Desktop notifications are unavailable in a browser");
+    },
     onCloseRequest(listener) {
       listeners.add(listener);
       return () => {

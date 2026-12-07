@@ -41,8 +41,9 @@ creates Wails role windows, forwards arguments from subsequent launches,
 restores a window’s size and maximized state, and applies content policies
 to embedded assets and app routes. On Linux with GTK 4 it also configures
 the client-side frame and WebKitGTK spelling, and enforces navigation,
-network isolation and browser-opening policy. The [desktop adapter](docs/specs/suite-web.md#desktop)
-connects the calling page to native window controls, menus and dialogs in Wails
+network isolation and browser-opening policy, and supports a hosted tray.
+The [desktop adapter](docs/specs/suite-web.md#desktop)
+connects the calling page to native window controls, menus, dialogs and notifications in Wails
 while keeping the browser defaults. The [Go bridge](docs/specs/suite.md#bridge)
 relays each page-opened Wails stream to its own app-dialed daemon connection.
 
