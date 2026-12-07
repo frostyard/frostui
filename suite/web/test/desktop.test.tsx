@@ -231,7 +231,9 @@ it("Wails adapter: forwards every desktop call by name and arguments", async () 
 });
 
 it("browser adapter: reports that native notifications are unavailable", async () => {
-  await expect(createBrowserDesktop().notify({ id: "saved", title: "Saved" })).rejects.toThrow("unavailable in a browser");
+  await expect(createBrowserDesktop().notify({ id: "saved", title: "Saved" })).rejects.toThrow(
+    "unavailable in a browser",
+  );
 });
 
 function chromeSource(initial: Chrome) {
