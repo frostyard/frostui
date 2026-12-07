@@ -193,6 +193,7 @@ func runNativeFixture(mode string) error {
 			answer, err := popupMenu(ctx, window, []menuEntry{
 				{id: "first", label: "Pick first"},
 				{id: "second", label: "Pick second"},
+				{id: "third", label: "Pick third"},
 			}, 30, 65)
 			cancel()
 			fmt.Printf("CHOICE %q %v\n", answer, err)
@@ -294,6 +295,7 @@ if (mode === "desktop") {
 	});
 	check("PopupMenu", "Open native menu", 20, { x: 30, y: 65, items: [
 		{ id: "first", label: "Pick first" }, { id: "second", label: "Pick second" },
+		{ id: "third", label: "Pick third" },
 	] });
 	check("Ask", "Open native question", 140, { title: "Native question" });
 	window.addEventListener("frostui:chrome-change", async () => {
