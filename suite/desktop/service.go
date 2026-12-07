@@ -179,7 +179,7 @@ func (s *pageDesktop) PopupMenu(ctx context.Context, request popupRequest) (*str
 	}
 	ctx, stop := withWindowLifetime(ctx, lifetime)
 	defer stop()
-	answer, err := popupMenu(ctx, window, entries, int(request.X), int(request.Y), nil)
+	answer, err := popupMenu(ctx, window, entries, int(request.X), int(request.Y))
 	return pickedPath(answer, err)
 }
 

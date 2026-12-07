@@ -193,6 +193,11 @@
       "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"
     },
     {
+      "glob": "suite/desktop/native_popup_fixture_linux.go",
+      "level": "L2",
+      "why": "governance: the integration-only GTK readiness check verifies the real menu target before X11 input"
+    },
+    {
       "glob": "suite/gallery/native_live_linux_test.go",
       "level": "L2",
       "why": "governance: the Openbox tests check real GTK menu callbacks, compositor state and page policy"

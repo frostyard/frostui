@@ -14,7 +14,7 @@ func installNative(*Desktop) error                      { return nil }
 func decorationSettings() (string, string)              { return "", "" }
 func portalAppearance(context.Context) (string, uint32) { return "", 0 }
 func windowMenu(application.Window)                     {}
-func popupMenu(context.Context, application.Window, []menuEntry, int, int, func()) (string, error) {
+func popupMenu(context.Context, application.Window, []menuEntry, int, int) (string, error) {
 	return "", nil
 }
 

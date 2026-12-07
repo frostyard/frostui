@@ -59,8 +59,8 @@ func runNativeFixture(mode string) error {
 	}
 	origin, hint := os.Getenv("SUITE_NATIVE_CANARY"), os.Getenv("SUITE_NATIVE_HINT")
 	frameFixture := csd || mode == "popover"
-	if mode == "desktop" {
-		observePopupShown = func() { fmt.Println("MENU READY") }
+	if mode == "desktop" || mode == "popover" {
+		observePopupOpened = watchFixturePopup
 	}
 	var sinkMu sync.Mutex
 	var sinkRequests []string
@@ -184,8 +184,7 @@ func runNativeFixture(mode string) error {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(d.lifetime, 8*time.Second)
-			answer, err := popupMenu(ctx, window, []menuEntry{{id: "picked", label: "Pick this"}}, 30, 65,
-				func() { fmt.Println("MENU READY") })
+			answer, err := popupMenu(ctx, window, []menuEntry{{id: "picked", label: "Pick this"}}, 30, 65)
 			cancel()
 			fmt.Printf("CHOICE %q %v\n", answer, err)
 		}

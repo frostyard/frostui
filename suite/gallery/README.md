@@ -20,7 +20,8 @@ computed `:focus-visible` style: solid, 2px wide, offset 2px, and at least
 same outline.
 
 The same gate runs the Go-side native desktop tests under Openbox with
-an inert local page. xdotool selects and dismisses a GTK popover. The Go
+an inert local page. xdotool selects and dismisses a GTK popover. The fixture
+signals readiness only when GTK can hit-test the click point to the menu item. The Go
 side checks the callbacks and title-bar decisions. A page also opens a
 popover by its Desktop binding, receives the selected ID, and confirms that
 Return and Escape cancel a native question while clicking OK affirms it.
