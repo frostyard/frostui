@@ -126,7 +126,7 @@ func openSystemQuitMonitor(d *Desktop, bus sessionPortalBus, clock systemQuitClo
 		return nil, err
 	}
 	if v, ok := version.Value().(uint32); !ok || v < 3 {
-		return nil, fmt.Errorf("Inhibit portal version %v does not support Query End", version.Value())
+		return nil, fmt.Errorf("unsupported Inhibit portal version for Query End: %v", version.Value())
 	}
 	names := bus.Names()
 	if len(names) == 0 || !strings.HasPrefix(names[0], ":") {
