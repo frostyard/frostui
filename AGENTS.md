@@ -347,6 +347,12 @@ as well as new public APIs. If a disclosure test spans promotion of a
 pending entry, require CI fixtures for both its pending and dated
 headings and for a missing section.
 
+For a plan step that relies on an external service to hold or
+acknowledge something (a portal, a session or a bus peer), specify the
+delayed, failed and unavailable replies, the deadline the kit keeps in
+each, and what the kit claims when it cannot prove the effect. A new
+external integration of that kind gets an ADR first.
+
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
 behavior, specify the live state the page checks before acknowledging

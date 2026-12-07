@@ -32,6 +32,7 @@ Docs are split by the question they answer:
 - [0017 — Build the suite's controls on shadcn/ui and Base UI](adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md)
 - [0018 — Give every web view a proxy that sends nothing on](adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md)
 - [0019 — Take Windows from Frostmail's Wails client, before Frostmail moves onto the kit](adr/0019-take-windows-from-frostmails-wails-client.md)
+- [0020 — Hear Linux's quit from the system through the session portal](adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)
 
 ### Org-wide decisions
 
