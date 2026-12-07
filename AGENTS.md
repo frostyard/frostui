@@ -35,8 +35,8 @@ allow-listed desktop entry launch, with a browser print fallback and
 WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
 close-to-tray roles and an app-wide color scheme override. Opted-in
 roles can refuse a close or app quit through their own page; quit waits
-for all of them. P5-S6b1 and P5-S6b2 add the native Linux system-quit
-route separately.
+for all of them. P5-S6b1a, P5-S6b1b and P5-S6b2 add the native Linux
+system-quit route separately.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
@@ -367,7 +367,20 @@ for real. That test asserts at a checkpoint of its fixture (a fake clock
 advanced past the deadline), so a missed reply fails an assertion rather
 than hanging, and it releases the lock on failure too. When an early
 result can end a round, say what happens to the reply the round still
-owes. A new external integration of that kind gets an ADR first.
+owes. Every way a round ends, a teardown of the connection included
+(a full queue, a lost peer, the app's end), retires the pending reply
+through the same path, serialized with the reply's write, before the
+round is cleared or the connection closed. Its stop condition holds the
+reply at a pending-write checkpoint under the fixture's control, triggers
+that end, and asserts the order retire, clear, close and that the reply
+never completes after retirement, without relying on what the peer sees;
+reverting only the production path fails that assertion, not a timeout.
+Every list of what retires an owed reply, in the ADR and in each
+dependent step, names the same ends. A reply written in pieces is
+complete only when its last byte is written; before each further piece it
+checks retirement again under the retirement lock, and that lock is never
+held while it waits for the socket. Each of these has a test on the real
+write path. A new external integration of that kind gets an ADR first.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard

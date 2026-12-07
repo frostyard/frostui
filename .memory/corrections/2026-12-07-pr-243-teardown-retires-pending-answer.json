@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "Every way the session monitor ends, a full ingress queue or a lost connection included, retires the pending answer through the write's serialized retirement path before the round is cleared or the connection closes; a teardown outside that path could still send a stale QueryEndResponse.",
+  "evidence": "frostyard/frostui#243; owner L2 review of branch feat/suite-p5-s6b1-session-monitor at 0d6c7261e8e3b57fa15b1de44377fcc2b31ba7f4 (system_quit_linux.go overflow abort and listen teardown)",
+  "promoted_to": "AGENTS.md"
+}
