@@ -43,6 +43,8 @@ type quitRound struct {
 	stop        func() bool
 	dispatching bool
 	refused     bool
+	reason      string
+	system      func(allow bool, reason string) // Runs with d.mu held.
 }
 
 func (d *Desktop) afterCloseTimeout(run func()) func() bool {
@@ -166,9 +168,11 @@ func (d *Desktop) finishCloseVote(entry *roleWindow, vote *closeVote, allow bool
 		if allow {
 			vote.round.asked[entry] = true
 		} else if vote.round.dispatching {
-			vote.round.refused = true
+			if !vote.round.refused {
+				vote.round.refused, vote.round.reason = true, reason
+			}
 		} else {
-			d.cancelQuitLocked(vote.round)
+			d.finishQuitLocked(vote.round, false, reason)
 		}
 	} else if allow {
 		entry.lifetime.closeApproved = true
@@ -219,9 +223,10 @@ func (d *Desktop) startQuitLocked(kind closeKind, source *roleWindow, sourceKind
 			d.mu.Unlock()
 			return
 		}
-		d.cancelQuitLocked(round)
+		const reason = "window did not answer before the quit timeout"
+		d.finishQuitLocked(round, false, reason)
 		d.mu.Unlock()
-		d.logCloseRefusal("", "window did not answer before the quit timeout")
+		d.logCloseRefusal("", reason)
 	})
 	return true
 }
@@ -236,6 +241,14 @@ func (d *Desktop) cancelQuitLocked(round *quitRound) {
 	}
 }
 
+func (d *Desktop) finishQuitLocked(round *quitRound, allow bool, reason string) {
+	d.cancelQuitLocked(round)
+	d.quitCommitted = allow
+	if round.system != nil {
+		round.system(allow, reason)
+	}
+}
+
 func (d *Desktop) advanceQuit() {
 	d.mu.Lock()
 	round := d.quitRound
@@ -244,7 +257,7 @@ func (d *Desktop) advanceQuit() {
 		return
 	}
 	if round.refused {
-		d.cancelQuitLocked(round)
+		d.finishQuitLocked(round, false, round.reason)
 		d.mu.Unlock()
 		return
 	}
@@ -267,15 +280,14 @@ func (d *Desktop) advanceQuit() {
 		}
 	}
 	if ready {
-		d.cancelQuitLocked(round)
-		d.quitCommitted = true
+		d.finishQuitLocked(round, true, "")
 	}
 	round.dispatching = len(votes) != 0
 	d.mu.Unlock()
 	for entry, vote := range votes {
 		d.sendCloseVote(entry, vote)
 	}
-	if ready {
+	if ready && round.system == nil {
 		d.quit()
 	} else if len(votes) != 0 {
 		// Record answers immediately, but finish sending this batch before

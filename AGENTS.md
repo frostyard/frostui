@@ -34,8 +34,9 @@ chrome, menus, confirmation, notifications, opt-in file drops and
 allow-listed desktop entry launch, with a browser print fallback and
 WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
 close-to-tray roles and an app-wide color scheme override. Opted-in
-roles can refuse a close or app quit through their own page; quit waits
-for all of them. P5-S6b adds the native Linux system-quit route separately.
+roles can refuse a close or quit through their own page; quit waits for
+all of them. On Linux the session portal supplies system quit and a
+best-effort logout hold.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
@@ -149,7 +150,7 @@ its skills there (core ADR-0026); start a repo-local one from
   outside that walk. Record its direct imports in `suite/gallery/go.mod`.
   In `suite/go.mod`, add Wails v3
   and godbus as direct requirements for role windows and the Linux
-  appearance portal. When the dependency policy changes, check both the guard's
+  desktop portals. When the dependency policy changes, check both the guard's
   failure message and its comment against the spec. The jobs adapter takes
   the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
@@ -340,7 +341,7 @@ not repeated here.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
   `suite/go.mod` directly requires Wails v3 (v3.0.0) for `suite/desktop`
-  and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
+  and `suite/bridge`, and godbus (v5.2.2) for the Linux desktop portals.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
   frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's

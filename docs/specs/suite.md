@@ -82,13 +82,35 @@ Other builds have no native tray support yet.
 Only a role with `MayRefuseClose` asks its page. Each request carries an
 increasing numeric ID and a kind: `titleBar` for the page's window close
 command, `compositor` for a native window close, `dependent` for an owner
-closing, or `appQuit` for an app quit. `systemQuit` is reserved for native
-system quit; the Linux route is separate work in
-[P5-S6b](../plans/suite.md#phase-5--linuxs-desktop-large).
-An app quit through Wails closes no windows until every eligible role
+closing, `appQuit` for an app quit, or `systemQuit` for a quit from the
+Linux session portal. A quit closes no windows until every eligible role
 window agrees. A gone window counts as agreed; a timeout counts as a
 refusal. `Options.QuitTimeout` bounds each negotiation and defaults to ten
-seconds. Go logs a refusal with its reason when supplied.
+seconds. Go logs a refusal with its reason when supplied. Wails'
+`ShouldQuit` is always an app quit.
+
+On Linux the kit starts an `org.freedesktop.portal.Inhibit` session
+monitor (version 3 or later). Only signals from its portal owner for its
+session can start or end the round. Missing or older portals, failed
+monitors and other platforms have no system-quit route.
+At Query End, the kit asks the windows with `systemQuit` and concurrently
+requests a logout hold (flag 1) with a reason naming `Options.Name`. It
+waits no more than 500 ms for that request and calls `QueryEndResponse`
+within the portal's one second, regardless of the window answers. A
+duplicate Query End joins the active round.
+
+A timely handle means only that a hold was requested, not that logout is
+held. On agreement the kit releases its requests and quits. A refusal
+or timeout keeps the app open and requests a second hold with the
+refusal reason. Only a second handle within its own 500 ms bound
+replaces the first; otherwise the first stays until Running or Ending.
+If neither was established, the kit logs that the refusal could not
+hold logout. The session can end the app regardless. Agreement, Running
+and Ending finish the round; late or stale handles are closed on arrival
+and late window answers are ignored. The monitor connection closes
+with the application. See [the design](../design/suite.md#desktop-integration),
+[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)
+and [P5-S6b](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 On Linux with GTK 4 and cgo, suite role windows use a client-side frame
 if `CSD` is enabled. Draggable content uses the GTK title-bar double-click

@@ -213,6 +213,7 @@ func (d *Desktop) startWails() error {
 	}
 	d.startTray()
 	d.notify = nativeNotifications(d)
+	d.startSystemQuitMonitor()
 	return nil
 }
 

@@ -420,13 +420,15 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
-  - **A quit from the system** will reach the kit on Linux in P5-S6b from the desktop
-    portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3;
-    [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
+  - **A quit from the system** reaches the kit on Linux from the desktop
+    portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3 or later;
+    [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md),
+    [contract](../specs/suite.md#desktop),
+    [P5-S6b](../plans/suite.md#phase-5--linuxs-desktop-large)).
     At Query End the kit asks the windows, requests a logout hold that
     names the app, and answers the portal within its second. Agreement
     releases the hold and quits. A refusal requests a second hold with the
-    window's reason, and the first goes only once the second has a handle.
+    window's reason, and the first goes only once the second has a timely handle.
     A late handle is closed on arrival. The portal proves no hold, so a
     hold is best effort.
   - **A quit asks every window that may refuse, and closes none until all
@@ -555,7 +557,7 @@ exports nothing.
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
   - no tray host: no tray, and closing the main window quits;
-  - no Inhibit portal of version 3: no quit from the system, and the
+  - no working Inhibit portal monitor of version 3 or later: no quit from the system, and the
     session ends the app as it would without the kit;
   - no spelling languages.
 
