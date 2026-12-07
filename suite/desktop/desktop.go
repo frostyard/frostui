@@ -104,6 +104,7 @@ type Desktop struct {
 	policy   windowPolicy
 	attach   func(application.Window, windowPolicy)
 	sink     *connectionSink
+	presses  sync.Map
 	lifetime context.Context
 
 	mu     sync.Mutex
@@ -211,6 +212,12 @@ func (d *Desktop) wailsConfiguration() application.Options {
 		func(next http.Handler) http.Handler {
 			if middleware := d.options.Assets.Middleware; middleware != nil {
 				return middleware(next)
+			}
+			return next
+		},
+		func(next http.Handler) http.Handler {
+			if nativePolicyProven {
+				return d.browserRuntime(next)
 			}
 			return next
 		},

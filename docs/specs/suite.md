@@ -83,8 +83,8 @@ The development URL requires a build without the `production` tag.
 security policy (CSP). Both apply to each asset response. `AppRoutes`
 mounts handlers at exact paths or subtrees, each with its own CSP. Mark a
 route `Untrusted` when it serves content from outside the app.
-`desktop.New` currently refuses those routes on every platform while
-native policy proof is pending.
+`desktop.New` permits those routes on Linux with the GTK 4 desktop
+backend and refuses them on builds without proven native policy.
 
 Outside development-URL mode, `desktop.New` starts a loopback sink before
 window creation. It closes connections without replying or forwarding.
@@ -97,8 +97,13 @@ callbacks to return.
 The window policy admits the exact app origin and, in development-URL
 mode, the configured development origin. It refuses new windows and
 allows a completed press to dispatch `http`, `https`, `mailto` and the
-schemes named in `OpenSchemes` to the system handler. Native attachment
-of the window policy and proxy is scheduled per platform in the
+schemes named in `OpenSchemes` to the system handler. On GTK 4 Linux,
+each view gets the policy hook and its WebKitGTK network session gets the
+custom sink proxy, with no hosts excluded, before its first page.
+Wails browser-open requests and native new-window requests share the same
+short-lived, one-shot press from their originating web view; native
+new-window requests never create another view. Native attachment on other
+platforms is scheduled in the
 [desktop plan](../plans/suite.md#phase-5--linuxs-desktop-large).
 
 ### Bridge

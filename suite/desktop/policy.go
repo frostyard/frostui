@@ -44,8 +44,7 @@ func nativePagePlatform() pagePlatform {
 	if runtime.GOOS == "windows" {
 		origin = "http://wails.localhost"
 	}
-	// Native policy attachment and platform proof arrive in later steps.
-	return pagePlatform{origin: origin}
+	return pagePlatform{origin: origin, proven: nativePolicyProven}
 }
 
 func prepareRoutes(routes []AppRoute, platform pagePlatform) ([]AppRoute, error) {

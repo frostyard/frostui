@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite/gallery",
+  "correction": "Drive both denied and allowed native new-window requests in a real web view and check opener calls and the absence of a second window.",
+  "evidence": "P5-S3b owner brief: prior blocking review of native new-window coverage",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

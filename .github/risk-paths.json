@@ -148,24 +148,34 @@
       "why": "auth: the per-window daemon transport and its framing boundary"
     },
     {
+      "glob": "suite/desktop/browser.go",
+      "level": "L2",
+      "why": "auth: Wails browser dispatch must use the originating web view's one-shot press and the desktop opener"
+    },
+    {
+      "glob": "suite/desktop/browser_test.go",
+      "level": "L2",
+      "why": "governance: guards press expiry, one-shot consumption and chunked browser dispatch"
+    },
+    {
       "glob": "suite/desktop/native_linux.*",
       "level": "L2",
-      "why": "auth: GTK and WebKitGTK cgo callbacks map native input to window actions and return menu choices across the Go boundary"
+      "why": "auth: GTK and WebKitGTK cgo callbacks attach the policy and sink before navigation and map native input to window actions and menu choices"
     },
     {
       "glob": "suite/desktop/native_other.go",
       "level": "L2",
-      "why": "auth: the fallback keeps GTK window actions unavailable on builds without the native backend"
+      "why": "auth: the fallback keeps GTK window actions and untrusted routes unavailable on builds without proven native policy"
     },
     {
       "glob": "suite/desktop/native_live_linux_test.go",
       "level": "L2",
-      "why": "governance: the inert role-window fixture exercises native window and menu behavior"
+      "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"
     },
     {
       "glob": "suite/gallery/native_live_linux_test.go",
       "level": "L2",
-      "why": "governance: the Openbox tests check real GTK menu callbacks and compositor window state"
+      "why": "governance: the Openbox tests check real GTK menu callbacks, compositor state and page policy"
     },
     {
       "glob": "suite/desktop/policy.go",
