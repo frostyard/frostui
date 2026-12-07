@@ -427,7 +427,7 @@ page and that native confirmation cancels on Return and Escape.
     At Query End the kit asks the windows, requests a logout hold that
     names the app, and answers the portal within its second. The answer
     waits on no window work or window lock. Agreement releases the hold
-    and quits. A refusal requests a second hold with the
+    and quits, after the answer the round owes. A refusal requests a second hold with the
     window's reason, and the first goes only once the second has a handle.
     A late handle is closed on arrival. The portal proves no hold, so a
     hold is best effort.

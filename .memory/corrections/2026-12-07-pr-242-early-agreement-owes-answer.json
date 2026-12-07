@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "Early agreement latches with admission but does not retire the answer its round owes: answer first, then release holds and quit; only Running, Ending or a lost connection retire an owed answer.",
+  "evidence": "frostyard/frostui#242, owner review round 1 at 98768316ff709211264ae4a23b99c4336a772167",
+  "promoted_to": "AGENTS.md"
+}

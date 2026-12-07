@@ -363,7 +363,11 @@ each request is released, including a replacement that fails and a reply
 that arrives after its deadline. Name the locks the kit's reply may wait
 on: a reply with an outside deadline waits on no lock that window or file
 work can hold, and its stop condition has a test that holds such a lock
-for real. A new external integration of that kind gets an ADR first.
+for real. That test asserts at a checkpoint of its fixture (a fake clock
+advanced past the deadline), so a missed reply fails an assertion rather
+than hanging, and it releases the lock on failure too. When an early
+result can end a round, say what happens to the reply the round still
+owes. A new external integration of that kind gets an ADR first.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
