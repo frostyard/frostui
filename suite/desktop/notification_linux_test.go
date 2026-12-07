@@ -3,11 +3,57 @@
 package desktop
 
 import (
+	"net"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
 )
+
+func TestNotificationClickPrecedesCloseWithFullBuffer(t *testing.T) {
+	local, peer := net.Pipe()
+	defer peer.Close()
+	bus, err := connectNotificationBus(t.Context(), func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+		return dbus.NewConn(local, opts...)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.Close()
+	handler := dbus.NewSequentialSignalHandler()
+	// Identify the configured policy without relying on the default handler
+	// to lose a scheduling race or sending signals on a real bus.
+	field := reflect.ValueOf(bus).Elem().FieldByName("signalHandler")
+	if !field.IsValid() || field.IsNil() || field.Elem().Type() != reflect.TypeOf(handler) {
+		t.Fatal("notification connection did not install the sequential signal handler")
+	}
+
+	signals := make(chan *dbus.Signal, 1)
+	handler.(dbus.SignalRegistrar).AddSignal(signals)
+	defer handler.(dbus.Terminator).Terminate()
+	signals <- &dbus.Signal{}
+	const server = ":1.20"
+	var clicked bool
+	routes := notificationRoutes{bus: bus, server: server, active: map[uint32]func(){7: func() { clicked = true }}}
+	for _, event := range []struct {
+		member string
+		value  any
+	}{{"ActionInvoked", "default"}, {"NotificationClosed", uint32(2)}} {
+		handler.DeliverSignal(notificationService, event.member, &dbus.Signal{
+			Path: notificationPath, Sender: server, Name: notificationService + "." + event.member,
+			Body: []any{uint32(7), event.value},
+		})
+	}
+	for range 3 {
+		if action := routes.take(bus, <-signals); action != nil {
+			action()
+		}
+	}
+	if !clicked || len(routes.active) != 0 {
+		t.Fatalf("click then close: callback=%v active=%d, want click delivered and ID retired", clicked, len(routes.active))
+	}
+}
 
 func TestNotificationRoutesSelectCurrentPeerAndNativeID(t *testing.T) {
 	const server = ":1.20"

@@ -57,3 +57,20 @@ func TestRefreshTrayPublishesCountAndMenu(t *testing.T) {
 		t.Errorf("tray menus = %v, want the callback's current menu on each refresh", tray.menus)
 	}
 }
+
+func TestRefreshTrayRegistersEmptyMenuBeforeLatePopulation(t *testing.T) {
+	var menu *application.Menu
+	d := fixtureDesktop(t, Options{Tray: TrayCallbacks{Menu: func() *application.Menu { return menu }}})
+	tray := new(fakeTrayPresentation)
+	d.tray = tray
+	d.RefreshTray()
+	if len(tray.menus) != 1 || tray.menus[0] == nil || tray.menus[0].ItemAt(0) != nil {
+		t.Fatalf("startup tray menus = %v, want one registered non-nil empty menu", tray.menus)
+	}
+	menu = application.NewMenu()
+	menu.Add("Inbox")
+	d.RefreshTray()
+	if len(tray.menus) != 2 || tray.menus[1] != menu {
+		t.Fatalf("refreshed tray menus = %v, want the late app menu registered", tray.menus)
+	}
+}

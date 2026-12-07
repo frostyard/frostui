@@ -56,6 +56,10 @@ func (r *notificationRoutes) take(connection *dbus.Conn, signal *dbus.Signal) fu
 	return nil
 }
 
+func connectNotificationBus(ctx context.Context, connect func(...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+	return connect(dbus.WithContext(ctx), dbus.WithSignalHandler(dbus.NewSequentialSignalHandler()))
+}
+
 func nativeNotifications(d *Desktop) notificationSender {
 	var mu sync.Mutex
 	routes := notificationRoutes{active: make(map[uint32]func())}
@@ -76,7 +80,7 @@ func nativeNotifications(d *Desktop) notificationSender {
 		mu.Lock()
 		defer mu.Unlock()
 		if routes.bus == nil || !routes.bus.Connected() {
-			connection, err := dbus.ConnectSessionBus(dbus.WithContext(d.lifetime))
+			connection, err := connectNotificationBus(d.lifetime, dbus.ConnectSessionBus)
 			if err != nil {
 				return fmt.Errorf("connect to notification bus: %w", err)
 			}

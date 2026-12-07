@@ -39,8 +39,13 @@ func (d *Desktop) RefreshTray() {
 		}
 	}
 	d.tray.SetLabel(label)
-	if menu := d.options.Tray.Menu; menu != nil {
-		d.tray.SetMenu(menu())
+	if makeMenu := d.options.Tray.Menu; makeMenu != nil {
+		menu := makeMenu()
+		if menu == nil {
+			// Wails publishes the Linux tray's Menu property at startup.
+			menu = application.NewMenu()
+		}
+		d.tray.SetMenu(menu)
 	}
 }
 

@@ -67,9 +67,11 @@ sets its corresponding WebKitGTK setting to `1` before Wails starts, and
 each disabled option leaves that setting alone.
 
 On GTK 4 Linux, the app supplies a PNG `Tray.Icon` and optional menu,
-count and click callbacks. `RefreshTray()` reads the menu and puts a
-positive count in the tray item's title. A click calls the app, or
-raises its close-to-tray windows if no callback was supplied. Closing a
+count and click callbacks. A configured menu callback can return `nil`
+at startup; the kit registers an empty menu so it can be populated later.
+`RefreshTray()` reads the menu and puts a positive count in the tray
+item's title. A click calls the app, or raises its close-to-tray windows
+if no callback was supplied. Closing a
 role marked `CloseToTray` hides it only while a desktop host has
 registered the app's tray item. Otherwise the window closes and the app
 quits, even with other roles open. Hiding keeps the window and its page
