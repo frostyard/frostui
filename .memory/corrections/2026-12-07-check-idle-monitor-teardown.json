@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Test connection loss and app cancellation after the listener enters its idle select; a blocked callback only exercises the loop's separate preflight checks.",
+  "evidence": "frostyard/frostui P5-S6b1a review round 1, blocker B1 at abcb8942e50b2c457dabe745b07d9c748a906cbf",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go:TestEveryEndUsesOneTeardown"
+}

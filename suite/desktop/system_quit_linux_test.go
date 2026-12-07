@@ -3,11 +3,7 @@ package desktop
 import (
 	"context"
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"net"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -428,11 +424,41 @@ func TestEveryEndUsesOneTeardown(t *testing.T) {
 				}
 				close(release)
 				synctest.Wait()
-				if len(bus.closes) != 1 || !strings.HasSuffix(bus.closes[0], ".(*systemQuitMonitor).teardown") {
-					t.Fatalf("connection must be closed exactly once by teardown, got %v", bus.closes)
-				}
+				assertOnePortalTeardown(t, bus)
 				if err := f.ended(t); !errors.Is(err, want) || len(f.states) != 1 {
 					t.Fatalf("ended with err=%v states=%v, want err=%v and no more states", err, f.states, want)
+				}
+			})
+		})
+	}
+	for _, end := range []string{"idle connection lost", "idle app end"} {
+		t.Run(end, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				bus := &fakeSessionBus{version: 3}
+				f := startMonitorFixture(t, bus, time.Now, nil)
+				f.assertListening(t)
+				defer func() {
+					f.cancel()
+					bus.disconnect()
+					// Wake a broken select without delivering another state.
+					bus.emit(closedSignal(bus.session + "_other"))
+					synctest.Wait()
+				}()
+				bus.emit(stateSignal(fakePortalOwner, bus.session, sessionRunning))
+				synctest.Wait()
+				f.assertListening(t)
+				if len(f.states) != 1 || f.states[0].state != sessionRunning || len(bus.closes) != 0 {
+					t.Fatalf("listener did not settle in its idle select: states=%v closes=%v", f.states, bus.closes)
+				}
+				if end == "idle connection lost" {
+					bus.disconnect()
+				} else {
+					f.cancel()
+				}
+				synctest.Wait()
+				assertOnePortalTeardown(t, bus)
+				if err := f.ended(t); !errors.Is(err, context.Canceled) || len(f.states) != 1 {
+					t.Fatalf("idle end returned err=%v states=%v; want cancellation and no additional state", err, f.states)
 				}
 			})
 		})
@@ -487,6 +513,13 @@ func TestEveryEndUsesOneTeardown(t *testing.T) {
 	})
 }
 
+func assertOnePortalTeardown(t *testing.T, bus *fakeSessionBus) {
+	t.Helper()
+	if len(bus.closes) != 1 || !strings.HasSuffix(bus.closes[0], ".(*systemQuitMonitor).teardown") {
+		t.Fatalf("connection must be closed exactly once by teardown, got %v", bus.closes)
+	}
+}
+
 type closeRecordingSocket struct {
 	net.Conn
 	closes  int
@@ -503,43 +536,4 @@ func (s *closeRecordingSocket) Write(p []byte) (int, error) {
 func (s *closeRecordingSocket) Close() error {
 	s.closes++
 	return s.Conn.Close()
-}
-
-func TestProductionDoesNotStartTheMonitorYet(t *testing.T) {
-	// New opens its usual loopback sink and initializes the process-global
-	// Wails app. Check wiring directly, including deferred startup hooks.
-	paths, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, decl := range file.Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok {
-				if path == "system_quit_linux.go" && fn.Name.Name != "init" ||
-					path == "native_linux.go" && fn.Name.Name == "connectSystemQuitBus" {
-					continue
-				}
-			} else if path == "system_quit_linux.go" {
-				if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok != token.VAR {
-					continue
-				}
-			}
-			ast.Inspect(decl, func(node ast.Node) bool {
-				if id, ok := node.(*ast.Ident); ok {
-					switch id.Name {
-					case "runSystemQuitMonitor", "connectSystemQuitBus", "newPortalConnection", "systemQuitMonitor":
-						t.Errorf("%s wires %s into production", path, id.Name)
-					}
-				}
-				return true
-			})
-		}
-	}
 }

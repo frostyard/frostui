@@ -35,8 +35,10 @@ import (
 
 const nativePolicyProven = true
 
-//nolint:unused // The listening monitor is not started in production in this step.
-func connectSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessionPortalBus, error) {
+// The startup guard replaces the connector in an isolated test process.
+var connectSystemQuitBus = openSystemQuitBus
+
+func openSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessionPortalBus, error) {
 	cancel := C.g_cancellable_new()
 	defer C.g_object_unref(C.gpointer(unsafe.Pointer(cancel)))
 	done := make(chan struct{})
