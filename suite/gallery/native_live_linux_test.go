@@ -29,6 +29,12 @@ type nativeProbe struct {
 	canary *net.TCPListener
 }
 
+const (
+	menuX     = "65"
+	menuY     = "120"
+	menuReady = "MENU READY HIT Pick second"
+)
+
 func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	t.Helper()
 	binary := os.Getenv("SUITE_NATIVE_FIXTURE_BIN")
@@ -39,6 +45,9 @@ func newNativeProbe(t *testing.T, mode, action string) *nativeProbe {
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Env = append(os.Environ(), "SUITE_NATIVE_FIXTURE="+mode)
+	if mode == "popover" || mode == "desktop" {
+		cmd.Env = append(cmd.Env, "SUITE_NATIVE_MENU_X="+menuX, "SUITE_NATIVE_MENU_Y="+menuY)
+	}
 	var canary *net.TCPListener
 	if mode != "popover" && mode != "maximize" && mode != "desktop" {
 		canary = localCanary(t)
@@ -119,7 +128,7 @@ func (p *nativeProbe) readExpected(want ...string) (string, error) {
 			return event, nil
 		}
 		switch kind, _, _ := strings.Cut(event, " "); kind {
-		case "CHOICE", "DECISION", "FRAME", "Ask", "PopupMenu":
+		case "CHOICE", "DECISION", "FRAME", "MENU", "Ask", "PopupMenu":
 			return "", fmt.Errorf("wanted %s, fixture reported %s", strings.Join(want, " or "), event)
 		}
 	}
@@ -127,7 +136,12 @@ func (p *nativeProbe) readExpected(want ...string) (string, error) {
 }
 
 func TestDesktopProbeRejectsWrongReply(t *testing.T) {
-	for _, pair := range [][2]string{{`Ask "cancel"`, `Ask "affirm"`}, {`PopupMenu null`, `PopupMenu "picked"`}} {
+	for _, pair := range [][2]string{
+		{`Ask "cancel"`, `Ask "affirm"`},
+		{`PopupMenu null`, `PopupMenu "second"`},
+		{"MENU READY", menuReady},
+		{"MENU READY HIT Pick first", menuReady},
+	} {
 		p := &nativeProbe{ctx: t.Context(), events: bufio.NewScanner(strings.NewReader(strings.Join(pair[:], "\n")))}
 		if got, err := p.readExpected(pair[1]); err == nil || !strings.Contains(err.Error(), "wanted "+pair[1]+", fixture reported "+pair[0]) {
 			t.Fatalf("wrong reply was not rejected immediately: %q, %v", got, err)
@@ -161,14 +175,14 @@ func (p *nativeProbe) openMenu(t *testing.T) {
 	if _, err := fmt.Fprintln(p.input, "menu"); err != nil {
 		t.Fatal(err)
 	}
-	p.expect(t, "MENU READY")
+	p.expect(t, menuReady)
 }
 
 func TestNativePopoverReturnsChoice(t *testing.T) {
 	p := newNativeProbe(t, "popover", "")
 	p.openMenu(t)
-	p.command(t, "xdotool", "mousemove", "--window", p.window, "65", "89", "click", "1")
-	p.expect(t, `CHOICE "picked" <nil>`)
+	p.click(t, menuX, menuY, "1")
+	p.expect(t, `CHOICE "second" <nil>`)
 	p.openMenu(t)
 	p.command(t, "xdotool", "mousemove", "--window", p.window, "280", "120", "click", "1")
 	p.expect(t, `CHOICE "" <nil>`)
@@ -177,9 +191,9 @@ func TestNativePopoverReturnsChoice(t *testing.T) {
 func TestDesktopServiceReachesPage(t *testing.T) {
 	p := newNativeProbe(t, "desktop", "")
 	p.click(t, "70", "35", "1")
-	p.expect(t, "MENU READY")
-	p.click(t, "65", "89", "1")
-	p.expect(t, `PopupMenu "picked"`)
+	p.expect(t, menuReady)
+	p.click(t, menuX, menuY, "1")
+	p.expect(t, `PopupMenu "second"`)
 	for _, key := range []string{"Return", "Escape", ""} {
 		p.click(t, "70", "155", "1")
 		dialog := p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--name", "^Native question$")

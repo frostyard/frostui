@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Require native popup readiness to report the label from the GTK menu item hit at the actual click point. Reject a bare readiness signal or the wrong label immediately.",
+  "evidence": "frostyard/frostui#230, fix-forward round 1 at eae1ab4f598881b617294f4962f3125997fa67ba: immediate MENU READY passed both selection tests without proving layout was ready.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

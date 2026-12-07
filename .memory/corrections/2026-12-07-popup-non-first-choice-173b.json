@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Use two distinct native menu items, click the non-first item once, and assert its exact ID as well as the separate dismissal result.",
+  "evidence": "frostyard/frostui#230, fix-forward round 1 at eae1ab4f598881b617294f4962f3125997fa67ba: forcing the first ID on every selection passed both popup tests.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}
