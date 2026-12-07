@@ -173,6 +173,11 @@
       "why": "auth: routes notification activation only from the session bus server that issued the native ID"
     },
     {
+      "glob": "suite/desktop/notification_linux_test.go",
+      "level": "L2",
+      "why": "governance: guards notification peer and native ID routing with inert inputs"
+    },
+    {
       "glob": "suite/desktop/tray_linux.go",
       "level": "L2",
       "why": "auth: the session bus watcher determines whether the app can hide to its own tray item"
@@ -181,6 +186,11 @@
       "glob": "suite/desktop/tray.go",
       "level": "L2",
       "why": "auth: wires native tray availability and activation to the app's role windows"
+    },
+    {
+      "glob": "suite/desktop/tray_linux_test.go",
+      "level": "L2",
+      "why": "governance: guards close-to-tray against watcher data for unowned items"
     },
     {
       "glob": "suite/web/src/desktop/wails.ts",

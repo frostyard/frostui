@@ -120,7 +120,7 @@ type Desktop struct {
 	presses    sync.Map
 	lifetime   context.Context
 	launchIDs  map[string]struct{}
-	tray       *application.SystemTray
+	tray       trayPresentation
 	trayHosted func() bool
 	quit       func()
 	notify     notificationSender

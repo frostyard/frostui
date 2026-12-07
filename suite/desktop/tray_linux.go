@@ -60,13 +60,17 @@ func hostedTray(ctx context.Context) bool {
 		}
 		return value.Value()
 	}
+	return trayItemHosted(get, bus.Names)
+}
+
+func trayItemHosted(get func(string) any, names func() []string) bool {
 	if registered, _ := get("IsStatusNotifierHostRegistered").(bool); !registered {
 		return false
 	}
 	items, _ := get("RegisteredStatusNotifierItems").([]string)
 	// Wails registers by path, so the watcher records the sender's bus name
 	// followed by the path. Don't hide a window for somebody else's icon.
-	for _, name := range bus.Names() {
+	for _, name := range names() {
 		if slices.Contains(items, name+"/StatusNotifierItem") {
 			return true
 		}

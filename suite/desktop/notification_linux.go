@@ -18,34 +18,54 @@ const (
 	notificationPath    = "/org/freedesktop/Notifications"
 )
 
+// notificationRoutes is accessed under the sender's mutex.
+type notificationRoutes struct {
+	bus    *dbus.Conn
+	server string
+	active map[uint32]func()
+}
+
+func (r *notificationRoutes) setPeer(bus *dbus.Conn, server string) {
+	if bus != r.bus || server != r.server {
+		clear(r.active)
+		r.bus, r.server = bus, server
+	}
+}
+
+func (r *notificationRoutes) take(connection *dbus.Conn, signal *dbus.Signal) func() {
+	if signal.Path != notificationPath || len(signal.Body) != 2 {
+		return nil
+	}
+	id, ok := signal.Body[0].(uint32)
+	if !ok {
+		return nil
+	}
+	action, _ := signal.Body[1].(string)
+	invoked := signal.Name == notificationService+".ActionInvoked" && action == "default"
+	if !invoked && signal.Name != notificationService+".NotificationClosed" {
+		return nil
+	}
+	if connection != r.bus || signal.Sender != r.server {
+		return nil
+	}
+	onClick := r.active[id]
+	delete(r.active, id)
+	if invoked {
+		return onClick
+	}
+	return nil
+}
+
 func nativeNotifications(d *Desktop) notificationSender {
 	var mu sync.Mutex
-	var bus *dbus.Conn
-	var server string
-	active := make(map[uint32]func())
+	routes := notificationRoutes{active: make(map[uint32]func())}
 
 	listen := func(connection *dbus.Conn, signals <-chan *dbus.Signal) {
 		for signal := range signals {
-			if signal.Path != notificationPath || len(signal.Body) != 2 {
-				continue
-			}
-			id, ok := signal.Body[0].(uint32)
-			if !ok {
-				continue
-			}
-			action, _ := signal.Body[1].(string)
-			invoked := signal.Name == notificationService+".ActionInvoked" && action == "default"
-			if !invoked && signal.Name != notificationService+".NotificationClosed" {
-				continue
-			}
 			mu.Lock()
-			onClick := active[id]
-			trusted := connection == bus && signal.Sender == server
-			if trusted {
-				delete(active, id)
-			}
+			onClick := routes.take(connection, signal)
 			mu.Unlock()
-			if onClick != nil && trusted && invoked {
+			if onClick != nil {
 				onClick()
 			}
 		}
@@ -55,7 +75,7 @@ func nativeNotifications(d *Desktop) notificationSender {
 		defer cancel()
 		mu.Lock()
 		defer mu.Unlock()
-		if bus == nil || !bus.Connected() {
+		if routes.bus == nil || !routes.bus.Connected() {
 			connection, err := dbus.ConnectSessionBus(dbus.WithContext(d.lifetime))
 			if err != nil {
 				return fmt.Errorf("connect to notification bus: %w", err)
@@ -72,10 +92,10 @@ func nativeNotifications(d *Desktop) notificationSender {
 				}
 				go listen(connection, signals)
 			}
-			bus = connection
-			clear(active)
+			routes.setPeer(connection, routes.server)
 		}
 
+		bus := routes.bus
 		var owner string
 		err := bus.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.GetNameOwner", 0, notificationService).Store(&owner)
 		if err != nil {
@@ -92,10 +112,7 @@ func nativeNotifications(d *Desktop) notificationSender {
 				return fmt.Errorf("locate notification service: %w", err)
 			}
 		}
-		if owner != server {
-			clear(active)
-			server = owner
-		}
+		routes.setPeer(bus, owner)
 		var actions []string
 		if onClick != nil {
 			actions = []string{"default", ""}
@@ -108,7 +125,7 @@ func nativeNotifications(d *Desktop) notificationSender {
 			return fmt.Errorf("show desktop notification: %w", err)
 		}
 		if onClick != nil {
-			active[id] = onClick
+			routes.active[id] = onClick
 		}
 		return nil
 	}

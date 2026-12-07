@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Test notification callback selection and retirement by native ID and the current notification peer.",
+  "evidence": "frostyard/frostui feat/suite-p5-s5-desktop-service, cross-review round 1 of head b7daff3d4ff76a7f6456e622ca05a7e1ec9c4bb5, B2.",
+  "promoted_to": "suite/desktop/notification_linux_test.go"
+}

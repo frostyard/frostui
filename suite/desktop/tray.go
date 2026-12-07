@@ -6,6 +6,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+type trayPresentation interface {
+	SetLabel(string)
+	SetMenu(*application.Menu) *application.SystemTray
+}
+
 func (d *Desktop) startTray() {
 	if len(d.options.Tray.Icon) == 0 {
 		return
