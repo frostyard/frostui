@@ -64,12 +64,13 @@ func runNativeFixture(mode string) error {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !frameFixture {
 			switch r.URL.Path {
-			case "/", "/policy-fixture", "/probe", "/second", "/settled-probe", "/settled-second":
+			case "/", "/policy-fixture", "/probe", "/second":
 				w.Header().Set("Content-Type", "text/html")
-				fmt.Fprint(w, `<!doctype html><style>
-					body { margin:0 }
-					button,a { display:block; box-sizing:border-box; position:absolute; left:20px; width:180px; height:30px }
-				</style><main></main><script type="module" src="/probe.js"></script>`)
+				fmt.Fprint(w, `<!doctype html><style>body{margin:0}button,a{display:block;box-sizing:border-box;position:absolute;left:20px;width:180px;height:30px}</style><main></main>`)
+				if r.URL.Path == "/probe" || r.URL.Path == "/second" {
+					fmt.Fprintf(w, `<img hidden src="%s/first%s.png">`, origin, r.URL.Path)
+				}
+				fmt.Fprint(w, `<script type="module" src="/probe.js"></script>`)
 			case "/probe.js":
 				w.Header().Set("Content-Type", "text/javascript")
 				fmt.Fprintf(w, "const mode=%q, origin=%q, hintOrigin=%q;\n%s", mode, origin, hint, nativePolicyFixtureJS)
@@ -77,7 +78,7 @@ func runNativeFixture(mode string) error {
 				event := r.URL.Query().Get("event")
 				if strings.HasPrefix(event, "OPEN ") {
 					reportOpener(event)
-				} else if strings.HasPrefix(event, "SETTLED ") {
+				} else if mode == "navigate" || mode == "two-views" {
 					sinkMu.Lock()
 					fmt.Printf("%s SINKS %q\n", event, sinkRequests)
 					sinkMu.Unlock()
@@ -120,9 +121,9 @@ func runNativeFixture(mode string) error {
 		if mode == "two-views" {
 			options.Roles = append(options.Roles, Role{Name: "second", Title: "Suite Second Native Probe", Path: "/second", Width: 440, Height: 280})
 		}
-		csp := strings.Replace(appCSP, "connect-src 'self';", "connect-src 'self' "+origin+";", 1)
-		for _, path := range []string{"/probe", "/second", "/settled-probe", "/settled-second"} {
-			options.AppRoutes = append(options.AppRoutes, AppRoute{Path: path, Handler: handler, CSP: csp})
+		csp := strings.NewReplacer("img-src 'self'", "img-src 'self' "+origin, "connect-src 'self'", "connect-src 'self' "+origin).Replace(appCSP)
+		for _, role := range options.Roles {
+			options.AppRoutes = append(options.AppRoutes, AppRoute{Path: role.Path, Handler: handler, CSP: csp})
 		}
 	case "csp":
 		options.Roles[0].Path = "/policy-fixture"
@@ -215,17 +216,15 @@ async function open(url, input = "") {
 }
 if (["navigate", "two-views"].includes(mode)) {
 	const page = location.pathname.slice(1);
-	if (page.startsWith("settled-")) {
-		const role = page.slice("settled-".length);
-		try {
-			await fetch(origin + "/sink-" + role, { mode: "no-cors" });
-		} catch { /* The sink closes without replying. */ }
-		await report("SETTLED " + role);
-	} else {
-		button("Try navigation", 60, () => { location.href = origin + "/off-origin-" + page; });
-		button("Load same origin", 100, () => { location.href = "/settled-" + page; });
-		await report("READY " + page);
-	}
+	let count = 0;
+	button("Try navigation", 60, () => { location.href = origin + "/off-origin-" + page; });
+	button("Check same document", 100, async () => {
+		const marker = page + "-" + ++count;
+		await fetch(origin + "/sink-" + marker, { mode: "no-cors" }).catch(() => {});
+		await report("SETTLED " + marker);
+	});
+	await document.querySelector("img").decode().catch(() => {});
+	await report("READY " + page);
 }
 if (mode === "csp") {
 	document.addEventListener("securitypolicyviolation", (e) => report("BLOCKED " + e.blockedURI));

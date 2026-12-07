@@ -115,6 +115,18 @@ func (p *nativeProbe) expect(t *testing.T, want ...string) {
 	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", strings.Join(want, " or "), p.events.Err(), p.ctx.Err())
 }
 
+func (p *nativeProbe) expectEvent(t *testing.T, description string, match func(string) bool) string {
+	t.Helper()
+	for p.events.Scan() {
+		if event := p.events.Text(); match(event) {
+			t.Log(event)
+			return event
+		}
+	}
+	t.Fatalf("fixture stopped while waiting for %s (scan error: %v, context: %v)", description, p.events.Err(), p.ctx.Err())
+	return ""
+}
+
 func (p *nativeProbe) command(t *testing.T, name string, args ...string) string {
 	t.Helper()
 	out, err := exec.CommandContext(p.ctx, name, args...).CombinedOutput()
@@ -238,35 +250,32 @@ func TestPagePolicyAppliesToBothRoleViews(t *testing.T) {
 
 func (p *nativeProbe) awaitRoleView(t *testing.T, role, title string) string {
 	t.Helper()
-	var id string
-	var ready bool
-	got := make(map[string][]string)
-	for p.events.Scan() {
-		event := p.events.Text()
+	var id, ready string
+	var got []string
+	p.expectEvent(t, role+" role ID and READY", func(event string) bool {
 		switch {
 		case strings.HasPrefix(event, "ROLE "+role+" "):
 			id = strings.TrimPrefix(event, "ROLE "+role+" ")
-		case event == "READY "+role:
-			ready = true
+		case strings.HasPrefix(event, "READY "+role+" SINKS "):
+			ready = event
 		case strings.HasPrefix(event, "VIEW "):
-			viewID, phase, _ := strings.Cut(strings.TrimPrefix(event, "VIEW "), " ")
-			got[viewID] = append(got[viewID], phase)
+			got = append(got, event)
 		case strings.HasPrefix(event, "FIXTURE ERROR "):
 			t.Fatal(event)
 		}
-		if !ready || id == "" {
-			continue
-		}
-		if want := []string{"PROXY INSTALLED", "FIRST LOAD"}; !slices.Equal(got[id], want) {
-			t.Fatalf("role %s view %s lifecycle: got %q, want %q", role, id, got[id], want)
-		}
-		t.Logf("role %s view %s: %s", role, id, strings.Join(got[id], " -> "))
-		p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid, "--name", "--all", title)
-		p.command(t, "xdotool", "windowactivate", "--sync", p.window)
-		return id
+		return ready != "" && id != ""
+	})
+	noCanaryConnection(t, p.canary)
+	if !strings.Contains(ready, strconv.Quote("GET http://"+p.canary.Addr().String()+"/first/"+role+".png HTTP/1.1")) {
+		t.Fatalf("first document's image missed the sink: %s", ready)
 	}
-	t.Fatalf("role %s did not become ready; view=%q lifecycle=%v (context: %v)", role, id, got, p.ctx.Err())
-	return ""
+	if want := []string{"VIEW " + id + " PROXY INSTALLED", "VIEW " + id + " FIRST LOAD"}; !slices.Equal(got, want) {
+		t.Fatalf("role %s view %s lifecycle: got %q, want %q", role, id, got, want)
+	}
+	t.Log(got)
+	p.window = p.command(t, "xdotool", "search", "--sync", "--onlyvisible", "--limit", "1", "--pid", p.pid, "--name", "--all", title)
+	p.command(t, "xdotool", "windowactivate", "--sync", p.window)
+	return id
 }
 
 func (p *nativeProbe) checkNavigation(t *testing.T, role, id string) {
@@ -275,22 +284,17 @@ func (p *nativeProbe) checkNavigation(t *testing.T, role, id string) {
 	target := origin + "/off-origin-" + role
 	p.click(t, "70", "73", "1")
 	p.expect(t, "REFUSED NAVIGATION "+id+" "+target)
-	p.click(t, "70", "110", "1")
-	// The next same-view page reports only after its own sink request settles.
-	want := "GET " + origin + "/sink-" + role + " HTTP/1.1"
-	for p.events.Scan() {
-		event := p.events.Text()
-		if !strings.HasPrefix(event, "SETTLED "+role+" SINKS ") {
-			continue
-		}
-		t.Log(event)
-		if !strings.Contains(event, strconv.Quote(want)) || strings.Contains(event, target) {
-			t.Fatalf("role %s must reach the sink only for its barrier, not the refused navigation: %s", role, event)
+	// Each marker comes from the same document after its own sink request settles.
+	for _, step := range []string{"-1", "-2"} {
+		marker := role + step
+		p.click(t, "70", "110", "1")
+		prefix := "SETTLED " + marker + " SINKS "
+		event := p.expectEvent(t, prefix, func(event string) bool { return strings.HasPrefix(event, prefix) })
+		if !strings.Contains(event, strconv.Quote("GET "+origin+"/sink-"+marker+" HTTP/1.1")) || strings.Contains(event, target) {
+			t.Fatalf("role %s must reach the sink for its barrier, not the refused navigation: %s", role, event)
 		}
 		noCanaryConnection(t, p.canary)
-		return
 	}
-	t.Fatalf("role %s did not complete its next load and sink barrier (context: %v)", role, p.ctx.Err())
 }
 
 func TestCSPIsEnforced(t *testing.T) {
@@ -394,18 +398,13 @@ func (p *nativeProbe) expectOpener(t *testing.T, decision, opened string) {
 	t.Helper()
 	target := decision[strings.LastIndexByte(decision, ' ')+1:]
 	want := decision + " OPENED " + opened
-	for p.events.Scan() {
-		event := p.events.Text()
-		if (strings.HasPrefix(event, "OPEN ") || strings.HasPrefix(event, "REFUSED NEW ")) &&
-			strings.Contains(event, " "+target+" OPENED ") {
-			if event != want {
-				t.Fatalf("opener decision and calls: got %q, want %q", event, want)
-			}
-			t.Log(event)
-			return
-		}
+	event := p.expectEvent(t, want, func(event string) bool {
+		return (strings.HasPrefix(event, "OPEN ") || strings.HasPrefix(event, "REFUSED NEW ")) &&
+			strings.Contains(event, " "+target+" OPENED ")
+	})
+	if event != want {
+		t.Fatalf("opener decision and calls: got %q, want %q", event, want)
 	}
-	t.Fatalf("missing opener decision and calls: want %q (scan error: %v)", want, p.events.Err())
 }
 
 func localCanary(t *testing.T) *net.TCPListener {
