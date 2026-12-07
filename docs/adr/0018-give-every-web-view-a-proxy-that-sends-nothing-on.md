@@ -96,5 +96,5 @@ This adds a rule to ADR-0015's decision 6, which listed 4.
   decision 6
 - [ADR-0019](0019-take-windows-from-frostmails-wails-client.md)
 - [Design: desktop integration](../design/suite.md#desktop-integration)
-- [Plan: the suite kit](../plans/suite.md), steps P5-S2 and P5-S3
+- [Plan: the suite kit](../plans/suite.md), steps P5-S2 and P5-S3b
 - [frostmail ADR-0071](https://github.com/frostyard/frostmail/blob/main/docs/adr/0071-give-every-web-view-a-proxy-that-sends-nothing-on.md)
