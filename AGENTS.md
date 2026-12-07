@@ -35,7 +35,8 @@ allow-listed desktop entry launch, with a browser print fallback and
 WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
 close-to-tray roles and an app-wide color scheme override. Opted-in
 roles can refuse a close or app quit through their own page; quit waits
-for all of them. P5-S6b adds the native Linux system-quit route separately.
+for all of them. P5-S6b1 and P5-S6b2 add the native Linux system-quit
+route separately.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
@@ -359,8 +360,14 @@ acknowledge something (a portal, a session or a bus peer), specify the
 delayed, failed and unavailable replies, the deadline the kit keeps in
 each, and what the kit claims when it cannot prove the effect. Say when
 each request is released, including a replacement that fails and a reply
-that arrives after its deadline. A new external integration of that kind
-gets an ADR first.
+that arrives after its deadline. Name the locks the kit's reply may wait
+on: a reply with an outside deadline waits on no lock that window or file
+work can hold, and its stop condition has a test that holds such a lock
+for real. That test asserts at a checkpoint of its fixture (a fake clock
+advanced past the deadline), so a missed reply fails an assertion rather
+than hanging, and it releases the lock on failure too. When an early
+result can end a round, say what happens to the reply the round still
+owes. A new external integration of that kind gets an ADR first.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard

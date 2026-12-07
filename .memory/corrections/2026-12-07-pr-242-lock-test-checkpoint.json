@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "A test of a reply under a held lock asserts at a fake-clock checkpoint past the deadline, so a missed reply fails an assertion rather than hanging, and it releases the lock and drains its fixture on failure too.",
+  "evidence": "frostyard/frostui#242, owner review round 1 at 98768316ff709211264ae4a23b99c4336a772167",
+  "promoted_to": "AGENTS.md"
+}

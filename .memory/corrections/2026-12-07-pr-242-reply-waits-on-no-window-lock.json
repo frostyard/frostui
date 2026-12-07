@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "Name the locks an outside-deadline reply may wait on; schedule it apart from any lock that window or file work can hold, and test it with such a lock really held, not only with an injected timestamp.",
+  "evidence": "frostyard/frostui#242, security review round 4 of step P5-S6b at 097c2198b49a2f6682abb8791aa3b1ee69140955",
+  "promoted_to": "AGENTS.md"
+}

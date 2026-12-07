@@ -420,12 +420,14 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
-  - **A quit from the system** will reach the kit on Linux in P5-S6b from the desktop
-    portal's session monitor (`org.freedesktop.portal.Inhibit`, version 3;
+  - **A quit from the system** will reach the kit on Linux in P5-S6b1
+    and P5-S6b2 from the desktop portal's session monitor
+    (`org.freedesktop.portal.Inhibit`, version 3;
     [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
     At Query End the kit asks the windows, requests a logout hold that
-    names the app, and answers the portal within its second. Agreement
-    releases the hold and quits. A refusal requests a second hold with the
+    names the app, and answers the portal within its second. The answer
+    waits on no window work or window lock. Agreement releases the hold
+    and quits, after the answer the round owes. A refusal requests a second hold with the
     window's reason, and the first goes only once the second has a handle.
     A late handle is closed on arrival. The portal proves no hold, so a
     hold is best effort.

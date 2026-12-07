@@ -50,12 +50,22 @@ portal, and holds logout as far as the portal allows.
      calls `QueryEndResponse`, always within 1 second of the signal.
 
    A Query End that arrives while one is in progress joins it.
+
+   The monitor times the answer from the signal's receipt. The answer and
+   the first hold wait on no window work and on no lock that window or
+   file work can hold, such as the app's window lock: the monitor keeps
+   its round in its own state, and the windows are asked apart from it.
+   Window work may wait on the monitor's state, never the reverse.
 3. **Requested, never proven.** A hold whose request replied with a handle
    is *requested*. A hold whose request failed, or did not reply in time, is
    *not established*. The kit claims no more than that, and nothing
    depends on a hold being in force.
 4. **Agreement.** If every asked window agrees, the kit closes its hold
-   requests and quits the app.
+   requests and quits the app. Agreement is latched together with window
+   admission, and a transport failure does not undo it. It does not
+   cancel the answer the round still owes: if it comes before the answer,
+   the kit answers at once, and closes its holds and quits only after
+   that answer has been sent or has failed for good within its deadline.
 5. **Refusal.** A refusal, or a window that does not answer within the
    app's timeout, keeps the app open. The refusing window's reason goes to
    the desktop as a second hold: a new `Inhibit` with that reason, with its
@@ -69,8 +79,12 @@ portal, and holds logout as far as the portal allows.
      logs that the refusal could not hold logout, and Ending ends the app.
 6. **End of a round.** A Query End round ends when every asked window has
    agreed, when the state returns to Running, or when it becomes Ending.
-   - On agreement the kit closes its hold requests and quits the app. On a
-     return to Running it closes every hold request it made.
+   - On agreement the kit closes its hold requests and quits the app,
+     after the round's answer as decision 4 says. On a return to Running
+     it closes every hold request it made.
+   - Only Running, Ending or a lost connection retire a round whose answer
+     is still owed; a retired round never sends one, so no answer reaches
+     a later round.
    - A hold request that replies after its round has ended, or after its
      own bound, is closed as soon as its handle arrives, so no request
      outlives the logout it was made for.
@@ -94,7 +108,8 @@ portal, and holds logout as far as the portal allows.
   sends no Query End, and the app is ended as any process is.
 - The kit gains a D-Bus path that can hold the user's logout. Its file is
   an L2 (`auth:`) risk path, and its tests run against a fake bus with an
-  injected clock.
+  injected clock. The answer's timing is also tested with the window lock
+  really held, since an injected clock alone cannot show a wait on a lock.
 - macOS and Windows need their own source of a quit from the system. Their
   phases decide it; this decision covers Linux only.
 
@@ -114,8 +129,8 @@ portal, and holds logout as far as the portal allows.
 ## References
 
 - Shapes: [design/suite.md](../design/suite.md#desktop-integration),
-  [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b's PR),
-  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b)
+  [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b2's PR),
+  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1, P5-S6b2)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0012](0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)
 - Portal interface: [org.freedesktop.portal.Inhibit](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
