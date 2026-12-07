@@ -5,10 +5,12 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -37,7 +39,8 @@ type sessionPortalBus interface {
 	BusObject() dbus.BusObject
 	Object(string, dbus.ObjectPath) dbus.BusObject
 	Names() []string
-	Signal(chan<- *dbus.Signal)
+	signals() <-chan receivedPortalSignal
+	sendQueryEnd(context.Context, dbus.BusObject, dbus.ObjectPath, *portalWrite) *dbus.Call
 	AddMatchSignalContext(context.Context, ...dbus.MatchOption) error
 	Context() context.Context
 	abort()
@@ -50,14 +53,54 @@ func portalAfter(delay time.Duration, run func()) func() bool {
 
 type portalSocket struct {
 	net.Conn
-	close func() error
+	close  func() error
+	answer atomic.Pointer[portalWrite]
+}
+
+type portalWrite struct {
+	deadline time.Time
+	state    atomic.Uint32
+}
+
+const (
+	writePending = iota
+	writeComplete
+	writeAborted
+)
+
+func (w *portalWrite) abort(bus sessionPortalBus) {
+	if w.state.CompareAndSwap(writePending, writeAborted) {
+		bus.abort()
+	}
 }
 
 func (s *portalSocket) Write(p []byte) (int, error) {
-	if err := s.SetWriteDeadline(time.Now().Add(portalWriteTime)); err != nil {
+	now := time.Now()
+	deadline := now.Add(portalWriteTime)
+	// The message type is the second byte of the D-Bus fixed header.
+	// Peer replies and errors may share this socket but are not answers.
+	var answer *portalWrite
+	if len(p) >= 16 && p[1] == byte(dbus.TypeMethodCall) {
+		answer = s.answer.Load()
+	}
+	if answer != nil {
+		if !now.Before(answer.deadline) || answer.state.Load() == writeAborted {
+			return 0, errors.Join(context.DeadlineExceeded, s.Close())
+		}
+		if answer.deadline.Before(deadline) {
+			deadline = answer.deadline
+		}
+	}
+	if err := s.SetWriteDeadline(deadline); err != nil {
 		return 0, errors.Join(err, s.Close())
 	}
 	n, err := s.Conn.Write(p)
+	if err == nil && n != len(p) {
+		err = io.ErrShortWrite
+	}
+	if err == nil && answer != nil {
+		answer.state.CompareAndSwap(writePending, writeComplete)
+	}
 	if err != nil {
 		err = errors.Join(err, s.Close())
 	}
@@ -69,9 +112,61 @@ func (s *portalSocket) Close() error { return s.close() }
 type portalConnection struct {
 	*dbus.Conn
 	socket *portalSocket
+	in     portalIngress
+	sendMu sync.Mutex
 }
 
-func (c portalConnection) abort() { _ = c.socket.Close() }
+func (c *portalConnection) abort() { _ = c.socket.Close() }
+
+func (c *portalConnection) signals() <-chan receivedPortalSignal { return c.in.queue }
+
+func (c *portalConnection) sendQueryEnd(ctx context.Context, portal dbus.BusObject, session dbus.ObjectPath, w *portalWrite) *dbus.Call {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	// This private connection makes no other method calls after setup.
+	// The generic godbus transport encodes each message into one Write.
+	c.socket.answer.Store(w)
+	defer c.socket.answer.Store(nil)
+	return portal.GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, session)
+}
+
+type receivedPortalSignal struct {
+	*dbus.Signal
+	at time.Time
+}
+
+type portalIngress struct {
+	now   func() time.Time
+	queue chan receivedPortalSignal
+	abort func()
+}
+
+func (in portalIngress) receive(msg *dbus.Message) {
+	if msg.Type != dbus.TypeSignal {
+		return
+	}
+	received := in.now()
+	iface, _ := msg.Headers[dbus.FieldInterface].Value().(string)
+	member, _ := msg.Headers[dbus.FieldMember].Value().(string)
+	name := iface + "." + member
+	switch name {
+	case portalInhibit + ".StateChanged", portalSession + ".Closed", portalRequest + ".Response", busDaemon + ".NameOwnerChanged":
+	default:
+		return
+	}
+	sender, _ := msg.Headers[dbus.FieldSender].Value().(string)
+	path, _ := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
+	in.enqueue(receivedPortalSignal{&dbus.Signal{Sender: sender, Path: path, Name: name, Body: msg.Body}, received})
+}
+
+func (in portalIngress) enqueue(sig receivedPortalSignal) {
+	select {
+	case in.queue <- sig:
+	default:
+		// Dropping a state transition could let an old answer escape.
+		in.abort()
+	}
+}
 
 func connectSystemQuitBus(lifetime context.Context) (sessionPortalBus, error) {
 	ctx, cancel := context.WithTimeout(lifetime, portalIOTime)
@@ -82,8 +177,10 @@ func connectSystemQuitBus(lifetime context.Context) (sessionPortalBus, error) {
 	}
 	busCtx, end := context.WithCancel(lifetime)
 	socket := &portalSocket{Conn: raw, close: sync.OnceValue(func() error { end(); return raw.Close() })}
+	c := &portalConnection{socket: socket}
+	c.in = portalIngress{time.Now, make(chan receivedPortalSignal, 16), c.abort}
 	stopSetup := context.AfterFunc(ctx, func() { _ = socket.Close() })
-	conn, err := dbus.NewConn(socket, dbus.WithContext(busCtx), dbus.WithSignalHandler(dbus.NewSequentialSignalHandler()))
+	conn, err := dbus.NewConn(socket, dbus.WithContext(busCtx), dbus.WithIncomingInterceptor(c.in.receive))
 	if err == nil {
 		err = conn.Auth(nil)
 	}
@@ -94,7 +191,8 @@ func connectSystemQuitBus(lifetime context.Context) (sessionPortalBus, error) {
 	if err != nil {
 		return nil, errors.Join(err, socket.Close())
 	}
-	return portalConnection{conn, socket}, nil
+	c.Conn = conn
+	return c, nil
 }
 
 type systemQuitMonitor struct {
@@ -105,7 +203,6 @@ type systemQuitMonitor struct {
 	after    func(time.Duration, func()) func() bool
 	owner    string
 	session  dbus.ObjectPath
-	signals  chan *dbus.Signal
 
 	mu      sync.Mutex // Never held across window or file work, or a bus write.
 	round   *systemQuitRound
@@ -114,27 +211,33 @@ type systemQuitMonitor struct {
 
 type systemQuitRound struct {
 	ackDeadline time.Time
-	sending     bool
+	write       *portalWrite
 }
 
 func (d *Desktop) startSystemQuitMonitor() {
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		log := d.app.Logger
-		if d.lifetime.Err() != nil {
-			return
-		}
-		bus, err := connectSystemQuitBus(d.lifetime)
-		if err != nil {
+		if err := d.runSystemQuitMonitor(connectSystemQuitBus, log, time.Now); err != nil {
 			log.Debug("system quit monitor unavailable", "err", err)
-			return
 		}
-		m, err := openSystemQuitMonitor(d.lifetime, bus, log)
-		if err != nil {
-			log.Debug("system quit monitor unavailable", "err", err)
-			return
-		}
-		m.listen()
 	})
+}
+
+func (d *Desktop) runSystemQuitMonitor(connect func(context.Context) (sessionPortalBus, error), log *slog.Logger, now func() time.Time) error {
+	if d.lifetime.Err() != nil {
+		return d.lifetime.Err()
+	}
+	bus, err := connect(d.lifetime)
+	if err != nil {
+		return err
+	}
+	m, err := openSystemQuitMonitor(d.lifetime, bus, log)
+	if err != nil {
+		return err
+	}
+	m.now = now
+	m.listen()
+	return nil
 }
 
 func openSystemQuitMonitor(lifetime context.Context, bus sessionPortalBus, log *slog.Logger) (_ *systemQuitMonitor, err error) {
@@ -145,8 +248,7 @@ func openSystemQuitMonitor(lifetime context.Context, bus sessionPortalBus, log *
 	}()
 	ctx, cancel := context.WithTimeout(lifetime, portalIOTime)
 	defer cancel()
-	m := &systemQuitMonitor{lifetime: lifetime, bus: bus, now: time.Now, after: portalAfter, log: log, signals: make(chan *dbus.Signal, 16)}
-	bus.Signal(m.signals)
+	m := &systemQuitMonitor{lifetime: lifetime, bus: bus, now: time.Now, after: portalAfter, log: log}
 	if err := bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(busDaemon), dbus.WithMatchObjectPath(busDaemonPath),
 		dbus.WithMatchInterface(busDaemon), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, sessionPortal)); err != nil {
 		return nil, err
@@ -212,8 +314,10 @@ func openSystemQuitMonitor(lifetime context.Context, bus sessionPortalBus, log *
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case sig, ok := <-m.signals:
-			if !ok || m.monitorClosed(sig) {
+		case <-bus.Context().Done():
+			return nil, bus.Context().Err()
+		case sig := <-bus.signals():
+			if m.monitorClosed(sig.Signal) {
 				return nil, errors.New("session monitor disconnected during creation")
 			}
 			if sig.Sender != m.owner || sig.Path != request || sig.Name != portalRequest+".Response" {
@@ -249,11 +353,11 @@ func (m *systemQuitMonitor) listen() {
 			return
 		case <-m.bus.Context().Done():
 			return
-		case sig, ok := <-m.signals:
-			if !ok || m.monitorClosed(sig) {
+		case sig := <-m.bus.signals():
+			if m.monitorClosed(sig.Signal) {
 				return
 			}
-			m.handleSignal(sig, m.now())
+			m.handleSignal(sig.Signal, sig.at)
 		}
 	}
 }
@@ -279,21 +383,21 @@ func (m *systemQuitMonitor) handleSignal(sig *dbus.Signal, received time.Time) {
 		return
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if status != sessionQueryEnd {
-		if m.round != nil && m.round.sending {
+		if m.round != nil && m.round.write != nil {
 			// The method carries no round ID. Disconnect before retiring an
 			// in-flight write so it cannot acknowledge a later round.
-			m.bus.abort()
+			m.round.write.abort(m.bus)
 		}
 		m.round = nil
-		return
-	}
-	if m.round == nil && m.bus.Context().Err() == nil && m.lifetime.Err() == nil {
+	} else if m.round == nil && m.bus.Context().Err() == nil && m.lifetime.Err() == nil {
 		r := &systemQuitRound{ackDeadline: received.Add(portalAckTime)}
 		m.round = r
+		m.mu.Unlock()
 		m.answers.Go(func() { m.respond(r) })
+		return
 	}
+	m.mu.Unlock()
 }
 
 func (m *systemQuitMonitor) respond(r *systemQuitRound) {
@@ -311,25 +415,15 @@ func (m *systemQuitMonitor) respond(r *systemQuitRound) {
 		m.mu.Unlock()
 		return
 	}
-	r.sending = true
-	stop := m.after(remaining, func() {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		if m.round == r && r.sending {
-			m.bus.abort()
-		}
-	})
+	w := &portalWrite{deadline: r.ackDeadline}
+	r.write = w
+	stop := m.after(remaining, func() { w.abort(m.bus) })
 	m.mu.Unlock()
 
 	// godbus writes synchronously even in GoWithContext. Do not hold the
 	// monitor lock while writing or waiting for the method reply.
-	call := portal.GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, m.session)
-	m.mu.Lock()
-	if !stop() && m.round == r && r.sending {
-		m.bus.abort()
-	}
-	r.sending = false
-	m.mu.Unlock()
+	call := m.bus.sendQueryEnd(ctx, portal, m.session, w)
+	stop()
 	if err := (<-call.Done).Err; err != nil {
 		m.log.Debug("send Query End response", "err", err)
 	}

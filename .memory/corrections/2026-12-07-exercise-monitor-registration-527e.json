@@ -3,5 +3,5 @@
   "scope": "suite desktop",
   "correction": "Exercise monitor registration and its application-start callback from the production Wails startup path with a fake bus.",
   "evidence": "frostyard/frostui feat/suite-p5-s6b-system-quit, cross-review round 1 of ad7d2c939c2cbe22f4f606024c8b64ceec8b3575",
-  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+  "promoted_to": "suite/desktop/native_live_linux_test.go"
 }
