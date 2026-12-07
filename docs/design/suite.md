@@ -425,9 +425,10 @@ page and that native confirmation cancels on Return and Escape.
     [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
     At Query End the kit asks the windows, requests a logout hold that
     names the app, and answers the portal within its second. Agreement
-    releases the hold and quits. A refusal becomes a second hold with the
-    window's reason, until the session returns to Running. The portal
-    proves no hold, so a hold is best effort.
+    releases the hold and quits. A refusal requests a second hold with the
+    window's reason, and the first goes only once the second has a handle.
+    A late handle is closed on arrival. The portal proves no hold, so a
+    hold is best effort.
   - **A quit asks every window that may refuse, and closes none until all
     have agreed**, so a later refusal leaves no window half-closed. A
     window that does not answer within the app's timeout has refused. A

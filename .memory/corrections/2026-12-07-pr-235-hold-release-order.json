@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite plan",
+  "correction": "Release an external hold only after its replacement is confirmed within its bound, keep it when the replacement fails, close late handles on arrival and ignore answers after the round ends.",
+  "evidence": "frostyard/frostui#235, owner review round 2 at ba82fd5ae28158987887fd39ff048b3021c813a2",
+  "promoted_to": "AGENTS.md"
+}

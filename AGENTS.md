@@ -350,8 +350,10 @@ headings and for a missing section.
 For a plan step that relies on an external service to hold or
 acknowledge something (a portal, a session or a bus peer), specify the
 delayed, failed and unavailable replies, the deadline the kit keeps in
-each, and what the kit claims when it cannot prove the effect. A new
-external integration of that kind gets an ADR first.
+each, and what the kit claims when it cannot prove the effect. Say when
+each request is released, including a replacement that fails and a reply
+that arrives after its deadline. A new external integration of that kind
+gets an ADR first.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard

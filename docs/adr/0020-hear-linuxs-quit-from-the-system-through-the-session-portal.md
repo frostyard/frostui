@@ -58,13 +58,24 @@ portal, and holds logout as far as the portal allows.
    requests and quits the app.
 5. **Refusal.** A refusal, or a window that does not answer within the
    app's timeout, keeps the app open. The refusing window's reason goes to
-   the desktop as a second hold: a new `Inhibit` with that reason. Only
-   after its reply, or after its own 500 ms bound, does the kit close the
-   first request, so no gap opens between them. If neither hold is
-   established, the session may end anyway: the kit logs that the refusal
-   could not hold logout, and Ending ends the app.
-6. **Back to Running.** When the user cancels the logout and the state
-   returns to Running, the kit closes every hold request it made.
+   the desktop as a second hold: a new `Inhibit` with that reason, with its
+   own 500 ms bound. The handoff is best effort, even when the second
+   request returns a handle:
+   - the kit closes the first request only after the second has returned a
+     handle within its bound;
+   - if the second fails or does not reply in time, the kit keeps the first
+     request until the session returns to Running or ends;
+   - if neither hold is established, the session may end anyway: the kit
+     logs that the refusal could not hold logout, and Ending ends the app.
+6. **End of a round.** A Query End round ends when every asked window has
+   agreed, when the state returns to Running, or when it becomes Ending.
+   - On agreement the kit closes its hold requests and quits the app. On a
+     return to Running it closes every hold request it made.
+   - A hold request that replies after its round has ended, or after its
+     own bound, is closed as soon as its handle arrives, so no request
+     outlives the logout it was made for.
+   - A window's answer that arrives after its round has ended is ignored,
+     as an answer to an old ID is.
 7. **No other source.** Wails' `ShouldQuit` belongs to the app-quit path,
    never to a quit from the system.
 
@@ -75,6 +86,8 @@ portal, and holds logout as far as the portal allows.
 - The hold is best effort. A backend that replies before it holds, a slow
   portal or a desktop without a monitor can let the session end during a
   refusal. The kit logs this case and promises nothing more.
+- A refusal's own reason may not reach the desktop: when its request
+  fails, the first reason stays in place until Running.
 - For a moment the desktop shows the kit's first reason, the app checking
   its windows, before a refusal's own reason replaces it.
 - A shutdown started outside the session, such as `systemctl poweroff`,
