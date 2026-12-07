@@ -1,15 +1,16 @@
 package desktop
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"net"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -39,8 +40,7 @@ type fakeSessionBus struct {
 	calls          []fakePortalCall
 	nextObject     func()
 	onResponseSend func()
-	afterWrite     func()
-	writeRecorded  chan struct{}
+	socket         *portalSocket
 	createWait     <-chan struct{}
 	createdSession chan dbus.ObjectPath
 	monitorReply   chan *dbus.Signal
@@ -148,14 +148,12 @@ func (b *fakeSessionBus) sendQueryEnd(ctx context.Context, portal dbus.BusObject
 	}
 	done := make(chan *dbus.Call, 1)
 	reply := &dbus.Call{Err: b.ctx.Err()}
-	if reply.Err == nil && w.state.CompareAndSwap(writePending, writeComplete) {
+	if reply.Err == nil && b.socket != nil {
+		b.socket.answer.Store(w)
+		_, reply.Err = b.socket.Write(portalFrame(dbus.TypeMethodCall))
+	}
+	if reply.Err == nil && (b.socket != nil || w.state.CompareAndSwap(writePending, writeComplete)) {
 		reply = portal.CallWithContext(ctx, portalInhibit+".QueryEndResponse", 0, session)
-		if b.writeRecorded != nil {
-			close(b.writeRecorded)
-		}
-		if b.afterWrite != nil {
-			b.afterWrite()
-		}
 	}
 	done <- reply
 	return &dbus.Call{Done: done}
@@ -397,14 +395,13 @@ func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
 
 func TestCompletedPortalWriteSurvivesRunning(t *testing.T) {
 	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
-		release := make(chan struct{})
-		defer close(release)
-		var first atomic.Bool
-		f.bus.afterWrite = func() {
-			if first.CompareAndSwap(false, true) {
-				<-release
-			}
-		}
+		accepted, resume := make(chan struct{}), make(chan struct{})
+		release := sync.OnceFunc(func() { close(resume) })
+		defer release()
+		raw := &testPortalSocket{}
+		first := sync.OnceFunc(func() { close(accepted); <-resume })
+		f.bus.socket = &portalSocket{Conn: raw, ready: raw.ready, close: f.bus.Close,
+			send: func(_ uintptr, p []byte) (int, error) { first(); return len(p), nil }}
 		var expire func()
 		f.after = func(delay time.Duration, run func()) func() bool {
 			if expire == nil {
@@ -413,44 +410,58 @@ func TestCompletedPortalWriteSurvivesRunning(t *testing.T) {
 			return portalAfter(delay, run)
 		}
 		f.state(sessionQueryEnd)
-		if len(f.responses()) != 1 {
-			t.Fatal("first answer did not reach the transport")
-		}
-		f.state(sessionRunning)
+		<-accepted
+		retired := make(chan struct{})
+		id := make(chan string, 1)
+		go func() {
+			id <- currentGoroutine()
+			f.handleSignal(stateSignal(fakePortalOwner, f.session, sessionRunning), time.Now())
+			close(retired)
+		}()
+		waitPortalQuiescence(<-id)
+		disconnected := f.bus.Context().Err() != nil
+		release()
+		<-retired
 		expire() // An already-scheduled old timer can run after retirement.
 		f.state(sessionQueryEnd)
-		if len(f.responses()) != 2 || f.bus.Context().Err() != nil {
+		if disconnected || len(f.responses()) != 2 || f.bus.Context().Err() != nil {
 			t.Fatal("completed write or its old timer disconnected the successor")
 		}
 	})
 }
 
-type backpressuredPortalSocket struct {
+type testPortalSocket struct {
 	net.Conn
 	deadline time.Time
 	calls    int
 	writable bool
 }
 
-func (s *backpressuredPortalSocket) SetWriteDeadline(deadline time.Time) error {
+func (s *testPortalSocket) SetWriteDeadline(deadline time.Time) error {
 	s.deadline = deadline
 	return nil
 }
-func (s *backpressuredPortalSocket) Write(p []byte) (int, error) {
-	s.calls++
-	if s.deadline.IsZero() {
-		return 0, errors.New("missing write deadline")
-	}
+func (s *testPortalSocket) Write(p []byte) (int, error) {
 	if s.writable {
 		return len(p), nil
 	}
+	return 0, s.ready(func(uintptr) bool { return false })
+}
+
+func (s *testPortalSocket) ready(try func(uintptr) bool) error {
+	if try(0) {
+		return nil
+	}
+	if s.deadline.IsZero() {
+		return errors.New("missing write deadline")
+	}
 	<-time.After(time.Until(s.deadline))
-	return 0, context.DeadlineExceeded
+	return context.DeadlineExceeded
 }
 
 func TestPortalSocketBoundsBackpressure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		raw := &backpressuredPortalSocket{}
+		raw := &testPortalSocket{}
 		var closed bool
 		socket := &portalSocket{Conn: raw, close: func() error { closed = true; return nil }}
 		start := time.Now()
@@ -465,9 +476,10 @@ func TestPortalSocketEnforcesAbsoluteDeadline(t *testing.T) {
 	for _, delay := range []time.Duration{999 * time.Millisecond, time.Second} {
 		t.Run(delay.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				raw := &backpressuredPortalSocket{}
+				raw := &testPortalSocket{}
 				var closed bool
-				socket := &portalSocket{Conn: raw, close: func() error { closed = true; return nil }}
+				socket := &portalSocket{Conn: raw, ready: raw.ready, close: func() error { closed = true; return nil },
+					send: func(uintptr, []byte) (int, error) { raw.calls++; return 0, syscall.EAGAIN }}
 				deadline := time.Now().Add(time.Second)
 				socket.answer.Store(&portalWrite{deadline: deadline})
 				// The response worker reached the transport late, and the
@@ -496,8 +508,9 @@ func portalFrame(kind dbus.Type) []byte {
 
 func TestPortalSocketOnlyCompletesTheAnswerWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		raw := &backpressuredPortalSocket{writable: true}
-		socket := &portalSocket{Conn: raw}
+		raw := &testPortalSocket{writable: true}
+		socket := &portalSocket{Conn: raw, ready: raw.ready,
+			send: func(_ uintptr, p []byte) (int, error) { return len(p), nil }}
 		write := &portalWrite{deadline: time.Now().Add(time.Millisecond)}
 		socket.answer.Store(write)
 		if _, err := socket.Write(portalFrame(dbus.TypeMethodReply)); err != nil {
@@ -620,54 +633,77 @@ func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, release func()) {
 	origin := time.Unix(1, 0)
 	var elapsed atomic.Int64
 	now := func() time.Time { return origin.Add(time.Duration(elapsed.Load())) }
-	bus := &fakeSessionBus{version: 3, now: now, createdSession: make(chan dbus.ObjectPath, 1), writeRecorded: make(chan struct{})}
+	bus := &fakeSessionBus{version: 3, now: now, createdSession: make(chan dbus.ObjectPath, 1)}
 	bus.init()
 	done := make(chan error, 1)
+	id := make(chan string, 1)
 	go func() {
+		id <- currentGoroutine()
 		done <- d.runSystemQuitMonitor(func(context.Context) (sessionPortalBus, error) { return bus, nil },
 			slog.New(slog.DiscardHandler), now)
 	}()
-	var finished bool
 	defer func() {
 		release()
 		cancel()
-		if !finished {
-			<-done
-		}
+		<-done
 	}()
-	deliver := func(session dbus.ObjectPath) { bus.emit(stateSignal(fakePortalOwner, session, sessionQueryEnd)) }
-	var session dbus.ObjectPath
-	stack := make([]byte, 4096)
-checkpoint:
-	for {
-		select {
-		case session = <-bus.createdSession:
-			deliver(session)
-		case <-bus.writeRecorded:
-			break checkpoint
-		case err := <-done:
-			finished = true
-			t.Fatalf("monitor exited before answering Query End: %v", err)
-		default:
-			// synctest.Wait cannot observe a goroutine parked on sync.Mutex.
-			n := runtime.Stack(stack, true)
-			if n == len(stack) {
-				stack = make([]byte, len(stack)*2)
-				continue
-			}
-			for trace := range bytes.SplitSeq(stack[:n], []byte("\n\n")) {
-				if bytes.Contains(trace, []byte("[sync.Mutex.Lock]")) &&
-					(bytes.Contains(trace, []byte("(*systemQuitMonitor).respond(")) ||
-						bytes.Contains(trace, []byte("(*Desktop).runSystemQuitMonitor("))) {
-					break checkpoint
-				}
-			}
-			runtime.Gosched()
-		}
+	root := <-id
+	waitPortalQuiescence(root)
+	select {
+	case session := <-bus.createdSession:
+		bus.emit(stateSignal(fakePortalOwner, session, sessionQueryEnd))
+		waitPortalQuiescence(root)
+	default:
 	}
 	elapsed.Store(int64(time.Second + time.Millisecond))
 	got := bus.matching(portalInhibit + ".QueryEndResponse")
 	if len(got) != 1 || !got[0].sent.Before(origin.Add(time.Second)) || bus.ctx.Err() != nil {
 		t.Fatalf("Query End did not get a timely response while Desktop.mu was held: %d responses, bus %v", len(got), bus.ctx.Err())
+	}
+}
+
+func currentGoroutine() string {
+	var stack [128]byte
+	return strings.Fields(string(stack[:runtime.Stack(stack[:], false)]))[1]
+}
+
+// synctest cannot wait for sync.Mutex. Snapshot scheduler states, following
+// goroutine ancestry from the fixture, rather than matching application frames.
+func waitPortalQuiescence(root string) {
+	stack := make([]byte, 4096)
+	for {
+		n := runtime.Stack(stack, true)
+		if n == len(stack) {
+			stack = make([]byte, len(stack)*2)
+			continue
+		}
+		parents := make(map[string]string)
+		var active []string
+		for trace := range strings.SplitSeq(string(stack[:n]), "\n\n") {
+			header, _, _ := strings.Cut(trace, "\n")
+			fields := strings.Fields(header)
+			if len(fields) < 3 {
+				continue
+			}
+			id := fields[1]
+			if i := strings.LastIndex(trace, " in goroutine "); i >= 0 {
+				parents[id], _, _ = strings.Cut(trace[i+len(" in goroutine "):], "\n")
+			}
+			switch strings.Trim(fields[2], "[],:") {
+			case "select", "chan", "sync.Mutex.Lock", "sync.WaitGroup.Wait", "semacquire":
+			default:
+				active = append(active, id)
+			}
+		}
+		busy := false
+		for _, id := range active {
+			for ; id != "" && id != root; id = parents[id] {
+			}
+			busy = busy || id == root
+		}
+		if !busy {
+			return
+		}
+		runtime.Gosched()
 	}
 }

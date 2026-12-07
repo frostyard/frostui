@@ -2,6 +2,6 @@
   "date": "2026-12-07",
   "scope": "suite desktop",
   "correction": "Enforce the absolute Query End deadline at the socket even if the answer worker and timer run late.",
-  "evidence": "frostyard/frostui P5-S6b1 round 2 independent review of e7ee07bd48f7d2432988a091ccbc448350db4851, follow-up to #242",
+  "evidence": "frostyard/frostui P5-S6b1 round 2 independent review of e7ee07bd48f7d2432988a091ccbc448350db4851",
   "promoted_to": "suite/desktop/system_quit_linux_test.go"
 }

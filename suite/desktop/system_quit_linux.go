@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -55,10 +56,13 @@ type portalSocket struct {
 	net.Conn
 	close  func() error
 	answer atomic.Pointer[portalWrite]
+	ready  func(func(uintptr) bool) error
+	send   func(uintptr, []byte) (int, error)
 }
 
 type portalWrite struct {
 	deadline time.Time
+	mu       sync.Mutex
 	state    atomic.Uint32
 }
 
@@ -69,7 +73,13 @@ const (
 )
 
 func (w *portalWrite) abort(bus sessionPortalBus) {
-	if w.state.CompareAndSwap(writePending, writeAborted) {
+	w.mu.Lock()
+	abort := w.state.Load() != writeComplete
+	if abort {
+		w.state.Store(writeAborted)
+	}
+	w.mu.Unlock()
+	if abort {
 		bus.abort()
 	}
 }
@@ -83,28 +93,61 @@ func (s *portalSocket) Write(p []byte) (int, error) {
 	if len(p) >= 16 && p[1] == byte(dbus.TypeMethodCall) {
 		answer = s.answer.Load()
 	}
-	if answer != nil {
-		if !now.Before(answer.deadline) || answer.state.Load() == writeAborted {
-			return 0, errors.Join(context.DeadlineExceeded, s.Close())
-		}
-		if answer.deadline.Before(deadline) {
-			deadline = answer.deadline
-		}
+	if answer != nil && answer.deadline.Before(deadline) {
+		deadline = answer.deadline
 	}
 	if err := s.SetWriteDeadline(deadline); err != nil {
 		return 0, errors.Join(err, s.Close())
 	}
-	n, err := s.Conn.Write(p)
-	if err == nil && n != len(p) {
-		err = io.ErrShortWrite
-	}
-	if err == nil && answer != nil {
-		answer.state.CompareAndSwap(writePending, writeComplete)
+	var n int
+	var err error
+	if answer == nil {
+		n, err = s.Conn.Write(p)
+	} else {
+		n, err = s.writeAnswer(p, answer, deadline)
 	}
 	if err != nil {
 		err = errors.Join(err, s.Close())
 	}
 	return n, err
+}
+
+func (s *portalSocket) writeAnswer(p []byte, w *portalWrite, deadline time.Time) (n int, err error) {
+	pollErr := s.ready(func(fd uintptr) bool {
+		// Commit each nonblocking send under the retirement lock. Waiting
+		// for a writable socket happens outside it, even after a partial send.
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		for {
+			if w.state.Load() == writeAborted || !time.Now().Before(deadline) {
+				err = context.DeadlineExceeded
+				return true
+			}
+			k, sendErr := s.send(fd, p[n:])
+			if k > 0 {
+				n += k
+			}
+			switch sendErr {
+			case syscall.EINTR:
+				continue
+			case syscall.EAGAIN:
+				return false
+			case nil:
+				if n == len(p) {
+					w.state.Store(writeComplete)
+					return true
+				}
+				if k > 0 {
+					continue
+				}
+				err = io.ErrShortWrite
+			default:
+				err = sendErr
+			}
+			return true
+		}
+	})
+	return n, errors.Join(err, pollErr)
 }
 
 func (s *portalSocket) Close() error { return s.close() }
@@ -175,8 +218,19 @@ func connectSystemQuitBus(lifetime context.Context) (sessionPortalBus, error) {
 	if err != nil {
 		return nil, err
 	}
+	socketFD, ok := raw.(syscall.Conn)
+	if !ok {
+		return nil, errors.Join(errors.New("session bus socket has no raw connection"), raw.Close())
+	}
+	fd, err := socketFD.SyscallConn()
+	if err != nil {
+		return nil, errors.Join(err, raw.Close())
+	}
 	busCtx, end := context.WithCancel(lifetime)
-	socket := &portalSocket{Conn: raw, close: sync.OnceValue(func() error { end(); return raw.Close() })}
+	socket := &portalSocket{Conn: raw, close: sync.OnceValue(func() error { end(); return raw.Close() }),
+		ready: fd.Write, send: func(fd uintptr, p []byte) (int, error) {
+			return syscall.SendmsgN(int(fd), p, nil, nil, syscall.MSG_DONTWAIT|syscall.MSG_NOSIGNAL)
+		}}
 	c := &portalConnection{socket: socket}
 	c.in = portalIngress{time.Now, make(chan receivedPortalSignal, 16), c.abort}
 	stopSetup := context.AfterFunc(ctx, func() { _ = socket.Close() })

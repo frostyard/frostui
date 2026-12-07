@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Make held-lock guards assert after quiescence even if the answer is omitted or delegates to a blocked worker.",
+  "evidence": "frostyard/frostui P5-S6b1 round 3 cross-review of 38e7cf69b3162b4a0cc5486523ea645f4593e96f",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}
