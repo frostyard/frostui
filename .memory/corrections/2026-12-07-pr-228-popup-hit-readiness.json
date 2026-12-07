@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Before clicking a native popover in the live test, require GTK to hit-test the click point to a mapped and enabled menu item. Mapping alone can leave a 1x1 surface.",
+  "evidence": "frostyard/frostui#230: the hosted fixture timed out after MENU READY; local GTK traces measured a 1x1 surface at popup return and a 98x64 surface at click delivery.",
+  "promoted_to": "suite/desktop/native_popup_fixture_linux.go"
+}

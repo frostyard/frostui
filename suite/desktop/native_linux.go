@@ -33,7 +33,7 @@ var (
 	observeTitlebarDecision  func(x, y float64, draggable bool, action string)
 	observeNavigationRefusal func(id uint, newWindow bool, target string)
 	observeProxyLifecycle    func(id uint, installed bool)
-	observePopupShown        func()
+	observePopupOpened       func(*C.GtkPopover)
 )
 
 func installNative(d *Desktop) error {
@@ -309,7 +309,7 @@ func nativeFrame(w application.Window) (decorated, titlebar bool, err error) {
 	return
 }
 
-func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x, y int, shown func()) (string, error) {
+func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x, y int) (string, error) {
 	if len(entries) == 0 {
 		return "", nil
 	}
@@ -330,18 +330,15 @@ func popupMenu(ctx context.Context, w application.Window, entries []menuEntry, x
 		menu := linuxMenu(actions, entries, token, &index)
 		defer C.g_object_unref(C.gpointer(menu))
 		popover = C.suite_popup(win, menu, actions, C.int(x), C.int(y), C.uintptr_t(token))
+		if popover != nil && observePopupOpened != nil {
+			observePopupOpened(popover)
+		}
 	})
 	if popover == nil {
 		token.Delete()
 		return "", nil
 	}
 	defer application.InvokeSync(func() { C.suite_close_popup(popover) })
-	if shown != nil {
-		shown()
-	}
-	if observePopupShown != nil {
-		observePopupShown()
-	}
 	select {
 	case answer := <-choice:
 		return answer, nil

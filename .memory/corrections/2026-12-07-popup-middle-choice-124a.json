@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Click the middle of three distinct native menu items and assert the hit label and exact selected ID so neither a constant first choice nor a last-registration action collision can pass.",
+  "evidence": "frostyard/frostui#230, fix-forward round 2 at 60dd196be6ce475f496bb74440eaca8c32d69f0f: removing the GTK action index increment made all actions share one name, so the last registration still returned the expected ID in both two-item fixtures.",
+  "promoted_to": "suite/gallery/native_live_linux_test.go"
+}

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -59,8 +60,13 @@ func runNativeFixture(mode string) error {
 	}
 	origin, hint := os.Getenv("SUITE_NATIVE_CANARY"), os.Getenv("SUITE_NATIVE_HINT")
 	frameFixture := csd || mode == "popover"
-	if mode == "desktop" {
-		observePopupShown = func() { fmt.Println("MENU READY") }
+	if mode == "desktop" || mode == "popover" {
+		x, xErr := strconv.Atoi(os.Getenv("SUITE_NATIVE_MENU_X"))
+		y, yErr := strconv.Atoi(os.Getenv("SUITE_NATIVE_MENU_Y"))
+		if xErr != nil || yErr != nil {
+			return fmt.Errorf("native fixture requires integer SUITE_NATIVE_MENU_X and SUITE_NATIVE_MENU_Y: x=%v, y=%v", xErr, yErr)
+		}
+		observePopupOpened = fixturePopupObserver(x, y)
 	}
 	var sinkMu sync.Mutex
 	var sinkRequests []string
@@ -184,8 +190,11 @@ func runNativeFixture(mode string) error {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(d.lifetime, 8*time.Second)
-			answer, err := popupMenu(ctx, window, []menuEntry{{id: "picked", label: "Pick this"}}, 30, 65,
-				func() { fmt.Println("MENU READY") })
+			answer, err := popupMenu(ctx, window, []menuEntry{
+				{id: "first", label: "Pick first"},
+				{id: "second", label: "Pick second"},
+				{id: "third", label: "Pick third"},
+			}, 30, 65)
 			cancel()
 			fmt.Printf("CHOICE %q %v\n", answer, err)
 		}
@@ -284,7 +293,10 @@ if (mode === "desktop") {
 			await report(name + " ERROR " + error);
 		}
 	});
-	check("PopupMenu", "Open native menu", 20, { x: 30, y: 65, items: [{ id: "picked", label: "Pick this" }] });
+	check("PopupMenu", "Open native menu", 20, { x: 30, y: 65, items: [
+		{ id: "first", label: "Pick first" }, { id: "second", label: "Pick second" },
+		{ id: "third", label: "Pick third" },
+	] });
 	check("Ask", "Open native question", 140, { title: "Native question" });
 	window.addEventListener("frostui:chrome-change", async () => {
 		if ((await call("Chrome")).maximized) await report("CHROME maximized");
