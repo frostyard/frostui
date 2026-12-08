@@ -76,32 +76,63 @@ func assertNoProductionMonitorWiring(t *testing.T) {
 		t.Error(problem)
 	}
 
-	t.Run("rejects lifecycle hook in monitor file", func(t *testing.T) {
-		source, err := os.ReadFile(monitorSource)
-		if err != nil {
-			t.Fatal(err)
-		}
-		mutant := strings.Replace(string(source), "package desktop\n", `package desktop
+	source, err := os.ReadFile(monitorSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startupSource := strings.Replace(string(source), "package desktop\n", `package desktop
 
 import "github.com/wailsapp/wails/v3/pkg/application"
-`, 1) + `
+`, 1)
+	const startup = `
 func (p *pageDesktop) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	go runSystemQuitMonitor(ctx, connectSystemQuitBus, time.Now, func(portalStateChange) {})
 	return nil
 }
 `
-		file, err := parser.ParseFile(fset, monitorSource, mutant, parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files[monitorSource] = file
-		problems := productionMonitorWiring(fset, files)
-		const want = "monitor method ServiceStartup has receiver pageDesktop declared outside the monitor file"
-		if len(problems) != 1 || !strings.HasSuffix(problems[0], ": "+want) {
-			t.Fatalf("lifecycle mutant: want %q, got %v", want, problems)
-		}
-		t.Log(problems[0])
-	})
+	for _, tc := range []struct {
+		name, mutant, method, receiver string
+	}{
+		{
+			name: "rejects lifecycle hook in monitor file", mutant: startupSource + startup,
+			method: "ServiceStartup", receiver: "pageDesktop",
+		},
+		{
+			name: "rejects pointer alias startup hook",
+			mutant: startupSource + "\ntype monitorHookPage = pageDesktop\n" +
+				strings.Replace(startup, "*pageDesktop", "*monitorHookPage", 1),
+			method: "ServiceStartup", receiver: "monitorHookPage",
+		},
+		{
+			name: "rejects grouped alias value shutdown hook",
+			mutant: string(source) + `
+type (
+	monitorHookPage = pageDesktop
+)
+
+func (p monitorHookPage) ServiceShutdown() error {
+	go runSystemQuitMonitor(context.Background(), connectSystemQuitBus, time.Now, func(portalStateChange) {})
+	return nil
+}
+`,
+			method: "ServiceShutdown", receiver: "monitorHookPage",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, err := parser.ParseFile(fset, monitorSource, tc.mutant, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[monitorSource] = file
+			problems := productionMonitorWiring(fset, files)
+			want := fmt.Sprintf("monitor method %s has receiver %s that does not name a type defined in the monitor file",
+				tc.method, tc.receiver)
+			if len(problems) != 1 || !strings.HasSuffix(problems[0], ": "+want) {
+				t.Fatalf("lifecycle mutant: want %q, got %v", want, problems)
+			}
+			t.Log(problems[0])
+		})
+	}
 }
 
 func productionMonitorWiring(fset *token.FileSet, files map[string]*ast.File) []string {
@@ -114,7 +145,9 @@ func productionMonitorWiring(fset *token.FileSet, files map[string]*ast.File) []
 	for _, decl := range monitor.Decls {
 		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.TYPE {
 			for _, spec := range gen.Specs {
-				monitorTypes[spec.(*ast.TypeSpec).Name.Name] = true
+				typ := spec.(*ast.TypeSpec)
+				// Methods on aliases belong to the type named by the alias.
+				monitorTypes[typ.Name.Name] = !typ.Assign.IsValid()
 			}
 		}
 	}
@@ -132,7 +165,7 @@ func productionMonitorWiring(fset *token.FileSet, files map[string]*ast.File) []
 				blocked[fn.Name.Name] = true
 			}
 		} else if receiver := receiverType(fn); !monitorTypes[receiver] {
-			problems = append(problems, fmt.Sprintf("%s: monitor method %s has receiver %s declared outside the monitor file",
+			problems = append(problems, fmt.Sprintf("%s: monitor method %s has receiver %s that does not name a type defined in the monitor file",
 				fset.Position(fn.Pos()), fn.Name.Name, receiver))
 		}
 	}
