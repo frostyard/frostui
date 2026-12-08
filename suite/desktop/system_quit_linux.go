@@ -5,11 +5,18 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"net"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const (
@@ -23,6 +30,8 @@ const (
 
 	portalSetupTime = 2 * time.Second
 	portalQueueSize = 16
+	portalAckTime   = time.Second
+	portalWriteTime = 450 * time.Millisecond
 
 	sessionRunning  uint32 = 1
 	sessionQueryEnd uint32 = 2
@@ -38,21 +47,23 @@ type sessionPortalBus interface {
 	Names() []string
 	AddMatchSignalContext(context.Context, ...dbus.MatchOption) error
 	Context() context.Context
+	sendQueryEnd(context.Context, dbus.BusObject, dbus.ObjectPath, *portalWrite) *dbus.Call
 	Close() error
 }
 
 type portalConnection struct {
 	*dbus.Conn
-	socket net.Conn
+	socket *portalSocket
+	sendMu sync.Mutex
 }
 
 // godbus closes its logical connection on a read error. The monitor alone
 // owns the socket, including when a setup call is still using it.
-type portalTransport struct{ net.Conn }
+type portalTransport struct{ *portalSocket }
 
 func (portalTransport) Close() error { return nil }
 
-func newPortalConnection(socket net.Conn, receive func(*dbus.Message)) (*portalConnection, error) {
+func newPortalConnection(socket *portalSocket, receive func(*dbus.Message)) (*portalConnection, error) {
 	conn, err := dbus.NewConn(portalTransport{socket}, dbus.WithIncomingInterceptor(receive))
 	return &portalConnection{Conn: conn, socket: socket}, err
 }
@@ -70,6 +81,116 @@ func (c *portalConnection) Close() error {
 		err = errors.Join(err, c.Conn.Close())
 	}
 	return err
+}
+
+func (c *portalConnection) sendQueryEnd(ctx context.Context, portal dbus.BusObject, session dbus.ObjectPath, w *portalWrite) *dbus.Call {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	// This private connection makes no other method calls after setup.
+	// The generic godbus transport encodes each message into one Write.
+	c.socket.answer.Store(w)
+	defer c.socket.answer.Store(nil)
+	return portal.GoWithContext(ctx, portalInhibit+".QueryEndResponse", 0, nil, session)
+}
+
+func portalAfter(delay time.Duration, run func()) func() bool {
+	return time.AfterFunc(delay, run).Stop
+}
+
+type portalSocket struct {
+	net.Conn
+	answer atomic.Pointer[portalWrite]
+	ready  func(func(uintptr) bool) error
+	send   func(uintptr, []byte) (int, error)
+}
+
+type portalWrite struct {
+	monitor  *systemQuitMonitor
+	deadline time.Time
+	cancel   context.CancelFunc
+
+	// Guarded by monitor.mu.
+	started  bool
+	complete bool
+	retired  bool
+}
+
+func (s *portalSocket) Write(p []byte) (int, error) {
+	deadline := time.Now().Add(portalWriteTime)
+	// The private connection only sends method calls during setup and when
+	// answering Query End. Peer replies and errors must not finish an answer.
+	var answer *portalWrite
+	if len(p) >= 16 && p[1] == byte(dbus.TypeMethodCall) {
+		answer = s.answer.Load()
+	}
+	if answer != nil && answer.deadline.Before(deadline) {
+		deadline = answer.deadline
+	}
+	if err := s.SetWriteDeadline(deadline); err != nil {
+		return 0, err
+	}
+	if answer == nil {
+		return s.Conn.Write(p)
+	}
+	return s.writeAnswer(p, answer, deadline)
+}
+
+func (s *portalSocket) writeAnswer(p []byte, w *portalWrite, deadline time.Time) (n int, err error) {
+	pollErr := s.ready(func(fd uintptr) bool {
+		for n < len(p) {
+			// Each send is nonblocking. Release the lock between pieces and
+			// before returning to the poller to wait for socket readiness.
+			w.monitor.mu.Lock()
+			if w.retired || !time.Now().Before(deadline) {
+				w.monitor.mu.Unlock()
+				err = context.DeadlineExceeded
+				return true
+			}
+			k, sendErr := s.send(fd, p[n:])
+			if k > 0 {
+				n += k
+			}
+			if sendErr == nil && n == len(p) {
+				w.complete = true
+			}
+			w.monitor.mu.Unlock()
+			switch sendErr {
+			case syscall.EINTR:
+				continue
+			case syscall.EAGAIN:
+				return false
+			case nil:
+				if k > 0 {
+					continue
+				}
+				err = io.ErrShortWrite
+			default:
+				err = sendErr
+			}
+			return true
+		}
+		return true
+	})
+	return n, errors.Join(err, pollErr)
+}
+
+func openSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessionPortalBus, error) {
+	raw, err := sessionPortalSocket(ctx)
+	if err != nil {
+		return nil, err
+	}
+	socketFD, ok := raw.(syscall.Conn)
+	if !ok {
+		return nil, errors.Join(errors.New("session bus socket has no raw connection"), raw.Close())
+	}
+	fd, err := socketFD.SyscallConn()
+	if err != nil {
+		return nil, errors.Join(err, raw.Close())
+	}
+	socket := &portalSocket{Conn: raw, ready: fd.Write, send: func(fd uintptr, p []byte) (int, error) {
+		return syscall.SendmsgN(int(fd), p, nil, nil, syscall.MSG_DONTWAIT|syscall.MSG_NOSIGNAL)
+	}}
+	return newPortalConnection(socket, receive)
 }
 
 type receivedPortalSignal struct {
@@ -98,8 +219,12 @@ func (in portalIngress) receive(msg *dbus.Message) {
 	}
 	sender, _ := msg.Headers[dbus.FieldSender].Value().(string)
 	path, _ := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
+	in.enqueue(receivedPortalSignal{dbus.Signal{Sender: sender, Path: path, Name: name, Body: msg.Body}, at})
+}
+
+func (in portalIngress) enqueue(sig receivedPortalSignal) {
 	select {
-	case in.queue <- receivedPortalSignal{dbus.Signal{Sender: sender, Path: path, Name: name, Body: msg.Body}, at}:
+	case in.queue <- sig:
 	default:
 		in.end(errPortalIngressFull)
 	}
@@ -110,6 +235,15 @@ type systemQuitMonitor struct {
 	signals <-chan receivedPortalSignal
 	owner   string
 	session dbus.ObjectPath
+	now     func() time.Time
+	after   func(time.Duration, func()) func() bool
+	ctx     context.Context
+	end     context.CancelCauseFunc
+
+	// Window code can take this lock; the monitor never takes Desktop.mu.
+	mu      sync.Mutex
+	round   *portalWrite
+	answers sync.WaitGroup
 }
 
 type portalStateChange struct {
@@ -117,10 +251,25 @@ type portalStateChange struct {
 	at    time.Time
 }
 
-// runSystemQuitMonitor is intentionally not wired into desktop startup yet.
-func runSystemQuitMonitor(lifetime context.Context,
+func (d *Desktop) startSystemQuitMonitor() {
+	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		log := d.app.Logger
+		if err := d.runSystemQuitMonitor(openSystemQuitBus, log, time.Now); err != nil {
+			log.Debug("system quit monitor unavailable", "err", err)
+		}
+	})
+}
+
+func (d *Desktop) runSystemQuitMonitor(
 	connect func(context.Context, func(*dbus.Message)) (sessionPortalBus, error),
-	now func() time.Time, observe func(portalStateChange),
+	log *slog.Logger, now func() time.Time,
+) error {
+	return (&systemQuitMonitor{}).run(d.lifetime, connect, now, nil, log)
+}
+
+func (m *systemQuitMonitor) run(lifetime context.Context,
+	connect func(context.Context, func(*dbus.Message)) (sessionPortalBus, error),
+	now func() time.Time, observe func(portalStateChange), log *slog.Logger,
 ) (err error) {
 	ctx, end := context.WithCancelCause(lifetime)
 	defer end(nil)
@@ -129,12 +278,16 @@ func runSystemQuitMonitor(lifetime context.Context,
 	if err := setup.Err(); err != nil {
 		return err
 	}
-	in := portalIngress{now: now, queue: make(chan receivedPortalSignal, portalQueueSize), end: end}
+	m.ctx, m.end, m.now = ctx, end, now
+	if m.after == nil {
+		m.after = portalAfter
+	}
+	in := portalIngress{now: now, queue: make(chan receivedPortalSignal, portalQueueSize), end: m.stop}
 	bus, err := connect(setup, in.receive)
 	if bus == nil {
 		return err
 	}
-	m := systemQuitMonitor{bus: bus, signals: in.queue}
+	m.bus, m.signals = bus, in.queue
 	var registered chan struct{}
 	defer func() {
 		err = errors.Join(err, m.teardown())
@@ -165,11 +318,38 @@ func runSystemQuitMonitor(lifetime context.Context,
 			return registerErr
 		}
 	}
-	return m.listen(ctx, pending, observe)
+	return m.listen(ctx, pending, observe, log)
 }
 
 func (m *systemQuitMonitor) teardown() error {
-	return m.bus.Close()
+	m.stop(nil)
+	err := m.bus.Close()
+	m.answers.Wait()
+	return err
+}
+
+func (m *systemQuitMonitor) stop(cause error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.retireLocked()
+	if m.end != nil {
+		m.end(cause)
+	}
+}
+
+// retireLocked cuts the answer before clearing the round. If a send was
+// underway, disconnect before accepting another Query End: the method carries
+// only the session handle, so a partial message can't safely be followed by
+// an answer for a later round.
+func (m *systemQuitMonitor) retireLocked() bool {
+	w := m.round
+	if w == nil {
+		return false
+	}
+	w.retired = true
+	w.cancel()
+	m.round = nil
+	return w.started && !w.complete
 }
 
 func (m *systemQuitMonitor) register(ctx context.Context) ([]receivedPortalSignal, error) {
@@ -275,9 +455,9 @@ func (m *systemQuitMonitor) waitForResponse(ctx context.Context, request dbus.Ob
 	}
 }
 
-func (m *systemQuitMonitor) listen(ctx context.Context, pending []receivedPortalSignal, observe func(portalStateChange)) error {
+func (m *systemQuitMonitor) listen(ctx context.Context, pending []receivedPortalSignal, observe func(portalStateChange), log *slog.Logger) error {
 	for _, sig := range pending {
-		if end, err := m.handleSelectedSignal(ctx, sig, observe); end {
+		if end, err := m.handleSelectedSignal(ctx, sig, observe, log); end {
 			return err
 		}
 	}
@@ -288,14 +468,14 @@ func (m *systemQuitMonitor) listen(ctx context.Context, pending []receivedPortal
 		case <-m.bus.Context().Done():
 			return m.bus.Context().Err()
 		case sig := <-m.signals:
-			if end, err := m.handleSelectedSignal(ctx, sig, observe); end {
+			if end, err := m.handleSelectedSignal(ctx, sig, observe, log); end {
 				return err
 			}
 		}
 	}
 }
 
-func (m *systemQuitMonitor) handleSelectedSignal(ctx context.Context, sig receivedPortalSignal, observe func(portalStateChange)) (bool, error) {
+func (m *systemQuitMonitor) handleSelectedSignal(ctx context.Context, sig receivedPortalSignal, observe func(portalStateChange), log *slog.Logger) (bool, error) {
 	// A select may choose a queued signal even when a stop is also ready.
 	if err := context.Cause(ctx); err != nil {
 		return true, err
@@ -307,7 +487,10 @@ func (m *systemQuitMonitor) handleSelectedSignal(ctx context.Context, sig receiv
 		return true, nil
 	}
 	if state, ok := m.stateChange(sig); ok {
-		observe(state)
+		if observe != nil {
+			observe(state)
+		}
+		m.handleState(state, log)
 	}
 	return false, nil
 }
@@ -331,4 +514,64 @@ func (m *systemQuitMonitor) stateChange(sig receivedPortalSignal) (portalStateCh
 	state, _ := sig.Body[1].(map[string]dbus.Variant)
 	status, _ := state["session-state"].Value().(uint32)
 	return portalStateChange{status, sig.at}, session == m.session && status >= sessionRunning && status <= sessionEnding
+}
+
+func (m *systemQuitMonitor) handleState(state portalStateChange, log *slog.Logger) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ctx.Err() != nil || m.bus.Context().Err() != nil {
+		return
+	}
+	if state.state != sessionQueryEnd {
+		if m.retireLocked() {
+			m.end(nil)
+		}
+		return
+	}
+	if m.round != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(m.ctx)
+	w := &portalWrite{monitor: m, deadline: state.at.Add(portalAckTime), cancel: cancel}
+	m.round = w
+	m.answers.Go(func() { m.respond(ctx, w, log) })
+}
+
+func (m *systemQuitMonitor) respond(ctx context.Context, w *portalWrite, log *slog.Logger) {
+	portal := m.bus.Object(m.owner, portalDesktop)
+	m.mu.Lock()
+	if w.retired || ctx.Err() != nil || m.bus.Context().Err() != nil {
+		m.mu.Unlock()
+		return
+	}
+	remaining := w.deadline.Sub(m.now())
+	if remaining <= 0 {
+		m.retireLocked()
+		m.end(context.DeadlineExceeded)
+		m.mu.Unlock()
+		return
+	}
+	w.started = true
+	stop := m.after(remaining, func() { m.failAnswer(w, context.DeadlineExceeded) })
+	m.mu.Unlock()
+
+	// GoWithContext writes synchronously. It must run outside the monitor
+	// lock, including when godbus waits for the socket or a method reply.
+	ctx, cancel := context.WithTimeout(ctx, portalSetupTime)
+	defer cancel()
+	call := m.bus.sendQueryEnd(ctx, portal, m.session, w)
+	stop()
+	if err := (<-call.Done).Err; err != nil {
+		m.failAnswer(w, err)
+		log.Debug("send Query End response", "err", err)
+	}
+}
+
+func (m *systemQuitMonitor) failAnswer(w *portalWrite, cause error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !w.retired && !w.complete {
+		m.retireLocked()
+		m.end(cause)
+	}
 }
