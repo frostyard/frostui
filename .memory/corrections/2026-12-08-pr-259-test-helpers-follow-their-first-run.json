@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "The revision still ported unused helpers: it took live_windows_test.go lines 1-191 by range, so browserOf (first run in P6-S3), press and pressAt (first run by a press-based test) and developerTools (no caller) came with P6-S2, and comCall and the completion path had no exercised caller there; comAs's calls belong to the menus and print. Test helpers now follow their first exercised caller too, and developerTools is not ported.",
+  "evidence": "Owner review of frostyard/frostui#259 at f57e71675ea840e40463270e8cc7795c12262e5a: Not ready, 3 blockers at docs/plans/suite.md:366-368 and 377.",
+  "promoted_to": "AGENTS.md"
+}

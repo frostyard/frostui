@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "A guard that scans only direct calls misses a production hook that stores or registers a function value. The guard rejects any reference to the dormant helpers outside their declarations, and its fixture holds a direct-call mutant and an indirect-reference mutant.",
+  "evidence": "Owner review of frostyard/frostui#259 at f57e71675ea840e40463270e8cc7795c12262e5a: Not ready, 3 blockers at docs/plans/suite.md:366-368 and 377.",
+  "promoted_to": "AGENTS.md"
+}
