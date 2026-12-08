@@ -26,9 +26,13 @@ type pageDesktop struct {
 }
 
 func newPageDesktop(d *Desktop) *pageDesktop {
+	appearance := portalAppearance
+	if windowsChrome {
+		appearance = windowsAppearance
+	}
 	return &pageDesktop{
 		desktop: d, showMenu: windowMenu, showConfirm: confirmNative,
-		appearance: portalAppearance, launch: launchDesktopEntry,
+		appearance: appearance, launch: launchDesktopEntry,
 		openFile: func(options *application.OpenFileDialogOptions) (string, error) {
 			return d.app.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
 		},
@@ -120,6 +124,12 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 			chrome.DoubleClick = &action
 		}
 		chrome.NativeDoubleClick = true
+		chrome.WindowMenu = true
+	}
+	if windowsChrome && s.desktop.options.CSD {
+		chrome.Layout.Right = []string{"minimize", "maximize", "close"}
+		action := "toggleMaximize"
+		chrome.DoubleClick = &action
 		chrome.WindowMenu = true
 	}
 	accent, scheme := s.appearance(ctx)

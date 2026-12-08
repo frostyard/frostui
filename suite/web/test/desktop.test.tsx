@@ -26,6 +26,18 @@ vi.mock("../src/desktop/runtime.js", () => ({ loadWailsRuntime: vi.fn() }));
 const serviceName = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
 const wailsHost = { environment: { OS: "linux" }, invoke: () => {} };
 
+it("popupMenu: answers null on Windows, and the caller shows DropdownMenu", async () => {
+  vi.stubGlobal("_wails", { ...wailsHost, environment: { OS: "windows" } });
+  const load = vi.fn(async () => ({ Call: { ByName: vi.fn().mockResolvedValue("copy") } }));
+  try {
+    const desktop = createWailsDesktop(createBrowserDesktop(), load);
+    await expect(desktop.popupMenu({ x: 13, y: 24, items: [{ id: "copy", label: "Copy" }] })).resolves.toBeNull();
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("desktop: the browser adapter draws no window buttons", async () => {
   const desktop = createBrowserDesktop();
   const listener = vi.fn();

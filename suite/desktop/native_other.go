@@ -19,7 +19,6 @@ func sessionPortalSocket(context.Context) (net.Conn, error) {
 func installNative(*Desktop) error                      { return nil }
 func decorationSettings() (string, string)              { return "", "" }
 func portalAppearance(context.Context) (string, uint32) { return "", 0 }
-func windowMenu(application.Window)                     {}
 func popupMenu(context.Context, application.Window, []menuEntry, int, int) (string, error) {
 	return "", nil
 }
@@ -27,8 +26,6 @@ func popupMenu(context.Context, application.Window, []menuEntry, int, int) (stri
 func confirmNative(context.Context, application.Window, dialogRequest, bool) (dialogAnswer, error) {
 	return cancel, nil
 }
-
-func nativeTrayProbe(context.Context) func() bool { return nil }
 
 func launchDesktopEntry(string) error {
 	return errors.New("desktop entry launch is unavailable on this build")

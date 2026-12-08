@@ -13,6 +13,9 @@ type trayPresentation interface {
 
 func (d *Desktop) startTray() {
 	if len(d.options.Tray.Icon) == 0 {
+		if windowsChrome {
+			d.RefreshTray()
+		}
 		return
 	}
 	d.trayHosted = nativeTrayProbe(d.lifetime)
@@ -26,6 +29,17 @@ func (d *Desktop) startTray() {
 // RefreshTray reads the app's current menu and count. The first refresh is
 // automatic; call this after the app changes either value.
 func (d *Desktop) RefreshTray() {
+	if d.tray == nil && !windowsChrome {
+		return
+	}
+	var n int
+	if count := d.options.Tray.Count; count != nil {
+		n = count()
+	}
+	if windowsChrome {
+		d.trayCount.Store(int64(n))
+		d.updateTaskbarCount()
+	}
 	if d.tray == nil {
 		return
 	}
@@ -33,10 +47,8 @@ func (d *Desktop) RefreshTray() {
 	if label == "" {
 		label = d.options.ID
 	}
-	if count := d.options.Tray.Count; count != nil {
-		if n := count(); n > 0 {
-			label = fmt.Sprintf("%s (%d)", label, n)
-		}
+	if n > 0 {
+		label = fmt.Sprintf("%s (%d)", label, n)
 	}
 	d.tray.SetLabel(label)
 	if makeMenu := d.options.Tray.Menu; makeMenu != nil {

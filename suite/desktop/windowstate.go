@@ -62,6 +62,7 @@ type windowKeeper struct {
 	schedule func(time.Duration, func()) func()
 	write    func(string, windowState) error
 	warn     func(error)
+	sizeOnly bool
 
 	mu       windowMutex
 	state    windowState
@@ -89,7 +90,7 @@ func (k *windowKeeper) observe(width, height int, maximised bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	next := k.state
-	next.Maximised = maximised
+	next.Maximised = maximised && !k.sizeOnly
 	if !maximised && k.role.acceptsSize(width, height) {
 		next.Width, next.Height = width, height
 	}

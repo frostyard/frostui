@@ -36,6 +36,7 @@ type windowLifetime struct {
 	closePending  closeKind
 	sizeObserved  bool
 	keptSize      windowState
+	taskbarReady  bool
 }
 
 // Open opens a window at the role's page with optional JSON in its role query.
@@ -116,6 +117,7 @@ func (d *Desktop) Open(roleName, key string, data any) (application.Window, erro
 	} else if pending != "" {
 		d.closeWindow(entry, window, pending, false)
 	}
+	d.updateTaskbarCount()
 	return window, nil
 }
 
@@ -233,9 +235,21 @@ func (d *Desktop) windowOptions(entry *roleWindow, page string) application.Webv
 		if role.acceptsSize(state.Width, state.Height) {
 			options.Width, options.Height = state.Width, state.Height
 		}
-		if state.Maximised {
+		if state.Maximised && !d.keeper.sizeOnly {
 			options.StartState = application.WindowStateMaximised
 		}
+	}
+	if d.fitInitialSize != nil {
+		// Fit Wails' normal defaults too when a role leaves a dimension unset.
+		if options.Width == 0 {
+			options.Width = 800
+		}
+		if options.Height == 0 {
+			options.Height = 600
+		}
+		options.Width, options.Height = d.fitInitialSize(options.Width, options.Height)
+		options.Width = max(options.Width, options.MinWidth)
+		options.Height = max(options.Height, options.MinHeight)
 	}
 	return options
 }
@@ -286,6 +300,21 @@ func (d *Desktop) windowCreated(window application.Window) {
 		window.OnWindowEvent(event, func(*application.WindowEvent) {
 			d.chromeChanged(window)
 		})
+	}
+	if windowsChrome {
+		window.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
+			d.chromeChanged(window)
+		})
+		if d.options.Tray.Count != nil {
+			ready := func(*application.WindowEvent) {
+				d.mu.Lock()
+				lifetime.taskbarReady = true
+				d.mu.Unlock()
+				d.updateTaskbarCount()
+			}
+			window.OnWindowEvent(events.Common.WindowShow, ready)
+			window.OnWindowEvent(events.Common.WindowRuntimeReady, ready)
+		}
 	}
 	if entry.role.KeepSize && d.keeper != nil {
 		observe := func(*application.WindowEvent) {
@@ -361,6 +390,9 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 	}
 	entry.closed = true
 	delete(d.opened, entry.name)
+	if d.taskbarOwner == entry {
+		d.taskbarOwner = nil
+	}
 	if vote := d.closeVotes[entry]; vote != nil {
 		d.removeCloseVote(entry, vote)
 	}
@@ -381,6 +413,7 @@ func (d *Desktop) windowClosed(entry *roleWindow, window application.Window, lif
 	if entry.role.KeepSize && d.keeper != nil {
 		d.keeper.flush()
 	}
+	d.updateTaskbarCount()
 	for other, dependent := range dependents {
 		d.closeWindow(other, dependent, closeDependent, false)
 	}

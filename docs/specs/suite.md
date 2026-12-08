@@ -54,12 +54,18 @@ or if the window is unowned. The window creation hook attaches policy
 and event handlers before the page runs.
 
 One singleton role can set `KeepSize`. When the app supplies
-`WindowStatePath`, the kit reads and writes `width`, `height` and
-`maximised` there, using Frostmail's file format. It omits a false
-`maximised` value and stores no position. A missing, unreadable or invalid
-size uses the role's dimensions. A saved maximized window starts maximized
-with the latest valid unmaximized dimensions. Resize and maximize changes
-are coalesced, and close flushes them.
+`WindowStatePath`, the kit reads and writes `width` and `height` there,
+using Frostmail's file format. A missing, unreadable or invalid size uses the
+role's dimensions. On Windows the file holds size only. On other platforms
+the kit also writes `maximised` when true and restores it with the latest
+valid unmaximized dimensions. The kit stores no position. Resize and maximize
+changes are coalesced, and close flushes them.
+
+On Windows the kit fits the opening size to the primary work area, subject
+to the role's minimum size. With `CSD`, Wails keeps the system resize border,
+the page draws the right caption buttons, and a right click on the title bar
+opens Windows' system menu. WebView2 stores its local files under the app ID
+when the system provides a local cache folder.
 
 App code chooses the state path, development URL and WebKit workarounds.
 The kit reads no environment variables. On Linux, each enabled workaround
@@ -70,7 +76,10 @@ On GTK 4 Linux, the app supplies a PNG `Tray.Icon` and optional menu,
 count and click callbacks. A configured menu callback can return `nil`
 at startup; the kit registers an empty menu so it can be populated later.
 `RefreshTray()` reads the menu and puts a positive count in the tray
-item's title. A click calls the app, or raises its close-to-tray windows
+item's title. On Windows, Wails hosts the configured tray and the kit overlays
+the count on the first ready singleton window's taskbar button. The badge stays
+with that window until it closes. A count of zero clears the overlay.
+A click calls the app, or raises its close-to-tray windows
 if no callback was supplied. Closing a role marked `CloseToTray` hides
 it only while a desktop host has registered the app's tray item.
 Otherwise the close requests an app quit, even with other roles open.
@@ -136,8 +145,9 @@ accepts a command or a path.
 to follow the desktop. An invalid override is an error. The kit keeps
 the current choice in memory; persistence belongs to the app. A change
 notifies all open role windows, and newly opened windows read the same
-override. Reset returns to the portal's scheme when known, or the page's
-system media query otherwise. The override does not change the accent.
+override. Reset follows Windows' app scheme or the Linux portal's scheme
+when known, with the page's system media query as a fallback. Windows supplies
+its accent when available. The override does not change the accent.
 
 `desktop.New` registers the `Desktop` page service alongside any app-owned
 services. Wails supplies the calling window; the service refuses calls
@@ -148,9 +158,9 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 
 | Named service methods | Behavior |
 | --- | --- |
-| `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes and portal appearance changes notify the affected page to refresh its snapshot. |
+| `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes, portal appearance changes and Windows scheme changes notify the affected page to refresh its snapshot. |
 | `AnswerClose` | Allow or refuse the caller's pending close request, with its ID and an optional refusal reason. Stale, duplicate and other windows' request IDs have no effect. |
-| `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. |
+| `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. Windows returns null so the page can use `DropdownMenu`. |
 | `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
 | `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
 | `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Other builds return `cancel` until their native dialogs are implemented. |

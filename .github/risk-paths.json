@@ -248,6 +248,16 @@
       "why": "auth: the fallback keeps GTK window actions and untrusted routes unavailable on builds without proven native policy"
     },
     {
+      "glob": "suite/desktop/desktop_windows.go",
+      "level": "L2",
+      "why": "governance: Win32 and COM calls handle the window's work area, system menu and taskbar overlay"
+    },
+    {
+      "glob": "suite/desktop/native_no_chrome.go",
+      "level": "L2",
+      "why": "governance: keeps native window menus and tray hosting unavailable on unsupported builds"
+    },
+    {
       "glob": "suite/desktop/native_live_linux_test.go",
       "level": "L2",
       "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"

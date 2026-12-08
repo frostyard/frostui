@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { WindowButton } from "../desktop/index.js";
+import { WindowsCaptionButtons } from "../internal/WindowsCaptionButtons.js";
 import { Button } from "./Button.js";
 import { useChrome, useDesktop } from "./DesktopProvider.js";
 
@@ -15,19 +16,27 @@ const controls =
 /** A title or toolbar with the caption buttons and gestures of the current chrome. */
 export function TitleBar({ children, className }: TitleBarProps) {
   const desktop = useDesktop();
-  const { platform, layout, maximized, doubleClick, nativeDoubleClick } = useChrome();
+  const { platform, layout, maximized, doubleClick, nativeDoubleClick, windowMenu } = useChrome();
 
-  function onDoubleClick(event: MouseEvent<HTMLElement>) {
-    const { target, currentTarget } = event;
-    if (
-      doubleClick &&
-      event.button === 0 &&
-      !event.defaultPrevented &&
+  function isBarGesture({ target, currentTarget, defaultPrevented }: MouseEvent<HTMLElement>) {
+    return (
+      !defaultPrevented &&
       target instanceof Element &&
       currentTarget.contains(target) &&
       !currentTarget.contains(target.closest(controls))
-    ) {
+    );
+  }
+
+  function onDoubleClick(event: MouseEvent<HTMLElement>) {
+    if (doubleClick && event.button === 0 && isBarGesture(event)) {
       void desktop.window({ kind: doubleClick });
+    }
+  }
+
+  function onContextMenu(event: MouseEvent<HTMLElement>) {
+    if (event.button === 2 && isBarGesture(event)) {
+      event.preventDefault();
+      void desktop.window({ kind: "windowMenu", x: event.clientX, y: event.clientY });
     }
   }
 
@@ -45,23 +54,31 @@ export function TitleBar({ children, className }: TitleBarProps) {
     if (platform === "browser" || order.length === 0) return null;
     return (
       <div data-slot="title-bar-buttons" data-side={side} data-title-bar-no-drag="">
-        {order.map((button) => {
-          const { label, mark, kind } = buttons[button];
-          return (
-            <Button
-              key={button}
-              variant="icon"
-              aria-label={label}
-              title={label}
-              data-window-button={button}
-              onClick={() => void desktop.window({ kind })}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path d={mark} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </Button>
-          );
-        })}
+        {platform === "windows" ? (
+          <WindowsCaptionButtons
+            order={order}
+            maximized={maximized}
+            onWindow={(command) => void desktop.window(command)}
+          />
+        ) : (
+          order.map((button) => {
+            const { label, mark, kind } = buttons[button];
+            return (
+              <Button
+                key={button}
+                variant="icon"
+                aria-label={label}
+                title={label}
+                data-window-button={button}
+                onClick={() => void desktop.window({ kind })}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d={mark} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Button>
+            );
+          })
+        )}
       </div>
     );
   }
@@ -73,6 +90,7 @@ export function TitleBar({ children, className }: TitleBarProps) {
       data-slot="title-bar"
       data-platform={platform}
       onDoubleClick={platform === "browser" || nativeDoubleClick ? undefined : onDoubleClick}
+      onContextMenu={platform === "windows" && windowMenu ? onContextMenu : undefined}
     >
       {captionButtons("left", layout.left)}
       <div data-slot="title-bar-content">{children}</div>

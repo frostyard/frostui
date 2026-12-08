@@ -80,11 +80,47 @@
   flex-direction: row-reverse;
 }
 
-.frostui-title-bar[data-platform="windows"] [data-window-button] {
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-content"] {
+  padding-inline: min(var(--ui-pad-x), max(0px, (100% - 138px) / 2));
+}
+
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+/* Keep Close visible while the other caption buttons give up space. */
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"]:has([data-window-button="close"]) {
+  min-inline-size: min(46px, 100%);
+}
+
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] > [role="group"] {
   align-self: stretch;
-  width: 46px;
   height: auto;
-  border-radius: 0;
+  display: flex;
+  max-width: 100%;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button] {
+  display: grid;
+  place-items: center;
+  flex: 0 1 46px;
+  width: 46px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  overflow: hidden;
+  color: var(--text-secondary);
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button="close"] {
+  flex-shrink: 0;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button]:hover {
+  background: var(--ui-hover);
 }
 
 .frostui-title-bar[data-platform="windows"] [data-window-button="close"]:hover {

@@ -7,6 +7,7 @@
 // A macOS platform may come later, with its traffic lights at the left; no
 // code is here for it.
 import { Copy, Minus, Square, X } from "lucide-react";
+import { WindowsCaptionButtons } from "../internal/WindowsCaptionButtons.js";
 import { cx } from "./cx.js";
 import { IconButton } from "./IconButton.js";
 
@@ -40,19 +41,6 @@ export function windowPlatform(
   return /\bwin(dows|32|64)?\b/i.test(named) ? "windows" : "linux";
 }
 
-// Windows' caption close button is red on hover, #c42b1c, with white text.
-// It is the platform's colour, not a token: it does not follow the accent or
-// the scheme.
-const WINDOWS_CLOSE_HOVER = "hover:bg-[#c42b1c] hover:text-white";
-
-/** captionClass is a Windows caption button: 46px wide, the row's height, flat. */
-function captionClass(close: boolean): string {
-  return cx(
-    "flex h-full w-[46px] shrink-0 items-center justify-center rounded-none text-secondary",
-    close ? WINDOWS_CLOSE_HOVER : "hover:bg-selection-inactive",
-  );
-}
-
 /** WindowControls draws Minimize, Maximize or Restore, and Close. */
 export function WindowControls(props: WindowControlsProps) {
   const { maximized, onWindow, platform = "linux", className } = props;
@@ -60,26 +48,7 @@ export function WindowControls(props: WindowControlsProps) {
   const ToggleIcon = maximized ? Copy : Square;
 
   if (platform === "windows") {
-    // A group that fills the row's height, with no gap between its buttons.
-    const caption = (label: string, Icon: typeof Minus, command: WindowCommand) => (
-      <button
-        type="button"
-        aria-label={label}
-        title={label}
-        onClick={() => onWindow(command)}
-        className={captionClass(command.kind === "close")}
-      >
-        <Icon size={16} aria-hidden="true" />
-      </button>
-    );
-    return (
-      // biome-ignore lint/a11y/useSemanticElements: a fieldset draws a border and a legend; this is a row of buttons.
-      <div role="group" aria-label="Window controls" className={cx("flex h-full shrink-0 items-stretch", className)}>
-        {caption("Minimize", Minus, { kind: "minimize" })}
-        {caption(toggleLabel, ToggleIcon, { kind: "toggleMaximize" })}
-        {caption("Close", X, { kind: "close" })}
-      </div>
-    );
+    return <WindowsCaptionButtons {...props} />;
   }
 
   return (

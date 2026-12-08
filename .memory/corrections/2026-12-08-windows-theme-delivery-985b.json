@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite/desktop",
+  "correction": "Assert Wails startup registers the system theme listener and the configured page service maps Windows accent and scheme before and after the notification.",
+  "evidence": "p-wak-P6-S1, round 1 cross-review of frostyard/frostui head c66cda882ded208d7e80e7c276d322bfebb96e6f, B2",
+  "promoted_to": "suite/desktop/desktop_windows_test.go#TestWindowsStartup"
+}
