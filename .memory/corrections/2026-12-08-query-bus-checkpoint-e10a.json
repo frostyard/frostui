@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite/desktop",
+  "correction": "In Query End lock tests, assert that the monitor reached the bus checkpoint before emitting a signal.",
+  "evidence": "frostyard/frostui P5-S6b2 cross-review round 2 R1 at e0ce146e04ee7db4ce0b30e504f9feee8d547741.",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

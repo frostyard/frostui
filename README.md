@@ -43,7 +43,9 @@ to embedded assets and app routes. On Linux with GTK 4 it also configures
 the client-side frame and WebKitGTK spelling, and enforces navigation,
 network isolation and browser-opening policy, and supports a hosted tray.
 Roles can opt into [close negotiation](docs/specs/suite.md#desktop):
-their pages can refuse a window close or an app quit.
+their pages can refuse a window close or an app quit. On Linux a compatible
+desktop portal also routes system logout through those votes and requests
+a best-effort logout hold.
 The [desktop adapter](docs/specs/suite-web.md#desktop)
 connects the calling page to native window controls, menus, dialogs and
 notifications in Wails. On Linux it also supports role-scoped file drops

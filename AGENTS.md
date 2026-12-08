@@ -34,9 +34,10 @@ chrome, menus, confirmation, notifications, opt-in file drops and
 allow-listed desktop entry launch, with a browser print fallback and
 WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
 close-to-tray roles and an app-wide color scheme override. Opted-in
-roles can refuse a close or app quit through their own page; quit waits
-for all of them. P5-S6b1a, P5-S6b1b and P5-S6b2 add the native Linux
-system-quit route separately.
+roles can refuse a close or quit through their own page. Linux system quit
+uses the session portal independently of the window lock. Quit waits for
+every eligible window and any owed Query End answer. Logout holds are
+best-effort requests.
 The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the

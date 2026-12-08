@@ -1,8 +1,10 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -46,6 +48,9 @@ type fakeSessionBus struct {
 	now            func() time.Time
 	onClose        func()
 	createdSession chan dbus.ObjectPath
+	onHold         func(fakePortalCall) <-chan *dbus.Call
+	onCloseHold    func(dbus.ObjectPath)
+	onAnswer       func()
 }
 
 func (b *fakeSessionBus) start() error             { return nil }
@@ -113,6 +118,9 @@ func (o *fakeSessionObject) CallWithContext(ctx context.Context, method string, 
 		b.mu.Lock()
 		b.calls = append(b.calls, fakePortalCall{o.peer, o.path, args, b.now()})
 		b.mu.Unlock()
+		if b.onAnswer != nil {
+			b.onAnswer()
+		}
 		return reply()
 	case busDaemon + ".GetNameOwner":
 		b.nameMatch = b.matches == 1
@@ -624,6 +632,38 @@ func (b *fakeSessionBus) sendQueryEnd(ctx context.Context, portal dbus.BusObject
 	return &dbus.Call{Done: done}
 }
 
+func (b *fakeSessionBus) sendPortalCall(ctx context.Context, w *portalCallWrite, path dbus.ObjectPath, method string, args ...any) (*dbus.Call, error) {
+	if b.connection != nil {
+		return b.connection.sendPortalCall(ctx, w, path, method, args...)
+	}
+	var result <-chan *dbus.Call
+	switch method {
+	case portalInhibit + ".Inhibit":
+		if b.onHold != nil {
+			result = b.onHold(fakePortalCall{w.owner, path, args, b.now()})
+		}
+	case portalRequest + ".Close":
+		if b.onCloseHold != nil && w.owner == fakePortalOwner {
+			b.onCloseHold(path)
+		}
+	}
+	if result == nil {
+		failure := make(chan *dbus.Call, 1)
+		failure <- &dbus.Call{Err: errors.New("no portal reply configured")}
+		result = failure
+	}
+	done := make(chan *dbus.Call, 1)
+	go func() {
+		select {
+		case call := <-result:
+			done <- call
+		case <-b.ctx.Done():
+			done <- &dbus.Call{Err: b.ctx.Err()}
+		}
+	}()
+	return &dbus.Call{Done: done}, nil
+}
+
 type systemQuitFixture struct {
 	*systemQuitMonitor
 	bus    *fakeSessionBus
@@ -895,13 +935,15 @@ func TestQueryEndUsesReceiptDeadline(t *testing.T) {
 
 func TestQueryEndAnswersWhileTheWindowLockIsHeld(t *testing.T) {
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "workspace"}}})
+	gate := windowLockCheckpoint(d)
 	d.mu.Lock()
-	assertQueryEndUnderWindowLock(t, d, d.mu.Unlock)
+	assertQueryEndUnderWindowLock(t, d, gate, d.mu.Unlock)
 }
 
 func TestWindowStateWriteDoesNotDelayQueryEnd(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "window.json")
 	d := fixtureDesktop(t, Options{Roles: []Role{{Name: "workspace", KeepSize: true}}, WindowStatePath: path})
+	gate := windowLockCheckpoint(d)
 	flushes := watchKeeper(t, d.keeper)
 	w := openFixture(t, d, "workspace", "", nil)
 	w.width, w.height = 1250, 840
@@ -925,59 +967,72 @@ func TestWindowStateWriteDoesNotDelayQueryEnd(t *testing.T) {
 	defer func() { unblock(); <-written }()
 	<-writing
 
-	// A second real resize takes Desktop.mu before it can enter the keeper,
-	// whose first resize is still blocked in the file writer.
+	// The resize reaches the keeper only after it takes Desktop.mu.
+	tryingKeeper := make(chan struct{})
+	d.keeper.mu.beforeLock = sync.OnceFunc(func() { close(tryingKeeper) })
 	w.width, w.height = 1300, 860
 	go func() {
 		defer close(resized)
 		w.emit(events.Common.WindowDidResize)
 	}()
 	defer func() { unblock(); <-resized }()
-	for d.mu.TryLock() {
-		d.mu.Unlock()
-		select {
-		case <-resized:
-			t.Fatal("kept-size resize did not hold the window lock during the file write")
-		default:
-			runtime.Gosched()
-		}
+	select {
+	case <-tryingKeeper:
+	case <-resized:
+		t.Fatal("resize did not reach the blocked keeper")
 	}
-	assertQueryEndUnderWindowLock(t, d, unblock)
+	if d.mu.TryLock() {
+		d.mu.Unlock()
+		t.Fatal("kept-size resize did not hold the window lock during the file write")
+	}
+	assertQueryEndUnderWindowLock(t, d, gate, func() { unblock(); <-resized })
 }
 
-func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, release func()) {
-	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	d.lifetime = ctx
-	origin := time.Unix(1, 0)
-	var elapsed atomic.Int64
-	now := func() time.Time { return origin.Add(time.Duration(elapsed.Load())) }
-	bus := &fakeSessionBus{version: 3, now: now, createdSession: make(chan dbus.ObjectPath, 1)}
-	bus.ctx, bus.disconnect = context.WithCancel(ctx)
-	done := make(chan error, 1)
-	id := make(chan string, 1)
-	go func() {
-		id <- currentGoroutine()
-		done <- d.runSystemQuitMonitor(bus.connect, slog.New(slog.DiscardHandler), now)
-	}()
-	defer func() {
+// The real lock is already held when the checkpoint is enabled. Pausing
+// contenders on a channel lets synctest distinguish contention from work
+// that has yet to run. Only workers in the bubble use the enabled gate.
+func windowLockCheckpoint(d *Desktop) *atomic.Pointer[chan struct{}] {
+	gate := new(atomic.Pointer[chan struct{}])
+	d.mu.beforeLock = func() {
+		if release := gate.Load(); release != nil {
+			<-*release
+		}
+	}
+	return gate
+}
+
+func holdWindowCheckpoint(gate *atomic.Pointer[chan struct{}], release func()) func() {
+	ready := make(chan struct{})
+	gate.Store(&ready)
+	return sync.OnceFunc(func() {
+		gate.Store(nil)
 		release()
-		cancel()
-		<-done
-	}()
-	root := <-id
-	waitPortalQuiescence(root)
-	select {
-	case session := <-bus.createdSession:
-		bus.emit(stateSignal(fakePortalOwner, session, sessionQueryEnd))
-		waitPortalQuiescence(root)
-	default:
-	}
-	elapsed.Store(int64(time.Second + time.Millisecond))
-	got := bus.responses()
-	if len(got) != 1 || !got[0].sent.Before(origin.Add(time.Second)) || bus.ctx.Err() != nil {
-		t.Fatalf("Query End did not get a timely response while Desktop.mu was held: %d responses, bus %v", len(got), bus.ctx.Err())
-	}
+		close(ready)
+	})
+}
+
+func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, gate *atomic.Pointer[chan struct{}], release func()) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		unlock := holdWindowCheckpoint(gate, release)
+		defer unlock()
+		bus := &fakeSessionBus{version: 3, now: time.Now}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		d.lifetime = ctx
+		go func() { _ = d.runSystemQuitMonitor(bus.connect, slog.New(slog.DiscardHandler), time.Now) }()
+		synctest.Wait()
+		if bus.receive == nil {
+			t.Fatal("Query End did not get a timely response: monitor did not reach the bus while Desktop.mu was held")
+		}
+		received := time.Now()
+		bus.emit(stateSignal(fakePortalOwner, bus.session, sessionQueryEnd))
+		advancePortalTime(time.Second + time.Millisecond)
+		got := bus.responses()
+		if len(got) != 1 || !got[0].sent.Before(received.Add(time.Second)) || bus.ctx.Err() != nil {
+			t.Fatalf("Query End did not get a timely response while Desktop.mu was held: %d responses, bus %v", len(got), bus.ctx.Err())
+		}
+	})
 }
 
 func currentGoroutine() string {
@@ -1241,4 +1296,702 @@ func TestRetirementDoesNotWaitOnTheSocketPoll(t *testing.T) {
 			t.Fatal("retirement waited for socket polling")
 		}
 	})
+}
+
+const (
+	firstLogoutHold  dbus.ObjectPath = "/request/checking_windows"
+	secondLogoutHold dbus.ObjectPath = "/request/refused"
+)
+
+type logoutRequest struct {
+	fakePortalCall
+	reply chan *dbus.Call
+}
+
+func (r logoutRequest) returnHandle(handle dbus.ObjectPath) {
+	r.reply <- &dbus.Call{Body: []any{handle}}
+}
+
+func (r logoutRequest) fail() {
+	r.reply <- &dbus.Call{Err: errors.New("hold failed")}
+}
+
+type logoutLog struct {
+	mu     sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (l *logoutLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buffer.Write(p)
+}
+
+func (l *logoutLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buffer.String()
+}
+
+type logoutFixture struct {
+	systemQuitFixture
+	d        *Desktop
+	window   *fakeWindow
+	requests chan logoutRequest
+	events   chan string
+	log      *logoutLog
+}
+
+func startLogoutFixture(t *testing.T, now func() time.Time, after func(time.Duration, func()) func() bool, observe func(portalStateChange)) logoutFixture {
+	t.Helper()
+	d := fixtureDesktop(t, Options{Name: "Fixture App", Roles: []Role{{Name: "editor", MayRefuseClose: true, Many: true}}})
+	ctx, cancel := context.WithCancel(t.Context())
+	d.lifetime = ctx
+	bus := &fakeSessionBus{version: 3, now: now, createdSession: make(chan dbus.ObjectPath, 1)}
+	m := &systemQuitMonitor{desktop: d, after: after}
+	f := logoutFixture{
+		systemQuitFixture: systemQuitFixture{m, bus, cancel}, d: d,
+		window: openFixture(t, d, "editor", "first", nil), requests: make(chan logoutRequest, 8),
+		events: make(chan string, 20), log: &logoutLog{},
+	}
+	bus.onHold = func(call fakePortalCall) <-chan *dbus.Call {
+		reply := make(chan *dbus.Call, 1)
+		f.requests <- logoutRequest{call, reply}
+		return reply
+	}
+	bus.onCloseHold = func(path dbus.ObjectPath) { f.events <- "close " + string(path) }
+	bus.onAnswer = func() { f.events <- "answer" }
+	d.quit = func() {
+		if !d.shouldQuit() {
+			t.Error("Wails did not allow the agreed system quit")
+		}
+		f.events <- "quit"
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = m.run(ctx, bus.connect, now, observe, slog.New(slog.NewTextHandler(f.log, nil)))
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	<-bus.createdSession
+	return f
+}
+
+func (f logoutFixture) request(t *testing.T, reason string) logoutRequest {
+	t.Helper()
+	select {
+	case r := <-f.requests:
+		if r.peer != fakePortalOwner || r.path != portalDesktop || len(r.args) != 3 ||
+			r.args[0] != "" || r.args[1] != uint32(1) ||
+			r.args[2].(map[string]dbus.Variant)["reason"].Value() != reason {
+			t.Fatalf("wrong Inhibit destination, flags, or reason: %+v", r.fakePortalCall)
+		}
+		return r
+	default:
+		t.Fatal("missing logout hold request")
+		return logoutRequest{}
+	}
+}
+
+func (f logoutFixture) first(t *testing.T) logoutRequest {
+	t.Helper()
+	return f.request(t, "Fixture App is checking its windows")
+}
+
+func (f logoutFixture) assertEvents(t *testing.T, want ...string) {
+	t.Helper()
+	var got []string
+	for len(f.events) != 0 {
+		got = append(got, <-f.events)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("portal and quit order = %q, want %q", got, want)
+	}
+}
+
+func (f logoutFixture) vote(t *testing.T, kind, reason string) {
+	t.Helper()
+	id := closeRequestAt(t, f.window, 0, closeSystemQuit).ID
+	if err := newPageDesktop(f.d).AnswerClose(closeCaller(t, f.window), closeAnswer{ID: id, Kind: kind, Reason: reason}); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Wait()
+}
+
+func TestQueryEndAnswersWhileTheVoteWaitsForTheWindowLock(t *testing.T) {
+	assertLogoutAnswerDeadline(t, true)
+}
+
+func TestQueryEndAnswersWithinOneSecond(t *testing.T) {
+	assertLogoutAnswerDeadline(t, false)
+}
+
+func assertLogoutAnswerDeadline(t *testing.T, locked bool) {
+	t.Helper()
+	for _, variant := range []string{"prompt", "late", "error", "never"} {
+		t.Run(variant, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := startLogoutFixture(t, time.Now, nil, nil)
+				release := func() {}
+				if locked {
+					gate := windowLockCheckpoint(f.d)
+					f.d.mu.Lock()
+					release = holdWindowCheckpoint(gate, f.d.mu.Unlock)
+					defer release()
+				}
+				received := time.Now()
+				f.state(sessionQueryEnd)
+				r := f.first(t)
+				switch variant {
+				case "prompt":
+					r.returnHandle(firstLogoutHold)
+				case "error":
+					r.fail()
+				}
+				synctest.Wait()
+				if variant == "late" || variant == "never" {
+					advancePortalTime(499 * time.Millisecond)
+					f.assertEvents(t)
+					advancePortalTime(time.Millisecond)
+					f.assertEvents(t, "answer")
+					if variant == "late" {
+						r.returnHandle(firstLogoutHold)
+						synctest.Wait()
+						f.assertEvents(t, "close "+string(firstLogoutHold))
+					}
+				} else {
+					f.assertEvents(t, "answer")
+				}
+				advancePortalTime(time.Until(received.Add(time.Second + time.Millisecond)))
+				got := f.bus.responses()
+				if len(got) != 1 || !got[0].sent.Before(received.Add(time.Second)) || f.bus.ctx.Err() != nil {
+					t.Fatalf("Query End missed the receipt deadline: %v, bus %v", got, f.bus.ctx.Err())
+				}
+				if locked && len(f.window.scripts) != 0 {
+					t.Fatal("the window voted through a held Desktop.mu")
+				}
+				release()
+				synctest.Wait()
+				closeRequestAt(t, f.window, 0, closeSystemQuit)
+			})
+		})
+	}
+}
+
+func TestEarlyAgreementStillAnswersQueryEnd(t *testing.T) {
+	for _, ending := range []string{"sent", "write failure", "connection lost", "overflow"} {
+		t.Run(ending, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var park chan struct{}
+				f := startLogoutFixture(t, time.Now, nil, func(portalStateChange) {
+					if park != nil {
+						<-park
+					}
+				})
+				attempt := make(chan struct{}, 1)
+				if ending != "sent" {
+					f.bus.onResponseSend = func() error {
+						attempt <- struct{}{}
+						if ending == "write failure" {
+							return syscall.EPIPE
+						}
+						<-f.bus.ctx.Done()
+						return f.bus.ctx.Err()
+					}
+				}
+				second := openFixture(t, f.d, "editor", "second", nil)
+				f.state(sessionQueryEnd)
+				r := f.first(t)
+				f.assertEvents(t)
+				submitCloseAnswer(t, f.d, second, closeRequestAt(t, second, 0, closeSystemQuit).ID, "allow")
+				f.vote(t, "allow", "")
+				if ending == "sent" {
+					f.assertEvents(t, "answer")
+					r.returnHandle(firstLogoutHold)
+					synctest.Wait()
+					f.assertEvents(t, "close "+string(firstLogoutHold), "quit")
+					return
+				}
+				select {
+				case <-attempt:
+				default:
+					t.Fatal("agreement skipped the owed QueryEndResponse attempt")
+				}
+				switch ending {
+				case "connection lost":
+					f.assertEvents(t)
+					f.bus.disconnect()
+				case "overflow":
+					f.assertEvents(t)
+					park = make(chan struct{})
+					defer closeUnlessClosed(park)
+					f.state(sessionQueryEnd) // Hold the listener on a duplicate.
+					for range portalQueueSize + 1 {
+						f.bus.emit(stateSignal(fakePortalOwner, f.session, sessionQueryEnd))
+					}
+					close(park)
+				}
+				synctest.Wait()
+				f.assertEvents(t, "quit")
+			})
+		})
+	}
+}
+
+func TestEarlyAgreementSurvivesLossBeforeTheAnswerWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var dispatch chan struct{}
+		f := startLogoutFixture(t, time.Now, nil, func(portalStateChange) {
+			if dispatch != nil {
+				<-dispatch
+			}
+		})
+		f.state(sessionQueryEnd)
+		f.first(t)
+		resume := make(chan struct{})
+		defer closeUnlessClosed(resume)
+		f.bus.nextObject = func() { <-resume }
+		f.vote(t, "allow", "")
+		f.assertEvents(t)
+		dispatch = make(chan struct{})
+		defer closeUnlessClosed(dispatch)
+		f.state(sessionQueryEnd)
+		f.bus.disconnect()
+		close(resume)
+		synctest.Wait()
+		f.assertEvents(t, "quit")
+		if f.ctx.Err() == nil || f.round != nil {
+			t.Fatal("the owed answer did not go through monitor retirement")
+		}
+	})
+}
+
+func TestQueryEndAsksWithTheSystemKind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		beginQuit(t, f.d)
+		old := closeRequestAt(t, f.window, 0, closeAppQuit)
+		f.state(sessionQueryEnd)
+		current := closeRequestAt(t, f.window, 1, closeSystemQuit)
+		f.state(sessionQueryEnd) // A duplicate joins the first round.
+		f.first(t).returnHandle(firstLogoutHold)
+		submitCloseAnswer(t, f.d, f.window, old.ID, "allow")
+		synctest.Wait()
+		f.assertEvents(t, "answer")
+		if current.ID <= old.ID || len(f.window.scripts) != 2 || len(f.requests) != 0 || f.d.quitCommitted {
+			t.Fatal("duplicate Query End or old app vote changed the system vote")
+		}
+	})
+}
+
+func TestUnestablishedHoldClaimsNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		f.state(sessionQueryEnd)
+		f.first(t).fail()
+		f.vote(t, "refuse", "still saving")
+		f.request(t, "still saving") // No reply.
+		advancePortalTime(499 * time.Millisecond)
+		if strings.Contains(f.log.String(), "refusal could not hold logout") {
+			t.Fatal("second hold expired before 500 ms")
+		}
+		advancePortalTime(time.Millisecond)
+		f.assertEvents(t, "answer")
+		if !strings.Contains(f.log.String(), "refusal could not hold logout") || !strings.Contains(f.log.String(), "still saving") {
+			t.Fatalf("unestablished refusal log missing: %s", f.log)
+		}
+	})
+}
+
+func TestSystemQuitAgreementReleasesAndQuits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		f.state(sessionQueryEnd)
+		f.first(t).returnHandle(firstLogoutHold)
+		synctest.Wait()
+		f.assertEvents(t, "answer")
+		f.vote(t, "allow", "")
+		f.assertEvents(t, "close "+string(firstLogoutHold), "quit")
+	})
+}
+
+func TestSystemQuitAdmissionWhileAcknowledgementPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		write := newShortAnswer()
+		defer write.release()
+		raw := &testPortalSocket{writable: true}
+		f.bus.socket = write.socket(raw)
+		f.state(sessionQueryEnd)
+		f.first(t).returnHandle(firstLogoutHold)
+		synctest.Wait()
+		write.assertPending(t)
+		f.vote(t, "allow", "")
+		if _, err := f.d.Open("editor", "new", nil); err == nil {
+			t.Fatal("admitted a window after agreement")
+		}
+		f.window.Close()
+		if f.d.shouldQuit() || f.window.closes != 0 {
+			t.Fatal("Wails could close a window or quit while the answer was pending")
+		}
+		f.assertEvents(t)
+		write.release()
+		synctest.Wait()
+		f.assertEvents(t, "answer", "close "+string(firstLogoutHold), "quit")
+	})
+}
+
+func TestDisconnectedMonitorDoesNotQuitWithoutAgreement(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			f := startLogoutFixture(t, time.Now, nil, nil)
+			f.state(sessionQueryEnd)
+			f.first(t) // The answer is still owed.
+			old := closeRequestAt(t, f.window, 0, closeSystemQuit)
+			if refused {
+				f.vote(t, "refuse", "still saving")
+			}
+			f.bus.disconnect()
+			synctest.Wait()
+			submitCloseAnswer(t, f.d, f.window, old.ID, "allow")
+			synctest.Wait()
+			f.assertEvents(t)
+			if f.d.quitCommitted || f.d.quitRound != nil {
+				t.Fatal("a retired, unagreed round retained quit admission")
+			}
+			if logged := strings.Contains(f.log.String(), "refusal could not hold logout"); logged != refused {
+				t.Fatalf("wrong refusal log after losing transport: %s", f.log)
+			}
+			beginQuit(t, f.d)
+			closeRequestAt(t, f.window, 1, closeAppQuit)
+		})
+	}
+}
+
+func TestRefusalReasonTakesASecondHold(t *testing.T) {
+	for _, timeout := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			f := startLogoutFixture(t, time.Now, nil, nil)
+			f.state(sessionQueryEnd)
+			f.first(t).returnHandle(firstLogoutHold)
+			reason := "still saving"
+			if timeout {
+				advancePortalTime(10 * time.Second)
+				reason = "window did not answer before the quit timeout"
+			} else {
+				f.vote(t, "refuse", reason)
+			}
+			r := f.request(t, reason)
+			f.assertEvents(t, "answer")
+			r.returnHandle(secondLogoutHold)
+			synctest.Wait()
+			f.assertEvents(t, "close "+string(firstLogoutHold))
+			f.state(sessionRunning)
+			f.assertEvents(t, "close "+string(secondLogoutHold))
+		})
+	}
+}
+
+func TestRefusalKeepsTheFirstHoldWhenTheSecondFails(t *testing.T) {
+	for _, variant := range []string{"error", "late", "never"} {
+		t.Run(variant, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := startLogoutFixture(t, time.Now, nil, nil)
+				f.state(sessionQueryEnd)
+				f.first(t).returnHandle(firstLogoutHold)
+				f.vote(t, "refuse", "still saving")
+				r := f.request(t, "still saving")
+				advancePortalTime(499 * time.Millisecond)
+				f.assertEvents(t, "answer")
+				if variant == "error" {
+					r.fail()
+				}
+				advancePortalTime(2 * time.Millisecond)
+				f.assertEvents(t)
+				if variant == "late" {
+					r.returnHandle(secondLogoutHold)
+					synctest.Wait()
+					f.assertEvents(t, "close "+string(secondLogoutHold))
+				}
+				f.state(sessionEnding)
+				f.assertEvents(t, "close "+string(firstLogoutHold))
+			})
+		})
+	}
+}
+
+func TestLateHoldHandleIsClosed(t *testing.T) {
+	for _, state := range []uint32{sessionRunning, sessionEnding} {
+		synctest.Test(t, func(t *testing.T) {
+			f := startLogoutFixture(t, time.Now, nil, nil)
+			f.state(sessionQueryEnd)
+			r := f.first(t)
+			f.state(state)
+			r.returnHandle(firstLogoutHold)
+			synctest.Wait()
+			f.assertEvents(t, "close "+string(firstLogoutHold))
+		})
+	}
+}
+
+func TestLateHoldClosesWhileTheAnswerWriteIsPending(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		write := newShortAnswer()
+		defer write.release()
+		f.bus.socket = write.socket(&testPortalSocket{writable: true})
+		f.state(sessionQueryEnd)
+		r := f.first(t)
+		advancePortalTime(portalHoldTime + time.Millisecond)
+		write.assertPending(t)
+		r.returnHandle(firstLogoutHold)
+		synctest.Wait()
+		f.assertEvents(t, "close "+string(firstLogoutHold))
+		write.release()
+		synctest.Wait()
+		f.assertEvents(t, "answer")
+	})
+}
+
+func TestWindowAnswerAfterRunningIsIgnored(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		f.state(sessionQueryEnd)
+		f.first(t).returnHandle(firstLogoutHold)
+		synctest.Wait()
+		stale := closeRequestAt(t, f.window, 0, closeSystemQuit)
+		f.state(sessionRunning)
+		f.state(sessionQueryEnd)
+		f.first(t).returnHandle(secondLogoutHold)
+		submitCloseAnswer(t, f.d, f.window, stale.ID, "allow")
+		synctest.Wait()
+		f.assertEvents(t, "answer", "close "+string(firstLogoutHold), "answer")
+		if f.d.quitCommitted {
+			t.Fatal("a retired window vote committed the successor")
+		}
+	})
+}
+
+func TestInvalidTeardownSignalsKeepTheRefusalHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := startLogoutFixture(t, time.Now, nil, nil)
+		f.state(sessionQueryEnd)
+		f.first(t).returnHandle(firstLogoutHold)
+		f.vote(t, "refuse", "still saving")
+		f.request(t, "still saving").returnHandle(secondLogoutHold)
+		synctest.Wait()
+		f.assertEvents(t, "answer", "close "+string(firstLogoutHold))
+		wrongOwner := closedSignal(f.session)
+		wrongOwner.Sender = ":1.42"
+		spoofedChange := ownerChange(sessionPortal, fakePortalOwner, ":1.42")
+		spoofedChange.Sender = ":1.42"
+		for _, signal := range []*dbus.Signal{
+			wrongOwner, closedSignal(f.session + "_other"), spoofedChange,
+			ownerChange(sessionPortal, ":1.42", ""), ownerChange("org.example.Other", fakePortalOwner, ""),
+			stateSignal(":1.42", f.session, sessionRunning), stateSignal(fakePortalOwner, f.session+"_other", sessionEnding),
+		} {
+			f.bus.emit(signal)
+		}
+		synctest.Wait()
+		f.assertEvents(t)
+		if f.bus.ctx.Err() != nil {
+			t.Fatal("invalid teardown signal disconnected the monitor")
+		}
+		f.state(sessionRunning)
+		f.assertEvents(t, "close "+string(secondLogoutHold))
+	})
+}
+
+func TestSystemQuitRetiredQueryEndCannotAcknowledgeItsSuccessor(t *testing.T) {
+	for _, state := range []uint32{sessionRunning, sessionEnding} {
+		synctest.Test(t, func(t *testing.T) {
+			f := startLogoutFixture(t, time.Now, nil, nil)
+			f.state(sessionQueryEnd)
+			old := f.first(t)
+			f.state(state)
+			f.assertEvents(t)
+			f.state(sessionQueryEnd)
+			f.first(t).returnHandle(secondLogoutHold)
+			synctest.Wait()
+			f.assertEvents(t, "answer")
+			old.returnHandle(firstLogoutHold)
+			advancePortalTime(time.Second)
+			f.assertEvents(t, "close "+string(firstLogoutHold))
+			if f.bus.ctx.Err() != nil || len(f.bus.responses()) != 1 {
+				t.Fatal("a retired hold interfered with the successor's answer")
+			}
+		})
+	}
+}
+
+type holdWire struct {
+	testPortalSocket
+	message *dbus.Message
+	write   func(int, time.Time) (int, error)
+}
+
+func (s *holdWire) Write(p []byte) (int, error) {
+	msg, err := dbus.DecodeMessage(bytes.NewReader(p))
+	if err != nil {
+		return 0, err
+	}
+	s.message = msg
+	return s.write(len(p), s.deadline)
+}
+
+func (*holdWire) Close() error { return nil }
+
+func (s *holdWire) assertMethod(t *testing.T, path dbus.ObjectPath, iface, member string) {
+	t.Helper()
+	if s.message == nil {
+		t.Fatal("portal method never reached the wire")
+	}
+	h := s.message.Headers
+	if h[dbus.FieldDestination].Value() != fakePortalOwner || h[dbus.FieldPath].Value() != path ||
+		h[dbus.FieldInterface].Value() != iface || h[dbus.FieldMember].Value() != member {
+		t.Fatalf("wrong portal method on wire: %v", h)
+	}
+}
+
+func attachHoldWire(t *testing.T, f systemQuitFixture, wire *holdWire) *portalConnection {
+	t.Helper()
+	c, err := newPortalConnection(&portalSocket{Conn: wire}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.bus.connection = c
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
+func TestInhibitUsesThePortalWire(t *testing.T) {
+	for _, mode := range []string{"sent", "partial", "backpressure"} {
+		t.Run(mode, func(t *testing.T) {
+			withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
+				resume := make(chan struct{})
+				defer close(resume)
+				defer f.cancel()
+				f.bus.nextObject = func() { <-resume }
+				f.state(sessionQueryEnd)
+				parked := f.round
+				const reason = "Fixture App is checking its windows"
+				bound := time.Now().Add(100 * time.Millisecond)
+				wire := &holdWire{write: func(size int, deadline time.Time) (int, error) {
+					switch mode {
+					case "partial":
+						return 5, syscall.EPIPE
+					case "backpressure":
+						<-time.After(time.Until(deadline))
+						return 0, context.DeadlineExceeded
+					default:
+						return size, nil // Keep the method reply pending.
+					}
+				}}
+				attachHoldWire(t, f, wire)
+				hold := f.requestHold(f.ctx, bound, reason)
+				synctest.Wait()
+				wire.assertMethod(t, portalDesktop, portalInhibit, "Inhibit")
+				args := wire.message.Body
+				if len(args) != 3 || args[0] != "" || args[1] != uint32(1) ||
+					args[2].(map[string]dbus.Variant)["reason"].Value() != reason {
+					t.Fatalf("wrong Inhibit arguments: %v", args)
+				}
+				if !wire.deadline.Equal(bound) || parked.complete {
+					t.Fatalf("wrong Inhibit write deadline or parked answer completed: %v, %t", wire.deadline, parked.complete)
+				}
+				if mode == "backpressure" {
+					advancePortalTime(100 * time.Millisecond)
+					select {
+					case <-hold.written:
+					default:
+						t.Fatal("Inhibit was still writing at its deadline")
+					}
+				}
+				if cause := context.Cause(f.ctx); mode == "partial" {
+					if !errors.Is(cause, io.ErrShortWrite) || !parked.retired || f.round != nil {
+						t.Fatal("partial Inhibit did not retire the parked answer and stop the monitor")
+					}
+				} else if cause != nil {
+					t.Fatalf("Inhibit ended the monitor: %v", cause)
+				}
+			})
+		})
+	}
+}
+
+func TestInhibitCannotOvertakeAParkedAnswer(t *testing.T) {
+	withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
+		wire := &holdWire{write: func(size int, _ time.Time) (int, error) { return size, nil }}
+		c := attachHoldWire(t, f, wire)
+		poll := newShortAnswer()
+		defer poll.release()
+		defer f.cancel()
+		socket := poll.socket(&wire.testPortalSocket)
+		c.socket.ready, c.socket.send = socket.ready, socket.send
+		f.state(sessionQueryEnd)
+		poll.assertPending(t)
+		parked := f.round
+		hold := f.requestHold(f.ctx, time.Now().Add(100*time.Millisecond), "checking windows")
+		advancePortalTime(100 * time.Millisecond)
+		select {
+		case <-hold.written:
+		default:
+			t.Fatal("Inhibit waited beyond its write deadline behind the answer")
+		}
+		if wire.message != nil || parked.complete || poll.sent != shortAnswerPrefix {
+			t.Fatal("Inhibit interfered with a parked answer")
+		}
+	})
+}
+
+func TestLogoutHoldCloseChecksTheWireResult(t *testing.T) {
+	for _, mode := range []string{"sent", "backpressure", "expired"} {
+		t.Run(mode, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := startLogoutFixture(t, time.Now, nil, nil)
+				f.state(sessionQueryEnd)
+				f.first(t).returnHandle(firstLogoutHold)
+				synctest.Wait()
+				round := f.round
+				wire := &holdWire{write: func(size int, deadline time.Time) (int, error) {
+					if mode == "backpressure" {
+						<-time.After(time.Until(deadline))
+						return 0, context.DeadlineExceeded
+					}
+					return size, nil // A written Close does not need a method reply.
+				}}
+				c := attachHoldWire(t, f.systemQuitFixture, wire)
+				f.bus.onClose = func() {
+					if !round.retired || f.round != nil {
+						t.Error("connection closed before round retirement")
+					}
+					_ = c.Close()
+				}
+				if mode == "expired" {
+					c.sending <- struct{}{} // Park a writer across the Close deadline.
+					defer func() { <-c.sending }()
+				}
+				f.state(sessionRunning)
+				if mode != "expired" {
+					wire.assertMethod(t, firstLogoutHold, portalRequest, "Close")
+				} else if wire.message != nil {
+					t.Fatal("expired Close reached the wire")
+				}
+				if mode != "sent" {
+					if f.bus.ctx.Err() != nil {
+						t.Fatal("Close failure was declared before its write deadline")
+					}
+					advancePortalTime(450 * time.Millisecond)
+				}
+				if mode == "sent" {
+					if f.bus.ctx.Err() != nil {
+						t.Fatal("written Close was treated as failed without a reply")
+					}
+				} else if !errors.Is(context.Cause(f.ctx), context.DeadlineExceeded) || len(f.bus.closes) != 1 ||
+					!strings.Contains(f.log.String(), "logout hold Close failed") {
+					t.Fatal("failed Close did not log and tear down the monitor")
+				}
+			})
+		})
+	}
 }

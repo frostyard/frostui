@@ -4,7 +4,6 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 )
 
@@ -64,7 +63,7 @@ type windowKeeper struct {
 	write    func(string, windowState) error
 	warn     func(error)
 
-	mu       sync.Mutex
+	mu       windowMutex
 	state    windowState
 	stop     func()
 	revision uint64
