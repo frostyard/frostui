@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite desktop",
+  "correction": "Exercise every guarded Windows reader name and confirm that a wrapper in the reader file receives no declaration exemption.",
+  "evidence": "frostyard/frostui P6-S2, cross-review round 1 of head 3a37ff4f6eb4e85a53b666622490a9e92d2a1820, B1.",
+  "promoted_to": "suite/desktop/native_reader_guard_test.go"
+}

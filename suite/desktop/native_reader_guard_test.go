@@ -20,24 +20,29 @@ func TestWindowsReaderHasNoProductionCaller(t *testing.T) {
 }
 
 func TestWindowsReaderDormancyFixtures(t *testing.T) {
-	const file = "desktop_windows.go"
-	source, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	const desktopFile = "desktop_windows.go"
 	for _, fixture := range []struct {
-		name string
-		code string
+		name   string
+		file   string
+		code   string
+		symbol string
 	}{
-		{"direct_call", "func startReader() { _, _ = webViewOf(nil) }"},
-		{"indirect_hook", "var readHook = webViewOf"},
+		{"direct_call", desktopFile, "func startReader() { _, _ = webViewOf(nil) }", "webViewOf"},
+		{"indirect_hook", desktopFile, "var readHook = webViewOf", "webViewOf"},
+		{"web_view_at_reference", desktopFile, "var readAtHook = webViewAt", "webViewAt"},
+		{"guid_call", desktopFile, "func readInterfaceID() { _ = guid(\"9E8F0CF8-E670-4B5E-B2BC-73E061E3184C\") }", "guid"},
+		{"non_exempt_wrapper", "native_windows.go", "func startReader() { _, _ = webViewOf(nil) }", "webViewOf"},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
-			production := fstest.MapFS{file: {Data: []byte(string(source) + "\n" + fixture.code + "\n")}}
-			err := checkWindowsReaderDormancy(production)
-			const want = "production reference to webViewOf"
+			source, err := os.ReadFile(fixture.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			production := fstest.MapFS{fixture.file: {Data: []byte(string(source) + "\n" + fixture.code + "\n")}}
+			err = checkWindowsReaderDormancy(production)
+			want := "production reference to " + fixture.symbol
 			if err == nil || !strings.Contains(err.Error(), want) {
-				t.Fatalf("%s: got %v, want %q", file, err, want)
+				t.Fatalf("%s: got %v, want %q", fixture.file, err, want)
 			}
 			t.Log(err)
 		})
