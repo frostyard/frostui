@@ -35,7 +35,15 @@ type closeVote struct {
 	stop   func() bool
 }
 
+// The Linux monitor supplies these callbacks. Window code may take the
+// monitor lock under Desktop.mu, and the monitor never takes Desktop.mu.
+type systemQuitVote struct {
+	active func() bool
+	decide func(allow bool, reason string) bool
+}
+
 type quitRound struct {
+	system      *systemQuitVote
 	kind        closeKind
 	source      *roleWindow
 	sourceKind  closeKind
@@ -72,11 +80,11 @@ func (d *Desktop) closeWindow(entry *roleWindow, window application.Window, kind
 		}
 		return true
 	}
-	if entry.lifetime.closeApproved || d.quitCommitted {
+	if entry.lifetime.closeApproved || (d.quitCommitted && !d.systemQuitPending) {
 		d.mu.Unlock()
 		return native
 	}
-	if entry.lifetime.closed || d.quitRound != nil || d.closeVotes[entry] != nil {
+	if entry.lifetime.closed || d.quitRound != nil || d.quitCommitted || d.closeVotes[entry] != nil {
 		d.mu.Unlock()
 		return false
 	}
@@ -94,7 +102,7 @@ func (d *Desktop) closeWindow(entry *roleWindow, window application.Window, kind
 			window.Hide()
 			return false
 		}
-		d.startQuitLocked(closeAppQuit, entry, kind)
+		d.startQuitLocked(closeAppQuit, entry, kind, nil)
 		d.mu.Unlock()
 		d.advanceQuit()
 		return false
@@ -136,7 +144,7 @@ func (d *Desktop) removeCloseVote(entry *roleWindow, vote *closeVote) {
 
 func (d *Desktop) sendCloseVote(entry *roleWindow, vote *closeVote) {
 	d.mu.Lock()
-	current := d.closeVotes[entry] == vote
+	current := d.closeVotes[entry] == vote && (vote.round == nil || vote.round.active())
 	d.mu.Unlock()
 	if current {
 		payload, _ := json.Marshal(vote.closeRequest)
@@ -157,7 +165,7 @@ func (d *Desktop) answerClose(window application.Window, answer closeAnswer) {
 
 func (d *Desktop) finishCloseVote(entry *roleWindow, vote *closeVote, allow bool, reason string) {
 	d.mu.Lock()
-	if d.closeVotes[entry] != vote {
+	if d.closeVotes[entry] != vote || (vote.round != nil && !vote.round.active()) {
 		d.mu.Unlock()
 		return
 	}
@@ -165,10 +173,16 @@ func (d *Desktop) finishCloseVote(entry *roleWindow, vote *closeVote, allow bool
 	if vote.round != nil {
 		if allow {
 			vote.round.asked[entry] = true
-		} else if vote.round.dispatching {
-			vote.round.refused = true
 		} else {
-			d.cancelQuitLocked(vote.round)
+			if !vote.round.decide(false, reason) {
+				d.mu.Unlock()
+				return
+			}
+			if vote.round.dispatching {
+				vote.round.refused = true
+			} else {
+				d.cancelQuitLocked(vote.round)
+			}
 		}
 	} else if allow {
 		entry.lifetime.closeApproved = true
@@ -192,10 +206,11 @@ func (d *Desktop) logCloseRefusal(role, reason string) {
 func (d *Desktop) shouldQuit() bool {
 	d.mu.Lock()
 	if d.quitCommitted {
+		ready := !d.systemQuitPending
 		d.mu.Unlock()
-		return true
+		return ready
 	}
-	started := d.startQuitLocked(closeAppQuit, nil, "")
+	started := d.startQuitLocked(closeAppQuit, nil, "", nil)
 	d.mu.Unlock()
 	if started {
 		// Wails calls ShouldQuit on the UI thread; do not reenter App.Quit.
@@ -204,14 +219,54 @@ func (d *Desktop) shouldQuit() bool {
 	return false
 }
 
-func (d *Desktop) startQuitLocked(kind closeKind, source *roleWindow, sourceKind closeKind) bool {
+func (d *Desktop) beginSystemQuit(vote *systemQuitVote) {
+	d.mu.Lock()
+	started := false
+	if vote.active() {
+		if d.quitRound != nil {
+			d.cancelQuitLocked(d.quitRound)
+		}
+		started = d.startQuitLocked(closeSystemQuit, nil, "", vote)
+	}
+	d.mu.Unlock()
+	if started {
+		d.advanceQuit()
+	}
+}
+
+func (d *Desktop) endSystemQuit(vote *systemQuitVote) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if round := d.quitRound; round != nil && round.system == vote {
+		d.cancelQuitLocked(round)
+	}
+}
+
+func (d *Desktop) finishSystemQuit() {
+	d.mu.Lock()
+	d.systemQuitPending = false
+	d.mu.Unlock()
+	d.quit()
+}
+
+func (r *quitRound) active() bool {
+	return r.system == nil || r.system.active()
+}
+
+func (r *quitRound) decide(allow bool, reason string) bool {
+	return r.system == nil || r.system.decide(allow, reason)
+}
+
+func (d *Desktop) startQuitLocked(kind closeKind, source *roleWindow, sourceKind closeKind, system *systemQuitVote) bool {
 	if d.quitRound != nil || d.quitCommitted || d.lifetime.Err() != nil {
 		return false
 	}
 	for entry, vote := range d.closeVotes {
 		d.removeCloseVote(entry, vote)
 	}
-	round := &quitRound{kind: kind, source: source, sourceKind: sourceKind, asked: make(map[*roleWindow]bool)}
+	round := &quitRound{
+		kind: kind, source: source, sourceKind: sourceKind, system: system, asked: make(map[*roleWindow]bool),
+	}
 	d.quitRound = round
 	round.stop = d.afterCloseTimeout(func() {
 		d.mu.Lock()
@@ -219,9 +274,13 @@ func (d *Desktop) startQuitLocked(kind closeKind, source *roleWindow, sourceKind
 			d.mu.Unlock()
 			return
 		}
+		const reason = "window did not answer before the quit timeout"
+		current := round.decide(false, reason)
 		d.cancelQuitLocked(round)
 		d.mu.Unlock()
-		d.logCloseRefusal("", "window did not answer before the quit timeout")
+		if current {
+			d.logCloseRefusal("", reason)
+		}
 	})
 	return true
 }
@@ -243,7 +302,7 @@ func (d *Desktop) advanceQuit() {
 		d.mu.Unlock()
 		return
 	}
-	if round.refused {
+	if round.refused || !round.active() {
 		d.cancelQuitLocked(round)
 		d.mu.Unlock()
 		return
@@ -268,14 +327,18 @@ func (d *Desktop) advanceQuit() {
 	}
 	if ready {
 		d.cancelQuitLocked(round)
-		d.quitCommitted = true
+		ready = round.decide(true, "")
+		if ready {
+			d.quitCommitted = true
+			d.systemQuitPending = round.system != nil
+		}
 	}
 	round.dispatching = len(votes) != 0
 	d.mu.Unlock()
 	for entry, vote := range votes {
 		d.sendCloseVote(entry, vote)
 	}
-	if ready {
+	if ready && round.system == nil {
 		d.quit()
 	} else if len(votes) != 0 {
 		// Record answers immediately, but finish sending this batch before

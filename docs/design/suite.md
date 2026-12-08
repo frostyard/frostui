@@ -420,17 +420,20 @@ page and that native confirmation cancels on Return and Escape.
     the app, or a quit from the system. A page's answer to an old ID is
     ignored.
   - **Hiding to the tray** is not a close, and asks nothing.
-  - **A quit from the system** will reach the kit on Linux in P5-S6b1a,
-    P5-S6b1b and P5-S6b2 from the desktop portal's session monitor
+  - **A quit from the system** reaches the kit on Linux through the desktop
+    portal's session monitor
     (`org.freedesktop.portal.Inhibit`, version 3;
     [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)).
-    At Query End the kit asks the windows, requests a logout hold that
-    names the app, and answers the portal within its second. The answer
-    waits on no window work or window lock. Agreement releases the hold
-    and quits, after the answer the round owes. A refusal requests a second hold with the
-    window's reason, and the first goes only once the second has a handle.
-    A late handle is closed on arrival. The portal proves no hold, so a
-    hold is best effort.
+    At Query End the monitor asks for a logout hold and answers from its
+    receipt deadline while a separate worker gathers window votes. Window
+    code may consult monitor state while holding the window lock. The
+    monitor handles the portal without taking that lock. Agreement seals
+    window admission and wakes a pending answer. The monitor releases the
+    holds and quits after the write completes or fails permanently.
+    A refusal requests a second hold with the window's reason. A timely
+    second handle releases the first. The monitor keeps the first when
+    the second request fails, and closes late handles on arrival. A portal
+    handle confirms a request, with no assurance that logout is held.
   - **A quit asks every window that may refuse, and closes none until all
     have agreed**, so a later refusal leaves no window half-closed. A
     window that does not answer within the app's timeout has refused. A
@@ -447,7 +450,8 @@ the app's tray item is hosted. P5-S5b adds role-scoped file drops,
 allow-listed desktop entry launch, and the app-wide scheme override.
 P5-S6 wires role-scoped close requests and answers and Wails app quit.
 Its live gallery checks that the running wizard refuses through Go and
-displays the same reason. No native route produces `systemQuit` yet.
+displays the same reason. P5-S6b1a, P5-S6b1b and P5-S6b2 add the
+Linux portal route for `systemQuit`.
 See the [desktop spec](../specs/suite.md#desktop)
 and [Phase 5](../plans/suite.md#phase-5--linuxs-desktop-large).
 The list also holds later steps' calls:

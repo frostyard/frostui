@@ -82,13 +82,40 @@ Other builds have no native tray support yet.
 Only a role with `MayRefuseClose` asks its page. Each request carries an
 increasing numeric ID and a kind: `titleBar` for the page's window close
 command, `compositor` for a native window close, `dependent` for an owner
-closing, or `appQuit` for an app quit. `systemQuit` is reserved for native
-system quit; the Linux route is separate work in
-[P5-S6b](../plans/suite.md#phase-5--linuxs-desktop-large).
-An app quit through Wails closes no windows until every eligible role
+closing, `appQuit` for an app quit, or `systemQuit` for a native system
+quit. A quit closes no windows until every eligible role
 window agrees. A gone window counts as agreed; a timeout counts as a
 refusal. `Options.QuitTimeout` bounds each negotiation and defaults to ten
 seconds. Go logs a refusal with its reason when supplied.
+
+On Linux, the Inhibit portal (version 3 or later) supplies native system
+quit through its session monitor.
+[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)
+and the [desktop design](../design/suite.md#desktop-integration) describe the route.
+
+- On Query End, the monitor requests a logout hold (flag 1) with a reason
+  naming `Options.Name`. It waits up to 500 ms for a handle and sends
+  `QueryEndResponse` within one second of signal receipt. It handles the
+  hold and answer independently of `Desktop.mu` and window work. Duplicate
+  Query End signals join the pending round. The system vote replaces an
+  in-progress app quit. Replies to its old vote IDs are ignored.
+- A handle confirms the hold was requested. It gives no assurance that
+  the desktop is holding logout. Agreement closes admission to new windows
+  under `Desktop.mu` and brings forward the answer if it is still owed.
+  The kit releases its holds and quits after completion of the answer's
+  write or its permanent failure. A transport failure preserves agreement.
+- Refusal or timeout requests a second hold with the reason and its own
+  500 ms reply bound. A timely handle releases the first hold. Otherwise
+  the first stays until Running, Ending, or monitor teardown. If neither
+  request returns a timely handle, the kit logs that the refusal could
+  not hold logout.
+- Running, Ending, or monitor teardown retire an owed answer. Teardown
+  includes a full signal queue, a lost connection, the session's
+  `Closed` signal, a portal owner change, or app end. Retirement precedes
+  clearing the round and closing the connection, and prevents that
+  answer from completing. On retirement the kit releases its holds and
+  ignores late votes. Late or stale handles are closed on arrival while
+  the connection is live. An undecided or refused round does not quit.
 
 On Linux with GTK 4 and cgo, suite role windows use a client-side frame
 if `CSD` is enabled. Draggable content uses the GTK title-bar double-click

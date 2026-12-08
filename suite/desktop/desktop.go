@@ -139,6 +139,8 @@ type Desktop struct {
 	quitRound     *quitRound
 	quitCommitted bool
 	closeTimer    func(time.Duration, func()) func() bool
+
+	systemQuitPending bool
 }
 
 // New constructs the process's Wails application. Call it before App.Run.
