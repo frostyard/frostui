@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "Moving the Wizard dots' marker from aria-current to data-current named the Wizard test and the style rule but missed the gallery's shell tour, whose wizard capture loop waits for the dot with aria-current and would never finish. A step that moves an attribute names every reader found by a repository search, the gallery's tours included, and its stop condition runs those captures.",
+  "evidence": "Owner re-review 1 of frostyard/frostui#257 at 58ca6131c4d0f0f731ced19fc47f1ee23c257a50: Not ready, 1 blocker (suite/gallery/web/src/shell-tours.jsx:78 and its loop at line 87).",
+  "promoted_to": "AGENTS.md"
+}

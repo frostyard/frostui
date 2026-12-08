@@ -413,8 +413,10 @@ exception the passing baseline keeps (such as an adapter that only
 declares the connection) and forbids call sites that start the code.
 
 For a plan step that changes an existing control, read its code, tests
-and styles first. Name each existing test or style rule the change
-alters and how it carries over; never claim the tests pass unchanged
+and styles first. Name each existing test, style rule and other reader
+(the gallery's tours and capture loops included: search the repository
+for the attribute or selector) that the change alters, and how it
+carries over; never claim the tests pass unchanged
 when the change moves what they assert. Mark behavior the control does
 not have today (such as moving focus) as new, and give its fallback
 for each missing, disabled or absent target. Every new state an API
