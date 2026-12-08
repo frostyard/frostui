@@ -1022,6 +1022,9 @@ func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, gate *atomic.Pointe
 		d.lifetime = ctx
 		go func() { _ = d.runSystemQuitMonitor(bus.connect, slog.New(slog.DiscardHandler), time.Now) }()
 		synctest.Wait()
+		if bus.receive == nil {
+			t.Fatal("Query End did not get a timely response: monitor did not reach the bus while Desktop.mu was held")
+		}
 		received := time.Now()
 		bus.emit(stateSignal(fakePortalOwner, bus.session, sessionQueryEnd))
 		advancePortalTime(time.Second + time.Millisecond)

@@ -88,10 +88,8 @@ window agrees. A gone window counts as agreed; a timeout counts as a
 refusal. `Options.QuitTimeout` bounds each negotiation and defaults to ten
 seconds. Go logs a refusal with its reason when supplied.
 
-On Linux, the Inhibit portal (version 3 or later) supplies native system
-quit through its session monitor.
-[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)
-and the [desktop design](../design/suite.md#desktop-integration) describe the route.
+Linux system quit uses the Inhibit portal's session monitor (version 3+).
+See [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md).
 
 - On Query End, the monitor requests a logout hold (flag 1) with a reason
   naming `Options.Name`. It waits up to 500 ms for a handle and sends
@@ -107,8 +105,7 @@ and the [desktop design](../design/suite.md#desktop-integration) describe the ro
 - Refusal or timeout requests a second hold with the reason and its own
   500 ms reply bound. A timely handle releases the first hold. Otherwise
   the first stays until Running, Ending, or monitor teardown. If neither
-  request returns a timely handle, the kit logs that the refusal could
-  not hold logout.
+  request returns a timely handle, the kit logs the unestablished refusal.
 - Running, Ending, or monitor teardown retire an owed answer. Teardown
   includes a full signal queue, a lost connection, the session's
   `Closed` signal, a portal owner change, or app end. Retirement precedes
