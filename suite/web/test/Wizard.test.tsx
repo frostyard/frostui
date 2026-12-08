@@ -396,7 +396,10 @@ it("Wizard: the rail marks the active step", () => {
   const review = within(rail).getByText("Review").closest("li");
   expect([...current]).toEqual([review]);
   expect(screen.getByRole("list", { name: labels.progress }).querySelector("[aria-current]")).toBeNull();
-  const styles = blocks(read("controls.css"), /\.frostui-wizard-rail \[aria-current="step"\] > :first-child\s*\{/);
+  const css = read("controls.css");
+  const marker = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\]\s*\{/);
+  expect(marker[0]).toMatch(/border-inline-start:\s*2px solid var\(--ui-primary\);/);
+  const styles = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\] > :first-child\s*\{/);
   expect(styles[0]).toMatch(/font-weight:\s*600;/);
 });
 

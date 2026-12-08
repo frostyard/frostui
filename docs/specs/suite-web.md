@@ -270,9 +270,9 @@ renders one rail and one footer from the app's props.
   `{ kind: "allow" }` or `{ kind: "refuse", reason?: string }`. A thrown
   or rejected guard leaves the app on its page. With no guard the
   corresponding action runs directly. The frame displays and announces a
-  localized refusal reason from `canAdvance` or a custom guard. The next
-  Next or custom action attempt, a page change or a running state change
-  clears it.
+  localized refusal reason from `canAdvance` or a custom guard. A new
+  attempt using Next or a custom action, a page change or a running state
+  change clears it.
 - While any step has state `"running"`, or while any guard is pending, all
   footer buttons are disabled and no footer action can run. Changing
   `activeStepId` or entering or leaving the running state invalidates a

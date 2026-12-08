@@ -542,8 +542,12 @@
   padding-block: var(--ui-pad-x);
 }
 
+.frostui-wizard-rail [aria-current="step"] {
+  border-inline-start: 2px solid var(--ui-primary);
+  padding-inline-start: calc(var(--ui-pad-x) - 2px);
+}
+
 .frostui-wizard-rail [aria-current="step"] > :first-child {
-  color: var(--ui-primary);
   font-weight: 600;
 }
 
