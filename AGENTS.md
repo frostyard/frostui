@@ -98,14 +98,18 @@ it again in that module's directory.
   race tests in the suite modules and a production-tag desktop race run)
   and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
   `suite-live` job runs the real-window gallery gate, then a hosted step
-  verifies the capture artifact and another uploads it. Local
-  `make suite-live` makes the same captures but does not run the verifier
-  step; with `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE` it writes the
+  runs the offline capture verifier
+  (`node suite/gallery/evidence.mjs verify --artifact <dir>`) and a
+  further step uploads the artifact. The verifier is currently outside
+  plain `make ci`, and it needs no network, credential or native host, so
+  no ADR-0083 exception covers it: this is an open B19 gap
+  ([#254](https://github.com/frostyard/frostui/issues/254)). Local
+  `make suite-live` makes the same captures but does not run the verifier;
+  with `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE` it writes the
   manifest, and the [capture evidence
   recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact)
-  gives the local reproduction with
-  `node suite/gallery/evidence.mjs verify --artifact <dir>`. The upload
-  stays hosted. Run `make ci BASE=origin/main` before you push.
+  is a manual reproduction, not gate coverage. The upload stays hosted.
+  Run `make ci BASE=origin/main` before you push.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
