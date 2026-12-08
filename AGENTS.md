@@ -382,6 +382,15 @@ checks retirement again under the retirement lock, and that lock is never
 held while it waits for the socket. Each of these has a test on the real
 write path. A new external integration of that kind gets an ADR first.
 
+For a plan step that adds code which must stay dormant in production, its
+guard covers every way the framework can call into it, not only the
+constructor: a lifecycle hook (such as a Wails `ServiceStartup`) on a
+registered type can start it from `App.Run`. The dormant code's file
+declares no method on a type declared elsewhere, and the guard's fixture
+shows the exact mutant failing on an assertion. The guard names each
+exception the passing baseline keeps (such as an adapter that only
+declares the connection) and forbids call sites that start the code.
+
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
 behavior, specify the live state the page checks before acknowledging
