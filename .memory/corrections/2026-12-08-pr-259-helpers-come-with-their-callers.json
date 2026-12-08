@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "P6-S2's size table took Frostmail's native_windows.go by a line range (lines 1-392), which carried COM helpers (environmentOf, eventHandler, comAs, comString, comObject, comUint32, comBool and the event table) whose first callers are the page policy (P6-S3) and the menus (P6-S4); P6-S2's acceptance reaches only the reader, comCall and resultHandler. The repository's rules forbid helpers without callers unless tested and guarded, so the owner stopped before any edit. Each helper now comes with its first caller, found by following calls in the pinned source, and P6-S2's test-only reader has a dormancy guard.",
+  "evidence": "frostyard/frostui#259; the owner's stop report for P6-S2 (plan_steps 83) at main aa485c33c0eefa02081522826ab6dd2cd81efd9f; Frostmail cmd/frostmail-wails at 1b75b2ef542ac61ab8210af5a47da1a7f026384e",
+  "promoted_to": "AGENTS.md"
+}

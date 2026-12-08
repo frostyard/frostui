@@ -416,8 +416,9 @@ For a plan step that ports code from a pinned source, the step takes
 each helper with its first caller: its size-table row lists only what its
 own code and tests call, found by following the calls in the source, not
 by a line range. A helper that a step's tests reach while production does
-not stays dormant under the dormant-code rule below, and the step that
-brings its first production caller narrows that guard.
+not stays dormant under the dormant-code rule above, and the step that
+brings its first production caller narrows that guard
+(`.memory/corrections/2026-12-08-pr-259-helpers-come-with-their-callers.json`).
 
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
