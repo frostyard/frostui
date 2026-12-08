@@ -625,7 +625,8 @@ func (m *systemQuitMonitor) runRound(ctx context.Context, w *portalWrite, log *s
 	if first == "" {
 		m.closeLateHold(firstReply)
 	}
-	var second dbus.ObjectPath
+	var reason string
+	var refused bool
 	select {
 	case <-w.agree:
 		m.mu.Lock()
@@ -633,7 +634,16 @@ func (m *systemQuitMonitor) runRound(ctx context.Context, w *portalWrite, log *s
 			m.retireLocked()
 		}
 		m.mu.Unlock()
-	case reason := <-w.refusal:
+	case reason, refused = <-w.refusal:
+	case <-ctx.Done():
+		// A refusal can already be latched when the transport is lost.
+		select {
+		case reason, refused = <-w.refusal:
+		default:
+		}
+	}
+	var second dbus.ObjectPath
+	if refused {
 		if ctx.Err() == nil {
 			by := m.now().Add(portalHoldTime)
 			reply := m.requestHold(ctx, by, reason)
@@ -643,13 +653,12 @@ func (m *systemQuitMonitor) runRound(ctx context.Context, w *portalWrite, log *s
 				first = ""
 			} else {
 				m.closeLateHold(reply)
-				if first == "" && ctx.Err() == nil {
-					log.Warn("desktop refusal could not hold logout", "reason", reason)
-				}
 			}
-			<-ctx.Done()
 		}
-	case <-ctx.Done():
+		if first == "" && second == "" {
+			log.Warn("desktop refusal could not hold logout", "reason", reason)
+		}
+		<-ctx.Done()
 	}
 	m.closeHold(first)
 	m.closeHold(second)

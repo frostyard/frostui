@@ -1673,6 +1673,9 @@ func TestDisconnectedMonitorDoesNotQuitWithoutAgreement(t *testing.T) {
 			if f.d.quitCommitted || f.d.quitRound != nil {
 				t.Fatal("a retired, unagreed round retained quit admission")
 			}
+			if logged := strings.Contains(f.log.String(), "refusal could not hold logout"); logged != refused {
+				t.Fatalf("wrong refusal log after losing transport: %s", f.log)
+			}
 			beginQuit(t, f.d)
 			closeRequestAt(t, f.window, 1, closeAppQuit)
 		})
