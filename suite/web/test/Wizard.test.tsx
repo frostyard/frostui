@@ -491,31 +491,26 @@ it("Wizard: a running step disables the app's actions", () => {
 
 it("Wizard: a pending guard locks every action", async () => {
   const validation = deferredDecision();
-  const onSelect = vi.fn();
-  const exit = vi.fn();
   const guard = vi.fn(() => {
     // A reentrant click arrives before the disabled DOM state commits.
     fireEvent.click(action("Exit"));
     return validation.promise;
   });
-  renderCustomWizard({
-    actions: [
-      { id: "advance", label: "Continue", onSelect, guard },
-      { id: "exit", label: "Exit", onSelect: exit },
-    ],
-  });
+  const next = { id: "advance", label: "Continue", onSelect: vi.fn(), guard };
+  const exit = { id: "exit", label: "Exit", onSelect: vi.fn() };
+  renderCustomWizard({ actions: [next, exit] });
 
   fireEvent.click(action("Continue"));
   expect(guard).toHaveBeenCalledOnce();
   for (const name of ["Continue", "Exit"]) expect(action(name).disabled).toBe(true);
   fireEvent.click(action("Exit"));
-  expect(exit).not.toHaveBeenCalled();
+  expect(exit.onSelect).not.toHaveBeenCalled();
   await validation.answer({ kind: "refuse", reason: "Check the details." });
-  expect(onSelect).not.toHaveBeenCalled();
+  expect(next.onSelect).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toBe("Check the details.");
   for (const name of ["Continue", "Exit"]) expect(action(name).disabled).toBe(false);
   fireEvent.click(action("Exit"));
-  expect(exit).toHaveBeenCalledOnce();
+  expect(exit.onSelect).toHaveBeenCalledOnce();
 });
 
 it.each(["custom", "default"])("Wizard: focus selects Next by ID among enabled %s actions", (mode) => {
@@ -534,30 +529,27 @@ it.each(["custom", "default"])("Wizard: focus selects Next by ID among enabled %
   expect(document.activeElement).toBe(action("Next"));
 });
 
-it.each(["disabled", "removed"])(
-  "Wizard: a pending custom action cannot run if %s on the same step",
-  async (change) => {
-    const validation = deferredDecision();
-    const onSelect = vi.fn();
-    const exit = vi.fn();
-    const next = { id: "next", label: "Next", onSelect, guard: () => validation.promise };
-    const other = { id: "exit", label: "Exit", onSelect: exit };
-    const { update } = renderCustomWizard({ actions: [next, other] });
+it.each([
+  ["disabled", "allow"],
+  ["disabled", "refuse"],
+  ["removed", "allow"],
+  ["removed", "refuse"],
+] as const)("Wizard: ignores a %s action's %s answer on the same step", async (change, kind) => {
+  const validation = deferredDecision();
+  const next = { id: "next", label: "Next", onSelect: vi.fn(), guard: () => validation.promise };
+  const exit = { id: "exit", label: "Exit", onSelect: vi.fn() };
+  const { update } = renderCustomWizard({ actions: [next, exit] });
+  fireEvent.click(action("Next"));
+  update({ actions: change === "disabled" ? [{ ...next, disabled: true }, exit] : [exit] });
+  expect(action("Exit").disabled).toBe(true);
 
-    fireEvent.click(action("Next"));
-    expect(action("Exit").disabled).toBe(true);
-    update({ actions: change === "disabled" ? [{ ...next, disabled: true }, other] : [other] });
-    expect(action("Exit").disabled).toBe(true);
-    fireEvent.click(action("Exit"));
-    expect(exit).not.toHaveBeenCalled();
-
-    await validation.answer({ kind: "allow" });
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(action("Exit").disabled).toBe(false);
-    fireEvent.click(action("Exit"));
-    expect(exit).toHaveBeenCalledOnce();
-  },
-);
+  await validation.answer(kind === "allow" ? { kind } : { kind, reason: "Stale refusal." });
+  expect(next.onSelect).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("");
+  expect(action("Exit").disabled).toBe(false);
+  fireEvent.click(action("Exit"));
+  expect(exit.onSelect).toHaveBeenCalledOnce();
+});
 
 it("Wizard: focus moves to the named action on a page change", async () => {
   const validation = deferredDecision();
