@@ -88,21 +88,24 @@ it again in that module's directory.
   `suite-cross` and `suite-live` as direct prerequisites. CI runs these
   targets across separate jobs ([core
   ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
-  and `main` requires each job: `verify`, `suite`, `suite-live`,
-  `suite-windows` and `suite-macos`. The `verify` job runs
+  and the required-check ruleset names the 5 jobs `verify`, `suite`,
+  `suite-live`, `suite-windows` and `suite-macos`; the `cross-build`
+  matrix is supplemental, not a required check. The `verify` job runs
   `make ci-legacy`: `make verify`, the corrections check against `BASE`,
   `make test-wasm`, `make race` and `make cross` (build and vet every
   `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
   The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
   race tests in the suite modules and a production-tag desktop race run)
   and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
-  `suite-live` job runs the real-window gallery gate, verifies the capture
-  artifact with `node suite/gallery/evidence.mjs verify` and uploads it.
-  Locally, `make suite-live` makes the same captures, and
-  `SUITE_LIVE_PICTURES` with `SUITE_LIVE_EVIDENCE` also writes a manifest
-  that `evidence.mjs verify` checks; the upload stays hosted. The
-  `cross-build` matrix is supplemental, not a required check. Run
-  `make ci BASE=origin/main` before you push.
+  `suite-live` job runs the real-window gallery gate, then a hosted step
+  verifies the capture artifact and another uploads it. Local
+  `make suite-live` makes the same captures but does not run the verifier
+  step; with `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE` it writes the
+  manifest, and the [capture evidence
+  recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact)
+  gives the local reproduction with
+  `node suite/gallery/evidence.mjs verify --artifact <dir>`. The upload
+  stays hosted. Run `make ci BASE=origin/main` before you push.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
@@ -111,10 +114,11 @@ it again in that module's directory.
 - The `suite-windows` and `suite-macos` jobs use the
   [native gallery gate](suite/gallery/README.md#native-builds-and-tests).
   It vets and tests every `SUITE_MODULES` module and checks the production
-  gallery executable and frozen Vite bundle. They need that operating
-  system: Windows to run the tests, and a Mac with cgo for macOS, so no
-  Linux machine can run them in `make ci`. These jobs are the platform
-  exception to `make ci` in
+  gallery executable and frozen Vite bundle. The 2 jobs run on their own
+  systems: `windows-2025-vs2026` (x64, `CGO_ENABLED=0`) runs the Windows
+  tests, and `macos-26` (arm64, cgo) builds and tests macOS, so `make ci`
+  on a Linux host does not run them. They are the platform exception to
+  `make ci` in
   [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
   decision 6. `make suite-cross` vets both modules for Windows on Linux.
   Real-window and CSP checks run in `suite-live` on Linux.
