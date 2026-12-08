@@ -417,7 +417,10 @@ each helper, test helpers included, with its first exercised caller: its
 size-table row lists only what the step's own acceptance runs, found by
 following the calls in the source, not by a line range. A ported test
 drops the assertions on state that a later step installs, and that step
-adds them back. A helper that a step's tests reach while production does
+adds them back. A test that calls a package's unexported code lives in
+that package as a test-only file, built and run the way the existing
+live fixtures are (`go test -c` of the package), never through a bridge
+in a non-test file. A helper that a step's tests reach while production does
 not stays dormant under the dormant-code rule above; its guard rejects
 any reference outside the helper's declaration (a call, a function or
 method value, a callback registration), with a direct and an indirect

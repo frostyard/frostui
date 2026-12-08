@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "P6-S2's smoke test calls the unexported desktop.webViewOf and webViewAt and compares desktop.errNoWebView, but the plan ran it in the gallery's live test program, another package; a bridge in a non-test desktop file would break the dormancy guard. The test is now the desktop package's test-only native_live_windows_test.go, built with go test -c ./desktop and run by live-windows.ps1, as live.sh builds Linux's native-fixture; the gallery program joins the script in P6-S3.",
+  "evidence": "Owner re-review 1 of frostyard/frostui#259 at 407c33492353d2bf1709edb0a01ae36d4643347b: Not ready, 1 blocker at docs/plans/suite.md:377.",
+  "promoted_to": "AGENTS.md"
+}
