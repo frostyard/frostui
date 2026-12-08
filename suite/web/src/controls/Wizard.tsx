@@ -4,43 +4,68 @@ import { Button } from "./Button.js";
 import { PageHeader } from "./Card.js";
 import { useDesktop } from "./DesktopProvider.js";
 import { classes } from "./form-classes.js";
-import type { Step } from "./StepList.js";
-import { StepList } from "./StepList.js";
+import { type Step, StepList, type StepState } from "./StepList.js";
 import { TitleBar } from "./TitleBar.js";
 
 export type WizardDecision = { kind: "allow" } | { kind: "refuse"; reason?: string };
 type WizardGuard = () => WizardDecision | Promise<WizardDecision>;
 type ActionRequest = { perform: () => void; showRefusal: boolean };
 
-export interface WizardProps {
+export interface WizardAction {
+  id: string;
+  label: string;
+  onSelect: () => void;
+  guard?: WizardGuard;
+  disabled?: boolean;
+}
+
+interface WizardLabels {
+  steps: string;
+  progress: string;
+  stepStates?: Partial<Record<StepState, string>>;
+}
+
+interface WizardFrameProps {
   windowTitle: ReactNode;
   steps: readonly Step[];
   activeStepId: string;
-  labels: {
-    steps: string;
-    progress: string;
-    back: string;
-    next: string;
-    cancel: string;
-  };
+  focusActionId?: string;
   title: ReactNode;
   description?: ReactNode;
   hero?: ReactNode;
   children: ReactNode;
+  runningReason?: string;
+  className?: string;
+}
+
+interface DefaultFooterProps {
+  actions?: undefined;
+  labels: WizardLabels & { back: string; next: string; cancel: string };
   canAdvance?: WizardGuard;
   canCancel?: WizardGuard;
-  runningReason?: string;
   onBack: () => void;
   onNext: () => void;
   onCancel: () => void;
-  className?: string;
 }
+
+interface CustomFooterProps {
+  actions: readonly WizardAction[];
+  labels: WizardLabels;
+  canAdvance?: never;
+  canCancel?: never;
+  onBack?: never;
+  onNext?: never;
+  onCancel?: never;
+}
+
+export type WizardProps = WizardFrameProps & (DefaultFooterProps | CustomFooterProps);
 
 /** A frame that enforces app-owned navigation and window close policy. */
 export function Wizard({
   windowTitle,
   steps,
   activeStepId,
+  focusActionId,
   labels,
   title,
   description,
@@ -52,6 +77,7 @@ export function Wizard({
   onBack,
   onNext,
   onCancel,
+  actions,
   className,
 }: WizardProps) {
   const desktop = useDesktop();
@@ -59,6 +85,9 @@ export function Wizard({
   const [reason, setReason] = useState<string>();
   const currentRequest = useRef<ActionRequest | null>(null);
   const [action, setAction] = useState<{ request: ActionRequest; decision?: WizardDecision } | null>(null);
+  const previousStep = useRef(activeStepId);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Changing page or running state invalidates the current answer.
   useLayoutEffect(() => {
@@ -95,12 +124,23 @@ export function Wizard({
     else if (request.showRefusal) setReason(decision.reason);
   }, [action]);
 
-  function blocked() {
-    return running || currentRequest.current !== null;
-  }
+  useLayoutEffect(() => {
+    if (previousStep.current === activeStepId) return;
+    // A page change invalidates the request. Wait for the unlocked buttons
+    // to commit before deciding whether the app's focus target is enabled.
+    if (!running && action !== null) return;
+    previousStep.current = activeStepId;
+    const target =
+      focusActionId === undefined
+        ? undefined
+        : Array.from(footer.current?.querySelectorAll("button") ?? []).find(
+            (button) => button.dataset.actionId === focusActionId && !button.disabled,
+          );
+    (target ?? heading.current)?.focus();
+  }, [activeStepId, action, focusActionId, running]);
 
-  async function ask(guard: WizardGuard | undefined, perform: () => void, showRefusal = false) {
-    if (blocked()) return;
+  async function ask(guard: WizardGuard | undefined, perform: () => void, showRefusal: boolean, disabled?: boolean) {
+    if (running || disabled || currentRequest.current !== null) return;
     if (showRefusal) setReason(undefined);
     if (!guard) {
       perform();
@@ -119,16 +159,26 @@ export function Wizard({
   }
 
   const disabled = running || action !== null;
+  const footerActions: readonly WizardAction[] = actions ?? [
+    { id: "back", label: labels.back, onSelect: onBack },
+    { id: "next", label: labels.next, onSelect: onNext, ...(canAdvance && { guard: canAdvance }) },
+    { id: "cancel", label: labels.cancel, onSelect: onCancel, ...(canCancel && { guard: canCancel }) },
+  ];
   return (
     <div className={classes("frostui-wizard", className)} data-slot="wizard">
       <TitleBar>{windowTitle}</TitleBar>
       <div className="frostui-wizard-body">
         <div className="frostui-wizard-rail">
-          <StepList label={labels.steps} steps={steps} />
+          <StepList
+            label={labels.steps}
+            steps={steps}
+            currentStepId={activeStepId}
+            {...(labels.stepStates && { labels: labels.stepStates })}
+          />
         </div>
         <div className="frostui-wizard-page">
           <div>
-            <PageHeader title={title} description={description} />
+            <PageHeader title={title} description={description} headingProps={{ ref: heading, tabIndex: -1 }} />
             <Alert variant="inline" message={reason ?? ""} />
           </div>
           {hero != null && (
@@ -143,26 +193,23 @@ export function Wizard({
         {/* biome-ignore lint/a11y/noRedundantRoles: WebKit can drop list semantics when list markers are hidden. */}
         <ol role="list" aria-label={labels.progress} className="frostui-wizard-dots">
           {steps.map(({ id, label }) => (
-            <li key={id} aria-current={id === activeStepId ? "step" : undefined}>
+            <li key={id} data-current={id === activeStepId ? "" : undefined}>
               <span className="sr-only">{label}</span>
             </li>
           ))}
         </ol>
-        <div className="frostui-wizard-actions">
-          <Button
-            disabled={disabled}
-            onClick={() => {
-              if (!blocked()) onBack();
-            }}
-          >
-            {labels.back}
-          </Button>
-          <Button disabled={disabled} onClick={() => void ask(canAdvance, onNext, true)} variant="primary">
-            {labels.next}
-          </Button>
-          <Button disabled={disabled} onClick={() => void ask(canCancel, onCancel)} variant="quiet">
-            {labels.cancel}
-          </Button>
+        <div className="frostui-wizard-actions" ref={footer}>
+          {footerActions.map(({ id, label, onSelect, guard, disabled: unavailable }) => (
+            <Button
+              key={id}
+              data-action-id={id}
+              disabled={disabled || unavailable === true}
+              variant={actions ? "default" : id === "next" ? "primary" : id === "cancel" ? "quiet" : "default"}
+              onClick={() => void ask(guard, onSelect, actions !== undefined || id === "next", unavailable)}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
       </footer>
     </div>

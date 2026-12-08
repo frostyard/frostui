@@ -83,4 +83,4 @@ export { Toast, type ToastHandle, type ToastNotice, type ToastProps } from "./To
 export { ToggleGroup, type ToggleGroupProps } from "./ToggleGroup.js";
 export { Toolbar, type ToolbarAction, type ToolbarProps } from "./Toolbar.js";
 export { Tooltip, type TooltipProps } from "./Tooltip.js";
-export { Wizard, type WizardDecision, type WizardProps } from "./Wizard.js";
+export { Wizard, type WizardAction, type WizardDecision, type WizardProps } from "./Wizard.js";

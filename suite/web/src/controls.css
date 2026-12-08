@@ -542,6 +542,11 @@
   padding-block: var(--ui-pad-x);
 }
 
+.frostui-wizard-rail [aria-current="step"] > :first-child {
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+
 .frostui-wizard-page {
   display: grid;
   align-content: start;
@@ -591,7 +596,7 @@
   border-radius: 50%;
 }
 
-.frostui-wizard-dots > [aria-current="step"] {
+.frostui-wizard-dots > [data-current] {
   border-color: var(--ui-primary);
   background: var(--ui-primary);
 }

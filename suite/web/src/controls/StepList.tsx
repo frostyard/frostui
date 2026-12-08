@@ -24,11 +24,12 @@ export interface StepListProps {
   label: string;
   steps: readonly Step[];
   labels?: Partial<Record<StepState, string>>;
+  currentStepId?: string;
   now?: () => number;
 }
 
 /** An ordered list of app-owned steps. One timer refreshes all running steps. */
-export function StepList({ label, steps, labels, now = Date.now }: StepListProps) {
+export function StepList({ label, steps, labels, currentStepId, now = Date.now }: StepListProps) {
   const ticking = steps.some((step) => step.state === "running" && step.startedAt !== undefined);
   const [time, setTime] = useState<number>();
 
@@ -52,7 +53,7 @@ export function StepList({ label, steps, labels, now = Date.now }: StepListProps
             : step.elapsedMs;
         const seconds = elapsed === undefined ? undefined : Math.max(0, Math.floor(elapsed / 1000));
         return (
-          <li key={step.id} data-state={step.state}>
+          <li key={step.id} data-state={step.state} aria-current={step.id === currentStepId ? "step" : undefined}>
             <span>{step.label}</span>
             <span className="ui-step-state">{labels?.[step.state] ?? stateLabels[step.state]}</span>
             {seconds !== undefined && (

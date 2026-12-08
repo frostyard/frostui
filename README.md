@@ -33,7 +33,8 @@ title-bar toolbar with a resizable sidebar and panes that open as sheets
 in narrow windows. Its [`CommandCenter`](docs/specs/suite-web.md#commandcenter)
 combines a page rail, command palette, optional console and status bar.
 Its [`Wizard`](docs/specs/suite-web.md#wizard) shows app-owned steps and pages,
-awaits the app's Next and Cancel decisions, and guards window close while a step runs.
+supports app-defined footer actions and focus when the page changes,
+and guards window close while a step runs.
 Apps can feed the command center's console and the web
 [job card](docs/specs/suite-web.md#jobs) from the suite's
 [serial Go queue](docs/specs/suite.md#jobs). The [Go desktop core](docs/specs/suite.md#desktop)
