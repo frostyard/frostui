@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite/desktop",
+  "correction": "Observe logout hold Close write failures separately from portal replies, and retire the monitor on transport failure.",
+  "evidence": "Round 1 cross-review and lens addendum, frostyard/frostui head d27bdb5ff1c547760fd83afe507446b59395a3a1, B3",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

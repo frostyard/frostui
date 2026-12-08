@@ -111,6 +111,20 @@ type roleConfig struct {
 	page string
 }
 
+// windowMutex lets the lock fixtures synchronize a blocked acquisition
+// while retaining the same mutex used by real window work.
+type windowMutex struct {
+	sync.Mutex
+	beforeLock func()
+}
+
+func (m *windowMutex) Lock() {
+	if m.beforeLock != nil {
+		m.beforeLock()
+	}
+	m.Mutex.Lock()
+}
+
 // Desktop owns the role windows of one Wails application.
 type Desktop struct {
 	app        *application.App
@@ -128,7 +142,7 @@ type Desktop struct {
 	quit       func()
 	notify     notificationSender
 
-	mu            sync.Mutex
+	mu            windowMutex
 	scheme        string
 	nextID        uint64
 	opened        map[string]*roleWindow
