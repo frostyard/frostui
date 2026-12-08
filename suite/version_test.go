@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -367,6 +368,132 @@ func TestSuite0110ChangelogDisclosesShells(t *testing.T) {
 		err := suite0110Disclosures(newer + older)
 		if err == nil || err.Error() != "changelog has no 0.11.0 section" {
 			t.Fatalf("disclosure check reported %v, want missing 0.11.0 section", err)
+		}
+	})
+}
+
+const suite0120Pending = "**Pending for 0.12.0**"
+
+var suite0120Dated = regexp.MustCompile(`^## 0\.12\.0 \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
+
+func suite0120Disclosures(changelog string) error {
+	var section []string
+	for _, line := range strings.Split(changelog, "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if section != nil {
+			if releaseHeading.MatchString(line) || pendingReleaseHeading.MatchString(line) {
+				break
+			}
+			section = append(section, line)
+		} else if line == suite0120Pending || suite0120Dated.MatchString(line) {
+			section = []string{}
+		}
+	}
+	if section == nil {
+		return errors.New("changelog has no 0.12.0 section")
+	}
+
+	entries := strings.Split("\n"+strings.Join(section, "\n"), "\n- ")
+	for i, entry := range entries {
+		entries[i] = strings.Join(strings.Fields(entry), " ")
+	}
+	var missing []error
+	for _, disclosure := range []struct {
+		name  string
+		terms []string
+	}{
+		{"GTK 4 Linux page-policy limits", []string{
+			"On GTK 4 Linux builds with cgo, WebKitGTK restricts navigation to the app origin and refuses new WebView windows.",
+			"On those GTK builds, native new-window requests and Wails browser opens require a completed press",
+			"Other builds, including Windows and macOS, still enforce CSP on assets and routes.",
+			"`desktop.New` rejects routes marked `AppRoute.Untrusted` on those builds.",
+		}},
+		{"required web Desktop adapter methods", []string{
+			"The web `Desktop` interface now requires `print`, `openFile`, `saveFile`, `onFileDrop`, `launch`, `notify` and `setScheme`.",
+			"Injected 0.11.0 custom adapters and test doubles must implement all seven methods.",
+			"`FileDrop`, `NotificationRequest`, `OpenFileRequest` and `SaveFileRequest` types.",
+			"`Chrome` adds optional `accent`, `scheme` and `nativeDoubleClick` fields.",
+		}},
+		{"host-served Wails runtime and optional peer", []string{
+			"`@wailsio/runtime` ^3.0.0 as an optional peer.",
+			"The adapter imports the host-served `/wails/runtime.js` in a top-level Wails window, independently of the npm peer.",
+		}},
+	} {
+		found := slices.ContainsFunc(entries, func(entry string) bool {
+			for _, term := range disclosure.terms {
+				if !strings.Contains(entry, term) {
+					return false
+				}
+			}
+			return true
+		})
+		if !found {
+			missing = append(missing, fmt.Errorf("0.12.0 changelog must disclose %s", disclosure.name))
+		}
+	}
+	return errors.Join(missing...)
+}
+
+func TestSuite0120ChangelogDisclosesDesktop(t *testing.T) {
+	t.Run("real changelog", func(t *testing.T) {
+		changelog, err := os.ReadFile("web/CHANGELOG.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := suite0120Disclosures(string(changelog)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	const policy = "- On GTK 4 Linux builds with cgo, WebKitGTK restricts navigation to the\n" +
+		"  app origin and refuses new WebView windows. On those GTK builds, native\n" +
+		"  new-window requests and Wails browser opens require a completed press.\n" +
+		"  Other builds, including Windows and macOS, still enforce CSP on assets and routes.\n" +
+		"  `desktop.New` rejects routes marked `AppRoute.Untrusted` on those builds.\n"
+	const adapters = "- The web `Desktop` interface now requires `print`, `openFile`, `saveFile`,\n" +
+		"  `onFileDrop`, `launch`, `notify` and `setScheme`. Injected 0.11.0 custom\n" +
+		"  adapters and test doubles must implement all seven methods. The package adds\n" +
+		"  `FileDrop`, `NotificationRequest`, `OpenFileRequest` and `SaveFileRequest` types.\n" +
+		"  `Chrome` adds optional `accent`, `scheme` and `nativeDoubleClick` fields.\n"
+	const runtime = "- The web package declares `@wailsio/runtime` ^3.0.0 as an optional peer.\n" +
+		"  The adapter imports the host-served `/wails/runtime.js` in a top-level\n" +
+		"  Wails window, independently of the npm peer.\n"
+	const complete = policy + adapters + runtime
+	const newer = "# Changelog\n\n**Pending for 0.13.0**\n\n" + complete
+	const older = "\n## 0.11.0 (2026-12-06)\n\n" + complete
+
+	for _, heading := range []struct{ name, text string }{
+		{"pending", suite0120Pending},
+		{"dated", "## 0.12.0 (2026-12-08)"},
+	} {
+		for _, tc := range []struct{ name, body, want string }{
+			{"complete", complete, ""},
+			{"missing policy", adapters + runtime, "GTK 4 Linux page-policy limits"},
+			{"incorrect policy", strings.Replace(complete, "On GTK 4 Linux builds with cgo", "On every Wails build", 1), "GTK 4 Linux page-policy limits"},
+			{"missing adapter requirements", policy + runtime, "required web Desktop adapter methods"},
+			{"incorrect adapter requirements", strings.Replace(complete, "now requires", "can optionally implement", 1), "required web Desktop adapter methods"},
+			{"missing runtime", policy + adapters, "host-served Wails runtime and optional peer"},
+			{"incorrect runtime", strings.Replace(complete, "host-served `/wails/runtime.js`", "installed npm peer", 1), "host-served Wails runtime and optional peer"},
+		} {
+			t.Run(heading.name+"/"+tc.name, func(t *testing.T) {
+				err := suite0120Disclosures(newer + "\n" + heading.text + "\n\n### Changed\n\n" + tc.body + older)
+				if tc.want == "" {
+					if err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				want := "0.12.0 changelog must disclose " + tc.want
+				if err == nil || err.Error() != want {
+					t.Fatalf("disclosure check reported %v, want %q", err, want)
+				}
+			})
+		}
+	}
+	t.Run("missing 0.12.0 section", func(t *testing.T) {
+		err := suite0120Disclosures(newer + older)
+		if err == nil || err.Error() != "changelog has no 0.12.0 section" {
+			t.Fatalf("disclosure check reported %v, want missing 0.12.0 section", err)
 		}
 	})
 }
