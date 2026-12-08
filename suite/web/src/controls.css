@@ -85,7 +85,13 @@
 }
 
 .frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] {
-  max-inline-size: 100%;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+/* Keep Close visible while the other caption buttons give up space. */
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"]:has([data-window-button="close"]) {
+  min-inline-size: min(46px, 100%);
 }
 
 .frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] > [role="group"] {
@@ -100,11 +106,17 @@
 .frostui-title-bar[data-platform="windows"] [data-window-button] {
   display: grid;
   place-items: center;
-  flex: none;
+  flex: 0 1 46px;
   width: 46px;
+  min-width: 0;
   max-width: 100%;
   height: auto;
+  overflow: hidden;
   color: var(--text-secondary);
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button="close"] {
+  flex-shrink: 0;
 }
 
 .frostui-title-bar[data-platform="windows"] [data-window-button]:hover {

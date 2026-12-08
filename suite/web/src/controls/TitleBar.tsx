@@ -54,23 +54,31 @@ export function TitleBar({ children, className }: TitleBarProps) {
     if (platform === "browser" || order.length === 0) return null;
     return (
       <div data-slot="title-bar-buttons" data-side={side} data-title-bar-no-drag="">
-        {order.map((button) => {
-          const { label, mark, kind } = buttons[button];
-          return (
-            <Button
-              key={button}
-              variant="icon"
-              aria-label={label}
-              title={label}
-              data-window-button={button}
-              onClick={() => void desktop.window({ kind })}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path d={mark} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </Button>
-          );
-        })}
+        {platform === "windows" ? (
+          <WindowsCaptionButtons
+            order={order}
+            maximized={maximized}
+            onWindow={(command) => void desktop.window(command)}
+          />
+        ) : (
+          order.map((button) => {
+            const { label, mark, kind } = buttons[button];
+            return (
+              <Button
+                key={button}
+                variant="icon"
+                aria-label={label}
+                title={label}
+                data-window-button={button}
+                onClick={() => void desktop.window({ kind })}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d={mark} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Button>
+            );
+          })
+        )}
       </div>
     );
   }
@@ -84,15 +92,9 @@ export function TitleBar({ children, className }: TitleBarProps) {
       onDoubleClick={platform === "browser" || nativeDoubleClick ? undefined : onDoubleClick}
       onContextMenu={platform === "windows" && windowMenu ? onContextMenu : undefined}
     >
-      {platform !== "windows" && captionButtons("left", layout.left)}
+      {captionButtons("left", layout.left)}
       <div data-slot="title-bar-content">{children}</div>
-      {platform === "windows"
-        ? layout.right.length > 0 && (
-            <div data-slot="title-bar-buttons" data-side="right" data-title-bar-no-drag="">
-              <WindowsCaptionButtons maximized={maximized} onWindow={(command) => void desktop.window(command)} />
-            </div>
-          )
-        : captionButtons("right", layout.right)}
+      {captionButtons("right", layout.right)}
     </header>
   );
 }

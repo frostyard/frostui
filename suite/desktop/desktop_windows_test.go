@@ -3,6 +3,9 @@ package desktop
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -52,9 +55,54 @@ func TestWindowsPopupMenuAnswersNull(t *testing.T) {
 	}
 }
 
-func TestWindowsRoleWindow(t *testing.T) {
+// Windows startup uses Wails' process-wide singleton. Run these fixtures
+// in their own processes so native-boundary hooks cannot affect other tests.
+func windowsFixtureChild(t *testing.T) bool {
+	t.Helper()
+	const child = "FROSTUI_WINDOWS_FIXTURE"
+	if os.Getenv(child) == t.Name() {
+		return true
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+	cmd.Env = append(os.Environ(), child+"="+t.Name())
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("Windows fixture: %v\n%s", err, output)
+	}
+	return false
+}
+
+func TestWindowsStartup(t *testing.T) {
+	if !windowsFixtureChild(t) {
+		return
+	}
+
 	role := Role{Name: "main", Width: 1200, Height: 780, MinWidth: 500, MinHeight: 400}
 	d := fixtureDesktop(t, Options{CSD: true, Roles: []Role{role}})
+	create, invoke := d.create, d.invoke
+	rgb, dark := "rgb(0,120,212)", true
+	readWindowsTheme = func() (string, bool) { return rgb, dark }
+	var themeChanged func(*application.ApplicationEvent)
+	listenWindowsTheme = func(_ *application.EventManager, event events.ApplicationEventType, handler func(*application.ApplicationEvent)) func() {
+		if event != events.Windows.SystemThemeChanged {
+			t.Errorf("Windows theme listener event = %v, want SystemThemeChanged", event)
+		}
+		themeChanged = handler
+		return func() {}
+	}
+	var service *pageDesktop
+	if err := d.startWails(func(o application.Options) *application.App {
+		service = o.Services[0].Instance().(*pageDesktop)
+		o.SingleInstance = nil
+		return application.New(o)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.create, d.invoke = create, invoke
+	if d.fitInitialSize == nil || reflect.ValueOf(d.fitInitialSize).Pointer() != reflect.ValueOf(fitScreen).Pointer() {
+		t.Error("Wails startup did not install the Windows work-area fitter")
+	}
+	// The fitter selected at startup is now known. Supply fixed work-area
+	// dimensions for the role-options assertion instead of reading a monitor.
 	d.fitInitialSize = func(width, height int) (int, int) {
 		return fitWorkArea(width, height, 1100, 340, 96)
 	}
@@ -65,37 +113,90 @@ func TestWindowsRoleWindow(t *testing.T) {
 		t.Fatalf("unexpected Windows window options: %+v", o)
 	}
 	ctx := context.WithValue(t.Context(), application.WindowKey, w)
-	service := newPageDesktop(d)
-	service.appearance = func(context.Context) (string, uint32) { return "#0078d4", 1 }
 	chrome, err := service.Chrome(ctx)
 	if err != nil || !chrome.WindowMenu || chrome.Accent != "#0078d4" || chrome.Scheme != "dark" ||
 		!slices.Equal(chrome.Layout.Right, []string{"minimize", "maximize", "close"}) ||
 		chrome.DoubleClick == nil || *chrome.DoubleClick != "toggleMaximize" {
 		t.Fatalf("unexpected Windows chrome: %+v, %v", chrome, err)
 	}
+	if themeChanged == nil {
+		t.Fatal("Wails startup did not register the Windows theme listener")
+	}
+	rgb, dark = "rgb(16,32,48)", false
+	themeChanged(nil)
+	const change = `window.dispatchEvent(new Event("frostui:chrome-change"))`
+	if !slices.Equal(w.scripts, []string{change}) {
+		t.Fatalf("system theme change sent %v, want a Chrome notification", w.scripts)
+	}
+	chrome, err = service.Chrome(ctx)
+	if err != nil || chrome.Accent != "#102030" || chrome.Scheme != "light" {
+		t.Fatalf("Windows Chrome after system theme change = %+v, %v", chrome, err)
+	}
 }
 
-func TestWindowsTaskbarWindowKeepsItsOwner(t *testing.T) {
+func TestWindowsTaskbarCount(t *testing.T) {
+	if !windowsFixtureChild(t) {
+		return
+	}
+	count, reads := 3, 0
 	d := fixtureDesktop(t, Options{
 		Roles: []Role{{Name: "main"}, {Name: "alternate"}},
-		Tray:  TrayCallbacks{Count: func() int { return 1 }},
+		Tray:  TrayCallbacks{Count: func() int { reads++; return count }},
+	})
+	d.app = new(application.App)
+	var pending []func() (application.Window, int64)
+	dispatchTaskbarOverlay = func(_ *Desktop, current func() (application.Window, int64)) {
+		pending = append(pending, current)
+	}
+	delivered := func(stage string, wantCalls int, owner application.Window, wantCount int64) {
+		t.Helper()
+		if len(pending) != wantCalls {
+			t.Fatalf("%s: queued %d overlays, want %d", stage, len(pending), wantCalls)
+		}
+		for _, current := range pending {
+			if gotOwner, gotCount := current(); gotOwner != owner || gotCount != wantCount {
+				t.Fatalf("%s: overlay = (%v, %d), want (%v, %d)", stage, gotOwner, gotCount, owner, wantCount)
+			}
+		}
+		pending = nil
+	}
+
+	d.startTray()
+	if reads != 1 || d.tray != nil || d.trayCount.Load() != 3 {
+		t.Fatalf("no-icon startup: count reads = %d, tray = %v, cached count = %d", reads, d.tray, d.trayCount.Load())
+	}
+	restore := afterFixtureCreation(d, func(w *fakeWindow) {
+		w.emit(events.Common.WindowShow)
+		delivered("shown before registration", 0, nil, 0)
 	})
 	alternate := openFixture(t, d, "alternate", "", nil)
-	if got := d.taskbarWindow(); got != nil {
-		t.Fatalf("taskbar owner before readiness = %v, want nil", got)
-	}
-	alternate.emit(events.Common.WindowRuntimeReady)
-	if got := d.taskbarWindow(); got != alternate {
-		t.Fatalf("first taskbar owner = %v, want the ready window", got)
-	}
+	restore()
+	delivered("shown window registered", 1, alternate, 3)
+
 	main := openFixture(t, d, "main", "", nil)
+	delivered("second window opened", 1, alternate, 3)
 	main.emit(events.Common.WindowRuntimeReady)
-	if got := d.taskbarWindow(); got != alternate {
-		t.Fatalf("second window took the taskbar badge from its owner: %v", got)
-	}
+	delivered("second window ready", 1, alternate, 3)
+
+	count = 9
+	d.RefreshTray()
+	count = 14
+	d.RefreshTray()
+	delivered("refreshes use the latest count", 2, alternate, 14)
 	alternate.Close()
-	if got := d.taskbarWindow(); got != main {
-		t.Fatalf("taskbar owner after close = %v, want the remaining window", got)
+	delivered("owner closed", 1, main, 14)
+	count = 0
+	d.RefreshTray()
+	delivered("zero reaches the overlay", 1, main, 0)
+
+	const hwnd w32.HWND = 17
+	cleared := false
+	err := setTaskbarCount(func(window w32.HWND, icon w32.HICON, description *uint16) error {
+		cleared = window == hwnd && icon == 0 && description == nil
+		return nil
+	}, hwnd, 0)
+	if err != nil || !cleared {
+		t.Fatalf("zero did not clear the taskbar icon: cleared = %v, err = %v", cleared, err)
 	}
 }
 

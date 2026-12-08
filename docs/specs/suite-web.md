@@ -139,9 +139,9 @@ It wraps a title or toolbar passed as children and reads the current chrome
 from its `DesktopProvider`. It draws the left and right lists in order,
 using physical sides. Maximize becomes Restore while maximized. Each
 caption button sends its window command through the adapter. Windows uses
-the flat `WindowControls` caption buttons and keeps Close on the right
-when space runs short. Browser chrome
-has no caption buttons or window gestures.
+flat `WindowControls` caption buttons on the sides specified by the layout.
+When space runs short, the other caption buttons shrink to keep Close visible
+on its specified side. Browser chrome has no caption buttons or window gestures.
 
 The desktop bar is a window drag surface through the inherited
 `--wails-draggable` CSS property in `./controls.css`. A primary double

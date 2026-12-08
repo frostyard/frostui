@@ -32,15 +32,24 @@ func desktopOptions(o *application.Options, options Options, cacheDir func() (st
 	}
 }
 
+var (
+	listenWindowsTheme = (*application.EventManager).OnApplicationEvent
+	readWindowsTheme   = func() (string, bool) {
+		rgb, _ := w32.GetAccentColor()
+		return rgb, w32.IsCurrentlyDarkMode()
+	}
+	dispatchTaskbarOverlay = (*Desktop).showTaskbarOverlay
+)
+
 func (d *Desktop) watchWindowsChrome() {
-	d.app.Event.OnApplicationEvent(events.Windows.SystemThemeChanged, func(*application.ApplicationEvent) {
+	listenWindowsTheme(d.app.Event, events.Windows.SystemThemeChanged, func(*application.ApplicationEvent) {
 		d.broadcastChromeChange()
 	})
 }
 
 func windowsAppearance(context.Context) (string, uint32) {
-	rgb, _ := w32.GetAccentColor()
-	if w32.IsCurrentlyDarkMode() {
+	rgb, dark := readWindowsTheme()
+	if dark {
 		return rgbHex(rgb), 1
 	}
 	return rgbHex(rgb), 2
@@ -153,8 +162,14 @@ func (d *Desktop) updateTaskbarCount() {
 	if d.app == nil || d.options.Tray.Count == nil || d.lifetime.Err() != nil || d.taskbarWindow() == nil {
 		return
 	}
+	dispatchTaskbarOverlay(d, func() (application.Window, int64) {
+		return d.taskbarWindow(), d.trayCount.Load()
+	})
+}
+
+func (d *Desktop) showTaskbarOverlay(current func() (application.Window, int64)) {
 	application.InvokeAsync(func() {
-		window := d.taskbarWindow()
+		window, count := current()
 		if window == nil {
 			return
 		}
@@ -162,21 +177,25 @@ func (d *Desktop) updateTaskbarCount() {
 		if hwnd == 0 {
 			return
 		}
-		if err := setTaskbarCount(hwnd, d.trayCount.Load()); err != nil {
+		if err := showTaskbarCount(hwnd, count); err != nil {
 			d.app.Logger.Warn("updating taskbar count", "err", err)
 		}
 	})
 }
 
-func setTaskbarCount(hwnd w32.HWND, count int64) error {
+func showTaskbarCount(hwnd w32.HWND, count int64) error {
 	list, err := w32.NewTaskbarList3()
 	if err != nil {
 		return err
 	}
 	defer list.Release()
+	return setTaskbarCount(list.SetOverlayIcon, hwnd, count)
+}
+
+func setTaskbarCount(setOverlay func(w32.HWND, w32.HICON, *uint16) error, hwnd w32.HWND, count int64) error {
 	label := badgeLabel(count)
 	if label == "" {
-		return list.SetOverlayIcon(hwnd, 0, nil)
+		return setOverlay(hwnd, 0, nil)
 	}
 	data, err := badgePNG(label, w32.GetSystemMetrics(w32.SM_CXSMICON))
 	if err != nil {
@@ -191,5 +210,5 @@ func setTaskbarCount(hwnd w32.HWND, count int64) error {
 	}
 	defer w32.DestroyIcon(icon)
 	description, _ := syscall.UTF16PtrFromString(fmt.Sprint(count))
-	return list.SetOverlayIcon(hwnd, icon, description)
+	return setOverlay(hwnd, icon, description)
 }

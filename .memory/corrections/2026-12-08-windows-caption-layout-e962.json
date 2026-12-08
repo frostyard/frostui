@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite/web",
+  "correction": "Assert Windows TitleBar draws exactly the left and right Chrome button lists in order, including close-only and left Close.",
+  "evidence": "p-wak-P6-S1, round 1 cross-review of frostyard/frostui head c66cda882ded208d7e80e7c276d322bfebb96e6f, B4",
+  "promoted_to": "suite/web/test/TitleBar.test.tsx#TitleBar: Windows honors the $name layout"
+}

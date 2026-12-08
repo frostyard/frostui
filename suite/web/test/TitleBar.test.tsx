@@ -109,6 +109,39 @@ it("TitleBar: Windows uses caption buttons and sends a right click on the bar to
   expect(desktop.window.mock.calls).toEqual([[{ kind: "toggleMaximize" }], [{ kind: "windowMenu", x: 45, y: 10 }]]);
 });
 
+it.each([
+  { name: "close only", layout: chromeLayouts["close-only"], left: [], right: ["Close"] },
+  { name: "left Close", layout: { left: ["close"], right: [] }, left: ["Close"], right: [] },
+  {
+    name: "custom order",
+    layout: { left: ["maximize"], right: ["close", "minimize"] },
+    left: ["Maximize"],
+    right: ["Close", "Minimize"],
+  },
+] satisfies { name: string; layout: Chrome["layout"]; left: string[]; right: string[] }[])(
+  "TitleBar: Windows honors the $name layout",
+  ({ layout, left, right }) => {
+    render(scene(fixture(layout, { platform: "windows" })));
+    const bar = screen.getByRole("banner");
+    const content = within(bar).getByText("Documents");
+    for (const [side, expected, group] of [
+      ["left", left, content.previousElementSibling],
+      ["right", right, content.nextElementSibling],
+    ] as const) {
+      if (expected.length === 0) {
+        expect(group).toBeNull();
+        continue;
+      }
+      expect(group?.getAttribute("data-side")).toBe(side);
+      expect(
+        within(group as HTMLElement)
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label")),
+      ).toEqual(expected);
+    }
+  },
+);
+
 it("TitleBar: the drag region excludes controls", () => {
   const content = (
     <>
