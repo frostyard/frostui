@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "Frostmail's TestTheWebViewIsFound reads native.views and asserts the policy's registrations, which P6-S2 does not install. The adapted test runs in a real test-owned WebView2 window with the production refusal on, keeps the field lookup and the bad field, and its policy check moves to P6-S3.",
+  "evidence": "Owner review of frostyard/frostui#259 at f57e71675ea840e40463270e8cc7795c12262e5a: Not ready, 3 blockers at docs/plans/suite.md:366-368 and 377.",
+  "promoted_to": "AGENTS.md"
+}

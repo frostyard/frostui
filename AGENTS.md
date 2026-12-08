@@ -412,6 +412,22 @@ shows the exact mutant failing on an assertion. The guard names each
 exception the passing baseline keeps (such as an adapter that only
 declares the connection) and forbids call sites that start the code.
 
+For a plan step that ports code from a pinned source, the step takes
+each helper, test helpers included, with its first exercised caller: its
+size-table row lists only what the step's own acceptance runs, found by
+following the calls in the source, not by a line range. A ported test
+drops the assertions on state that a later step installs, and that step
+adds them back. A test that calls a package's unexported code lives in
+that package as a test-only file, built and run the way the existing
+live fixtures are (`go test -c` of the package), never through a bridge
+in a non-test file. A helper that a step's tests reach while production does
+not stays dormant under the dormant-code rule above; its guard rejects
+any reference outside the helper's declaration (a call, a function or
+method value, a callback registration), with a direct and an indirect
+mutant in its fixture. The step that brings its first production caller
+narrows that guard
+(`.memory/corrections/2026-12-08-pr-259-helpers-come-with-their-callers.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository
