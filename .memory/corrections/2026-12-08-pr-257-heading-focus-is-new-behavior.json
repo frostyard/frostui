@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "The plan said focus goes to the page heading 'as today', but the Wizard has no focus code: ChairLift's fixture saw heading focus from its own page. Focus on a page change is new behavior, and the step specifies and tests its fallback to the heading for no named action, a missing one and a disabled one.",
+  "evidence": "Owner review of frostyard/frostui#257 at 2ed6fdcbec1342509a03ed481832215d6cdc748d: Not ready, 4 blockers at docs/plans/suite.md:375.",
+  "promoted_to": "AGENTS.md"
+}

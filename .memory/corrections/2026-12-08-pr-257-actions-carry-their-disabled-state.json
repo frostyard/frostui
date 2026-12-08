@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "A footer action list without a disabled state cannot express #207's first item: hiding Back or refusing it in a guard is not a visible, disabled Back. Each action takes an optional disabled flag, and a test asserts that a visible, disabled action cannot run.",
+  "evidence": "Owner review of frostyard/frostui#257 at 2ed6fdcbec1342509a03ed481832215d6cdc748d: Not ready, 4 blockers at docs/plans/suite.md:375.",
+  "promoted_to": "AGENTS.md"
+}
