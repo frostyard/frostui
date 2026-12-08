@@ -9,7 +9,7 @@ import { TitleBar } from "./TitleBar.js";
 
 export type WizardDecision = { kind: "allow" } | { kind: "refuse"; reason?: string };
 type WizardGuard = () => WizardDecision | Promise<WizardDecision>;
-type ActionRequest = { perform: () => void; showRefusal: boolean };
+type ActionRequest = { perform: () => void; showRefusal: boolean; customActionId: string | undefined };
 
 export interface WizardAction {
   id: string;
@@ -120,9 +120,13 @@ export function Wizard({
     if (currentRequest.current !== request) return;
     currentRequest.current = null;
     setAction(null);
+    if (request.customActionId !== undefined) {
+      const current = actions?.find(({ id }) => id === request.customActionId);
+      if (!current || current.disabled) return;
+    }
     if (decision.kind === "allow") request.perform();
     else if (request.showRefusal) setReason(decision.reason);
-  }, [action]);
+  }, [action, actions]);
 
   useLayoutEffect(() => {
     if (previousStep.current === activeStepId) return;
@@ -139,14 +143,16 @@ export function Wizard({
     (target ?? heading.current)?.focus();
   }, [activeStepId, action, focusActionId, running]);
 
-  async function ask(guard: WizardGuard | undefined, perform: () => void, showRefusal: boolean, disabled?: boolean) {
+  async function ask({ id, guard, onSelect, disabled }: WizardAction) {
     if (running || disabled || currentRequest.current !== null) return;
+    const custom = actions !== undefined;
+    const showRefusal = custom || id === "next";
     if (showRefusal) setReason(undefined);
     if (!guard) {
-      perform();
+      onSelect();
       return;
     }
-    const request = { perform, showRefusal };
+    const request = { perform: onSelect, showRefusal, customActionId: custom ? id : undefined };
     currentRequest.current = request;
     setAction({ request });
     let decision: WizardDecision;
@@ -199,17 +205,20 @@ export function Wizard({
           ))}
         </ol>
         <div className="frostui-wizard-actions" ref={footer}>
-          {footerActions.map(({ id, label, onSelect, guard, disabled: unavailable }) => (
-            <Button
-              key={id}
-              data-action-id={id}
-              disabled={disabled || unavailable === true}
-              variant={actions ? "default" : id === "next" ? "primary" : id === "cancel" ? "quiet" : "default"}
-              onClick={() => void ask(guard, onSelect, actions !== undefined || id === "next", unavailable)}
-            >
-              {label}
-            </Button>
-          ))}
+          {footerActions.map((footerAction) => {
+            const { id, label, disabled: unavailable } = footerAction;
+            return (
+              <Button
+                key={id}
+                data-action-id={id}
+                disabled={disabled || unavailable === true}
+                variant={actions ? "default" : id === "next" ? "primary" : id === "cancel" ? "quiet" : "default"}
+                onClick={() => void ask(footerAction)}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
       </footer>
     </div>

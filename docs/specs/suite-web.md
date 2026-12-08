@@ -276,7 +276,10 @@ renders one rail and one footer from the app's props.
 - While any step has state `"running"`, or while any guard is pending, all
   footer buttons are disabled and no footer action can run. Changing
   `activeStepId` or entering or leaving the running state invalidates a
-  pending answer. Unmounting discards it.
+  pending answer. Unmounting discards it. On the same step, the footer
+  stays locked until the guard settles. The frame applies a custom guard
+  answer only if the committed action list still has an enabled action
+  with the same ID.
 - For each [Desktop close request](#desktop), the wizard answers the
   request's ID. It refuses while any step is running, passing the app's
   localized `runningReason` when supplied. It allows close while idle,

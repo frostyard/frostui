@@ -398,8 +398,10 @@ it("Wizard: the rail marks the active step", () => {
   expect(screen.getByRole("list", { name: labels.progress }).querySelector("[aria-current]")).toBeNull();
   const css = read("controls.css");
   const marker = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\]\s*\{/);
+  expect(marker).toHaveLength(1);
   expect(marker[0]).toMatch(/border-inline-start:\s*2px solid var\(--ui-primary\);/);
   const styles = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\] > :first-child\s*\{/);
+  expect(styles).toHaveLength(1);
   expect(styles[0]).toMatch(/font-weight:\s*600;/);
 });
 
@@ -515,6 +517,47 @@ it("Wizard: a pending guard locks every action", async () => {
   fireEvent.click(action("Exit"));
   expect(exit).toHaveBeenCalledOnce();
 });
+
+it.each(["custom", "default"])("Wizard: focus selects Next by ID among enabled %s actions", (mode) => {
+  const { update } =
+    mode === "custom"
+      ? renderCustomWizard({
+          actions: [
+            { id: "back", label: "Back", onSelect: vi.fn() },
+            { id: "next", label: "Next", onSelect: vi.fn() },
+          ],
+        })
+      : renderWizard();
+  update({ activeStepId: "review", title: "Review", focusActionId: "next" });
+  expect(action("Back").disabled).toBe(false);
+  expect(action("Next").disabled).toBe(false);
+  expect(document.activeElement).toBe(action("Next"));
+});
+
+it.each(["disabled", "removed"])(
+  "Wizard: a pending custom action cannot run if %s on the same step",
+  async (change) => {
+    const validation = deferredDecision();
+    const onSelect = vi.fn();
+    const exit = vi.fn();
+    const next = { id: "next", label: "Next", onSelect, guard: () => validation.promise };
+    const other = { id: "exit", label: "Exit", onSelect: exit };
+    const { update } = renderCustomWizard({ actions: [next, other] });
+
+    fireEvent.click(action("Next"));
+    expect(action("Exit").disabled).toBe(true);
+    update({ actions: change === "disabled" ? [{ ...next, disabled: true }, other] : [other] });
+    expect(action("Exit").disabled).toBe(true);
+    fireEvent.click(action("Exit"));
+    expect(exit).not.toHaveBeenCalled();
+
+    await validation.answer({ kind: "allow" });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(action("Exit").disabled).toBe(false);
+    fireEvent.click(action("Exit"));
+    expect(exit).toHaveBeenCalledOnce();
+  },
+);
 
 it("Wizard: focus moves to the named action on a page change", async () => {
   const validation = deferredDecision();

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "Wizard custom action guards",
+  "correction": "Recheck the guarded action's ID and eligibility in the committed action list at settlement. Exercise disabling and removing the action on the same step while the other actions stay locked until the guard settles.",
+  "evidence": "frostyard/frostui fix/p-wak-p6-s0-wizard-actions, review round 2 owner blocker at head 266c72d81cd7555229656eba4ba0da85ce39961d.",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}
