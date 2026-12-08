@@ -158,6 +158,11 @@
       "why": "auth: authenticates the session portal owner and scopes signals to the monitor's session"
     },
     {
+      "glob": "suite/desktop/system_quit_other.go",
+      "level": "L2",
+      "why": "auth: keeps the Linux session portal route disabled on other platforms"
+    },
+    {
       "glob": "suite/desktop/service.go",
       "level": "L2",
       "why": "auth: restricts page-facing window commands and native dialogs to their calling role window"

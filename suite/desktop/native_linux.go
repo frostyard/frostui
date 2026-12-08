@@ -35,10 +35,7 @@ import (
 
 const nativePolicyProven = true
 
-// The startup guard replaces the connector in an isolated test process.
-var connectSystemQuitBus = openSystemQuitBus
-
-func openSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessionPortalBus, error) {
+func sessionPortalSocket(ctx context.Context) (net.Conn, error) {
 	cancel := C.g_cancellable_new()
 	defer C.g_object_unref(C.gpointer(unsafe.Pointer(cancel)))
 	done := make(chan struct{})
@@ -65,11 +62,10 @@ func openSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessio
 	file := os.NewFile(uintptr(fd), "session bus")
 	conn, err := net.FileConn(file)
 	err = errors.Join(err, file.Close())
-	if conn == nil {
-		return nil, err
+	if err != nil && conn != nil {
+		return nil, errors.Join(err, conn.Close())
 	}
-	bus, connectErr := newPortalConnection(conn, receive)
-	return bus, errors.Join(err, connectErr)
+	return conn, err
 }
 
 var nativeDesktop atomic.Pointer[Desktop]

@@ -17,9 +17,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -259,6 +261,68 @@ func checkNativeStartup() error {
 	if click := value.FieldByName("clickHandler"); !click.IsValid() || click.Pointer() != reflect.ValueOf(d.trayClicked).Pointer() {
 		return errors.New("startup did not wire the Wails tray click callback")
 	}
+	return checkNativePortalStartup(d)
+}
+
+func checkNativePortalStartup(d *Desktop) error {
+	bus, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = bus.Close() }()
+	if reply, err := bus.RequestName(sessionPortal, dbus.NameFlagDoNotQueue); err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		return fmt.Errorf("private fixture could not own the portal name: %v (%d)", err, reply)
+	}
+	var session atomic.Pointer[dbus.ObjectPath]
+	var acknowledged atomic.Bool
+	if err := bus.ExportMethodTable(map[string]any{"Get": func(iface, property string) (dbus.Variant, *dbus.Error) {
+		if iface != portalInhibit || property != "version" {
+			return dbus.Variant{}, dbus.MakeFailedError(errors.New("unexpected portal property"))
+		}
+		return dbus.MakeVariant(uint32(3)), nil
+	}}, portalDesktop, busDaemon+".Properties"); err != nil {
+		return err
+	}
+	if err := bus.ExportMethodTable(map[string]any{
+		"CreateMonitor": func(sender dbus.Sender, _ string, options map[string]dbus.Variant) (dbus.ObjectPath, *dbus.Error) {
+			token, _ := options["handle_token"].Value().(string)
+			sessionToken, _ := options["session_handle_token"].Value().(string)
+			if !strings.HasPrefix(token, "frostui_") || sessionToken != token {
+				return "/", dbus.MakeFailedError(errors.New("unexpected monitor tokens"))
+			}
+			client := strings.ReplaceAll(strings.TrimPrefix(string(sender), ":"), ".", "_")
+			request := dbus.ObjectPath(portalDesktop + "/request/" + client + "/" + token)
+			path := dbus.ObjectPath(portalDesktop + "/session/" + client + "/" + sessionToken)
+			session.Store(&path)
+			if err := bus.Emit(request, portalRequest+".Response", uint32(0),
+				map[string]dbus.Variant{"session_handle": dbus.MakeVariant(string(path))}); err != nil {
+				return "/", dbus.MakeFailedError(err)
+			}
+			if err := bus.Emit(portalDesktop, portalInhibit+".StateChanged", path,
+				map[string]dbus.Variant{"session-state": dbus.MakeVariant(sessionQueryEnd)}); err != nil {
+				return "/", dbus.MakeFailedError(err)
+			}
+			return request, nil
+		},
+		"QueryEndResponse": func(path dbus.ObjectPath) *dbus.Error {
+			if expected := session.Load(); expected == nil || path != *expected {
+				return dbus.MakeFailedError(errors.New("unexpected Query End session"))
+			}
+			acknowledged.Store(true)
+			d.App().Quit()
+			return nil
+		},
+	}, portalDesktop, portalInhibit); err != nil {
+		return err
+	}
+	defer time.AfterFunc(4*time.Second, d.App().Quit).Stop()
+	if err := d.App().Run(); err != nil {
+		return err
+	}
+	if !acknowledged.Load() {
+		return errors.New("native startup did not register and answer Query End on the private portal")
+	}
+	fmt.Println("NATIVE SESSION MONITOR ACKNOWLEDGED")
 	fmt.Println("NATIVE STARTUP WIRED")
 	return nil
 }
