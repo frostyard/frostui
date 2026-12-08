@@ -629,7 +629,7 @@ func (m *systemQuitMonitor) runRound(ctx context.Context, w *portalWrite, log *s
 	select {
 	case <-w.agree:
 		m.mu.Lock()
-		if !w.retired {
+		if w.complete && !w.retired {
 			m.retireLocked()
 		}
 		m.mu.Unlock()
@@ -768,7 +768,12 @@ func (m *systemQuitMonitor) closeHold(handle dbus.ObjectPath) {
 func (m *systemQuitMonitor) respond(ctx context.Context, w *portalWrite, log *slog.Logger) {
 	portal := m.bus.Object(m.owner, portalDesktop)
 	m.mu.Lock()
-	if w.retired || ctx.Err() != nil || m.bus.Context().Err() != nil {
+	if w.retired {
+		m.mu.Unlock()
+		return
+	}
+	if cause := errors.Join(context.Cause(ctx), m.bus.Context().Err()); cause != nil {
+		m.stopLocked(cause)
 		m.mu.Unlock()
 		return
 	}

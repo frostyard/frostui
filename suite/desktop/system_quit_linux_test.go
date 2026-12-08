@@ -1556,6 +1556,34 @@ func TestEarlyAgreementStillAnswersQueryEnd(t *testing.T) {
 	}
 }
 
+func TestEarlyAgreementSurvivesLossBeforeTheAnswerWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var dispatch chan struct{}
+		f := startLogoutFixture(t, time.Now, nil, func(portalStateChange) {
+			if dispatch != nil {
+				<-dispatch
+			}
+		})
+		f.state(sessionQueryEnd)
+		f.first(t)
+		resume := make(chan struct{})
+		defer closeUnlessClosed(resume)
+		f.bus.nextObject = func() { <-resume }
+		f.vote(t, "allow", "")
+		f.assertEvents(t)
+		dispatch = make(chan struct{})
+		defer closeUnlessClosed(dispatch)
+		f.state(sessionQueryEnd)
+		f.bus.disconnect()
+		close(resume)
+		synctest.Wait()
+		f.assertEvents(t, "quit")
+		if f.ctx.Err() == nil || f.round != nil {
+			t.Fatal("the owed answer did not go through monitor retirement")
+		}
+	})
+}
+
 func TestQueryEndAsksWithTheSystemKind(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := startLogoutFixture(t, time.Now, nil, nil)
