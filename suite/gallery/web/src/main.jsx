@@ -21,6 +21,7 @@ import { checkSmallPartsKeys, SmallPartsExample } from "./small-parts.jsx";
 import { checkStatusKeys, StatusExample } from "./status.jsx";
 import { checkTabsSearchKeys, TabsSearchExample } from "./tabs-search.jsx";
 import { checkToolbarKeys, ToolbarExample } from "./toolbar.jsx";
+import { WindowsWindowExample } from "./windows-window.jsx";
 import { checkTooltipKeys, TooltipExample } from "./tooltip.jsx";
 import { checkWizardFrameKeys, WizardCloseProbe, WizardFrameExample } from "./wizard-frame.jsx";
 
@@ -32,12 +33,13 @@ const status = params.get("example") === "status";
 const palette = params.get("example") === "palette" ? {} : undefined;
 const settings = params.get("example") === "settings";
 const wizardClose = params.get("probe") === "wizard-close";
-const standalone = wizardClose || tabsSearch || toolbar || shortcutHelp || status || palette || settings;
+const windowsWindow = params.get("probe") === "windows-window";
+const standalone = windowsWindow || wizardClose || tabsSearch || toolbar || shortcutHelp || status || palette || settings;
 const desktop = fixtureDesktop(params.get("chrome")) ?? createBrowserDesktop();
 const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 // The live gate runs the same page with and without the optional base layer.
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
-document.documentElement.dataset.theme = scheme;
+if (!windowsWindow) document.documentElement.dataset.theme = scheme;
 
 const buttonExamples = [
   ["default", "Preview"],
@@ -103,9 +105,15 @@ function GalleryControls({ forms = false, hideSelect = false, modal = false, edg
 }
 
 const root = createRoot(document.getElementById("root"));
-flushSync(() => root.render(wizardClose
-  ? <DesktopProvider><WizardCloseProbe monitor={window.galleryMonitor} /></DesktopProvider>
-  : <Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} settings={settings} />));
+flushSync(() => {
+  if (windowsWindow) {
+    root.render(<DesktopProvider><WindowsWindowExample /></DesktopProvider>);
+  } else if (wizardClose) {
+    root.render(<DesktopProvider><WizardCloseProbe monitor={window.galleryMonitor} /></DesktopProvider>);
+  } else {
+    root.render(<Gallery tabsSearch={tabsSearch} toolbar={toolbar} shortcutHelp={shortcutHelp} status={status} palette={palette} settings={settings} />);
+  }
+});
 
 const monitor = window.galleryMonitor;
 const keyboard = document.getElementById("keyboard");

@@ -92,8 +92,8 @@ it("detects an eager call to the actual Wails loader in the browser branch", asy
       transform(code, id) {
         return id === wailsAdapter
           ? code.replace(
-              "if (!isWailsWindow()) return browser;",
-              "if (!isWailsWindow()) { void load(); return browser; }",
+              "if (os === undefined) return browser;",
+              "if (os === undefined) { void load(); return browser; }",
             )
           : null;
       },

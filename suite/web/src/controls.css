@@ -80,11 +80,35 @@
   flex-direction: row-reverse;
 }
 
-.frostui-title-bar[data-platform="windows"] [data-window-button] {
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-content"] {
+  padding-inline: min(var(--ui-pad-x), max(0px, (100% - 138px) / 2));
+}
+
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] {
+  max-inline-size: 100%;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-slot="title-bar-buttons"] > [role="group"] {
   align-self: stretch;
-  width: 46px;
   height: auto;
-  border-radius: 0;
+  display: flex;
+  max-width: 100%;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  max-width: 100%;
+  height: auto;
+  color: var(--text-secondary);
+}
+
+.frostui-title-bar[data-platform="windows"] [data-window-button]:hover {
+  background: var(--ui-hover);
 }
 
 .frostui-title-bar[data-platform="windows"] [data-window-button="close"]:hover {

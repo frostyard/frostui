@@ -344,8 +344,8 @@ Every shell starts with [`TitleBar`](../specs/suite-web.md#titlebar) from
 - the bar is a drag region except over its controls.
 
 In a browser or lodge's frame, the title bar draws no window buttons.
-The Linux desktop integration provides the compositor's window menu on
-right click.
+Linux opens the compositor's window menu on right click. Windows opens
+its system window menu from the page-drawn title bar.
 
 - [**PaneWorkspace**](../specs/suite-web.md#paneworkspace) places the app
   toolbar in `TitleBar` and the app's sidebar and panes in a horizontal
@@ -525,7 +525,7 @@ theme only in a top-level Wails window, not in Lodge's frame.
 | Print | The page's `window.print` | The system's print dialog | The page's `window.print` |
 | Accent, scheme | The settings portal (godbus) | The system's, through Wails | The system's, through Wails |
 | Spelling | WebKitGTK's, in the system's languages (cgo) | WebView2's | WKWebView's |
-| Tray, notifications | StatusNotifierItem and D-Bus, through Wails | Wails' | Wails' |
+| Tray, notifications | StatusNotifierItem and D-Bus, through Wails | Wails tray, with the count on the taskbar button | Wails' |
 
 Linux's cgo is in `*_linux.go` files. macOS' row uses Wails' options
 first, and its own files only where Wails has none. A platform file

@@ -298,6 +298,11 @@ the host and pinned values. It does not launch the GUI. The executable reads
 the built frontend from that directory's `dist` subdirectory when passed
 `-dist <path-to-dist>`.
 
+On Windows, run `gallery.exe -dist <path-to-dist> -probe windows-window`
+to see the page-drawn caption buttons, system appearance and taskbar
+count. Right-click the title bar for the system menu or **File actions**
+for the page menu.
+
 These native jobs compile the application and run Go tests; they show no
 window and do not exercise the macOS runtime. Real-window captures and
 page-policy checks still run on Linux via `make suite-live`. In the Lodge

@@ -26,7 +26,7 @@ func TestWindowStateReadsFrostmailsFile(t *testing.T) {
 	options := Options{Roles: []Role{role}, WindowStatePath: path}
 	d := fixtureDesktop(t, options)
 	got := openFixture(t, d, "workspace", "", nil).options
-	if got.Width != 1500 || got.Height != 900 || got.StartState != application.WindowStateMaximised {
+	if got.Width != 1500 || got.Height != 900 || (got.StartState == application.WindowStateMaximised) == windowsChrome {
 		t.Fatalf("fixture did not restore: %dx%d, start state %v", got.Width, got.Height, got.StartState)
 	}
 
@@ -35,7 +35,7 @@ func TestWindowStateReadsFrostmailsFile(t *testing.T) {
 	d.keeper.observe(1, 1, false)
 	d.keeper.observe(1920, 1048, true)
 	d.keeper.flush()
-	assertStateFile(t, path, 1400, 880, true)
+	assertStateFile(t, path, 1400, 880, !windowsChrome)
 
 	d = fixtureDesktop(t, options)
 	watchKeeper(t, d.keeper)
@@ -56,8 +56,12 @@ func TestCloseFlushesWindowState(t *testing.T) {
 	w.emit(events.Common.WindowDidResize)
 	w.width, w.height, w.maximised = 1920, 1080, true
 	w.emit(events.Common.WindowMaximise)
-	if len(*flushes) != 2 {
-		t.Fatalf("observations queued %d writes, want 2", len(*flushes))
+	wantWrites := 2
+	if windowsChrome {
+		wantWrites = 1
+	}
+	if len(*flushes) != wantWrites {
+		t.Fatalf("observations queued %d writes, want %d", len(*flushes), wantWrites)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("state file changed before close or timer: %v", err)
@@ -67,7 +71,7 @@ func TestCloseFlushesWindowState(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("window close did not flush state: %v", err)
 	}
-	assertStateFile(t, path, 1250, 840, true)
+	assertStateFile(t, path, 1250, 840, !windowsChrome)
 }
 
 func TestWindowStateKeepsResizeAndMaximiseDuringCreation(t *testing.T) {
@@ -85,7 +89,7 @@ func TestWindowStateKeepsResizeAndMaximiseDuringCreation(t *testing.T) {
 	})
 	window := openFixture(t, d, "workspace", "", nil)
 	window.Close()
-	assertStateFile(t, path, 1250, 840, true)
+	assertStateFile(t, path, 1250, 840, !windowsChrome)
 }
 
 func TestWindowStateSize(t *testing.T) {
@@ -103,7 +107,7 @@ func TestWindowStateSize(t *testing.T) {
 		d := fixtureDesktop(t, Options{Roles: []Role{role}, WindowStatePath: filepath.Join(t.TempDir(), "state")})
 		d.keeper.state = tc.state
 		got := openFixture(t, d, "workspace", "", nil).options
-		if got.Width != tc.width || got.Height != tc.height || (got.StartState == application.WindowStateMaximised) != tc.state.Maximised {
+		if got.Width != tc.width || got.Height != tc.height || (got.StartState == application.WindowStateMaximised) != (tc.state.Maximised && !windowsChrome) {
 			t.Errorf("%+v restored %dx%d, start state %v", tc.state, got.Width, got.Height, got.StartState)
 		}
 	}

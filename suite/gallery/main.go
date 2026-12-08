@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/frostyard/frostui/suite/desktop"
@@ -33,13 +34,16 @@ func run() error {
 	base := flag.Bool("base", false, "include the optional base.css layer")
 	dist := flag.String("dist", "web/dist", "built gallery web assets")
 	eventPath := flag.String("events", "", "capture runner event pipe")
-	probe := flag.String("probe", "", "test probe: csp, not-ready or wizard-close")
+	probe := flag.String("probe", "", "test probe: csp, not-ready, wizard-close or windows-window")
 	flag.Parse()
 	if *scheme != "light" && *scheme != "dark" {
 		return errors.New("scheme must be light or dark")
 	}
-	if *probe != "" && *probe != "csp" && *probe != "not-ready" && *probe != "wizard-close" {
+	if *probe != "" && *probe != "csp" && *probe != "not-ready" && *probe != "wizard-close" && *probe != "windows-window" {
 		return errors.New("unknown gallery probe")
+	}
+	if *probe == "windows-window" && runtime.GOOS != "windows" {
+		return errors.New("the windows-window probe needs Windows")
 	}
 	if _, err := os.Stat(*dist + "/index.html"); err != nil {
 		return fmt.Errorf("build the gallery web assets first: %w", err)
@@ -67,6 +71,9 @@ func run() error {
 	assets := demo.routes(http.FileServer(http.FS(distFS)))
 	if *probe == "wizard-close" {
 		return runWizardClose(galleryAssets(assets, frostmailPolicy, eventWriter), "/?"+query.Encode())
+	}
+	if *probe == "windows-window" {
+		return runWindowsWindow(galleryAssets(assets, frostmailPolicy, eventWriter), "/?"+query.Encode())
 	}
 	options := application.Options{Name: windowTitle, Assets: application.AssetOptions{DisableLogging: true}}
 	start := "/?" + query.Encode()
@@ -107,6 +114,25 @@ func run() error {
 		DevToolsEnabled: false,
 	})
 	return app.Run()
+}
+
+func runWindowsWindow(assets http.Handler, path string) error {
+	d, err := desktop.New(desktop.Options{
+		ID: "org.frostyard.frostui.windows", Name: windowTitle, CSD: true,
+		Assets: application.AssetOptions{Handler: assets, DisableLogging: true},
+		Roles: []desktop.Role{{
+			Name: "main", Title: windowTitle, Path: path,
+			Width: 800, Height: 380, MinWidth: 316, MinHeight: 240,
+		}},
+		Tray: desktop.TrayCallbacks{Count: func() int { return 42 }},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := d.Open("main", "", nil); err != nil {
+		return err
+	}
+	return d.App().Run()
 }
 
 func runWizardClose(assets http.Handler, path string) error {

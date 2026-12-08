@@ -92,6 +92,23 @@ it("TitleBar: buttons follow the chrome layout", () => {
   expect(within(bar).queryByRole("button")).toBeNull();
 });
 
+it("TitleBar: Windows uses caption buttons and sends a right click on the bar to the system menu", () => {
+  const desktop = fixture(chromeLayouts.right, { platform: "windows", maximized: true });
+  render(scene(desktop, <Button>Search</Button>));
+  const bar = screen.getByRole("banner");
+  const buttons = within(bar).getByRole("group", { name: "Window controls" });
+  expect(
+    within(buttons)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual(["Minimize", "Restore", "Close"]);
+  fireEvent.click(within(buttons).getByRole("button", { name: "Restore" }));
+  expect(fireEvent.contextMenu(bar, { button: 2, clientX: 45, clientY: 10 })).toBe(false);
+  fireEvent.contextMenu(within(bar).getByRole("button", { name: "Search" }), { button: 2 });
+  fireEvent.contextMenu(within(buttons).getByRole("button", { name: "Close" }), { button: 2 });
+  expect(desktop.window.mock.calls).toEqual([[{ kind: "toggleMaximize" }], [{ kind: "windowMenu", x: 45, y: 10 }]]);
+});
+
 it("TitleBar: the drag region excludes controls", () => {
   const content = (
     <>

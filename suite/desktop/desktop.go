@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -95,8 +96,8 @@ type Role struct {
 	// ClosesWith names the owner role. All open instances of this role
 	// receive a dependent close when a window of the owner role closes.
 	ClosesWith string
-	// KeepSize selects the one singleton role whose size and maximized
-	// state are saved at Options.WindowStatePath.
+	// KeepSize selects the one singleton role whose size is saved at
+	// Options.WindowStatePath. Other platforms also save maximized state.
 	KeepSize bool
 	// FileDrop opts the role into native file drops.
 	FileDrop bool
@@ -139,20 +140,23 @@ type Desktop struct {
 	launchIDs  map[string]struct{}
 	tray       trayPresentation
 	trayHosted func() bool
+	trayCount  atomic.Int64
 	quit       func()
 	notify     notificationSender
 
-	mu            windowMutex
-	scheme        string
-	nextID        uint64
-	opened        map[string]*roleWindow
-	create        func(application.WebviewWindowOptions) application.Window
-	invoke        func(func())
-	closeID       uint64
-	closeVotes    map[*roleWindow]*closeVote
-	quitRound     *quitRound
-	quitCommitted bool
-	closeTimer    func(time.Duration, func()) func() bool
+	mu             windowMutex
+	scheme         string
+	nextID         uint64
+	opened         map[string]*roleWindow
+	taskbarOwner   *roleWindow
+	create         func(application.WebviewWindowOptions) application.Window
+	invoke         func(func())
+	fitInitialSize func(int, int) (int, int)
+	closeID        uint64
+	closeVotes     map[*roleWindow]*closeVote
+	quitRound      *quitRound
+	quitCommitted  bool
+	closeTimer     func(time.Duration, func()) func() bool
 
 	systemQuitPending bool
 }
@@ -228,6 +232,7 @@ func (d *Desktop) startWails() error {
 		return err
 	}
 	d.startTray()
+	d.watchWindowsChrome()
 	d.notify = nativeNotifications(d)
 	d.startSystemQuitMonitor()
 	return nil
@@ -243,6 +248,9 @@ func (d *Desktop) initializeWails(app *application.App) {
 	}
 	d.policy.opener.launch = d.app.Browser.OpenURL
 	d.invoke = application.InvokeSync
+	if windowsChrome {
+		d.fitInitialSize = fitScreen
+	}
 	d.app.Window.OnCreate(d.windowCreated)
 	d.create = func(options application.WebviewWindowOptions) application.Window {
 		return d.app.Window.NewWithOptions(options)
@@ -255,6 +263,7 @@ func (d *Desktop) initializeWails(app *application.App) {
 
 func (d *Desktop) wailsConfiguration() application.Options {
 	options := wailsOptions(d.options)
+	desktopOptions(&options, d.options, os.UserCacheDir)
 	options.ShouldQuit = d.shouldQuit
 	service := newPageDesktop(d)
 	if d.options.CSD && nativePolicyProven {
@@ -360,6 +369,10 @@ func newDesktop(options Options) (*Desktop, error) {
 	}
 	if keptRole.KeepSize && options.WindowStatePath != "" {
 		d.keeper = newWindowKeeper(options.WindowStatePath, keptRole)
+		d.keeper.sizeOnly = windowsChrome
+		if windowsChrome {
+			d.keeper.state.Maximised = false
+		}
 	}
 	return d, nil
 }

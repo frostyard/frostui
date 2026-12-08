@@ -77,7 +77,7 @@ TypeScript and has no React or Wails runtime imports.
 | `isDesktop()` | Returns true only for the Wails adapter. It returns false in a browser or embedded frame. |
 | `chrome()`, `onChromeChange(listener)` | Read a snapshot and subscribe to changes. The snapshot keeps its identity until the chrome changes, and a listener reads the updated snapshot. The subscription returns an unsubscribe function. |
 | `window(command)` | Accepts `minimize`, `toggleMaximize`, `close` and `windowMenu` (with a viewport point). Each command is a no-op in a browser. |
-| `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser always answers `null`, so the app can show `DropdownMenu`. |
+| `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser and Windows Wails adapters answer `null` so the app can show `DropdownMenu`. |
 | `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
 | `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
 | `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
@@ -138,14 +138,17 @@ accent and focus tokens; the set of aliases does not change.
 It wraps a title or toolbar passed as children and reads the current chrome
 from its `DesktopProvider`. It draws the left and right lists in order,
 using physical sides. Maximize becomes Restore while maximized. Each
-caption button sends its window command through the adapter. Browser chrome
+caption button sends its window command through the adapter. Windows uses
+the flat `WindowControls` caption buttons and keeps Close on the right
+when space runs short. Browser chrome
 has no caption buttons or window gestures.
 
 The desktop bar is a window drag surface through the inherited
 `--wails-draggable` CSS property in `./controls.css`. A primary double
 click on its passive surface sends the action in `chrome.doubleClick`
-when present. Window buttons, links, form controls, and focusable or
-editable content stay interactive and outside both gestures. App-defined
+when present. A right click on Windows' passive title bar opens the system
+menu. Window buttons, links, form controls, and focusable or editable
+content stay interactive and outside these gestures. App-defined
 controls can mark a subtree with `data-title-bar-no-drag`.
 
 ### PaneWorkspace
