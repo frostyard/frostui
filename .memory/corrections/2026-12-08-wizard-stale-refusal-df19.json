@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "Wizard custom action guards",
+  "correction": "Cover both guard outcomes after the app disables or removes the pending action on the same step. A stale refusal must leave the alert empty and release the footer lock.",
+  "evidence": "frostyard/frostui fix/p-wak-p6-s0-wizard-actions, review round 3 blocker E6 at head 7676f30318a9da455ee8a59c707d859862a510f7.",
+  "promoted_to": "suite/web/test/Wizard.test.tsx"
+}

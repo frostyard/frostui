@@ -371,12 +371,15 @@ its system window menu from the page-drawn title bar.
   copies the shown lines and asks the app to clear its output.
 
 - [**Wizard**](../specs/suite-web.md#wizard) has a step rail, a page
-  header, a Back, Next and Cancel footer, step dots and a hero. The app
-  owns the page, values and navigation
+  header, a footer, step dots and an optional hero. The app owns the
+  page, values and navigation
   ([P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium)).
-  Next awaits app validation and shows its refusal reason. Cancel awaits
-  the app's decision. A running step disables all three footer actions and
-  makes the wizard refuse Desktop close requests with the app's reason
+  The rail marks the current step. The footer offers Back, Next and
+  Cancel by default or renders an app-supplied list of actions. On a
+  page change, the frame focuses the requested enabled action or the
+  page heading ([P6-S0](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
+  A running step or pending guard disables the footer actions. Desktop
+  close requests are refused while a step runs, with the app's reason
   (see the quit and close rules).
   The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
   in Firn: no close, power off, full screen.

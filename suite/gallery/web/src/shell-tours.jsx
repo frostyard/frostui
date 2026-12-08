@@ -75,7 +75,7 @@ export function checkShellTourKeys({ show, frames, monitor, capture }) {
     if (!capture) return;
     for (const [index, page] of pages.entries()) {
       const pageReady = () => {
-        const active = document.querySelector('[aria-label="Page progress"] [aria-current="step"]');
+        const active = document.querySelector('[aria-label="Page progress"] [data-current]');
         const title = document.querySelector('.frostui-wizard-page [data-slot="page-header-title"]');
         const input = document.querySelector(".gallery-wizard-field input");
         const review = [...document.querySelectorAll(".gallery-wizard-review dd")];
@@ -85,10 +85,8 @@ export function checkShellTourKeys({ show, frames, monitor, capture }) {
             pages.slice(0, -1).every(({ value }, i) => review[i]?.textContent === value && visibleInWindow(review[i])));
       };
       while (!pageReady()) await frames();
-      if (index === 0) {
-        [...document.querySelectorAll('[data-slot="wizard-footer"] button')]
-          .find((button) => button.textContent === "Next").focus();
-      }
+      // The shell sends Return after this checkpoint to advance intermediate pages.
+      document.querySelector('[data-slot="wizard-footer"] button[data-action-id="next"]').focus();
       await frames();
       monitor.report(`wizard-page-${index + 1}`);
     }

@@ -229,9 +229,11 @@ the shell a sized layout. An optional `className` styles its root.
 ### Wizard
 
 [`Wizard`](../design/suite.md#shells) implements the frame and behavior in
-[P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium). Import it,
-`WizardProps` and `WizardDecision` from `./controls`, load `controls.css`,
-and mount it under `DesktopProvider`. An optional `className` styles the root.
+[P4-S6 and P4-S7](../plans/suite.md#phase-4--the-shells-medium) and
+[P6-S0](../plans/suite.md#phase-6--windows-from-frostmails-client-medium). Import it,
+`WizardProps`, `WizardAction` and `WizardDecision` from `./controls`, load
+`controls.css`, and mount it under `DesktopProvider`. An optional
+`className` styles the root.
 
 Pass `windowTitle` for [TitleBar](#titlebar), `title` and optional
 `description` for the page heading, and optional `hero` content above
@@ -239,37 +241,55 @@ the page's children. Supply meaningful alternative text for any
 informative image in the hero.
 
 Pass ordered [`StepList`](#status) steps with unique stable IDs and the
-app's step states. `activeStepId` matches one step's ID and marks its
-dot as the current step. The rail and dots are read-only. The app
-supplies localized `labels.steps` and `labels.progress` for the lists,
-and `labels.back`, `labels.next` and `labels.cancel` for the footer.
+app's step states. `activeStepId` matches one visible step's ID. The rail
+visually distinguishes that step and marks it with `aria-current="step"`.
+Its dot uses `data-current` for the visual highlight. The rail and dots
+are read-only. The app supplies localized `labels.steps` and
+`labels.progress` for the lists. Optional `labels.stepStates` overrides
+individual rail state labels. Omitted states use StepList's English labels.
 The rail stacks above the page at frame widths of 599 CSS pixels or
 less. The body scrolls between the title bar and footer in a sized
 layout.
 
 The app supplies the active page as children and keeps entered values
-in its own state so it can restore them when going back. Native buttons
-follow the page content in Back, Next, Cancel order. The frame renders the
-app's next props when the app changes pages.
+in its own state so it can restore them when going back. The frame
+renders one rail and one footer from the app's props.
 
-- Back calls `onBack`. Next calls `onNext` after optional `canAdvance()`
-  allows it. An app-supplied validation reason is displayed and announced
-  on the current page. The next validation attempt or a page or running
-  state change clears it.
-- Cancel calls `onCancel` after optional `canCancel()` allows it. Each guard
-  returns or resolves to a `WizardDecision`, either `{ kind: "allow" }` or
-  `{ kind: "refuse", reason?: string }`. A thrown or rejected guard leaves
-  the app on its page. With no guard the corresponding action runs
-  directly. The app supplies localized text for any validation reason.
-- While any step has state `"running"`, or while a guard is pending, all
-  three footer buttons are disabled. Changing `activeStepId` or entering
-  or leaving the running state invalidates a pending answer. Unmounting
-  discards it.
+- In the default mode, the footer renders native Back, Next and Cancel
+  buttons in that order with `labels.back`, `labels.next` and
+  `labels.cancel`. Back calls `onBack`. Next calls `onNext` after optional
+  `canAdvance()` allows it. Cancel calls `onCancel` after optional
+  `canCancel()` allows it.
+- With `actions`, the footer renders exactly the supplied native buttons
+  in order. Each item has a unique stable `id`, localized `label`,
+  `onSelect` callback and optional `guard` and `disabled`. An empty list
+  renders zero buttons. Disabled actions stay visible and cannot run.
+  This mode requires only the list labels and accepts the optional state
+  labels. The default action handlers and guards belong to the default mode.
+- Each guard returns or resolves to a `WizardDecision`, either
+  `{ kind: "allow" }` or `{ kind: "refuse", reason?: string }`. A thrown
+  or rejected guard leaves the app on its page. With no guard the
+  corresponding action runs directly. The frame displays and announces a
+  localized refusal reason from `canAdvance` or a custom guard. A new
+  attempt using Next or a custom action, a page change or a running state
+  change clears it.
+- While any step has state `"running"`, or while any guard is pending, all
+  footer buttons are disabled and no footer action can run. Changing
+  `activeStepId` or entering or leaving the running state invalidates a
+  pending answer. Unmounting discards it. On the same step, the footer
+  stays locked until the guard settles. The frame applies a custom guard
+  answer only if the committed action list still has an enabled action
+  with the same ID.
 - For each [Desktop close request](#desktop), the wizard answers the
   request's ID. It refuses while any step is running, passing the app's
   localized `runningReason` when supplied. It allows close while idle,
   including when a navigation guard is pending. Mount one close policy
   per adapter.
+- When `activeStepId` changes, the frame focuses the enabled button
+  identified by `focusActionId` in the committed page. The default
+  buttons have IDs `back`, `next` and `cancel`. An absent, unmatched
+  or disabled target sends focus to the page heading. The initial
+  render leaves focus where the browser or app put it.
 
 ### ConsoleView
 
@@ -651,6 +671,8 @@ Suite-owned exports to `./controls`. They use the
 | `StatusBar`, `StatusBarItem` | The bar is a named group with a `label` and app-supplied children. Each item presents a `label` and `value`. The app may also place ConnectionStatus in the bar. These displays add no tab stops. |
 
 StepList and ConnectionStatus accept per-state `labels` for localization.
+StepList optionally marks the row matching `currentStepId` with
+`aria-current="step"`. With no matching ID, it marks no row.
 Status uses the bridge's foreground, muted, primary, destructive, sidebar
 and border colors. Connection marks also use the shared `--success` and
 `--warning` tokens. The controls introduce no token values.
@@ -718,7 +740,7 @@ or `defaultOpen` form, where the control keeps only that local state.
 | Export | Contract |
 | --- | --- |
 | `Card` | A framed surface with optional `title`, `description`, `actions`, `footer` and `size` (`default` or `sm`), and free `children` content. It adds no landmark or heading role; the caller chooses the heading that names it. |
-| `PageHeader` | A page title as a level-1 heading, with optional `description` and `actions`. |
+| `PageHeader` | A page title as a level-1 heading, with optional `description` and `actions`. Supply `headingProps` with a heading `ref` and `tabIndex: -1` to move focus to the heading programmatically. |
 | `SectionHeader` | A section title with optional `description`, `actions` and heading `level` (2 to 6, default 2), so a section fits its page's outline. |
 | `KeyValues` | A definition list of `items` with `label` and `value`. Each row pairs one term and one definition; a label is display content, so the caller supplies a stable order and any accessible `aria-label`. |
 | `SwitchRow` | A labelled row around the shared `Switch`. The switch keeps its `switch` role, takes the visible `label` as its accessible name and links a `description` through `aria-describedby`. Pass `checked` and `onCheckedChange` to control it, or the switch props for an uncontrolled row. Space toggles a focused switch; a disabled row ignores input. |
@@ -996,10 +1018,12 @@ console with axe. The command-center gallery tour is part of
 [P4-S8](../plans/suite.md#phase-4--the-shells-medium).
 
 `test/Wizard.test.tsx` exercises app-owned page changes and preserved
-input, footer tab-order markup, rail states, validation and cancellation
-answers, running-state guards and matched browser close replies.
-The Linux gallery gate uses a single-page fixture and sends native Tab
-and Shift+Tab keys to check focus across the footer in both schemes.
+input, footer tab-order markup, the rail's current step and localized
+states, custom actions and page-change focus. It also exercises validation
+and cancellation answers, both footer locks and matched browser close
+replies. The Linux gallery gate sends native Tab and Shift+Tab keys
+through the default footer and Return through the four-page wizard tour
+in both schemes.
 
 `test/status.test.tsx` uses a fake clock for StepList's elapsed time and
 timer cleanup, checks ConnectionStatus updates in the same live region,

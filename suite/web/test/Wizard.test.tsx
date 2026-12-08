@@ -1,4 +1,4 @@
-import { DesktopProvider, type Step, Wizard, type WizardProps } from "@frostyard/frostui/controls";
+import { DesktopProvider, type Step, Wizard, type WizardAction, type WizardProps } from "@frostyard/frostui/controls";
 import { createBrowserDesktop, type Desktop } from "@frostyard/frostui/desktop";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
@@ -21,11 +21,7 @@ const labels = { steps: "Setup steps", progress: "Page progress", back: "Back", 
 const footerActions = ["Back", "Next", "Cancel"] as const;
 
 type Decision = { kind: "allow" } | { kind: "refuse"; reason?: string };
-type TestWizardProps = Partial<WizardProps> & {
-  canAdvance?: () => Decision | Promise<Decision>;
-  canCancel?: () => Decision | Promise<Decision>;
-  runningReason?: string;
-};
+type TestWizardProps = Partial<Extract<WizardProps, { onBack: () => void }>>;
 
 function renderWizard(props: TestWizardProps = {}, desktop: Desktop = createBrowserDesktop()) {
   const fixture = (updates: TestWizardProps = {}) => (
@@ -50,7 +46,7 @@ function renderWizard(props: TestWizardProps = {}, desktop: Desktop = createBrow
   return { update: (updates: TestWizardProps) => view.rerender(fixture(updates)), unmount: view.unmount };
 }
 
-function action(name: "Back" | "Next" | "Cancel") {
+function action(name: string) {
   return screen.getByRole<HTMLButtonElement>("button", { name });
 }
 
@@ -134,13 +130,13 @@ it("Wizard: Back keeps entered values", () => {
   expect(
     within(dots)
       .getAllByRole("listitem")
-      .map((dot) => dot.getAttribute("aria-current")),
-  ).toEqual([null, "step", null, null, null]);
+      .map((dot) => dot.hasAttribute("data-current")),
+  ).toEqual([false, true, false, false, false]);
 
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByRole("heading", { name: "Details" })).toBeTruthy();
   expect(screen.getByDisplayValue("Workshop")).not.toBe(details);
-  expect(within(dots).getAllByRole("listitem")[0]?.getAttribute("aria-current")).toBe("step");
+  expect(within(dots).getAllByRole("listitem")[0]?.hasAttribute("data-current")).toBe(true);
 });
 
 it("Wizard: keyboard moves through the footer", () => {
@@ -366,4 +362,295 @@ it("Wizard: a close request is refused while a step runs, with the reason", asyn
   view.unmount();
   await expect(desktop.requestClose("appQuit")).resolves.toEqual({ id: 3, kind: "refuse" });
   expect(answerClose).toHaveBeenCalledTimes(2);
+});
+
+type CustomWizardProps = Partial<Extract<WizardProps, { actions: readonly WizardAction[] }>>;
+
+function renderCustomWizard(props: CustomWizardProps = {}, desktop = createBrowserDesktop()) {
+  const fixture = (updates: CustomWizardProps = {}) => (
+    <DesktopProvider desktop={desktop}>
+      <Wizard
+        windowTitle="Setup"
+        title="Details"
+        steps={steps}
+        activeStepId="details"
+        labels={{ steps: labels.steps, progress: labels.progress }}
+        actions={[]}
+        {...props}
+        {...updates}
+      >
+        <input aria-label="Device name" />
+      </Wizard>
+    </DesktopProvider>
+  );
+  const view = render(fixture());
+  return { update: (updates: CustomWizardProps) => view.rerender(fixture(updates)) };
+}
+
+it("Wizard: the rail marks the active step", () => {
+  const { update } = renderWizard();
+  update({ activeStepId: "review", title: "Review" });
+
+  const rail = screen.getByRole("list", { name: labels.steps });
+  const current = document.querySelectorAll('[aria-current="step"]');
+  const review = within(rail).getByText("Review").closest("li");
+  expect([...current]).toEqual([review]);
+  expect(screen.getByRole("list", { name: labels.progress }).querySelector("[aria-current]")).toBeNull();
+  const css = read("controls.css");
+  const marker = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\]\s*\{/);
+  expect(marker).toHaveLength(1);
+  expect(marker[0]).toMatch(/border-inline-start:\s*2px solid var\(--ui-primary\);/);
+  const styles = blocks(css, /\.frostui-wizard-rail \[aria-current="step"\] > :first-child\s*\{/);
+  expect(styles).toHaveLength(1);
+  expect(styles[0]).toMatch(/font-weight:\s*600;/);
+});
+
+it("Wizard: the current dot keeps its look", () => {
+  renderWizard({ activeStepId: "review" });
+  const dots = screen.getByRole("list", { name: labels.progress });
+  const current = dots.querySelectorAll("[data-current]");
+  expect([...current]).toEqual([within(dots).getByText("Review").closest("li")]);
+  const styles = blocks(read("controls.css"), /\.frostui-wizard-dots > \[data-current\]\s*\{/);
+  expect(styles).toHaveLength(1);
+  expect(styles[0]).toMatch(/border-color:\s*var\(--ui-primary\);/);
+  expect(styles[0]).toMatch(/background:\s*var\(--ui-primary\);/);
+});
+
+it("Wizard: the rail's state labels are the app's", () => {
+  renderWizard({
+    steps: railSteps,
+    labels: { ...labels, stepStates: { waiting: "En attente", running: "En cours", done: "Terminé", failed: "Échec" } },
+  });
+  const rail = within(screen.getByRole("list", { name: labels.steps }));
+  expect(rail.getAllByRole("listitem").map((row) => row.lastElementChild?.textContent)).toEqual([
+    "Terminé",
+    "En attente",
+    "En cours",
+    "Échec",
+    "Skipped",
+  ]);
+});
+
+it("Wizard: app actions replace the default footer", () => {
+  const start = vi.fn();
+  const exit = vi.fn();
+  const { update } = renderCustomWizard({
+    actions: [
+      { id: "start", label: "Start", onSelect: start },
+      { id: "exit", label: "Exit", onSelect: exit },
+    ],
+  });
+
+  const footer = within(screen.getByRole("contentinfo"));
+  expect(footer.getAllByRole("button").map((button) => [button.tagName, button.textContent])).toEqual([
+    ["BUTTON", "Start"],
+    ["BUTTON", "Exit"],
+  ]);
+  fireEvent.click(action("Start"));
+  expect(start).toHaveBeenCalledOnce();
+  expect(exit).not.toHaveBeenCalled();
+  update({ actions: [] });
+  expect(footer.queryAllByRole("button")).toHaveLength(0);
+});
+
+it("Wizard: a disabled action cannot run", () => {
+  const onSelect = vi.fn();
+  const guard = vi.fn(() => ({ kind: "allow" }) as const);
+  renderCustomWizard({ actions: [{ id: "back", label: "Back", onSelect, guard, disabled: true }] });
+
+  const back = action("Back");
+  expect(back.hidden).toBe(false);
+  expect(back.disabled).toBe(true);
+  back.focus();
+  expect(document.activeElement).not.toBe(back);
+  fireEvent.click(back);
+  fireEvent.keyDown(back, { key: "Enter" });
+  fireEvent.keyUp(back, { key: "Enter" });
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(guard).not.toHaveBeenCalled();
+});
+
+it("Wizard: a running step disables the app's actions", () => {
+  const onSelect = vi.fn();
+  const guard = vi.fn(() => ({ kind: "allow" }) as const);
+  renderCustomWizard({
+    steps: railSteps,
+    actions: [
+      { id: "advance", label: "Continue", onSelect, guard },
+      { id: "exit", label: "Exit", onSelect },
+    ],
+  });
+
+  for (const name of ["Continue", "Exit"]) {
+    expect(action(name).disabled).toBe(true);
+    fireEvent.click(action(name));
+  }
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(guard).not.toHaveBeenCalled();
+});
+
+it("Wizard: a pending guard locks every action", async () => {
+  const validation = deferredDecision();
+  const guard = vi.fn(() => {
+    // A reentrant click arrives before the disabled DOM state commits.
+    fireEvent.click(action("Exit"));
+    return validation.promise;
+  });
+  const next = { id: "advance", label: "Continue", onSelect: vi.fn(), guard };
+  const exit = { id: "exit", label: "Exit", onSelect: vi.fn() };
+  renderCustomWizard({ actions: [next, exit] });
+
+  fireEvent.click(action("Continue"));
+  expect(guard).toHaveBeenCalledOnce();
+  for (const name of ["Continue", "Exit"]) expect(action(name).disabled).toBe(true);
+  fireEvent.click(action("Exit"));
+  expect(exit.onSelect).not.toHaveBeenCalled();
+  await validation.answer({ kind: "refuse", reason: "Check the details." });
+  expect(next.onSelect).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("Check the details.");
+  for (const name of ["Continue", "Exit"]) expect(action(name).disabled).toBe(false);
+  fireEvent.click(action("Exit"));
+  expect(exit.onSelect).toHaveBeenCalledOnce();
+});
+
+it.each(["custom", "default"])("Wizard: focus selects Next by ID among enabled %s actions", (mode) => {
+  const { update } =
+    mode === "custom"
+      ? renderCustomWizard({
+          actions: [
+            { id: "back", label: "Back", onSelect: vi.fn() },
+            { id: "next", label: "Next", onSelect: vi.fn() },
+          ],
+        })
+      : renderWizard();
+  update({ activeStepId: "review", title: "Review", focusActionId: "next" });
+  expect(action("Back").disabled).toBe(false);
+  expect(action("Next").disabled).toBe(false);
+  expect(document.activeElement).toBe(action("Next"));
+});
+
+it.each([
+  ["disabled", "allow"],
+  ["disabled", "refuse"],
+  ["removed", "allow"],
+  ["removed", "refuse"],
+] as const)("Wizard: ignores a %s action's %s answer on the same step", async (change, kind) => {
+  const validation = deferredDecision();
+  const next = { id: "next", label: "Next", onSelect: vi.fn(), guard: () => validation.promise };
+  const exit = { id: "exit", label: "Exit", onSelect: vi.fn() };
+  const { update } = renderCustomWizard({ actions: [next, exit] });
+  fireEvent.click(action("Next"));
+  update({ actions: change === "disabled" ? [{ ...next, disabled: true }, exit] : [exit] });
+  expect(action("Exit").disabled).toBe(true);
+
+  await validation.answer(kind === "allow" ? { kind } : { kind, reason: "Stale refusal." });
+  expect(next.onSelect).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("");
+  expect(action("Exit").disabled).toBe(false);
+  fireEvent.click(action("Exit"));
+  expect(exit.onSelect).toHaveBeenCalledOnce();
+});
+
+it("Wizard: focus moves to the named action on a page change", async () => {
+  const validation = deferredDecision();
+  const onSelect = vi.fn();
+  const { update } = renderCustomWizard({
+    actions: [{ id: "advance", label: "Continue", onSelect, guard: () => validation.promise }],
+  });
+
+  fireEvent.click(action("Continue"));
+  expect(action("Continue").disabled).toBe(true);
+  update({ activeStepId: "review", title: "Review", focusActionId: "advance" });
+  expect(action("Continue").disabled).toBe(false);
+  expect(document.activeElement).toBe(action("Continue"));
+  await validation.answer({ kind: "allow" });
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+it.each([
+  { scenario: "absent", props: {} },
+  { scenario: "unknown", props: { focusActionId: "unknown" } },
+  { scenario: "disabled", props: { focusActionId: "exit" } },
+])("Wizard: focus falls back to the heading when the target is $scenario", ({ props }) => {
+  const { update } = renderCustomWizard({
+    actions: [{ id: "exit", label: "Exit", onSelect: vi.fn(), disabled: true }],
+  });
+  const input = screen.getByRole("textbox");
+  input.focus();
+  update({ title: "Review", ...props });
+  expect(document.activeElement).toBe(input);
+  update({ activeStepId: "review", title: "Review", ...props });
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Review" }));
+});
+
+function SetupFlow({ exit }: { exit: () => void }) {
+  const welcome = { id: "welcome", label: "Welcome", state: "waiting" } as const;
+  const advanced = { id: "advanced", label: "Advanced", state: "waiting" } as const;
+  const done = { id: "done", label: "Done", state: "done" } as const;
+  const [complete, setComplete] = useState(false);
+  return (
+    <DesktopProvider>
+      <Wizard
+        windowTitle="Setup"
+        title={complete ? "Done" : "Welcome"}
+        steps={complete ? [welcome, done] : [welcome, advanced, done]}
+        activeStepId={complete ? "done" : "welcome"}
+        labels={{ steps: labels.steps, progress: labels.progress }}
+        focusActionId={complete ? "exit" : "start"}
+        actions={
+          complete
+            ? [{ id: "exit", label: "Exit", onSelect: exit }]
+            : [{ id: "start", label: "Start", onSelect: () => setComplete(true) }]
+        }
+      >
+        <p>{complete ? "Setup is complete." : "Set up the device."}</p>
+      </Wizard>
+    </DesktopProvider>
+  );
+}
+
+it("Wizard: ChairLift's composition", () => {
+  const exit = vi.fn();
+  render(<SetupFlow exit={exit} />);
+  const rail = screen.getByRole("list", { name: labels.steps });
+  expect(within(rail).getByText("Advanced")).toBeTruthy();
+  fireEvent.click(action("Start"));
+  expect(screen.getAllByRole("list", { name: labels.steps })).toEqual([rail]);
+  expect(within(screen.getByRole("contentinfo")).getAllByRole("button")).toEqual([action("Exit")]);
+  expect(document.activeElement).toBe(action("Exit"));
+  expect(rail.querySelector('[aria-current="step"]')?.firstElementChild?.textContent).toBe("Done");
+  expect(within(rail).queryByText("Advanced")).toBeNull();
+  fireEvent.click(action("Exit"));
+  expect(exit).toHaveBeenCalledOnce();
+});
+
+it("Wizard: a close request is refused while a step runs, with app actions", async () => {
+  const desktop = createBrowserDesktop();
+  renderCustomWizard(
+    {
+      steps: railSteps,
+      runningReason: "Applying settings.",
+      actions: [{ id: "exit", label: "Exit", onSelect: vi.fn() }],
+    },
+    desktop,
+  );
+  expect(action("Exit").disabled).toBe(true);
+  await expect(desktop.requestClose("titleBar")).resolves.toEqual({
+    id: 1,
+    kind: "refuse",
+    reason: "Applying settings.",
+  });
+});
+
+it("Wizard: a pending guard does not refuse a close", async () => {
+  const desktop = createBrowserDesktop();
+  const validation = deferredDecision();
+  const onSelect = vi.fn();
+  renderCustomWizard({ actions: [{ id: "exit", label: "Exit", guard: () => validation.promise, onSelect }] }, desktop);
+  fireEvent.click(action("Exit"));
+  expect(action("Exit").disabled).toBe(true);
+  await expect(desktop.requestClose("compositor")).resolves.toEqual({ id: 1, kind: "allow" });
+  expect(action("Exit").disabled).toBe(true);
+  await validation.answer({ kind: "allow" });
+  expect(onSelect).toHaveBeenCalledOnce();
 });

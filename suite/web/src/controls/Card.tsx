@@ -77,13 +77,14 @@ export function Card({
 
 export interface PageHeaderProps extends Omit<ComponentPropsWithRef<"header">, "className" | "title"> {
   title: ReactNode;
+  headingProps?: Pick<ComponentPropsWithRef<"h1">, "ref" | "tabIndex">;
   description?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }
 
 /** The title block at the top of an app page, with optional actions. */
-export function PageHeader({ title, description, actions, className, ...props }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, headingProps, className, ...props }: PageHeaderProps) {
   return (
     <header
       {...props}
@@ -91,7 +92,7 @@ export function PageHeader({ title, description, actions, className, ...props }:
       className={classes("flex min-w-0 flex-wrap items-start justify-between gap-ui-pad-x", className)}
     >
       <div className={classes("grid min-w-0", tightGap)}>
-        <h1 data-slot="page-header-title" className="m-0 text-empty font-semibold text-ui-foreground">
+        <h1 {...headingProps} data-slot="page-header-title" className="m-0 text-empty font-semibold text-ui-foreground">
           {title}
         </h1>
         {description != null && (
