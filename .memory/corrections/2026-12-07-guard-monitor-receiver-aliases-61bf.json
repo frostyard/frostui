@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Exclude aliases from the monitor's allowed receiver types. A method on an alias can become a lifecycle hook on a service type defined outside the monitor file.",
+  "evidence": "frostyard/frostui P5-S6b1a round 1 lifecycle alias blocker at 223b7382389d5b73e747ef6959c9ccbbf1020bb9",
+  "promoted_to": "suite/desktop/system_quit_startup_linux_test.go:TestProductionDoesNotStartTheMonitorYet"
+}

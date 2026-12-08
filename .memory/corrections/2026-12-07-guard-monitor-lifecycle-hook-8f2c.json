@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Before skipping dormant monitor function bodies, reject every method on a receiver type declared outside the monitor file. Exercise the guard with a ServiceStartup hook on the registered page service in that file.",
+  "evidence": "frostyard/frostui P5-S6b1a lifecycle dormancy blocker in the review of cd7ffb6bd15e32b7cd51abed1e9a446856fcde3e, recorded in docs/plans/suite.md",
+  "promoted_to": "suite/desktop/system_quit_startup_linux_test.go:TestProductionDoesNotStartTheMonitorYet"
+}

@@ -5,6 +5,13 @@ package desktop
 /*
 #cgo pkg-config: gtk4 webkitgtk-6.0
 #include "native_linux.h"
+#include <fcntl.h>
+
+static inline int suite_dup_socket(GIOStream *stream) {
+	if (!G_IS_SOCKET_CONNECTION(stream)) return -1;
+	GSocket *socket = g_socket_connection_get_socket(G_SOCKET_CONNECTION(stream));
+	return fcntl(g_socket_get_fd(socket), F_DUPFD_CLOEXEC, 0);
+}
 */
 import "C"
 
@@ -13,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
+	"os"
 	"runtime/cgo"
 	"strconv"
 	"strings"
@@ -25,6 +34,43 @@ import (
 )
 
 const nativePolicyProven = true
+
+// The startup guard replaces the connector in an isolated test process.
+var connectSystemQuitBus = openSystemQuitBus
+
+func openSystemQuitBus(ctx context.Context, receive func(*dbus.Message)) (sessionPortalBus, error) {
+	cancel := C.g_cancellable_new()
+	defer C.g_object_unref(C.gpointer(unsafe.Pointer(cancel)))
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { C.g_cancellable_cancel(cancel); close(done) })
+	defer func() {
+		if !stop() {
+			<-done
+		}
+	}()
+	address := C.g_dbus_address_get_for_bus_sync(C.G_BUS_TYPE_SESSION, cancel, nil)
+	if address == nil {
+		return nil, errors.New("resolve the session bus address")
+	}
+	defer C.g_free(C.gpointer(unsafe.Pointer(address)))
+	stream := C.g_dbus_address_get_stream_sync(address, nil, cancel, nil)
+	if stream == nil {
+		return nil, errors.New("connect to the session bus socket")
+	}
+	defer C.g_object_unref(C.gpointer(unsafe.Pointer(stream)))
+	fd := C.suite_dup_socket(stream)
+	if fd < 0 {
+		return nil, errors.New("duplicate the session bus socket")
+	}
+	file := os.NewFile(uintptr(fd), "session bus")
+	conn, err := net.FileConn(file)
+	err = errors.Join(err, file.Close())
+	if conn == nil {
+		return nil, err
+	}
+	bus, connectErr := newPortalConnection(conn, receive)
+	return bus, errors.Join(err, connectErr)
+}
 
 var nativeDesktop atomic.Pointer[Desktop]
 

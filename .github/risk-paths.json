@@ -153,6 +153,11 @@
       "why": "governance: guards role scoping and atomic app quit"
     },
     {
+      "glob": "suite/desktop/system_quit_linux.go",
+      "level": "L2",
+      "why": "auth: authenticates the session portal owner and scopes signals to the monitor's session"
+    },
+    {
       "glob": "suite/desktop/service.go",
       "level": "L2",
       "why": "auth: restricts page-facing window commands and native dialogs to their calling role window"

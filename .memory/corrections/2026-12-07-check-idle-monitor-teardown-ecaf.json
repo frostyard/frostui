@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-07",
+  "scope": "suite desktop",
+  "correction": "Test connection loss and app cancellation in the idle select, and force a queued signal down the selected dispatch arm after overflow rather than relying on select ordering.",
+  "evidence": "frostyard/frostui P5-S6b1a blocker B1 in review round 1 at abcb8942e50b2c457dabe745b07d9c748a906cbf and round 2 at b36fcfc8ab071d526c3f46310586f1036dc307ce",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go:TestEveryEndUsesOneTeardown"
+}
