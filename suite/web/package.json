@@ -1,6 +1,6 @@
 {
   "name": "@frostyard/frostui",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "frostui's shared web look: the design tokens, the Tailwind theme over them, and the React primitives that frostyard's apps share.",
   "license": "MIT",
   "repository": {

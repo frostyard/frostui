@@ -6,7 +6,7 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
-**Pending for 0.12.0**
+## 0.12.0 (2026-12-08)
 
 ### Added
 
