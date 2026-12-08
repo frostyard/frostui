@@ -412,6 +412,17 @@ shows the exact mutant failing on an assertion. The guard names each
 exception the passing baseline keeps (such as an adapter that only
 declares the connection) and forbids call sites that start the code.
 
+For a plan step that changes an existing control, read its code, tests
+and styles first. Name each existing test or style rule the change
+alters and how it carries over; never claim the tests pass unchanged
+when the change moves what they assert. Mark behavior the control does
+not have today (such as moving focus) as new, and give its fallback
+for each missing, disabled or absent target. Every new state an API
+exposes (disabled, pending) gets a test that it blocks the action. A lock
+on the control's own buttons and a refusal of a window close are
+separate rules: name which states hold each, and keep the existing one
+unless the step scopes and tests the change.
+
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard
 behavior, specify the live state the page checks before acknowledging

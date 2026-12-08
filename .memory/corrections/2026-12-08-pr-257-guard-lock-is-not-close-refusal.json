@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "The plan merged 2 rules: the footer lock (a running step or a pending guard) and the close refusal (a running step only). The step keeps them apart, keeps the close policy, and tests a deferred guard that locks every custom button and then refuses with its reason and unlocks.",
+  "evidence": "Owner review of frostyard/frostui#257 at 2ed6fdcbec1342509a03ed481832215d6cdc748d: Not ready, 4 blockers at docs/plans/suite.md:375.",
+  "promoted_to": "AGENTS.md"
+}
