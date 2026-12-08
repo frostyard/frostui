@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "suite desktop",
+  "correction": "Drive QueryEndResponse through real godbus framing and the production answer binding when testing the receipt deadline and retirement at the socket.",
+  "evidence": "frostyard/frostui P5-S6b1b review round 2 B1 at 3a0d42a127d39da2f7437909d627dbcc7f84c1a7",
+  "promoted_to": "suite/desktop/system_quit_linux_test.go"
+}

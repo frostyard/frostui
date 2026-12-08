@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -41,6 +42,7 @@ type fakeSessionBus struct {
 	nextObject     func()
 	onResponseSend func() error
 	socket         *portalSocket
+	connection     *portalConnection
 	now            func() time.Time
 	onClose        func()
 	createdSession chan dbus.ObjectPath
@@ -109,7 +111,7 @@ func (o *fakeSessionObject) CallWithContext(ctx context.Context, method string, 
 	switch method {
 	case portalInhibit + ".QueryEndResponse":
 		b.mu.Lock()
-		b.calls = append(b.calls, fakePortalCall{method, o.peer, o.path, args, b.now()})
+		b.calls = append(b.calls, fakePortalCall{o.peer, o.path, args, b.now()})
 		b.mu.Unlock()
 		return reply()
 	case busDaemon + ".GetNameOwner":
@@ -580,36 +582,32 @@ func (s *closeRecordingSocket) Close() error {
 }
 
 type fakePortalCall struct {
-	method, peer string
-	path         dbus.ObjectPath
-	args         []any
-	sent         time.Time
+	peer string
+	path dbus.ObjectPath
+	args []any
+	sent time.Time
 }
 
-func (b *fakeSessionBus) matching(method string) []fakePortalCall {
+func (b *fakeSessionBus) responses() []fakePortalCall {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var found []fakePortalCall
-	for _, call := range b.calls {
-		if call.method == method {
-			found = append(found, call)
-		}
-	}
-	return found
+	return slices.Clone(b.calls)
 }
 
 func (b *fakeSessionBus) sendQueryEnd(ctx context.Context, portal dbus.BusObject, session dbus.ObjectPath, w *portalWrite) *dbus.Call {
+	if c := b.connection; c != nil {
+		return c.sendQueryEnd(ctx, c.Object(fakePortalOwner, portalDesktop), session, w)
+	}
 	reply := &dbus.Call{}
-	if b.onResponseSend != nil {
+	switch {
+	case b.onResponseSend != nil:
 		reply.Err = b.onResponseSend()
-	}
-	if reply.Err == nil {
+	case ctx.Err() != nil:
 		reply.Err = ctx.Err()
-	}
-	if reply.Err == nil && b.socket != nil {
+	case b.socket != nil:
 		b.socket.answer.Store(w)
 		_, reply.Err = b.socket.Write(portalFrame(dbus.TypeMethodCall))
-	} else if reply.Err == nil {
+	default:
 		w.monitor.mu.Lock()
 		if w.retired {
 			reply.Err = context.Canceled
@@ -632,12 +630,7 @@ type systemQuitFixture struct {
 	cancel context.CancelFunc
 }
 
-func withSystemQuit(t *testing.T, test func(*testing.T, systemQuitFixture)) {
-	t.Helper()
-	withObservedSystemQuit(t, nil, test)
-}
-
-func withObservedSystemQuit(t *testing.T, observe func(portalStateChange), test func(*testing.T, systemQuitFixture)) {
+func withSystemQuit(t *testing.T, observe func(portalStateChange), test func(*testing.T, systemQuitFixture)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
@@ -655,29 +648,25 @@ func (f systemQuitFixture) state(state uint32) {
 	synctest.Wait()
 }
 
-func (f systemQuitFixture) responses() []fakePortalCall {
-	return f.bus.matching(portalInhibit + ".QueryEndResponse")
-}
-
 func advancePortalTime(delta time.Duration) {
 	<-time.After(delta) // synctest advances the production clock without wall time.
 	synctest.Wait()
 }
 func TestRetiredQueryEndCannotAcknowledgeItsSuccessor(t *testing.T) {
 	for _, state := range []uint32{sessionRunning, sessionEnding} {
-		withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
+		withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
 			release := make(chan struct{})
 			defer close(release)
 			f.bus.nextObject = func() { <-release }
 			f.state(sessionQueryEnd)
 			f.state(state)
 			f.state(sessionQueryEnd)
-			if len(f.responses()) != 1 {
+			if len(f.bus.responses()) != 1 {
 				t.Fatal("successor did not answer while the retired send was queued")
 			}
 			release <- struct{}{}
 			synctest.Wait()
-			if n := len(f.responses()); n != 1 || f.bus.Context().Err() != nil {
+			if n := len(f.bus.responses()); n != 1 || f.bus.Context().Err() != nil {
 				t.Fatalf("retired response affected its successor: %d responses, bus %v", n, f.bus.Context().Err())
 			}
 		})
@@ -687,7 +676,7 @@ func TestRetiredQueryEndCannotAcknowledgeItsSuccessor(t *testing.T) {
 func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
 	for _, name := range []string{"deadline", "retirement", "write failure", "disconnect"} {
 		t.Run(name, func(t *testing.T) {
-			withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
+			withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
 				fail := make(chan struct{})
 				f.bus.onResponseSend = func() error {
 					select {
@@ -720,7 +709,7 @@ func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
 				}
 				synctest.Wait()
 				f.state(sessionQueryEnd)
-				if f.bus.Context().Err() == nil || len(f.responses()) != 0 {
+				if f.bus.Context().Err() == nil || len(f.bus.responses()) != 0 {
 					t.Fatal("stalled write did not fail closed, or escaped into a later round")
 				}
 			})
@@ -729,7 +718,7 @@ func TestStalledPortalWriteDoesNotBlockWindows(t *testing.T) {
 }
 
 func TestCompletedPortalWriteSurvivesRunning(t *testing.T) {
-	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
+	withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
 		accepted, resume := make(chan struct{}), make(chan struct{})
 		release := sync.OnceFunc(func() { close(resume) })
 		defer release()
@@ -759,7 +748,7 @@ func TestCompletedPortalWriteSurvivesRunning(t *testing.T) {
 		<-retired
 		expire() // An already-scheduled old timer can run after retirement.
 		f.state(sessionQueryEnd)
-		if disconnected || len(f.responses()) != 2 || f.bus.Context().Err() != nil {
+		if disconnected || len(f.bus.responses()) != 2 || f.bus.Context().Err() != nil {
 			t.Fatal("completed write or its old timer disconnected the successor")
 		}
 	})
@@ -834,9 +823,8 @@ func TestPortalSocketEnforcesAbsoluteDeadline(t *testing.T) {
 }
 
 func portalFrame(kind dbus.Type) []byte {
-	frame := make([]byte, 16)
-	frame[0], frame[1] = 'l', byte(kind)
-	return frame
+	frame := [16]byte{'l', byte(kind)}
+	return frame[:]
 }
 
 func TestPortalSocketOnlyCompletesTheAnswerWrite(t *testing.T) {
@@ -867,14 +855,13 @@ func TestQueryEndUsesReceiptDeadline(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				settle := make(chan struct{})
-				release := sync.OnceFunc(func() { close(settle) })
-				defer release()
+				release := make(chan struct{})
+				defer closeUnlessClosed(release)
 				sessionReady := make(chan dbus.ObjectPath, 1)
 				bus := &fakeSessionBus{version: 3, now: time.Now}
 				bus.duringCreate = func(_ context.Context, response *dbus.Signal, session dbus.ObjectPath) {
 					sessionReady <- session
-					<-settle
+					<-release
 					bus.emit(response)
 				}
 				d := &Desktop{lifetime: ctx}
@@ -884,12 +871,12 @@ func TestQueryEndUsesReceiptDeadline(t *testing.T) {
 				received := time.Now()
 				bus.emit(stateSignal(fakePortalOwner, session, sessionQueryEnd))
 				advancePortalTime(age)
-				if len(bus.matching(portalInhibit+".QueryEndResponse")) != 0 {
+				if len(bus.responses()) != 0 {
 					t.Fatal("answered Query End before monitor registration settled")
 				}
-				release()
+				close(release)
 				synctest.Wait()
-				got := bus.matching(portalInhibit + ".QueryEndResponse")
+				got := bus.responses()
 				if age < time.Second {
 					if len(got) != 1 || !got[0].sent.Before(received.Add(time.Second)) || bus.ctx.Err() != nil {
 						t.Fatalf("queued 999 ms signal did not get a timely response: %+v, bus %v", got, bus.ctx.Err())
@@ -987,7 +974,7 @@ func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, release func()) {
 	default:
 	}
 	elapsed.Store(int64(time.Second + time.Millisecond))
-	got := bus.matching(portalInhibit + ".QueryEndResponse")
+	got := bus.responses()
 	if len(got) != 1 || !got[0].sent.Before(origin.Add(time.Second)) || bus.ctx.Err() != nil {
 		t.Fatalf("Query End did not get a timely response while Desktop.mu was held: %d responses, bus %v", len(got), bus.ctx.Err())
 	}
@@ -1052,14 +1039,11 @@ func TestEveryTeardownRetiresThePendingWrite(t *testing.T) {
 func assertPendingAnswerTeardown(t *testing.T, end string) {
 	t.Helper()
 	var dispatch chan struct{}
-	pauseDispatch := false
-	withObservedSystemQuit(t, func(portalStateChange) {
-		if pauseDispatch {
+	withSystemQuit(t, func(portalStateChange) {
+		if dispatch != nil {
 			<-dispatch
 		}
 	}, func(t *testing.T, f systemQuitFixture) {
-		dispatch = make(chan struct{})
-		defer closeUnlessClosed(dispatch)
 		fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -1069,11 +1053,17 @@ func assertPendingAnswerTeardown(t *testing.T, end string) {
 		closeWriter := sync.OnceFunc(func() { _ = syscall.Close(fds[0]) })
 		defer closeWriter()
 		poll := newShortAnswer()
-		defer poll.release()
 		poll.send = func(p []byte) (int, error) {
 			return syscall.SendmsgN(fds[0], p, nil, nil, syscall.MSG_DONTWAIT|syscall.MSG_NOSIGNAL)
 		}
-		f.bus.socket = poll.socket()
+		raw := &testPortalSocket{writable: true}
+		c, err := newPortalConnection(poll.socket(raw), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Conn.Close()
+		defer poll.release() // Unblock godbus before closing its logical connection.
+		f.bus.connection = c
 		f.bus.onClose = sync.OnceFunc(func() {
 			f.mu.Lock()
 			if f.round == nil {
@@ -1083,7 +1073,12 @@ func assertPendingAnswerTeardown(t *testing.T, end string) {
 			order <- "close"
 			closeWriter()
 		})
-		f.state(sessionQueryEnd)
+		received := time.Now().Add(-900 * time.Millisecond)
+		f.handleState(portalStateChange{sessionQueryEnd, received}, slog.New(slog.DiscardHandler))
+		synctest.Wait()
+		if want := received.Add(portalAckTime); !raw.deadline.Equal(want) {
+			t.Fatalf("godbus Query End socket deadline = %v, want receipt-derived %v", raw.deadline, want)
+		}
 		poll.assertPending(t)
 		w := f.round
 		cancel := w.cancel
@@ -1093,14 +1088,25 @@ func assertPendingAnswerTeardown(t *testing.T, end string) {
 			}
 			cancel()
 		}
-		frame := make([]byte, 16)
-		n, _, err := syscall.Recvfrom(fds[1], frame, syscall.MSG_DONTWAIT)
+		n, _, err := syscall.Recvfrom(fds[1], make([]byte, 16), syscall.MSG_DONTWAIT)
 		if err != nil || n != shortAnswerPrefix {
 			t.Fatalf("socket did not receive the controlled partial prefix: %d bytes, %v", n, err)
 		}
 		switch end {
+		case "completed":
+			if w.complete || poll.sent != shortAnswerPrefix {
+				t.Fatalf("short write was marked complete before the remaining bytes: %d bytes", poll.sent)
+			}
+			poll.release()
+			synctest.Wait()
+			f.state(sessionRunning)
+			if poll.sent != poll.size || !w.complete || f.round != nil || f.bus.ctx.Err() != nil || c.Context().Err() != nil {
+				t.Fatalf("completed godbus answer did not survive Running: %d/%d bytes, complete %t", poll.sent, poll.size, w.complete)
+			}
+			return
 		case "overflow":
-			pauseDispatch = true
+			dispatch = make(chan struct{})
+			defer closeUnlessClosed(dispatch)
 			f.state(sessionQueryEnd) // Park dispatch on a duplicate Query End.
 			for range portalQueueSize + 1 {
 				f.bus.emit(stateSignal(fakePortalOwner, f.session, sessionQueryEnd))
@@ -1141,10 +1147,10 @@ func assertPendingAnswerTeardown(t *testing.T, end string) {
 const shortAnswerPrefix = 5
 
 type shortAnswer struct {
-	waiting, resume chan struct{}
-	release         func()
-	send            func([]byte) (int, error)
-	sent, calls     int
+	waiting, resume   chan struct{}
+	release           func()
+	send              func([]byte) (int, error)
+	size, sent, calls int
 }
 
 func newShortAnswer() *shortAnswer {
@@ -1154,8 +1160,8 @@ func newShortAnswer() *shortAnswer {
 	return p
 }
 
-func (p *shortAnswer) socket() *portalSocket {
-	return &portalSocket{Conn: &testPortalSocket{},
+func (p *shortAnswer) socket(raw *testPortalSocket) *portalSocket {
+	return &portalSocket{Conn: raw,
 		ready: func(try func(uintptr) bool) error {
 			if !try(0) {
 				close(p.waiting)
@@ -1170,6 +1176,7 @@ func (p *shortAnswer) socket() *portalSocket {
 			p.calls++
 			switch p.calls {
 			case 1:
+				p.size = len(b)
 				b = b[:shortAnswerPrefix]
 			case 2:
 				return 0, syscall.EAGAIN
@@ -1193,28 +1200,14 @@ func (p *shortAnswer) assertPending(t *testing.T) {
 }
 
 func TestShortSendResumesWhenNotRetired(t *testing.T) {
-	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
-		poll := newShortAnswer()
-		defer poll.release()
-		f.bus.socket = poll.socket()
-		f.state(sessionQueryEnd)
-		poll.assertPending(t)
-		if f.round.complete || poll.sent != shortAnswerPrefix {
-			t.Fatalf("short write was marked complete before the remaining bytes: %d bytes", poll.sent)
-		}
-		poll.release()
-		synctest.Wait()
-		if poll.sent != len(portalFrame(dbus.TypeMethodCall)) || !f.round.complete || len(f.responses()) != 1 {
-			t.Fatalf("short write did not complete after resuming: %d bytes, complete %t", poll.sent, f.round.complete)
-		}
-	})
+	assertPendingAnswerTeardown(t, "completed")
 }
 
 func TestRetirementDuringAShortSendStopsTheAnswer(t *testing.T) {
-	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
+	withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
 		poll := newShortAnswer()
 		defer poll.release()
-		f.bus.socket = poll.socket()
+		f.bus.socket = poll.socket(&testPortalSocket{})
 		f.state(sessionQueryEnd)
 		poll.assertPending(t)
 		w := f.round
@@ -1228,10 +1221,10 @@ func TestRetirementDuringAShortSendStopsTheAnswer(t *testing.T) {
 }
 
 func TestRetirementDoesNotWaitOnTheSocketPoll(t *testing.T) {
-	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
+	withSystemQuit(t, nil, func(t *testing.T, f systemQuitFixture) {
 		poll := newShortAnswer()
 		defer poll.release()
-		f.bus.socket = poll.socket()
+		f.bus.socket = poll.socket(&testPortalSocket{})
 		f.state(sessionQueryEnd)
 		poll.assertPending(t)
 		stopped, id := make(chan struct{}), make(chan string, 1)
