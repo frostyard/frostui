@@ -966,6 +966,7 @@ func assertQueryEndUnderWindowLock(t *testing.T, d *Desktop, release func()) {
 	var elapsed atomic.Int64
 	now := func() time.Time { return origin.Add(time.Duration(elapsed.Load())) }
 	bus := &fakeSessionBus{version: 3, now: now, createdSession: make(chan dbus.ObjectPath, 1)}
+	bus.ctx, bus.disconnect = context.WithCancel(ctx)
 	done := make(chan error, 1)
 	id := make(chan string, 1)
 	go func() {
@@ -1067,7 +1068,7 @@ func assertPendingAnswerTeardown(t *testing.T, end string) {
 		order := make(chan string, 3)
 		closeWriter := sync.OnceFunc(func() { _ = syscall.Close(fds[0]) })
 		defer closeWriter()
-		poll := newShortAnswer(t)
+		poll := newShortAnswer()
 		defer poll.release()
 		poll.send = func(p []byte) (int, error) {
 			return syscall.SendmsgN(fds[0], p, nil, nil, syscall.MSG_DONTWAIT|syscall.MSG_NOSIGNAL)
@@ -1146,8 +1147,7 @@ type shortAnswer struct {
 	sent, calls     int
 }
 
-func newShortAnswer(t *testing.T) *shortAnswer {
-	t.Helper()
+func newShortAnswer() *shortAnswer {
 	p := &shortAnswer{waiting: make(chan struct{}), resume: make(chan struct{})}
 	p.release = sync.OnceFunc(func() { close(p.resume) })
 	p.send = func(b []byte) (int, error) { return len(b), nil }
@@ -1194,7 +1194,7 @@ func (p *shortAnswer) assertPending(t *testing.T) {
 
 func TestShortSendResumesWhenNotRetired(t *testing.T) {
 	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
-		poll := newShortAnswer(t)
+		poll := newShortAnswer()
 		defer poll.release()
 		f.bus.socket = poll.socket()
 		f.state(sessionQueryEnd)
@@ -1212,7 +1212,7 @@ func TestShortSendResumesWhenNotRetired(t *testing.T) {
 
 func TestRetirementDuringAShortSendStopsTheAnswer(t *testing.T) {
 	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
-		poll := newShortAnswer(t)
+		poll := newShortAnswer()
 		defer poll.release()
 		f.bus.socket = poll.socket()
 		f.state(sessionQueryEnd)
@@ -1229,7 +1229,7 @@ func TestRetirementDuringAShortSendStopsTheAnswer(t *testing.T) {
 
 func TestRetirementDoesNotWaitOnTheSocketPoll(t *testing.T) {
 	withSystemQuit(t, func(t *testing.T, f systemQuitFixture) {
-		poll := newShortAnswer(t)
+		poll := newShortAnswer()
 		defer poll.release()
 		f.bus.socket = poll.socket()
 		f.state(sessionQueryEnd)
