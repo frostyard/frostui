@@ -412,6 +412,13 @@ shows the exact mutant failing on an assertion. The guard names each
 exception the passing baseline keeps (such as an adapter that only
 declares the connection) and forbids call sites that start the code.
 
+For a plan step that ports code from a pinned source, the step takes
+each helper with its first caller: its size-table row lists only what its
+own code and tests call, found by following the calls in the source, not
+by a line range. A helper that a step's tests reach while production does
+not stays dormant under the dormant-code rule below, and the step that
+brings its first production caller narrows that guard.
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository
