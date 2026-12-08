@@ -85,14 +85,31 @@ it again in that module's directory.
   and `test/*.test.mjs`, Node 22 or later), then `make test`.
 - `make check` — `make fmt`, then `make verify`.
 - `make ci` — the whole gate, with `ci-legacy`, `suite-check`,
-  `suite-cross` and `suite-live` as direct prerequisites. The `verify`
-  job runs `make ci-legacy`: `make verify`, the corrections check against
-  `BASE`, `make test-wasm`, `make race` and `make cross` (build and vet every
+  `suite-cross` and `suite-live` as direct prerequisites. CI runs these
+  targets across separate jobs ([core
+  ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
+  and the required-check ruleset names the 5 jobs `verify`, `suite`,
+  `suite-live`, `suite-windows` and `suite-macos`; the `cross-build`
+  matrix is supplemental, not a required check. The `verify` job runs
+  `make ci-legacy`: `make verify`, the corrections check against `BASE`,
+  `make test-wasm`, `make race` and `make cross` (build and vet every
   `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
   The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
   race tests in the suite modules and a production-tag desktop race run)
   and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
-  `suite-live` job runs the real-window gallery gate. Run `make ci BASE=origin/main` before you push.
+  `suite-live` job runs the real-window gallery gate, then a hosted step
+  runs the offline capture verifier
+  (`node suite/gallery/evidence.mjs verify --artifact <dir>`) and a
+  further step uploads the artifact. The verifier is currently outside
+  plain `make ci`, and it needs no network, credential or native host, so
+  no ADR-0083 exception covers it: this is an open B19 gap
+  ([#254](https://github.com/frostyard/frostui/issues/254)). Local
+  `make suite-live` makes the same captures but does not run the verifier;
+  with `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE` it writes the
+  manifest, and the [capture evidence
+  recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact)
+  is a manual reproduction, not gate coverage. The upload stays hosted.
+  Run `make ci BASE=origin/main` before you push.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
@@ -101,8 +118,11 @@ it again in that module's directory.
 - The `suite-windows` and `suite-macos` jobs use the
   [native gallery gate](suite/gallery/README.md#native-builds-and-tests).
   It vets and tests every `SUITE_MODULES` module and checks the production
-  gallery executable and frozen Vite bundle. These jobs are the platform
-  exception to `make ci` in
+  gallery executable and frozen Vite bundle. The 2 jobs run on their own
+  systems: `windows-2025-vs2026` (x64, `CGO_ENABLED=0`) runs the Windows
+  tests, and `macos-26` (arm64, cgo) builds and tests macOS, so `make ci`
+  on a Linux host does not run them. They are the platform exception to
+  `make ci` in
   [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
   decision 6. `make suite-cross` vets both modules for Windows on Linux.
   Real-window and CSP checks run in `suite-live` on Linux.
@@ -225,7 +245,7 @@ its skills there (core ADR-0026); start a repo-local one from
   `Launch` and `LaunchFile` fields, and `Tray` through a fake icon and an
   injected watcher check.
 - Run `make verify` before you call any change done, and `make ci` before
-  you push. CI job `verify` runs `make ci`, which also checks the
+  you push. CI job `verify` runs `make ci-legacy`, which also checks the
   corrections records in `.memory/corrections/` against the PR base: no
   record removed or renamed, only an empty `promoted_to` filled, and the old
   single corrections file does not come back. Run `make ci BASE=origin/main`
@@ -391,6 +411,19 @@ declares no method on a type declared elsewhere, and the guard's fixture
 shows the exact mutant failing on an assertion. The guard names each
 exception the passing baseline keeps (such as an adapter that only
 declares the connection) and forbids call sites that start the code.
+
+For a plan step that changes an existing control, read its code, tests
+and styles first. Name each existing test, style rule and other reader
+(the gallery's tours and capture loops included: search the repository
+for the attribute or selector) that the change alters, and how it
+carries over; never claim the tests pass unchanged
+when the change moves what they assert. Mark behavior the control does
+not have today (such as moving focus) as new, and give its fallback
+for each missing, disabled or absent target. Every new state an API
+exposes (disabled, pending) gets a test that it blocks the action. A lock
+on the control's own buttons and a refusal of a window close are
+separate rules: name which states hold each, and keep the existing one
+unless the step scopes and tests the change.
 
 For a plan step that adds hosted gallery evidence, name each capture and
 the per-scene omission test that would catch its absence. For keyboard

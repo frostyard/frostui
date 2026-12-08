@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite plan",
+  "correction": "Moving aria-current to the rail contradicted 'P4-S6 and P4-S7 tests pass unchanged': Wizard.test.tsx asserts aria-current on the dots and controls.css styles the current dot by it. The step moves the dot to a separate data-current marker with its style, asserts the rail alone carries aria-current, and names the test it changes.",
+  "evidence": "Owner review of frostyard/frostui#257 at 2ed6fdcbec1342509a03ed481832215d6cdc748d: Not ready, 4 blockers at docs/plans/suite.md:375.",
+  "promoted_to": "AGENTS.md"
+}
