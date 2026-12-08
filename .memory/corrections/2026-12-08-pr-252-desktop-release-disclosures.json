@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "suite release notes",
+  "correction": "Scope native page enforcement to GTK 4 Linux with cgo, list the required Desktop adapter methods and migration, and distinguish the host-served runtime import from the optional npm peer.",
+  "evidence": "frostyard/frostui#252, independent review of head ecc3887476768c86e6e34ae2b14903acb1e3241f, blocking findings 1–3",
+  "promoted_to": "suite/version_test.go"
+}
