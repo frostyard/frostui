@@ -303,9 +303,16 @@ to see the page-drawn caption buttons, system appearance and taskbar
 count. Right-click the title bar for the system menu or **File actions**
 for the page menu.
 
-These native jobs compile the application and run Go tests; they show no
-window and do not exercise the macOS runtime. Real-window captures and
-page-policy checks still run on Linux via `make suite-live`. In the Lodge
+The `suite-windows` job uploads `gallery.exe` as
+`suite-gallery-windows-<SHA>`, using the checkout SHA printed by the job.
+The Windows live reader check runs separately. From the repository root
+in a Windows desktop session, run `pwsh -File suite/gallery/live-windows.ps1`
+to build and run the desktop package's WebView2 fixture. See the
+[suite gate map](../../docs/design/suite.md#versions-and-gates).
+
+The native build jobs compile the application and run Go tests without
+opening a window. Real-window gallery captures and page-policy checks
+run on Linux via `make suite-live`. In the Lodge
 policy the gallery opens a loopback listener and closes it only after
 `app.Run` returns (`defer server.Close()` in `suite/gallery/main.go`); it
 registers no last-window-close hook. On macOS a closed last window therefore

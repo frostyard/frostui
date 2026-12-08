@@ -537,13 +537,13 @@ exports nothing.
 - **Linux is built first.**
 - **Windows' column is Frostmail's Wails client's**, with its tests
   ([ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md)).
-  Wails has no API for WebView2's policy, so the kit reads a window's web
-  view out of Wails' window by reflection, 3 field names and only a read,
-  and sets the policy with WebView2's COM calls from pure Go, in
-  `*_windows.go` files. A Wails that keeps the web view elsewhere is an
-  error that names the field. A Wails bump, or a change of that code,
-  merges only with the Windows live job green. It comes before
-  Frostmail's client moves onto the kit.
+  Wails has no API for WebView2's policy. The kit's Windows reader uses
+  reflection to read its three fields and returns an error naming any
+  incompatible field. The reader is exercised by the desktop fixture.
+  [P6-S3](../plans/suite.md#phase-6--windows-from-frostmails-client-medium) brings the first production
+  callers and sets the policy with WebView2's COM calls from pure Go.
+  Windows still refuses untrusted routes. A Wails bump or a change to the
+  reader merges only with the Windows live job green.
 - **macOS comes last.** Its part of the plan starts by finding out which
   Wails APIs hold the page policy below on WKWebView.
 - **Until then**, the module builds and passes its tests there, with
@@ -588,8 +588,8 @@ from it:
   and returns an error when it cannot, except with a development URL. No
   option takes a web view off it. Tests set `Options.SinkObserver` to read
   what each connection asked. The listener owns and closes the connection.
-- **On WebView2,** a request of a web view that is not the app's own is
-  answered in the app, with a 403 and no body, since WebView2 sends a
+- **On WebView2,** P6-S3 will answer a request that is not the app's own
+  in the app, with a 403 and no body, since WebView2 sends a
   refused navigation's request. The app's origin, the empty pages a frame
   starts as, and `data:` and `blob:` addresses pass.
 
@@ -699,23 +699,25 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
   | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
   | Same native gate | the same checks on macOS with cgo | no: the same exception | `suite-macos` |
-  | `suite/gallery/live-windows.ps1` (from P6-S2), on a Windows machine with Go and Node | builds the frozen gallery bundle and the gallery's live test program (`-tags integration,production`, no cgo), and runs it in a real WebView2 window. From P6-S2: the web view's read (`TestTheWebViewIsFound`). From P6-S3: the page policy's 5 rules and `TestTheNextWebViewRefusesToo`. From P6-S4: the menus, print and a registered scheme's link | no: the same exception | `suite-windows-live` |
+  | [`suite/gallery/live-windows.ps1`](../../suite/gallery/live-windows.ps1) from the repository root on Windows with Go and Node | builds the [desktop fixture](../../suite/desktop/native_live_windows_test.go) with `go test -c -tags integration,production` and `CGO_ENABLED=0`, then runs `TestTheWebViewIsFound` in a real WebView2 window. It keeps run files under `build/suite-live-windows` | no: the same exception | `suite-windows-live` |
 
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
   The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
-  From P6-S2, `suite-windows-live` uses `permissions: {}` too, and runs on `windows-2025` on the
-  workflow's triggers (pull requests, pushes to `main`, the merge queue).
-  From P6-S2, `suite-windows` uploads the production gallery executable
-  as `suite-gallery-windows-<SHA>`, where the SHA is the commit the job
-  checked out (on a pull request, GitHub's merge commit), for a check on
-  a real machine.
+  The `suite-windows-live` job uses `permissions: {}` and runs the script
+  with PowerShell Core on `windows-2025` with a 20-minute timeout. It
+  runs on pull requests, pushes to `main` and the merge queue.
+  The `suite-windows` job uploads `native.sh`'s production `gallery.exe`
+  after every successful build as `suite-gallery-windows-<SHA>` for 30
+  days. It logs the full SHA from `git rev-parse HEAD` after checkout.
+  That is GitHub's checkout merge commit on a pull request and the
+  pushed commit on `main`.
   The `suite` and `suite-live` jobs grant only `contents: read`.
   The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
   names. The [gallery recipe](../../suite/gallery/README.md) describes the capture and policy checks. A change of the look commits the changed pictures (Linux only).
-- **Required checks:** `suite`, `suite-live`, `suite-windows`,
-  `suite-windows-live` and `suite-macos` join `main`'s required checks when they exist, together with the baseline's required-check fix
-  (frostui #108).
+- **Required checks:** `verify`, `suite`, `suite-live`, `suite-windows`
+  and `suite-macos` are required on `main`. The maintainer adds
+  `suite-windows-live` after P6-S2 merges and the job passes on `main`.
 - **Real windows:** hosted Windows and macOS runners build and test. A
   policy rule on Windows or macOS counts only when it is seen in a real
   web view, on a runner that opens one or on a real machine.

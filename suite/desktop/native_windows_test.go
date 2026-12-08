@@ -1,0 +1,10 @@
+package desktop
+
+import "testing"
+
+func TestGUID(t *testing.T) {
+	want := [16]byte{0xF8, 0x0C, 0x8F, 0x9E, 0x70, 0xE6, 0x5E, 0x4B, 0xB2, 0xBC, 0x73, 0xE0, 0x61, 0xE3, 0x18, 0x4C}
+	if got := guid("9E8F0CF8-E670-4B5E-B2BC-73E061E3184C"); got != want {
+		t.Errorf("guid gives % x, want % x", got, want)
+	}
+}
