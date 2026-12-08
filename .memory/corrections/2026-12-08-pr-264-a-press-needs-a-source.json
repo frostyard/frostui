@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "docs/plans/suite.md P6-S3 (Windows' page policy)",
+  "correction": "A plan rule that relies on a user's own press names the platform's source of that press, with evidence from a real window, or says the platform has none and what the request does then.",
+  "evidence": "frostyard/frostui#264; the repository owner's stop of P6-S3 at main 9e71622e: Wails' Browser.OpenURL dispatch consumes a one-shot press (suite/desktop/browser.go:98-113) whose only writer is Linux's native code (native_linux.go:198), and the step named no Windows source for TestBrowserDispatchFollowsOpenerPolicy.",
+  "promoted_to": "AGENTS.md: plan step that lifts a platform's refusal of untrusted content (press source sentence)"
+}

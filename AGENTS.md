@@ -431,6 +431,18 @@ mutant in its fixture. The step that brings its first production caller
 narrows that guard
 (`.memory/corrections/2026-12-08-pr-259-helpers-come-with-their-callers.json`).
 
+For a plan step that lifts a platform's refusal of untrusted content,
+read when that platform puts the page policy on a web view. Where it
+comes after the window has a web view, or again after a web view is
+replaced, the step admits untrusted routes by window: refused before
+the first install, from a failure until the replacement has the policy,
+and for good after an install fails, each with a test that holds or
+fails the install. A rule that relies on a user's own press names the
+platform's source of that press, with evidence from a real window, or
+says the platform has none and what the request does then
+(`.memory/corrections/2026-12-08-pr-264-untrusted-routes-wait-for-the-policy.json`,
+`.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository

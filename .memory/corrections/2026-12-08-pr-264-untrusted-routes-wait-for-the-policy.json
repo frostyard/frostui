@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "docs/plans/suite.md P6-S3 (Windows' page policy)",
+  "correction": "Lifting a platform's refusal of untrusted routes needs per-window admission where the policy goes on after the web view exists: refused before the first install, from a browser-process failure until the replacement has the policy, and for good after an install fails, each with a test that holds or fails the install.",
+  "evidence": "frostyard/frostui#264; the repository owner's stop of P6-S3 at main 9e71622e: desktop.New admits untrusted routes once by platform (suite/desktop/policy.go:47,68) and policyMiddleware serves them to any request (policy.go:75-91), while Frostmail's pinned port attaches asynchronously and again after a replacement (native_windows.go:429-492,599-631).",
+  "promoted_to": "AGENTS.md: plan step that lifts a platform's refusal of untrusted content"
+}
