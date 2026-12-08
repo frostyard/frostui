@@ -55,12 +55,14 @@ func TestWindowsPopupMenuAnswersNull(t *testing.T) {
 	}
 }
 
-// Windows startup uses Wails' process-wide singleton. Run these fixtures
-// in their own processes so native-boundary hooks cannot affect other tests.
-func windowsFixtureChild(t *testing.T) bool {
+// Isolate Wails' singleton and native hooks, and check the hook before replacing it.
+func windowsFixtureChild(t *testing.T, binding, want any) bool {
 	t.Helper()
 	const child = "FROSTUI_WINDOWS_FIXTURE"
 	if os.Getenv(child) == t.Name() {
+		if reflect.ValueOf(binding).Pointer() != reflect.ValueOf(want).Pointer() {
+			t.Fatalf("Windows default binding = %p, want %p", binding, want)
+		}
 		return true
 	}
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
@@ -72,12 +74,10 @@ func windowsFixtureChild(t *testing.T) bool {
 }
 
 func TestWindowsStartup(t *testing.T) {
-	if !windowsFixtureChild(t) {
+	if !windowsFixtureChild(t, listenWindowsTheme, (*application.EventManager).OnApplicationEvent) {
 		return
 	}
-
-	role := Role{Name: "main", Width: 1200, Height: 780, MinWidth: 500, MinHeight: 400}
-	d := fixtureDesktop(t, Options{CSD: true, Roles: []Role{role}})
+	d := fixtureDesktop(t, Options{CSD: true, Roles: []Role{{Name: "main", Width: 1200, Height: 780, MinWidth: 500, MinHeight: 400}}})
 	create, invoke := d.create, d.invoke
 	rgb, dark := "rgb(0,120,212)", true
 	readWindowsTheme = func() (string, bool) { return rgb, dark }
@@ -106,7 +106,7 @@ func TestWindowsStartup(t *testing.T) {
 	d.fitInitialSize = func(width, height int) (int, int) {
 		return fitWorkArea(width, height, 1100, 340, 96)
 	}
-	w := openFixture(t, d, role.Name, "", nil)
+	w := openFixture(t, d, "main", "", nil)
 	o := w.options
 	if !o.Frameless || o.Windows.DisableFramelessWindowDecorations ||
 		o.Width != 1100 || o.Height != 400 || o.MinWidth != 500 || o.MinHeight != 400 {
@@ -135,7 +135,7 @@ func TestWindowsStartup(t *testing.T) {
 }
 
 func TestWindowsTaskbarCount(t *testing.T) {
-	if !windowsFixtureChild(t) {
+	if !windowsFixtureChild(t, dispatchTaskbarOverlay, (*Desktop).showTaskbarOverlay) {
 		return
 	}
 	count, reads := 3, 0
