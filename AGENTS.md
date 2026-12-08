@@ -125,7 +125,10 @@ it again in that module's directory.
   `make ci` in
   [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
   decision 6. `make suite-cross` vets both modules for Windows on Linux.
-  Real-window and CSP checks run in `suite-live` on Linux.
+  Gallery real-window and CSP checks run in `suite-live` on Linux.
+  The `suite-windows-live` job runs the WebView2 reader in a real Windows
+  window. Its [local script](suite/gallery/live-windows.ps1) is also
+  outside `make ci` under ADR-0015 decision 6.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.

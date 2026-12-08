@@ -253,6 +253,11 @@
       "why": "governance: Win32 and COM calls handle the window's work area, system menu and taskbar overlay"
     },
     {
+      "glob": "suite/desktop/*_windows.go",
+      "level": "L2",
+      "why": "auth: the WebView2 reader, page policy and browser options"
+    },
+    {
       "glob": "suite/desktop/native_no_chrome.go",
       "level": "L2",
       "why": "governance: keeps native window menus and tray hosting unavailable on unsupported builds"
@@ -261,6 +266,11 @@
       "glob": "suite/desktop/native_live_linux_test.go",
       "level": "L2",
       "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"
+    },
+    {
+      "glob": "suite/desktop/native_live_windows_test.go",
+      "level": "L2",
+      "why": "governance: exercises the Windows WebView2 reader in a real window"
     },
     {
       "glob": "suite/desktop/native_drop*_linux*.go",
@@ -306,6 +316,11 @@
       "glob": "suite/gallery/live.sh",
       "level": "L2",
       "why": "governance: the native gallery verification and capture gate"
+    },
+    {
+      "glob": "suite/gallery/live-windows.ps1",
+      "level": "L2",
+      "why": "governance: builds and runs the Windows live verification gate"
     },
     {
       "glob": "suite/gallery/evidence.mjs",

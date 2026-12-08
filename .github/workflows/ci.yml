@@ -144,6 +144,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Record the checked-out commit
+        id: checkout-sha
+        shell: pwsh
+        run: |
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') {
+            throw 'Could not read the checked-out commit'
+          }
+          Write-Host "Checked-out commit: $sha"
+          "sha=$sha" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: suite/go.mod
@@ -157,6 +167,43 @@ jobs:
         run: bash suite/gallery/native.sh "$RUNNER_TEMP"
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      - name: Locate the production gallery executable
+        id: gallery
+        shell: pwsh
+        run: |
+          $binaries = @(Get-Item -Path (Join-Path $env:RUNNER_TEMP 'frostui-suite-gallery.*/gallery.exe'))
+          if ($binaries.Count -ne 1) {
+            throw "Expected one production gallery executable, found $($binaries.Count)"
+          }
+          "path=$($binaries[0].FullName)" >> $env:GITHUB_OUTPUT
+      - name: Upload the production gallery executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-gallery-windows-${{ steps.checkout-sha.outputs.sha }}
+          path: ${{ steps.gallery.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+  suite-windows-live:
+    name: suite-windows-live
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: suite/go.mod
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: true
+          install_args: node
+          cache: true
+      - name: Run the live WebView2 reader test
+        shell: pwsh
+        run: ./suite/gallery/live-windows.ps1
 
   suite-macos:
     # GitHub's macos-26 image is arm64 (Apple silicon).
