@@ -86,7 +86,7 @@ it again in that module's directory.
 - `make check` — `make fmt`, then `make verify`.
 - `make ci` — the whole gate, with `ci-legacy`, `suite-check`,
   `suite-cross` and `suite-live` as direct prerequisites. CI runs these
-  targets as separate jobs ([core
+  targets across separate jobs ([core
   ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
   and `main` requires each job: `verify`, `suite`, `suite-live`,
   `suite-windows` and `suite-macos`. The `verify` job runs
