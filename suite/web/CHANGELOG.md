@@ -6,6 +6,128 @@ or renamed token is a major ([the spec](https://github.com/frostyard/lodge/blob/
 Dates are the commits' dates. From 0.8.0 a release is a suite tag
 `suite/vX.Y.Z`; before it, a lodge tag `ui/vX.Y.Z`.
 
+**Pending for 0.12.0**
+
+### Added
+
+- The Go package `github.com/frostyard/frostui/suite/desktop` adds
+  `desktop.New(Options)` and `App()` for app-owned Wails services.
+  `Open` creates or raises singleton and keyed role windows, with app
+  routes, page data and dependent windows. A second launch hands its
+  arguments to the first instance. One singleton can restore its size
+  and maximized state from Frostmail-compatible JSON.
+  `WindowContext` and `AwaitWindowContext` expose the lifetime of an
+  owned window. A duplicate open during creation returns
+  `ErrWindowOpening`.
+  ([#218](https://github.com/frostyard/frostui/pull/218),
+  [#221](https://github.com/frostyard/frostui/pull/221))
+- App assets use the app-source content security policy (CSP) and any
+  additional policy supplied by the app. Each `AppRoute` can set its
+  own policy. GTK 4 Linux builds with cgo install WebKitGTK's navigation
+  policy and, outside development-URL mode, a loopback proxy that
+  forwards nothing, before the first page. Navigation stays on the app
+  origin, with a configured development origin allowed in non-production
+  builds. New webview windows are refused. Both native new-window
+  requests and Wails browser opens require a completed press in the
+  originating view and an allowed scheme (`http`, `https`, `mailto`
+  or one the app allows) before dispatch to the system handler.
+  `desktop.New` refuses untrusted app routes on Windows, macOS and
+  other builds without the proven native policy.
+  ([#219](https://github.com/frostyard/frostui/pull/219),
+  [#226](https://github.com/frostyard/frostui/pull/226))
+- The Go package `github.com/frostyard/frostui/suite/bridge` adds
+  `bridge.Register` and `bridge.Dialer` for page-to-daemon streams.
+  Each stream calls the app's dialer once for its owning role window and
+  moves opaque LF-framed lines in both directions, with an app-set
+  payload limit. The bridge closes both ends on teardown, including
+  when the window closes. Reopening a stream is up to the app.
+  ([#221](https://github.com/frostyard/frostui/pull/221))
+- `DesktopProvider` selects the Wails adapter in a top-level Wails
+  window when its runtime initializes. Injected adapters take priority,
+  and browsers and Lodge frames use the browser adapter by default.
+  The named `Desktop` service scopes calls to the originating role
+  window. On GTK 4 Linux it supplies window commands, optional
+  client-side decorations, GTK's caption layout and double-click
+  settings, the compositor's window menu and native popovers.
+  Popovers return a selected ID or null on dismissal or without native
+  support. WebKitGTK uses the desktop's spelling languages.
+  ([#224](https://github.com/frostyard/frostui/pull/224),
+  [#228](https://github.com/frostyard/frostui/pull/228))
+- The Wails adapter reads the Linux settings portal's scheme and accent.
+  It applies the accent only when a supported foreground reaches 4.5:1
+  contrast. Apps can set light or dark for all role windows via
+  `Options.Scheme`, `Desktop.SetScheme` in Go or `setScheme` on the
+  web. Reset follows the desktop, with the page's system preference as
+  fallback. Apps own persistence, and Lodge controls its own frames.
+  ([#224](https://github.com/frostyard/frostui/pull/224),
+  [#228](https://github.com/frostyard/frostui/pull/228),
+  [#237](https://github.com/frostyard/frostui/pull/237))
+- GTK 4 Linux adds tray menu, count and activation callbacks via
+  `TrayCallbacks` and `RefreshTray`. Close-to-tray hides a window only
+  while a desktop host has registered the app's tray item. Without
+  that host, closing the same window requests an app quit. Native
+  notifications use app-chosen notification IDs and plain text.
+  `NotificationCallbacks` can supply a desktop app ID and handles
+  clicks with both IDs.
+  ([#234](https://github.com/frostyard/frostui/pull/234))
+- The desktop service binds open and save file choosers to the calling
+  role window. GTK 4 Linux adds native `ask` and `warn` with Cancel as
+  the default and on Escape, typed local `FileDrop` events for opted-in
+  role windows, and `launch` for exact app-allow-listed desktop entry
+  IDs. Linux printing uses the page's `window.print()` fallback. On
+  builds without native support, popovers return null, native questions
+  cancel, native drops are unavailable, and launch and notification
+  requests fail.
+  ([#228](https://github.com/frostyard/frostui/pull/228),
+  [#234](https://github.com/frostyard/frostui/pull/234),
+  [#237](https://github.com/frostyard/frostui/pull/237))
+- Close requests carry an ID and a kind for title-bar, compositor,
+  dependent, app or system quit. Only opted-in role windows can refuse.
+  A quit waits for all required approvals before closing any window.
+  A timeout refuses, a gone window counts as agreed, and hiding to
+  the tray skips negotiation. An opted-in dependent window can refuse
+  its own close when its owner closes.
+  ([#241](https://github.com/frostyard/frostui/pull/241))
+- On supported Linux sessions, the Inhibit portal (version 3 or later)
+  delivers system logout queries. The kit requests a best-effort hold,
+  waits up to 500 ms for its handle and attempts to answer Query End
+  within one second of receipt,
+  independently of window votes. On agreement it releases its holds
+  and quits after the answer completes or permanently fails. On refusal
+  or timeout it requests another bounded hold with the refusal reason.
+  A portal
+  handle confirms a request was made. The desktop decides whether
+  logout pauses, and system quit negotiation depends on a supported
+  portal and session bus.
+  ([#246](https://github.com/frostyard/frostui/pull/246),
+  [#247](https://github.com/frostyard/frostui/pull/247),
+  [#251](https://github.com/frostyard/frostui/pull/251))
+
+### Changed
+
+- `TitleBar` lets the native host handle double-click when chrome reports
+  `nativeDoubleClick`, so GTK handles the title-bar gesture once.
+  Caption buttons still send their commands through the adapter.
+  ([#224](https://github.com/frostyard/frostui/pull/224),
+  [#228](https://github.com/frostyard/frostui/pull/228))
+- In a desktop window, `Wizard` now shows the app's running-step
+  refusal reason and returns it to Go with the close request's ID.
+  ([#241](https://github.com/frostyard/frostui/pull/241))
+- The Go suite adds direct dependencies on `github.com/wailsapp/wails/v3`
+  v3.0.0 and `github.com/godbus/dbus/v5` v5.2.2. The web package adds
+  `@wailsio/runtime` ^3.0.0 as an optional peer, loaded only when the
+  provider detects a Wails window.
+  ([#218](https://github.com/frostyard/frostui/pull/218),
+  [#224](https://github.com/frostyard/frostui/pull/224),
+  [#228](https://github.com/frostyard/frostui/pull/228))
+- Desktop appearance can now set the existing theme and accent tokens
+  at runtime. Published CSS and token definitions are unchanged.
+  ([#228](https://github.com/frostyard/frostui/pull/228),
+  [#237](https://github.com/frostyard/frostui/pull/237))
+- `NOTICE` credits Frostmail's MIT-licensed Wails client and Brian
+  Ketelsen for the adapted Linux window and menu code.
+  ([#224](https://github.com/frostyard/frostui/pull/224))
+
 ## 0.11.0 (2026-12-06)
 
 ### Added
