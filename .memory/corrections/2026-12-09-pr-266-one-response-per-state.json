@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b (untrusted routes wait for their window's policy)",
+  "correction": "A plan row that gives a response for each state of a window, a policy or a retry states the responses once, and each test in the row asserts that list; a test that expects another response for a state the list names is a contradiction.",
+  "evidence": "frostyard/frostui#266; the repository owner's stop of P6-S3b at main 7b52e677 before briefing the implementer: the row's pending window got the 503 holding page, while TestAdmissionIsByWindow asserted a 403 for a pending window B on the same untrusted route.",
+  "promoted_to": "AGENTS.md: plan step that gives a response for each state (one list, each test asserts it)"
+}
