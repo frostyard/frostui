@@ -589,7 +589,7 @@ from it:
   ([ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md),
   from [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)'s
   probe). [P6-S3c](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
-  brings it, with Linux's drag rule checked when the page asks. Until it
+  brings it, with a drag check when the page asks, and a new-window request that needs the press too. Until it
   merges, such a request opens nothing on Windows. A keyboard activation
   opens nothing on either platform.
 - **App routes:** an app mounts its own routes on the kit's asset server
