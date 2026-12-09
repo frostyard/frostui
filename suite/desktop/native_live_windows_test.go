@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -329,19 +330,20 @@ func observeWindowsPresses(ctx context.Context, win *application.WebviewWindow, 
 		}
 		return nil
 	}
-	run := func(label string, input func() error) error {
+	run := func(label, wantEvent string, input func() error) error {
 		seen = nil
 		start := application.InvokeSyncWithResult(func() int { return len(*notices) })
 		err := input()
 		// The page acknowledgment follows system input dispatch. Read the
 		// window thread's notices after the acknowledgment in each phase.
-		logWindowsPress(label, err == nil, hwnd, start, notices, bounds, origin)
+		noticeErr := checkWindowsPress(label, wantEvent, err == nil, hwnd, start, notices, bounds, origin)
 		if err != nil {
 			return fmt.Errorf("%s: %w", label, err)
 		}
-		return nil
+		return noticeErr
 	}
-	if err := run("primary-click", func() error {
+	// Pin the exact notices from the first successful hosted run.
+	if err := run("primary-click", "WM_LBUTTONDOWN", func() error {
 		if err := place(center); err != nil {
 			return err
 		}
@@ -358,7 +360,7 @@ func observeWindowsPresses(ctx context.Context, win *application.WebviewWindow, 
 	}); err != nil {
 		return err
 	}
-	if err := run("primary-drag", func() error {
+	if err := run("primary-drag", "WM_LBUTTONDOWN", func() error {
 		if err := place(dragStart); err != nil {
 			return err
 		}
@@ -393,7 +395,7 @@ func observeWindowsPresses(ctx context.Context, win *application.WebviewWindow, 
 	}); err != nil {
 		return err
 	}
-	if err := run("secondary-click", func() error {
+	if err := run("secondary-click", "WM_RBUTTONDOWN", func() error {
 		if err := place(center); err != nil {
 			return err
 		}
@@ -404,7 +406,7 @@ func observeWindowsPresses(ctx context.Context, win *application.WebviewWindow, 
 	}); err != nil {
 		return err
 	}
-	return run("enter", func() error {
+	return run("enter", "", func() error {
 		if _, err := await("focus", func(event windowsPressEvent) bool { return event.OnButton }); err != nil {
 			return err
 		}
@@ -418,7 +420,7 @@ func observeWindowsPresses(ctx context.Context, win *application.WebviewWindow, 
 	})
 }
 
-func logWindowsPress(label string, trustedPage bool, hwnd w32.HWND, start int, notices *[]windowsPressNotice, bounds image.Rectangle, origin image.Point) {
+func checkWindowsPress(label, wantEvent string, trustedPage bool, hwnd w32.HWND, start int, notices *[]windowsPressNotice, bounds image.Rectangle, origin image.Point) error {
 	const pointerDown, pointerUp = 0x0246, 0x0247
 	var events, inside []string
 	var release bool
@@ -451,6 +453,16 @@ func logWindowsPress(label string, trustedPage bool, hwnd w32.HWND, start int, n
 	})
 	fmt.Printf("Windows press %s: notice=%t events=%v inside-webview=%v release=%t trusted-page=%t\n",
 		label, len(events) != 0, events, inside, release, trustedPage)
+
+	var wantEvents, wantInside []string
+	if wantEvent != "" {
+		wantEvents, wantInside = []string{wantEvent}, []string{"true"}
+	}
+	if !slices.Equal(events, wantEvents) || !slices.Equal(inside, wantInside) || release {
+		return fmt.Errorf("%s: WM_PARENTNOTIFY changed: got events=%v inside-webview=%v release=%t, want events=%v inside-webview=%v release=false",
+			label, events, inside, release, wantEvents, wantInside)
+	}
+	return nil
 }
 
 // INPUT is a type tag followed by a union. MOUSEINPUT is its largest
