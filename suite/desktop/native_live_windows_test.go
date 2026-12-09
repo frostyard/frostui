@@ -141,7 +141,7 @@ const windowsPressPage = `<!doctype html>
 <title>Windows Press Probe</title>
 <style>
   body { user-select: none }
-  button { position: fixed; inset: 30%; }
+  button { position: fixed; left: 30%; top: 30%; width: 40%; height: 40%; }
 </style>
 <button type="button">Probe</button>
 <script>
