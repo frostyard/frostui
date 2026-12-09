@@ -459,6 +459,13 @@ says the platform has none and what the request does then
 `.memory/corrections/2026-12-08-pr-264-a-scriptless-frame-reads-the-state.json`,
 `.memory/corrections/2026-12-08-pr-264-pending-and-failed-answers-differ.json`).
 
+For a plan step that gives a response for each state of a window, a
+policy or a retry (served, held, refused), the row states the responses
+once, as a list, and each test in the row asserts that list: a test that
+expects another response for a state the list names is a contradiction, and
+the row is not ready for an implementer
+(`.memory/corrections/2026-12-09-pr-PRNUM-one-response-per-state.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository

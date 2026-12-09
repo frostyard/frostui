@@ -5,7 +5,8 @@ Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md),
 [ADR-0018](../adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md),
 [ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md),
-[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md).
+[ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md),
+[ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md).
 Contracts: the web package's [spec](../specs/suite-web.md) moves here from
 lodge, and the Go module's [spec](../specs/suite.md) pins its imports, its
 API and its tag. Each grows with the exports it pins.
@@ -583,10 +584,14 @@ from it:
   allow-list check: `http`, `https` and `mailto` by default, plus the
   schemes the app names
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
-  On Windows, the press for Wails' `Browser.OpenURL` has no source yet:
-  [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
-  probes whether the window hears a press in its web view, and without
-  one, such a request opens nothing on Windows.
+  On Windows, the press for Wails' `Browser.OpenURL` comes from the
+  notice a web view's window gets when the primary button goes down in it
+  ([ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md),
+  from [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)'s
+  probe). [P6-S3c](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
+  brings it, with Linux's drag rule checked when the page asks. Until it
+  merges, such a request opens nothing on Windows. A keyboard activation
+  opens nothing on either platform.
 - **App routes:** an app mounts its own routes on the kit's asset server
   with their own policy, such as Frostmail's sandboxed mail parts. The
   kit's policy still wraps every other page.
