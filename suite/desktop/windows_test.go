@@ -16,6 +16,7 @@ import (
 
 type fakeWindow struct {
 	application.Window
+	id            uint
 	options       application.WebviewWindowOptions
 	listeners     map[events.WindowEventType]func(*application.WindowEvent)
 	hooks         map[events.WindowEventType]func(*application.WindowEvent)
@@ -27,6 +28,7 @@ type fakeWindow struct {
 	onScript      func()
 }
 
+func (w *fakeWindow) ID() uint     { return w.id }
 func (w *fakeWindow) Name() string { return w.options.Name }
 func (w *fakeWindow) Show() application.Window {
 	w.raised = append(w.raised, "show")

@@ -175,6 +175,34 @@ mounts handlers at exact paths or subtrees, each with its own CSP. Mark a
 route `Untrusted` when it serves content from outside the app.
 `desktop.New` permits those routes on Linux with the GTK 4 desktop
 backend and refuses them on builds without proven native policy.
+The asset server serves an `Untrusted` route only when the requesting
+window's current web view has the whole page policy. It takes the window
+ID from Wails' `x-wails-window-id` header. Each window starts pending and
+returns to pending during a web view replacement. An installation failure
+is final for that window and is logged with the platform error. Closing
+the window removes its admission state.
+
+- **Installed** serves the route with its own CSP.
+- **Pending** returns `503`, `Cache-Control: no-store` and the kit's
+  holding page under the app's CSP. The route handler is never called.
+- **Failed**, missing, invalid or unknown window IDs return a bodyless
+  `403` with `Cache-Control: no-store`. The route handler is never called.
+
+App files and trusted routes retain their usual behavior. The kit reserves
+`/_suite/` for its own handlers. A same-origin request to
+`/_suite/admission` returns `installed`, `failed` or `pending` as plain
+text with `Cache-Control: no-store`. A pending answer waits for the
+requesting window's state to change, for up to ten seconds, without
+waiting on the window's thread. A missing, invalid or unknown window
+returns `failed`.
+
+The holding page uses a same-origin kit script to ask for admission. It
+asks again on `pending`, replaces its own document with its current URL
+once on `installed`, and stays blank on `failed`. A page embedding an
+untrusted route in a sandboxed frame without scripts must ask for the
+window's current admission and only set the frame address after it reads
+`installed`. It asks again on `pending` and leaves the frame empty on
+`failed`.
 
 Outside development-URL mode, `desktop.New` starts a loopback sink before
 window creation. It closes connections without replying or forwarding.

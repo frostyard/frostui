@@ -41,6 +41,39 @@ const scheme = params.get("scheme") === "dark" ? "dark" : "light";
 if (params.get("base") === "1") await import("@frostyard/frostui/base.css");
 if (!windowsWindow) document.documentElement.dataset.theme = scheme;
 
+if (wizardClose && params.get("scriptless-frame") === "1") {
+  try {
+    await loadScriptlessFrame();
+  } catch (error) {
+    await window.galleryMonitor.report(`invalid scriptless frame: ${error.message}`);
+  }
+}
+
+async function loadScriptlessFrame() {
+  const frame = document.createElement("iframe");
+  frame.title = "Scriptless gallery frame";
+  frame.hidden = true;
+  // The probe reads the fixture's text. The sandbox keeps scripts disabled.
+  frame.setAttribute("sandbox", "allow-same-origin");
+  for (;;) {
+    const response = await fetch("/_suite/admission", { cache: "no-store" });
+    const state = response.ok ? await response.text() : "failed";
+    if (state === "pending") continue;
+    if (state !== "installed") {
+      document.body.append(frame);
+      throw new Error(`unexpected admission state ${state}`);
+    }
+    const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+    frame.src = "/scriptless-frame";
+    document.body.append(frame);
+    await loaded;
+    if (frame.contentDocument?.body?.textContent !== "Scriptless gallery frame") {
+      throw new Error("the admitted frame did not load its route");
+    }
+    return;
+  }
+}
+
 const buttonExamples = [
   ["default", "Preview"],
   ["primary", "Save changes"],
