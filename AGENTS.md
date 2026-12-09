@@ -485,6 +485,40 @@ expects another response for a state the list names is a contradiction, and
 the row is not ready for an implementer
 (`.memory/corrections/2026-12-09-pr-266-one-response-per-state.json`).
 
+For a plan step that retries or recovers a page by a browser operation
+(a reload, a replace, an assignment), the row names the operation by what
+the HTML Standard says it does for each address shape the page can have (a
+fragment, an empty fragment, a query, none), and a live test runs the shapes
+that differ in a real web view of each platform. A navigation to the page's
+own address with a non-null fragment (an empty one, a trailing `#`, included)
+is a move inside the same document and makes no request. The row quotes the
+standard's condition exactly, and its live cases list each shape that
+condition names: no fragment, an empty one, one with text, and a query kept
+through the retry. A case's address reaches the web view as the row says: a
+shape that a library drops on the way (Go's URL drops a trailing `#`) is
+set from the browser side, and the test asserts the document's own
+serialized address shows the shape before it acts
+(`.memory/corrections/2026-12-09-p6-s3b-a-retry-names-its-address-shapes.json`,
+`.memory/corrections/2026-12-09-pr-267-quote-the-condition-exactly.json`,
+`.memory/corrections/2026-12-09-pr-267-the-case-reaches-the-web-view.json`).
+
+For a plan step in which the kit serves a page of its own before a policy is
+in place (a holding page, its script and its questions), the row names the
+one policy that page carries. A browser enforces every policy a response
+names, so an app's added policy (`AdditionalCSP`) can only narrow the page
+and could leave it stuck: the kit's page carries its own policy and the
+app's or the route's is never added to it, and a test sets the most
+restrictive accepted `AdditionalCSP` and shows the page still works
+(`.memory/corrections/2026-12-09-p6-s3b-the-kits-page-has-its-own-policy.json`).
+
+For a plan step in which a contract exempts a class of case by a missing
+capability (a frame that cannot run the recovery), the row names every
+capability the protocol needs (scripts and the page's own origin), and the
+live test configures each way to lack one: a sandboxed frame without
+`allow-scripts` and one without `allow-same-origin` are 2 cases, and a frame
+with both is the control
+(`.memory/corrections/2026-12-09-pr-267-every-needed-capability.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository

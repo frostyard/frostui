@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b (frames that cannot retry themselves) and docs/design/suite.md",
+  "correction": "A plan step whose contract exempts a class of case by a missing capability names every capability the protocol needs, and its live test configures each way to lack one.",
+  "evidence": "frostyard/frostui#267, the repository owner's review 1 at 6d46cab1, blocking point 1: the row exempted only frames whose sandbox keeps scripts from running, but a frame with allow-scripts and without allow-same-origin runs scripts and has an opaque origin, so its same-origin script and question under the holding policy cannot be relied on.",
+  "promoted_to": "AGENTS.md: plan step in which a contract exempts a class of case by a missing capability"
+}

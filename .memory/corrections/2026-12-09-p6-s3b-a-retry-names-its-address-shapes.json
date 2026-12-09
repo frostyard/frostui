@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b (the holding page's retry) and P6-S3",
+  "correction": "A plan step that retries or recovers a page by a browser operation names the operation by what the HTML Standard says it does for each address shape the page can have (a fragment, an empty fragment, a query, none), and a live test runs the shapes that differ in a real web view of each platform.",
+  "evidence": "frostyard/frostui P6-S3b implementation cross-review (branch head 70b3ef6d): the row required location.replace(location.href), which is a same-document move for an address with a fragment, so WebKitGTK did not request the holding page again and Role.Path permits fragments.",
+  "promoted_to": "AGENTS.md: plan step that retries or recovers a page by a browser operation"
+}

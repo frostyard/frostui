@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b (the holding page's policy) and P6-S3",
+  "correction": "A plan step in which the kit serves a page of its own before a policy is in place names the one policy that page carries, never adds the app's or the route's, and has a test with the most restrictive accepted AdditionalCSP that shows the page still works.",
+  "evidence": "frostyard/frostui P6-S3b implementation cross-review (branch head 70b3ef6d): the row put the holding page under the app's own CSP, and an accepted AdditionalCSP (script-src 'none' or connect-src 'none') could block its script or its question and leave the page stuck.",
+  "promoted_to": "AGENTS.md: plan step in which the kit serves a page of its own before a policy is in place"
+}

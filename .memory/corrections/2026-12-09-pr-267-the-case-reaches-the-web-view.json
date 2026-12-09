@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b and P6-S3 (the empty-fragment live case)",
+  "correction": "A live case reaches the web view with the address shape the row names: a shape a library drops on the way is set from the browser side, and the test asserts the document's own serialized address shows the shape before it acts. A no-fragment case is named beside the others.",
+  "evidence": "frostyard/frostui#267, the repository owner's re-review 1 at fd83f3b2, blocking point: the empty-fragment case set Role.Path to /route#, but Go's url.Parse and URL.String (windows.go:186-200, and Wails' start URL) drop a trailing #, so the case could pass against the old retry without ever seeing an empty fragment.",
+  "promoted_to": "AGENTS.md: plan step that retries or recovers a page by a browser operation"
+}
