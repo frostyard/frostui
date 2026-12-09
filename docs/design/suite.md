@@ -559,7 +559,8 @@ exports nothing.
   one, as WebView2 does, each window's untrusted routes also wait for
   that window's web view to have it: before the first install, from a
   browser process's failure until the replacement has it, and for good
-  after an install fails
+  after an install fails. A page refused while its window waits is
+  reloaded once when the window's web view gets the policy
   ([P6-S3b](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
 - **Allowed fallbacks:**
   - no compositor window menu;

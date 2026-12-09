@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "docs/plans/suite.md P6-S3b (admission of untrusted routes)",
+  "correction": "Per-window admission is tested with 2 known windows at once, one admitted and one not, including a replacement and a failure of one, so that an app-wide flag that only validates the window ID fails the test.",
+  "evidence": "frostyard/frostui#264, owner review at 580b680e (https://github.com/frostyard/frostui/pull/264#pullrequestreview-6251797572), point 2: the listed tests covered 1 window's moves and missing, bad or unknown IDs only.",
+  "promoted_to": "AGENTS.md: plan step that lifts a platform's refusal of untrusted content (2-window sentence)"
+}

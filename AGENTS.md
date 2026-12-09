@@ -437,11 +437,18 @@ comes after the window has a web view, or again after a web view is
 replaced, the step admits untrusted routes by window: refused before
 the first install, from a failure until the replacement has the policy,
 and for good after an install fails, each with a test that holds or
-fails the install. A rule that relies on a user's own press names the
+fails the install. Those tests drive the window's real navigations (its
+first page and the page a rebuild restores), not only a fetch, and the
+step says how a page refused while pending recovers once the policy is
+on. Admission is tested with 2 known windows at once, one admitted and
+one not, so that 1 state for the whole app fails the test. A rule that
+relies on a user's own press names the
 platform's source of that press, with evidence from a real window, or
 says the platform has none and what the request does then
 (`.memory/corrections/2026-12-08-pr-264-untrusted-routes-wait-for-the-policy.json`,
-`.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`).
+`.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`,
+`.memory/corrections/2026-12-08-pr-264-a-refused-page-reloads.json`,
+`.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`).
 
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
