@@ -562,7 +562,8 @@ exports nothing.
   browser process's failure until the replacement has it, and for good
   after an install fails. A page refused while its window waits gets
   the kit's holding page, which replaces itself with its own address
-  once the window's web view has the policy
+  (without its fragment) once the window's web view has the policy,
+  under a policy of its own that an app's added policy does not touch
   ([P6-S3b](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
 - **Allowed fallbacks:**
   - no compositor window menu;
