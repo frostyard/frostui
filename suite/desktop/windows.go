@@ -269,25 +269,38 @@ func (d *Desktop) nativeRole(w application.Window) (Role, bool) {
 
 // Wails calls this before it runs the new window.
 func (d *Desktop) windowCreated(window application.Window) {
+	id, name := window.ID(), window.Name()
+	d.mu.Lock()
+	var view *viewPolicy
+	if id != 0 && d.pagePolicies[id] == nil {
+		view = &viewPolicy{window: window, state: policyPending, changed: make(chan struct{})}
+		d.pagePolicies[id] = view
+	}
+	entry := d.opened[name]
+	var lifetime *windowLifetime
+	if entry != nil && entry.creating != nil && entry.creating[window] == nil {
+		ctx, cancel := context.WithCancel(d.lifetime)
+		lifetime = &windowLifetime{ctx: ctx, cancel: cancel}
+		entry.creating[window] = lifetime
+	}
+	d.mu.Unlock()
+
+	if view != nil || lifetime != nil {
+		window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
+			if view != nil {
+				d.dropPagePolicy(id, view)
+			}
+			if lifetime != nil {
+				d.windowClosed(entry, window, lifetime)
+			}
+		})
+	}
 	if d.attach != nil {
 		d.attach(window, d.policy)
 	}
-
-	name := window.Name()
-	d.mu.Lock()
-	entry := d.opened[name]
-	if entry == nil || entry.creating == nil || entry.creating[window] != nil {
-		d.mu.Unlock()
+	if lifetime == nil {
 		return
 	}
-	ctx, cancel := context.WithCancel(d.lifetime)
-	lifetime := &windowLifetime{ctx: ctx, cancel: cancel}
-	entry.creating[window] = lifetime
-	d.mu.Unlock()
-
-	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
-		d.windowClosed(entry, window, lifetime)
-	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !d.closeWindow(entry, window, closeCompositor, true) {
 			event.Cancel()

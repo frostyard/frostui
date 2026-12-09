@@ -70,7 +70,7 @@ func run() error {
 	distFS := os.DirFS(*dist)
 	assets := demo.routes(http.FileServer(http.FS(distFS)))
 	if *probe == "wizard-close" {
-		return runWizardClose(galleryAssets(assets, frostmailPolicy, eventWriter), "/?"+query.Encode())
+		return runWizardClose(galleryAssets(assets, frostmailPolicy, eventWriter), query)
 	}
 	if *probe == "windows-window" {
 		return runWindowsWindow(galleryAssets(assets, frostmailPolicy, eventWriter), "/?"+query.Encode())
@@ -135,12 +135,23 @@ func runWindowsWindow(assets http.Handler, path string) error {
 	return d.App().Run()
 }
 
-func runWizardClose(assets http.Handler, path string) error {
-	d, err := desktop.New(desktop.Options{
+func runWizardClose(assets http.Handler, query url.Values) error {
+	options := desktop.Options{
 		ID: "org.frostyard.frostui.wizard", Name: windowTitle, CSD: true,
 		Assets: application.AssetOptions{Handler: assets, DisableLogging: true},
-		Roles:  []desktop.Role{{Name: "wizard", Title: "Gallery Wizard", Path: path, Width: 800, Height: 380, MayRefuseClose: true}},
-	})
+	}
+	if runtime.GOOS == "linux" {
+		query.Set("scriptless-frame", "1")
+		options.AppRoutes = []desktop.AppRoute{{
+			Path: "/scriptless-frame", CSP: "default-src 'none'", Untrusted: true,
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = io.WriteString(w, "<!doctype html><body>Scriptless gallery frame</body>")
+			}),
+		}}
+	}
+	options.Roles = []desktop.Role{{Name: "wizard", Title: "Gallery Wizard", Path: "/?" + query.Encode(), Width: 800, Height: 380, MayRefuseClose: true}}
+	d, err := desktop.New(options)
 	if err != nil {
 		return err
 	}
