@@ -444,7 +444,9 @@ on. The retry belongs to the refused document itself, never a reload of
 whatever document is current, so an install that finishes before the
 refused navigation does, or a newer navigation, cannot misdirect it; a
 live test lets the install finish between the refusal and the refused
-navigation's end. Admission is tested with 2 known windows at once, one admitted and
+navigation's end. Content that cannot retry itself (a frame without
+scripts) is loaded only after its page reads the window's current
+admission, never on a one-time event that the page may miss. Admission is tested with 2 known windows at once, one admitted and
 one not, so that 1 state for the whole app fails the test. A rule that
 relies on a user's own press names the
 platform's source of that press, with evidence from a real window, or
@@ -453,7 +455,9 @@ says the platform has none and what the request does then
 `.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`,
 `.memory/corrections/2026-12-08-pr-264-a-refused-page-reloads.json`,
 `.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`,
-`.memory/corrections/2026-12-08-pr-264-the-refused-document-retries-itself.json`).
+`.memory/corrections/2026-12-08-pr-264-the-refused-document-retries-itself.json`,
+`.memory/corrections/2026-12-08-pr-264-a-scriptless-frame-reads-the-state.json`,
+`.memory/corrections/2026-12-08-pr-264-pending-and-failed-answers-differ.json`).
 
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader

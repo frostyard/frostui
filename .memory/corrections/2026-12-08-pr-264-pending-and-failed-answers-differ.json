@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "docs/plans/suite.md P6-S3 (Windows live admission tests)",
+  "correction": "When a step changes a response contract, every dependent step's acceptance follows it: a pending window's untrusted request expects the 503 holding page, and a failed window's expects the 403 with no body, each asserted on its own.",
+  "evidence": "frostyard/frostui#264, owner re-review at 2b3e5987 (https://github.com/frostyard/frostui/pull/264#pullrequestreview-6251959676), point 2: P6-S3b answered pending with a 503 holding page while P6-S3's TestUntrustedRouteWaitsForThePolicy still required a 403.",
+  "promoted_to": "docs/plans/suite.md P6-S3 acceptance (TestUntrustedRouteWaitsForThePolicy and TestAFailedInstallRefusesForGood)"
+}
