@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3c (Windows' press source) and docs/adr/0021",
+  "correction": "A plan step that makes a user's press the grant for a call has each path that can act on 1 gesture (a runtime call and a native new-window request) take the same grant, and its live test covers both orders and counts the opener's calls.",
+  "evidence": "frostyard/frostui#266, the repository owner's review 1 at d292a984, blocking point 1: ADR-0021 and P6-S3c promised 1 open per click, but WebView2's new-window request kept an independent IsUserInitiated grant, so a runtime call that spent the press left a second open possible.",
+  "promoted_to": "AGENTS.md: plan step that makes a user's own press the grant for a call"
+}

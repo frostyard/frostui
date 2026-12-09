@@ -459,6 +459,32 @@ says the platform has none and what the request does then
 `.memory/corrections/2026-12-08-pr-264-a-scriptless-frame-reads-the-state.json`,
 `.memory/corrections/2026-12-08-pr-264-pending-and-failed-answers-differ.json`).
 
+For a plan step that makes a user's own press the grant for a call
+(a press source, its drag or time check), the row says four things. Each
+path that can act on one gesture (a runtime call and a native request, for
+example) takes the same grant. The live test covers both orders: it
+observes both dispatches in the order asserted, shows the native event was
+eligible (a user-initiated flag true), names the winner, and counts the
+opener's calls for the winner's address. A run that sees only the first
+dispatch fails. A check that samples a value at the call says
+what it samples and when, and how that differs from the property it
+stands for. A negative live test proves the call arrived (it counts the
+asks) before it asserts nothing opened, since a drag need not fire a click.
+A claim about an input kind (keyboard, touch, pen) rests on a probe of
+that kind in the real fixture, or the row and the spec make no promise for
+it
+(`.memory/corrections/2026-12-09-pr-266-one-grant-for-both-paths.json`,
+`.memory/corrections/2026-12-09-pr-266-a-sample-is-not-the-release.json`,
+`.memory/corrections/2026-12-09-pr-266-no-promise-for-an-unprobed-input.json`,
+`.memory/corrections/2026-12-09-pr-266-both-dispatches-are-observed.json`).
+
+For a plan step that gives a response for each state of a window, a
+policy or a retry (served, held, refused), the row states the responses
+once, as a list, and each test in the row asserts that list: a test that
+expects another response for a state the list names is a contradiction, and
+the row is not ready for an implementer
+(`.memory/corrections/2026-12-09-pr-266-one-response-per-state.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository

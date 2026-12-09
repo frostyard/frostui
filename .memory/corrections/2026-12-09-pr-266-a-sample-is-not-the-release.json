@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3c (Windows' press source) and docs/adr/0021",
+  "correction": "A check that samples a value at the call (the cursor's position) says what it samples and when, and how it differs from the property it stands for (Linux's release position); a negative live test proves the call arrived before it asserts nothing opened.",
+  "evidence": "frostyard/frostui#266, the repository owner's review 1 at d292a984, blocking point 2: ADR-0021 promised Linux's drag rule from a call-time cursor sample, which can differ from the release in either direction, and Enter can coincide with an unspent mouse press; the negative drag test did not prove the call arrived.",
+  "promoted_to": "AGENTS.md: plan step that makes a user's own press the grant for a call"
+}

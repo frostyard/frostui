@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3c (Windows' press source) and docs/adr/0021",
+  "correction": "A live test of 2 paths that share 1 grant observes both dispatches in the asserted order, shows the native event was eligible, names the winner and counts the opener's calls for it; a claim that a keyboard-triggered request opens nothing is qualified by no unspent press.",
+  "evidence": "frostyard/frostui#266, the repository owner's re-review 1 at de7cb207: blocking point 1 (the two-path cases counted 1 opener call without requiring both dispatches, their order or an eligible native event) and blocking point 2 (the plan, ADR and design said a keyboard-triggered new-window request opens nothing, while an unspent mouse press in its window can be taken).",
+  "promoted_to": "AGENTS.md: plan step that makes a user's own press the grant for a call"
+}

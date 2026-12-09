@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3c (Windows' press source) and docs/adr/0021",
+  "correction": "A claim about an input kind (keyboard, touch, pen) rests on a probe of that kind in the real fixture, or the plan and the spec make no promise for it.",
+  "evidence": "frostyard/frostui#266, the repository owner's review 1 at d292a984, blocking point 3: ADR-0021 and P6-S3c excluded touch and pen outright, while P6-S3a probed only the mouse and Enter.",
+  "promoted_to": "AGENTS.md: plan step that makes a user's own press the grant for a call"
+}
