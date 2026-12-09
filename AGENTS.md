@@ -462,8 +462,11 @@ says the platform has none and what the request does then
 For a plan step that makes a user's own press the grant for a call
 (a press source, its drag or time check), the row says four things. Each
 path that can act on one gesture (a runtime call and a native request, for
-example) takes the same grant, and the live test covers both orders and
-counts the opener's calls. A check that samples a value at the call says
+example) takes the same grant. The live test covers both orders: it
+observes both dispatches in the order asserted, shows the native event was
+eligible (a user-initiated flag true), names the winner, and counts the
+opener's calls for the winner's address. A run that sees only the first
+dispatch fails. A check that samples a value at the call says
 what it samples and when, and how that differs from the property it
 stands for. A negative live test proves the call arrived (it counts the
 asks) before it asserts nothing opened, since a drag need not fire a click.
@@ -472,7 +475,8 @@ that kind in the real fixture, or the row and the spec make no promise for
 it
 (`.memory/corrections/2026-12-09-pr-266-one-grant-for-both-paths.json`,
 `.memory/corrections/2026-12-09-pr-266-a-sample-is-not-the-release.json`,
-`.memory/corrections/2026-12-09-pr-266-no-promise-for-an-unprobed-input.json`).
+`.memory/corrections/2026-12-09-pr-266-no-promise-for-an-unprobed-input.json`,
+`.memory/corrections/2026-12-09-pr-266-both-dispatches-are-observed.json`).
 
 For a plan step that gives a response for each state of a window, a
 policy or a retry (served, held, refused), the row states the responses

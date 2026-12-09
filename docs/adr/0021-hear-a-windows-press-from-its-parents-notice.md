@@ -63,8 +63,11 @@ when the page asks.
    shares the press. Whichever of the runtime call and the new-window
    request comes first spends the press and the other finds none, so 1
    click opens at most 1 thing, in either order. A gesture that only
-   WebView2 sees, such as Enter on a `target=_blank` link, creates no press
-   and opens nothing, as on Linux.
+   WebView2 sees, such as Enter on a `target=_blank` link, creates no press.
+   With no unspent press in its window it opens nothing, as on Linux; with an
+   unspent mouse press under 500 ms old in the same window it takes that
+   press and can open, since the kit cannot tell what triggered the
+   request.
 3. **The drag check.** The notice comes at the going down, so the kit checks
    when the page asks: it reads the cursor's position then and refuses when
    it is outside the system's drag rectangle (`SM_CXDRAG`, `SM_CYDRAG`)
@@ -110,14 +113,15 @@ when the page asks.
   call) opens nothing, and the user clicks again. A fast hand that moves
   past the drag rectangle between the release and the page's call also
   opens nothing.
-- The interceptor is app-wide and sees every message of the app's windows.
-  The kit reads only `WM_PARENTNOTIFY`, stores a time and a point, and
+- The interceptor is app-wide and sees the messages Wails passes it for the
+  app's windows. The kit reads only `WM_PARENTNOTIFY`, stores a time and a point, and
   never logs or sends them. Its file is an L2 (`auth:`) risk path, as the
   other Windows files that decide policy.
 - Touch and pen need their own probe before the spec promises anything for
   them. The plan lists it under Later.
 - A native-only new-window gesture that opened under P6-S3 (Enter on a
-  `target=_blank` link) opens nothing once P6-S3c merges.
+  `target=_blank` link) opens nothing once P6-S3c merges, unless an unspent
+  mouse press under 500 ms old is in its window.
 - A Wails that changes the interceptor's contract needs this decision
   revisited. The kit's bump of Wails already runs the Windows live job.
 

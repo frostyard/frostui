@@ -590,8 +590,8 @@ from it:
   from [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)'s
   probe). [P6-S3c](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
   brings it, with a drag check when the page asks, and a new-window request that needs the press too. Until it
-  merges, such a request opens nothing on Windows. A keyboard activation
-  opens nothing on either platform.
+  merges, such a request opens nothing on Windows. A keyboard makes no press, so with
+  none unspent, a keyboard activation opens nothing on either platform.
 - **App routes:** an app mounts its own routes on the kit's asset server
   with their own policy, such as Frostmail's sandboxed mail parts. The
   kit's policy still wraps every other page.
