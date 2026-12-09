@@ -563,7 +563,7 @@ exports nothing.
   after an install fails. A page refused while its window waits gets
   the kit's holding page, which replaces itself with its own address
   (without its fragment) once the window's web view has the policy,
-  under a policy of its own that an app's added policy does not touch
+  under a policy of its own that an app's added policy does not touch. A frame that cannot run that recovery (its `sandbox` lacks `allow-scripts` or `allow-same-origin`) is not loaded before admission: its parent page sets its address once the window is `installed`
   ([P6-S3b](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
 - **Allowed fallbacks:**
   - no compositor window menu;
