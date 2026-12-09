@@ -494,9 +494,13 @@ own address with a non-null fragment (an empty one, a trailing `#`, included)
 is a move inside the same document and makes no request. The row quotes the
 standard's condition exactly, and its live cases list each shape that
 condition names: no fragment, an empty one, one with text, and a query kept
-through the retry
+through the retry. A case's address reaches the web view as the row says: a
+shape that a library drops on the way (Go's URL drops a trailing `#`) is
+set from the browser side, and the test asserts the document's own
+serialized address shows the shape before it acts
 (`.memory/corrections/2026-12-09-p6-s3b-a-retry-names-its-address-shapes.json`,
-`.memory/corrections/2026-12-09-pr-267-quote-the-condition-exactly.json`).
+`.memory/corrections/2026-12-09-pr-267-quote-the-condition-exactly.json`,
+`.memory/corrections/2026-12-09-pr-267-the-case-reaches-the-web-view.json`).
 
 For a plan step in which the kit serves a page of its own before a policy is
 in place (a holding page, its script and its questions), the row names the
