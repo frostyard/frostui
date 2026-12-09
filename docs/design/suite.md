@@ -555,6 +555,14 @@ exports nothing.
   when all 5 rules (the CSP, navigation, new windows, the opener and the
   sink) are shown there with the shipped code. If a rule has no Wails API that
   holds it, the plan stops and is revised.
+  Where a platform puts the policy on a web view after the window has
+  one, as WebView2 does, each window's untrusted routes also wait for
+  that window's web view to have it: before the first install, from a
+  browser process's failure until the replacement has it, and for good
+  after an install fails. A page refused while its window waits gets
+  the kit's holding page, which replaces itself with its own address
+  once the window's web view has the policy
+  ([P6-S3b](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
 - **Allowed fallbacks:**
   - no compositor window menu;
   - no settings portal: the kit's accent and `prefers-color-scheme`;
@@ -575,6 +583,10 @@ from it:
   allow-list check: `http`, `https` and `mailto` by default, plus the
   schemes the app names
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
+  On Windows, the press for Wails' `Browser.OpenURL` has no source yet:
+  [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
+  probes whether the window hears a press in its web view, and without
+  one, such a request opens nothing on Windows.
 - **App routes:** an app mounts its own routes on the kit's asset server
   with their own policy, such as Frostmail's sandboxed mail parts. The
   kit's policy still wraps every other page.

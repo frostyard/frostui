@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-08",
+  "scope": "docs/plans/suite.md P6-S3b and P6-S3 (admission of untrusted routes)",
+  "correction": "A page refused while its window waits for the policy must recover once the policy is on: a role's page or a restored page can be an untrusted route, so the window is reloaded once on install, and the live tests drive Wails' own first and restored navigations, not only a fetch.",
+  "evidence": "frostyard/frostui#264, owner review at 580b680e (https://github.com/frostyard/frostui/pull/264#pullrequestreview-6251797572), point 1: Role.Path becomes the window URL (suite/desktop/windows.go:88-95,221-232) and Wails v3.0.0 navigates to it at start and restores it on rebuild (webview_window_windows.go:2776-2813,3399-3403).",
+  "promoted_to": "AGENTS.md: plan step that lifts a platform's refusal of untrusted content (real navigations and recovery sentence)"
+}

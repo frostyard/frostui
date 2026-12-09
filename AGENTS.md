@@ -431,6 +431,34 @@ mutant in its fixture. The step that brings its first production caller
 narrows that guard
 (`.memory/corrections/2026-12-08-pr-259-helpers-come-with-their-callers.json`).
 
+For a plan step that lifts a platform's refusal of untrusted content,
+read when that platform puts the page policy on a web view. Where it
+comes after the window has a web view, or again after a web view is
+replaced, the step admits untrusted routes by window: refused before
+the first install, from a failure until the replacement has the policy,
+and for good after an install fails, each with a test that holds or
+fails the install. Those tests drive the window's real navigations (its
+first page and the page a rebuild restores), not only a fetch, and the
+step says how a page refused while pending recovers once the policy is
+on. The retry belongs to the refused document itself, never a reload of
+whatever document is current, so an install that finishes before the
+refused navigation does, or a newer navigation, cannot misdirect it; a
+live test lets the install finish between the refusal and the refused
+navigation's end. Content that cannot retry itself (a frame without
+scripts) is loaded only after its page reads the window's current
+admission, never on a one-time event that the page may miss. Admission is tested with 2 known windows at once, one admitted and
+one not, so that 1 state for the whole app fails the test. A rule that
+relies on a user's own press names the
+platform's source of that press, with evidence from a real window, or
+says the platform has none and what the request does then
+(`.memory/corrections/2026-12-08-pr-264-untrusted-routes-wait-for-the-policy.json`,
+`.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`,
+`.memory/corrections/2026-12-08-pr-264-a-refused-page-reloads.json`,
+`.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`,
+`.memory/corrections/2026-12-08-pr-264-the-refused-document-retries-itself.json`,
+`.memory/corrections/2026-12-08-pr-264-a-scriptless-frame-reads-the-state.json`,
+`.memory/corrections/2026-12-08-pr-264-pending-and-failed-answers-differ.json`).
+
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
 (the gallery's tours and capture loops included: search the repository
