@@ -40,15 +40,17 @@ try {
 
     $testOutput = Join-Path $work 'out.log'
     $testErrors = Join-Path $work 'err.log'
-    $testArguments = @('-test.v', '-test.count=1', '-test.timeout=90s', '-test.run', '^TestTheWebViewIsFound$')
+    $testArguments = @('-test.v', '-test.count=1', '-test.timeout=90s', '-test.run', '^(TestTheWebViewIsFound|TestWhatTheWindowHearsOfAPress)$')
     $test = Start-Process -FilePath $program -ArgumentList $testArguments -WorkingDirectory (Join-Path $root 'suite/desktop') `
         -NoNewWindow -Wait -PassThru -RedirectStandardOutput $testOutput -RedirectStandardError $testErrors
     Get-Content $testOutput, $testErrors
     if ($test.ExitCode -ne 0) {
         throw "suite-windows-live: test exited with $($test.ExitCode)"
     }
-    if (-not (Select-String -Quiet -Path $testOutput -Pattern '^--- PASS: TestTheWebViewIsFound \(')) {
-        throw 'suite-windows-live: TestTheWebViewIsFound did not report a pass'
+    foreach ($name in 'TestTheWebViewIsFound', 'TestWhatTheWindowHearsOfAPress') {
+        if (-not (Select-String -Quiet -Path $testOutput -Pattern "^--- PASS: $name \(")) {
+            throw "suite-windows-live: $name did not report a pass"
+        }
     }
 } finally {
     foreach ($key in $previous.Keys) {
