@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-09",
+  "scope": "docs/plans/suite.md P6-S3b and P6-S3 (the retry's live cases)",
+  "correction": "A plan step that relies on a standard's condition quotes it exactly (non-null, not non-empty) and its live cases list each shape that condition names: none, empty, with text, and a query kept.",
+  "evidence": "frostyard/frostui#267, the repository owner's review 1 at 6d46cab1, blocking point 2: the row said a non-empty fragment where the HTML Standard says non-null (a trailing # counts), and the live cases named only a non-empty fragment, so the new retry guard was not applied to its own row.",
+  "promoted_to": "AGENTS.md: plan step that retries or recovers a page by a browser operation"
+}
