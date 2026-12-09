@@ -440,7 +440,11 @@ and for good after an install fails, each with a test that holds or
 fails the install. Those tests drive the window's real navigations (its
 first page and the page a rebuild restores), not only a fetch, and the
 step says how a page refused while pending recovers once the policy is
-on. Admission is tested with 2 known windows at once, one admitted and
+on. The retry belongs to the refused document itself, never a reload of
+whatever document is current, so an install that finishes before the
+refused navigation does, or a newer navigation, cannot misdirect it; a
+live test lets the install finish between the refusal and the refused
+navigation's end. Admission is tested with 2 known windows at once, one admitted and
 one not, so that 1 state for the whole app fails the test. A rule that
 relies on a user's own press names the
 platform's source of that press, with evidence from a real window, or
@@ -448,7 +452,8 @@ says the platform has none and what the request does then
 (`.memory/corrections/2026-12-08-pr-264-untrusted-routes-wait-for-the-policy.json`,
 `.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`,
 `.memory/corrections/2026-12-08-pr-264-a-refused-page-reloads.json`,
-`.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`).
+`.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`,
+`.memory/corrections/2026-12-08-pr-264-the-refused-document-retries-itself.json`).
 
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
