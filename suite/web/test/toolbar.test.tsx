@@ -413,6 +413,42 @@ describe("toolbar", () => {
     await waitFor(() => expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]));
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
+
+  it("Toolbar: a new actions identity at a measured zero keeps the open overflow", async () => {
+    actionWidths = [50, 60, 70, 80, 90];
+    const onSelect = vi.fn();
+    // A fresh array and fresh objects on each render, as an owner's state
+    // update produces: the same toolbar, new action identities.
+    const row = () => (
+      <ControlsProvider>
+        <Toolbar label="Order actions" actions={orderedActions.map((action) => ({ ...action, onSelect }))} />
+      </ControlsProvider>
+    );
+    const { rerender } = render(row());
+    resize(1);
+    resize(0);
+    expect(labels()).toEqual(["More actions"]);
+    const overflow = await openOverflow();
+    expect(overflow.labels).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+
+    // The refit for the new identities must keep the measured zero, not read
+    // it as "not measured yet" and bring every action back into the row.
+    rerender(row());
+    expect(labels()).toEqual(["More actions"]);
+    const menu = screen.getByRole("menu", { name: "More actions" });
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    overflow.close();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    // The measurement still restores the row once there is room again.
+    resize(400);
+    await waitFor(() => expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]));
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  });
 });
 
 describe("provenance", () => {

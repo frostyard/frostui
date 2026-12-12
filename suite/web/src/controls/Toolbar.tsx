@@ -38,8 +38,12 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
   const [menuOpen, setMenuOpen] = useState(false);
   const hadOverflow = useRef(false);
   const focusBeforeRemoval = useRef<Element | null>(null);
+  // A property of the mounted element, not of one fit: once the row has been
+  // measured, a later zero is a real zero. Refits for new actions must not
+  // fall back to the unmeasured behaviour.
+  const measured = useRef(false);
 
-  const recompute = useCallback((current: readonly ToolbarAction[], measured: boolean) => {
+  const recompute = useCallback((current: readonly ToolbarAction[]) => {
     const box = container.current;
     const layer = measure.current;
     if (!box || !layer) return;
@@ -59,7 +63,8 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
     // The fit treats a non-positive width as unmeasured and returns every
     // action, which is right before the first measurement. A measured zero is
     // not that: the row has no room, so every action belongs in the menu.
-    const sampled = measured || borderBox > 0;
+    // A drawn border box is itself evidence of a real measurement.
+    const sampled = measured.current || borderBox > 0;
     const next =
       sampled && available <= 0
         ? 0
@@ -70,11 +75,14 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
   }, []);
 
   useLayoutEffect(() => {
-    recompute(actions, false);
+    recompute(actions);
     const box = container.current;
     const Observer = box?.ownerDocument.defaultView?.ResizeObserver ?? globalThis.ResizeObserver;
     if (!box || !Observer) return;
-    const observer = new Observer(() => recompute(actions, true));
+    const observer = new Observer(() => {
+      measured.current = true;
+      recompute(actions);
+    });
     observer.observe(box);
     // The row's intrinsic size follows its buttons, so a font metric change at
     // a fixed container width still refits the row.
