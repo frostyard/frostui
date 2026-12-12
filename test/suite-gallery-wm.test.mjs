@@ -26,6 +26,7 @@ printf -- '--- PASS: %s (0.00s)\\n' "\${tests[@]}"
     writeCommand(join(dir, "native-fixture"), `
 case "$NATIVE_DROP:$5" in
   'selected:^TestNativeFileDropWiring$') printf -- '--- PASS: TestNativeFileDropWiring (0.00s)\\n' ;;
+  'skipped:^TestNativeFileDropWiring$') printf -- '--- SKIP: TestNativeFileDropWiring (0.00s)\\n' ;;
   *) printf 'testing: warning: no tests to run\\n' ;;
 esac
 printf 'PASS\\n'
@@ -180,4 +181,15 @@ test("gallery requires a named native drop PASS even when the binary exits zero"
   assert.match(zeroMatch.stdout, /native drop tests passed 0\/1/);
   assert.match(zeroMatch.stderr, /missing successful native test result: TestNativeFileDropWiring/);
   assert.doesNotMatch(zeroMatch.stderr, /invalid fixture reached capture verification/);
+});
+
+test("gallery rejects a named native drop SKIP even when the binary exits zero", (t) => {
+  const skipped = runSession(t, "ready", "ready", "skipped");
+  assert.match(skipped.stdout, /^--- SKIP: TestNativeFileDropWiring \(0\.00s\)\nPASS$/m);
+  // Reaching capture can also exit 1, so check the native gate first.
+  assert.match(skipped.stdout, /native drop tests passed 0\/1/);
+  assert.equal(skipped.status, 1);
+  assert.match(skipped.stderr, /missing successful native test result: TestNativeFileDropWiring/);
+  assert.doesNotMatch(skipped.stderr, /invalid fixture reached capture verification/);
+  assert.deepEqual(skipped.calls, []);
 });
