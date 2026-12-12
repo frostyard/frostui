@@ -88,8 +88,8 @@ it again in that module's directory.
   `suite-cross` and `suite-live` as direct prerequisites. CI runs these
   targets across separate jobs ([core
   ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
-  and the required-check ruleset names the 5 jobs `verify`, `suite`,
-  `suite-live`, `suite-windows` and `suite-macos`; the `cross-build`
+  and the required-check ruleset names the 6 jobs `verify`, `suite`,
+  `suite-live`, `suite-windows`, `suite-macos` and `suite-windows-live`; the `cross-build`
   matrix is supplemental, not a required check. The `verify` job runs
   `make ci-legacy`: `make verify`, the corrections check against `BASE`,
   `make test-wasm`, `make race` and `make cross` (build and vet every
@@ -97,18 +97,11 @@ it again in that module's directory.
   The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
   race tests in the suite modules and a production-tag desktop race run)
   and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
-  `suite-live` job runs the real-window gallery gate, then a hosted step
-  runs the offline capture verifier
-  (`node suite/gallery/evidence.mjs verify --artifact <dir>`) and a
-  further step uploads the artifact. The verifier is currently outside
-  plain `make ci`, and it needs no network, credential or native host, so
-  no ADR-0083 exception covers it: this is an open B19 gap
-  ([#254](https://github.com/frostyard/frostui/issues/254)). Local
-  `make suite-live` makes the same captures but does not run the verifier;
-  with `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE` it writes the
-  manifest, and the [capture evidence
-  recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact)
-  is a manual reproduction, not gate coverage. The upload stays hosted.
+  `suite-live` job runs the same `make suite-live` gate as local CI. The
+  target captures the real gallery, writes a manifest and runs the offline
+  verifier on the pictures and manifest. It uses disposable storage by
+  default. The hosted job keeps the verified artifact for upload. See the
+  [capture evidence recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact).
   Run `make ci BASE=origin/main` before you push.
 - The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
   `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job

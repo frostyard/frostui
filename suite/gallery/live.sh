@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Run from make suite-live. Only an explicit SUITE_LIVE_PICTURES copies PNGs
-# out, and an explicit SUITE_LIVE_EVIDENCE writes the capture manifest beside
-# the hosted stack's metadata (see evidence.mjs).
+# Run from make suite-live. Capture evidence is disposable unless requested.
 set -euo pipefail
 
 fail() { printf 'suite-live: %s\n' "$*" >&2; exit 1; }
@@ -638,15 +636,25 @@ export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 LIBGL
 export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 unset WAYLAND_DISPLAY FRONTEND_DEVSERVER_URL
 xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96' dbus-run-session -- bash "$PWD/live.sh" --session "$work" --native-tests
+# A native-only run stops before the capture tour.
+[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
+
+artifact=$(realpath -m -- "${SUITE_LIVE_EVIDENCE:-$work/evidence}")
+pictures="$artifact/pictures"
+export_dir=
 if [[ -n ${SUITE_LIVE_PICTURES:-} ]]; then
-	mkdir -p "$SUITE_LIVE_PICTURES"
-	cp -- "$work"/*.png "$SUITE_LIVE_PICTURES/"
+	export_dir=$(realpath -m -- "$SUITE_LIVE_PICTURES")
+	# An explicit directory inside the artifact can hold the verified copies.
+	if [[ $export_dir == "$artifact" || $export_dir == "$artifact/"* ]]; then
+		pictures=$export_dir
+	fi
 fi
-if [[ -n ${SUITE_LIVE_EVIDENCE:-} ]]; then
-	# The manifest ties the kept PNGs to the checkout and run that made them
-	# and to the display stack, so a hosted and a local capture compare.
-	node "$script_dir/evidence.mjs" manifest \
-		--captures "$work/captures.txt" --source "$work" \
-		--pictures "${SUITE_LIVE_PICTURES:-$SUITE_LIVE_EVIDENCE/pictures}" \
-		--out "$SUITE_LIVE_EVIDENCE/manifest.json"
+node "$script_dir/evidence.mjs" manifest \
+	--captures "$work/captures.txt" --source "$work" \
+	--pictures "$pictures" --out "$artifact/manifest.json"
+node "$script_dir/evidence.mjs" verify --artifact "$artifact"
+
+if [[ -n $export_dir && $export_dir != "$pictures" ]]; then
+	mkdir -p -- "$export_dir"
+	cp -- "$work"/*.png "$export_dir/"
 fi

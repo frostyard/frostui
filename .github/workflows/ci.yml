@@ -1,7 +1,5 @@
-# CI workflow (ADR-0021: SHA-pinned actions, least privilege): the job verify
-# is the required check. Actions use full commit SHA pins with the version in
-# a comment, the token has only contents read, and checkout does not persist
-# credentials.
+# Required checks: verify, suite, suite-live, suite-windows, suite-macos and
+# suite-windows-live. Actions use full SHA pins and least privilege (ADR-0021).
 name: CI
 
 on:
@@ -117,10 +115,6 @@ jobs:
           # manifest tying them to this checkout, run and display stack.
           SUITE_LIVE_PICTURES: ${{ runner.temp }}/suite-live/pictures
           SUITE_LIVE_EVIDENCE: ${{ runner.temp }}/suite-live
-      # An old or incomplete artifact must fail here, not in review: the
-      # manifest, the display stack and every picture's digest are checked.
-      - name: Verify the capture evidence contract
-        run: node suite/gallery/evidence.mjs verify --artifact "$RUNNER_TEMP/suite-live"
       - name: Upload the gallery capture evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

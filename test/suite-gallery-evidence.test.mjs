@@ -291,6 +291,49 @@ test("identity is local without GitHub and carries the run identity with it", ()
   assert.equal(hosted.generated_utc, "2026-12-04T18:00:00Z");
 });
 
+test("the local gallery gate rejects a picture changed after the manifest was written", (t) => {
+  const { root, source, captures } = fixture(t);
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  const command = (name, body) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\nset -eu\n${body}\n`, { mode: 0o755 });
+
+  // Replace the build and window session with the same recorded capture set.
+  for (const name of ["go", "gcc", "corepack", "pkg-config", "Xvfb", "xauth", "dbus-run-session",
+    "openbox", "xdotool", "xprop", "stdbuf", "timeout", "magick"]) command(name, ":");
+  command("identify", "echo 800x380");
+  command("xvfb-run", `
+    while [ "$1" != --session ]; do shift; done
+    cp "$SOURCE"/*.png "$2/"
+    cp "$CAPTURES" "$2/captures.txt"
+  `);
+  command("node", `
+    "$NODE" "$@"
+    if [ "$2" = manifest ] && [ "$CORRUPT" = yes ]; then
+      while [ "$1" != --pictures ]; do shift; done
+      echo changed >> "$2/frostmail-light.png"
+    fi
+  `);
+
+  for (const corrupt of ["no", "yes"]) {
+    const result = spawnSync("bash", [live], {
+      encoding: "utf8",
+      env: {
+        ...process.env, PATH: bin + delimiter + process.env.PATH, NODE: process.execPath,
+        GOCMD: "go", GITHUB_ACTIONS: "false", SOURCE: source, CAPTURES: captures, CORRUPT: corrupt,
+        SUITE_LIVE_EVIDENCE: "", SUITE_LIVE_PICTURES: "", SUITE_LIVE_NATIVE_PATTERN: "",
+      },
+    });
+    assert.ifError(result.error);
+    if (corrupt === "no") {
+      assert.equal(result.status, 0, result.stderr);
+    } else {
+      assert.equal(result.status, 1, "the local gate accepted a changed picture");
+      assert.match(result.stderr, /frostmail-light\.png does not match its manifest sha256/);
+    }
+  }
+});
+
 function runSession(t, {
   shortcutTab = "shortcut-help-tab",
   tabsSearchClear = "tabs-search-cleared",
