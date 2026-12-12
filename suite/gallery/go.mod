@@ -1,6 +1,6 @@
 module github.com/frostyard/frostui/suite/gallery
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/frostyard/frostui/suite v0.0.0
