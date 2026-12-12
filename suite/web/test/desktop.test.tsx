@@ -123,6 +123,7 @@ describe("browser confirmation", () => {
     await act(async () => {
       fireEvent.keyDown(warning, { key: "Escape" });
     });
+    expect(screen.queryByRole("alertdialog", { name: "Discard changes?" })).toBeNull();
     await expect(answer).resolves.toBe("cancel");
 
     view.rerender(
@@ -151,6 +152,7 @@ describe("browser confirmation", () => {
     const cancel = within(panel).getByRole("button", { name: "Keep editing" });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
     await act(async () => fireEvent.keyDown(panel, { key: "Escape" }));
+    expect(screen.queryByRole("alertdialog", { name: "Discard changes?" })).toBeNull();
     await expect(onAnswer.mock.lastCall?.[0]).resolves.toBe("cancel");
   });
 });
