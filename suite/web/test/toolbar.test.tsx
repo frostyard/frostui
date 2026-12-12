@@ -388,6 +388,31 @@ describe("toolbar", () => {
     expect(screen.getByRole("button", { name: "New" }).className).toContain("bg-ui-primary");
     await waitFor(async () => expect((await scanAccessibility()).violations).toEqual([]));
   });
+
+  it("Toolbar: keeps every action in overflow at a measured zero width", async () => {
+    actionWidths = [50, 60, 70, 80, 90];
+    renderOrdered();
+    // Before the first measurement the row still shows everything: the
+    // unmeasured fallback keeps its own behaviour.
+    expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+
+    resize(1);
+    expect(labels()).toEqual(["More actions"]);
+
+    // A measured zero is not an absent measurement: every action stays in the
+    // menu, in order, rather than returning to a row that cannot hold them.
+    resize(0);
+    expect(labels()).toEqual(["More actions"]);
+    const overflow = await openOverflow();
+    expect(overflow.labels).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    expect(overflow.disabled).toEqual([null, null, null, "true", null]);
+    overflow.close();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    resize(400);
+    await waitFor(() => expect(labels()).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]));
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  });
 });
 
 describe("provenance", () => {

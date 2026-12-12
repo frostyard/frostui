@@ -39,13 +39,14 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
   const hadOverflow = useRef(false);
   const focusBeforeRemoval = useRef<Element | null>(null);
 
-  const recompute = useCallback((current: readonly ToolbarAction[]) => {
+  const recompute = useCallback((current: readonly ToolbarAction[], measured: boolean) => {
     const box = container.current;
     const layer = measure.current;
     if (!box || !layer) return;
     const style = getComputedStyle(box);
     // A className may add padding and border; only the content box holds actions.
-    const available = contentWidth(box.getBoundingClientRect().width, style);
+    const borderBox = box.getBoundingClientRect().width;
+    const available = contentWidth(borderBox, style);
     const widths: number[] = [];
     let overflowWidth = 0;
     for (const child of layer.querySelectorAll<HTMLElement>("[data-measure]")) {
@@ -55,18 +56,25 @@ export function Toolbar({ label, actions, overflowLabel = "More actions", classN
       else if (key !== undefined) widths[Number(key)] = width;
     }
     const gap = Number.parseFloat(style.columnGap);
-    const next = fitItems(available, widths, overflowWidth, Number.isFinite(gap) ? gap : GAP_FALLBACK);
+    // The fit treats a non-positive width as unmeasured and returns every
+    // action, which is right before the first measurement. A measured zero is
+    // not that: the row has no room, so every action belongs in the menu.
+    const sampled = measured || borderBox > 0;
+    const next =
+      sampled && available <= 0
+        ? 0
+        : fitItems(available, widths, overflowWidth, Number.isFinite(gap) ? gap : GAP_FALLBACK);
     // The measured row and the props can differ for one render after a change.
     const fitted = Math.min(next, current.length);
     setVisibleCount((shown) => (shown === fitted ? shown : fitted));
   }, []);
 
   useLayoutEffect(() => {
-    recompute(actions);
+    recompute(actions, false);
     const box = container.current;
     const Observer = box?.ownerDocument.defaultView?.ResizeObserver ?? globalThis.ResizeObserver;
     if (!box || !Observer) return;
-    const observer = new Observer(() => recompute(actions));
+    const observer = new Observer(() => recompute(actions, true));
     observer.observe(box);
     // The row's intrinsic size follows its buttons, so a font metric change at
     // a fixed container width still refits the row.
