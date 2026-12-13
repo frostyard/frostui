@@ -78,9 +78,9 @@ describe("the sources", () => {
     expect(pkg.sideEffects).toEqual(["*.css"]);
     expect(pkg.dependencies).toEqual({
       "@base-ui/react": expect.stringMatching(/^\d+\.\d+\.\d+$/),
-      "@fontsource-variable/inter": "5.3.0",
+      "@fontsource-variable/inter": "5.3.1",
       cmdk: "1.1.1",
-      "react-resizable-panels": "4.27.0",
+      "react-resizable-panels": "4.27.2",
     });
     expect(pkg.peerDependencies).toEqual({
       "@wailsio/runtime": "^3.0.0",
