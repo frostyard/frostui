@@ -39,6 +39,8 @@ func TestMain(m *testing.M) {
 
 func runNativeFixture(mode string) error {
 	switch mode {
+	case "admission":
+		return runAdmissionFixture()
 	case "drop-receiver":
 		return runDropReceiver()
 	case "drop-source":

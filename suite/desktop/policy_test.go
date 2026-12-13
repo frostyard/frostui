@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -162,7 +163,7 @@ func TestUntrustedRoutesRefusedWithoutPolicy(t *testing.T) {
 const (
 	admissionRoute    = "/payload"
 	admissionRouteCSP = "default-src 'none'; sandbox"
-	admissionExtraCSP = "frame-src 'self'"
+	admissionExtraCSP = "default-src 'none'"
 )
 
 type admissionFixture struct {
@@ -218,9 +219,9 @@ func (f *admissionFixture) assertRoute(t *testing.T, want int, windowIDs ...stri
 		body, csp = "payload", admissionRouteCSP
 		calls++
 	case http.StatusServiceUnavailable:
-		body, cache, csp = holdingPage, "no-store", appCSP+", "+admissionExtraCSP
+		body, cache, csp = holdingPage, "no-store", holdingCSP
 	case http.StatusForbidden:
-		cache, csp = "no-store", appCSP+", "+admissionExtraCSP
+		cache = "no-store"
 	}
 	if rec.Code != want || rec.Body.String() != body || rec.Header().Get("Cache-Control") != cache || rec.Header().Get(cspHeader) != csp || f.calls != calls {
 		t.Errorf("window %q: got status=%d body=%q cache=%q CSP=%q calls=%d; want status=%d body=%q cache=%q CSP=%q calls=%d",
@@ -365,12 +366,71 @@ func TestTheAdmissionAnswerIsTheWindowsOwn(t *testing.T) {
 		time.Sleep(time.Nanosecond)
 		synctest.Wait()
 		check(bAnswer, policyPending)
-		bAnswer = ask(b)
-		synctest.Wait()
-		b.Close()
-		synctest.Wait()
-		check(bAnswer, policyFailed)
 	})
+}
+
+func TestTheAdmissionAddressRefusesAWindowItDoesNotKnow(t *testing.T) {
+	f := newAdmissionFixture(t)
+	synctest.Test(t, func(t *testing.T) {
+		window := openFixture(t, f.d, "test", "", nil)
+		id := admissionWindowID(window)
+		assertRefused := func(rec *httptest.ResponseRecorder) {
+			t.Helper()
+			if rec.Code != http.StatusForbidden || rec.Body.Len() != 0 || rec.Header().Get("Cache-Control") != "no-store" {
+				t.Errorf("admission refusal got %d %q %v", rec.Code, rec.Body, rec.Header())
+			}
+		}
+		assertRefused(f.request(admissionPath))
+		assertRefused(f.request(admissionPath, "bad"))
+		assertRefused(f.request(admissionPath, "9999"))
+		answer := make(chan *httptest.ResponseRecorder, 1)
+		go func() { answer <- f.request(admissionPath, id) }()
+		synctest.Wait()
+		if len(answer) != 0 {
+			t.Fatal("pending window's question answered before closure")
+		}
+		window.Close()
+		synctest.Wait()
+		select {
+		case rec := <-answer:
+			assertRefused(rec)
+		default:
+			t.Fatal("closing the window did not end the wait")
+		}
+		assertRefused(f.request(admissionPath, id))
+	})
+}
+
+func TestTheHoldingPageCarriesOnlyTheKitsPolicy(t *testing.T) {
+	f := newAdmissionFixture(t)
+	pending := openFixture(t, f.d, "test", "pending", nil)
+	installed := openFixture(t, f.d, "test", "installed", nil)
+	f.d.reportPagePolicy(installed, policyInstalled, nil)
+	const kitCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+	for _, tc := range []struct {
+		path   string
+		window application.Window
+		status int
+		body   string
+	}{
+		{admissionRoute, pending, http.StatusServiceUnavailable, holdingPage},
+		{holdingScript, pending, http.StatusOK, holdingJS},
+		{admissionPath, installed, http.StatusOK, "installed"},
+		{admissionPath, nil, http.StatusForbidden, ""},
+	} {
+		var ids []string
+		if tc.window != nil {
+			ids = []string{admissionWindowID(tc.window)}
+		}
+		rec := f.request(tc.path, ids...)
+		if rec.Code != tc.status || rec.Body.String() != tc.body || !slices.Equal(rec.Header().Values(cspHeader), []string{kitCSP}) {
+			t.Errorf("%s got %d %q %v", tc.path, rec.Code, rec.Body, rec.Header())
+		}
+	}
+	f.assertRoute(t, http.StatusOK, admissionWindowID(installed))
+	if got := f.request("/index.html", admissionWindowID(installed)).Header().Get(cspHeader); got != appCSP+", "+admissionExtraCSP {
+		t.Errorf("app file CSP = %q", got)
+	}
 }
 
 func TestTheKitsAdmissionAddressIsReserved(t *testing.T) {

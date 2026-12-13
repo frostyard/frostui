@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"io"
 	"log/slog"
@@ -29,19 +30,13 @@ const (
 	admissionPath    = suiteAssetPrefix + "admission"
 	holdingScript    = suiteAssetPrefix + "holding.js"
 	admissionLimit   = 10 * time.Second
+	holdingCSP       = "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
 	holdingPage      = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Preparing page</title>` +
 		`<script defer src="` + holdingScript + `"></script></html>`
-	holdingJS = `(async () => {
-  for (;;) {
-    const response = await fetch("` + admissionPath + `", { cache: "no-store" });
-    if (!response.ok) return;
-    const state = await response.text();
-    if (state === "pending") continue;
-    if (state === "installed") location.replace(location.href);
-    return;
-  }
-})().catch(() => {});`
 )
+
+//go:embed holding.js
+var holdingJS string
 
 // AppRoute serves app content with its own content security policy.
 type AppRoute struct {
@@ -103,16 +98,22 @@ func (d *Desktop) policyMiddleware(next http.Handler) http.Handler {
 		assetCSP += ", " + extra
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writer := &policyWriter{ResponseWriter: w, csp: assetCSP}
 		switch r.URL.Path {
 		case admissionPath:
-			writer.Header().Set("Cache-Control", "no-store")
-			writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			_, _ = io.WriteString(writer, string(d.waitForPagePolicy(r.Context(), requestWindowID(r))))
+			setHoldingHeaders(w.Header())
+			w.Header().Set("Cache-Control", "no-store")
+			state, known := d.waitForPagePolicy(r.Context(), requestWindowID(r))
+			if !known {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = io.WriteString(w, string(state))
 			return
 		case holdingScript:
-			writer.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			_, _ = io.WriteString(writer, holdingJS)
+			setHoldingHeaders(w.Header())
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			_, _ = io.WriteString(w, holdingJS)
 			return
 		}
 
@@ -123,16 +124,23 @@ func (d *Desktop) policyMiddleware(next http.Handler) http.Handler {
 				match = route
 			}
 		}
+		if match.Untrusted && d.holdUntrustedRoute(w, r) {
+			return
+		}
+		writer := &policyWriter{ResponseWriter: w, csp: assetCSP}
 		handler := next
 		if match.Handler != nil {
-			if match.Untrusted && d.holdUntrustedRoute(writer, r) {
-				return
-			}
 			handler, writer.csp = match.Handler, match.CSP
 		}
 		handler.ServeHTTP(writer, r)
 		writer.apply()
 	})
+}
+
+func setHoldingHeaders(h http.Header) {
+	h.Set(cspHeader, holdingCSP)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
 }
 
 type policyAdmission string
@@ -186,6 +194,7 @@ func (d *Desktop) dropPagePolicy(id uint, view *viewPolicy) {
 	defer d.mu.Unlock()
 	if d.pagePolicies[id] == view {
 		delete(d.pagePolicies, id)
+		// Wake outstanding requests so they can observe that the window is gone.
 		view.move(policyFailed)
 	}
 }
@@ -215,6 +224,7 @@ func (d *Desktop) holdUntrustedRoute(w http.ResponseWriter, r *http.Request) boo
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if state == policyPending {
+		setHoldingHeaders(w.Header())
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = io.WriteString(w, holdingPage)
@@ -224,33 +234,28 @@ func (d *Desktop) holdUntrustedRoute(w http.ResponseWriter, r *http.Request) boo
 	return true
 }
 
-func (d *Desktop) waitForPagePolicy(ctx context.Context, id uint) policyAdmission {
-	d.mu.Lock()
-	p := d.pagePolicies[id]
-	if p == nil {
-		d.mu.Unlock()
-		return policyFailed
-	}
-	state, changed := p.state, p.changed
-	d.mu.Unlock()
-	if state != policyPending {
-		return state
-	}
-
-	// Wails serves assets in request goroutines. Release the desktop lock
-	// while waiting so native installation and closure can report their state.
+func (d *Desktop) waitForPagePolicy(ctx context.Context, id uint) (policyAdmission, bool) {
 	ctx, cancel := context.WithTimeout(ctx, admissionLimit)
 	defer cancel()
-	for state == policyPending && ctx.Err() == nil {
+
+	d.mu.Lock()
+	p := d.pagePolicies[id]
+	for p != nil && d.pagePolicies[id] == p {
+		state, changed := p.state, p.changed
+		d.mu.Unlock()
+		if state != policyPending || ctx.Err() != nil {
+			return state, true
+		}
+		// Wails serves assets in request goroutines. The native callbacks
+		// can install the policy or close the window while a request waits.
 		select {
 		case <-changed:
 		case <-ctx.Done():
 		}
 		d.mu.Lock()
-		state, changed = p.state, p.changed
-		d.mu.Unlock()
 	}
-	return state
+	d.mu.Unlock()
+	return "", false
 }
 
 // Commit the kit's headers even when an asset handler replaces its own CSP.

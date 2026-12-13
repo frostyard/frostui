@@ -110,7 +110,7 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 	if !ok {
 		C.suite_configure(view, win, id, proxy, nil, 0)
 		if w != nil {
-			d.reportPagePolicy(w, policyInstalled, nil)
+			reportLinuxPolicy(d, w)
 		}
 		return
 	}
@@ -140,7 +140,7 @@ func suiteConfigureView(view *C.WebKitWebView, win *C.GtkWindow, id C.guint) {
 	languages = append(languages, nil)
 	C.suite_configure(view, win, id, proxy, &languages[0], gtkBool(d.options.CSD))
 	// GTK packs the view synchronously before Wails sets its first URL.
-	d.reportPagePolicy(w, policyInstalled, nil)
+	reportLinuxPolicy(d, w)
 }
 
 //export suiteFileDropped

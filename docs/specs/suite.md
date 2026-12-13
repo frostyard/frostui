@@ -184,7 +184,7 @@ the window removes its admission state.
 
 - **Installed** serves the route with its own CSP.
 - **Pending** returns `503`, `Cache-Control: no-store` and the kit's
-  holding page under the app's CSP. The route handler is never called.
+  holding page under the kit's CSP. The route handler is never called.
 - **Failed**, missing, invalid or unknown window IDs return a bodyless
   `403` with `Cache-Control: no-store`. The route handler is never called.
 
@@ -193,16 +193,23 @@ App files and trusted routes retain their usual behavior. The kit reserves
 `/_suite/admission` returns `installed`, `failed` or `pending` as plain
 text with `Cache-Control: no-store`. A pending answer waits for the
 requesting window's state to change, for up to ten seconds, without
-waiting on the window's thread. A missing, invalid or unknown window
-returns `failed`.
+waiting on the window's thread. Requests with a missing, invalid, or
+unknown window ID receive the same bodyless `403`, including when a window
+closes during the wait.
 
-The holding page uses a same-origin kit script to ask for admission. It
-asks again on `pending`, replaces its own document with its current URL
-once on `installed`, and stays blank on `failed`. A page embedding an
-untrusted route in a sandboxed frame without scripts must ask for the
-window's current admission and only set the frame address after it reads
-`installed`. It asks again on `pending` and leaves the frame empty on
-`failed`.
+The holding page, its script, and admission answers carry only the kit's
+CSP: `default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'`.
+The app's policies and the route's policy govern their own content.
+
+The holding page asks the same-origin admission address again on
+`pending`. On `installed` it replaces its own document once, keeping the
+query and dropping any fragment (even a trailing `#`). The retried page
+opens at its top. On `failed` it stays blank. A frame can recover itself
+if it has no sandbox or has both `allow-scripts` and `allow-same-origin`.
+For every other frame, the parent asks for its window's current admission
+before setting the frame address. It asks again on `pending`, sets the
+address only on `installed`, and leaves the frame empty on `failed` or if
+the parent's CSP blocks the request.
 
 Outside development-URL mode, `desktop.New` starts a loopback sink before
 window creation. It closes connections without replying or forwarding.
