@@ -153,7 +153,7 @@ if [[ ${1:-} == --session ]]; then
 			tee "$work/native-drop-tests.log" || native_status=$?
 		require_native_passes "native drop tests" "$work/native-drop-tests.log" "$native_status" TestNativeFileDropWiring
 		[[ -z ${SUITE_LIVE_NATIVE_PATTERN:-} ]] || exit 0
-		admission_cases=(TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall TestAFrameThatCannotRecoverWaitsForAdmission)
+		admission_cases=(TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall TestAnInstallThatOvertakesTheRefusalRetriesOnce TestAFrameThatCannotRecoverWaitsForAdmission)
 		printf -v admission_pattern '%s|' "${admission_cases[@]}"
 		native_status=0
 		"$work/native-fixture" -test.v -test.count="$native_count" -test.timeout="$((60*native_count))s" \

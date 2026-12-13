@@ -23,7 +23,7 @@ const admissionFixtureScript = `
 const report = (event) => fetch("/observation?" + new URLSearchParams({event}));
 const shape = new URLSearchParams(location.search).get("frame");
 if (location.pathname === "/route") {
-  report("page " + location.pathname + location.search + location.hash + " " + document.body.innerText);
+  report("page " + location.href + " " + document.body.innerText);
 } else if (shape === null) {
   location.href = "/route#";
 } else {
@@ -47,18 +47,44 @@ if (location.pathname === "/route") {
     frame.addEventListener("load", () => {
       if (shape !== "allow-scripts allow-same-origin" ||
           frame.contentDocument?.body?.innerText === "admitted") {
-        report("frame loaded");
+        report("frame loaded " + (frame.contentDocument?.body?.innerText ?? "opaque"));
       }
     });
     frame.src = "/route";
   };
+  window.inspectFrame = () => report("frame state " + (frame.contentDocument?.title ||
+    (frame.hasAttribute("src") ? "addressed" : "unaddressed")));
+  window.probeFrameRoute = async () => {
+    const response = await fetch("/route?frame-probe", {cache: "no-store"});
+    await report("frame probe " + response.status);
+  };
   report("frame ready");
 }`
+
+// Pause a refused navigation after the decision but before its response
+// reaches WebKit. This lets the test finish installation in that interval.
+type pausedRefusal struct {
+	http.ResponseWriter
+	finish <-chan struct{}
+	ctx    context.Context
+}
+
+func (w pausedRefusal) WriteHeader(status int) {
+	if status == http.StatusServiceUnavailable {
+		fmt.Println("refusal", status)
+		select {
+		case <-w.finish:
+		case <-w.ctx.Done():
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
 
 func runAdmissionFixture() error {
 	path, extra := os.Getenv("SUITE_ADMISSION_PATH"), os.Getenv("SUITE_ADMISSION_CSP")
 	var calls atomic.Int32
 	report := make(chan func(), 1)
+	finishRefusal := make(chan struct{})
 	holdLinuxPolicy = func(installed func()) { report <- installed }
 	defer func() { holdLinuxPolicy = nil }()
 	const page = `<!doctype html><body><script defer src="/probe.js"></script>`
@@ -97,6 +123,9 @@ func runAdmissionFixture() error {
 					if r.URL.Path == admissionPath {
 						fmt.Printf("question %d\n", calls.Load())
 					}
+					if r.URL.RequestURI() == "/route?overtake=1" {
+						w = pausedRefusal{ResponseWriter: w, finish: finishRefusal, ctx: r.Context()}
+					}
 					serve.ServeHTTP(w, r)
 				})
 			}
@@ -121,6 +150,12 @@ func runAdmissionFixture() error {
 				}));`)
 			case "start-frame":
 				evalAdmissionFixture(window, "window.startFrame();")
+			case "inspect-frame":
+				evalAdmissionFixture(window, "window.inspectFrame();")
+			case "probe-frame":
+				evalAdmissionFixture(window, "window.probeFrameRoute();")
+			case "finish-refusal":
+				close(finishRefusal)
 			case "release":
 				(<-report)()
 				fmt.Println("released")
@@ -179,7 +214,7 @@ func startAdmissionTest(t *testing.T, path, extra string) (send func(string), re
 			t.Helper()
 			for events.Scan() {
 				line := events.Text()
-				for _, prefix := range []string{"route ", "page ", "question ", "holding ", "frame ", "released", "refused frame ", "count "} {
+				for _, prefix := range []string{"route ", "page ", "question ", "holding ", "frame ", "released", "refused frame ", "refusal ", "count "} {
 					if strings.HasPrefix(line, prefix) {
 						return line
 					}
@@ -222,7 +257,7 @@ func TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall(t *testing.T) {
 			if got = read(); got == "released" {
 				got = read()
 			}
-			if got != "page "+tc.served+" admitted" {
+			if got != "page "+nativePagePlatform().origin+tc.served+" admitted" {
 				t.Fatalf("unexpected route document: %q", got)
 			}
 			send("count")
@@ -231,39 +266,68 @@ func TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall(t *testing.T) {
 	}
 }
 
+func TestAnInstallThatOvertakesTheRefusalRetriesOnce(t *testing.T) {
+	const path = "/route?overtake=1"
+	send, read := startAdmissionTest(t, path, "")
+	requireAdmissionEvent(t, read, "refusal 503")
+	send("release")
+	requireAdmissionEvent(t, read, "released")
+	send("finish-refusal")
+	requireAdmissionEvent(t, read, "question 0")
+	requireAdmissionEvent(t, read, "route 1 "+path)
+	requireAdmissionEvent(t, read, "page "+nativePagePlatform().origin+path+" admitted")
+	send("count")
+	requireAdmissionEvent(t, read, "count 1")
+}
+
 func TestAFrameThatCannotRecoverWaitsForAdmission(t *testing.T) {
-	for _, tc := range []struct{ name, sandbox, result string }{
-		{"no scripts", "", "release"},
-		{"opaque origin", "allow-scripts", "release"},
-		{"already installed", "allow-scripts", "installed"},
-		{"failed", "", "fail"},
-		{"self recovery", "allow-scripts allow-same-origin", "release"},
+	for _, tc := range []struct{ name, sandbox, result, content string }{
+		{"no scripts", "allow-same-origin", "release", "admitted"},
+		{"opaque origin", "allow-scripts", "release", "opaque"},
+		{"already installed", "allow-scripts", "installed", "opaque"},
+		{"failed", "allow-same-origin", "fail", ""},
+		{"self recovery", "allow-scripts allow-same-origin", "self", "admitted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			send, read := startAdmissionTest(t, "/?frame="+strings.ReplaceAll(tc.sandbox, " ", "%20"), "")
 			requireAdmissionEvent(t, read, "frame ready")
+			if tc.result == "release" || tc.result == "installed" {
+				// The parent must keep the real frame blank. An independent
+				// request from its own window proves the route guard is active.
+				send("probe-frame")
+				requireAdmissionEvent(t, read, "frame probe 503")
+			}
 			if tc.result == "installed" {
 				send("release")
 				requireAdmissionEvent(t, read, "released")
 			}
 			send("start-frame")
-			if tc.name != "self recovery" {
+			if tc.result != "self" {
 				requireAdmissionEvent(t, read, "frame false")
 			}
 			requireAdmissionEvent(t, read, "question 0")
-			if tc.result == "fail" {
+			switch tc.result {
+			case "fail":
 				send("fail")
 				requireAdmissionEvent(t, read, "refused frame false")
+				send("probe-frame")
+				requireAdmissionEvent(t, read, "frame probe 403")
 				send("count")
 				requireAdmissionEvent(t, read, "count 0")
 				return
+			case "release":
+				send("inspect-frame")
+				requireAdmissionEvent(t, read, "frame state unaddressed")
+			case "self":
+				send("inspect-frame")
+				requireAdmissionEvent(t, read, "frame state Preparing page")
 			}
-			if tc.result == "release" {
+			if tc.result != "installed" {
 				send("release")
 			}
-			for _, want := range []string{"route 1 /route", "frame loaded"} {
+			for _, want := range []string{"route 1 /route", "frame loaded " + tc.content} {
 				got := read()
-				for got == "released" || (tc.name == "self recovery" && got == "page /route admitted") {
+				for got == "released" || (tc.result == "self" && got == "page "+nativePagePlatform().origin+"/route admitted") {
 					got = read()
 				}
 				if got != want {
@@ -272,7 +336,7 @@ func TestAFrameThatCannotRecoverWaitsForAdmission(t *testing.T) {
 			}
 			send("count")
 			got := read()
-			if tc.name == "self recovery" && got == "page /route admitted" {
+			if tc.result == "self" && got == "page "+nativePagePlatform().origin+"/route admitted" {
 				got = read()
 			}
 			if got != "count 1" {

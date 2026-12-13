@@ -29,7 +29,10 @@ case "$NATIVE_DROP:$5" in
   'skipped:^TestNativeFileDropWiring$') printf -- '--- SKIP: TestNativeFileDropWiring (0.00s)\\n' ;;
   selected:*TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall*)
     printf -- '--- PASS: TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall (0.00s)\\n'
-    if [[ $NATIVE_ADMISSION == selected ]]; then
+    if [[ $NATIVE_ADMISSION != missing-overtake ]]; then
+      printf -- '--- PASS: TestAnInstallThatOvertakesTheRefusalRetriesOnce (0.00s)\\n'
+    fi
+    if [[ $NATIVE_ADMISSION != missing-frame ]]; then
       printf -- '--- PASS: TestAFrameThatCannotRecoverWaitsForAdmission (0.00s)\\n'
     fi
     ;;
@@ -201,10 +204,15 @@ test("gallery rejects a named native drop SKIP even when the binary exits zero",
   assert.deepEqual(skipped.calls, []);
 });
 
-test("gallery requires both native admission tests to pass", (t) => {
-  const result = runSession(t, "ready", "ready", "selected", "missing-frame");
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /native admission tests passed 1\/2/);
-  assert.match(result.stderr, /missing successful native test result: TestAFrameThatCannotRecoverWaitsForAdmission/);
-  assert.doesNotMatch(result.stderr, /invalid fixture reached capture verification/);
+test("gallery requires all native admission tests to pass", (t) => {
+  for (const [mode, missing] of [
+    ["missing-frame", "TestAFrameThatCannotRecoverWaitsForAdmission"],
+    ["missing-overtake", "TestAnInstallThatOvertakesTheRefusalRetriesOnce"],
+  ]) {
+    const result = runSession(t, "ready", "ready", "selected", mode);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /native admission tests passed 2\/3/);
+    assert.ok(result.stderr.includes(`missing successful native test result: ${missing}`));
+    assert.doesNotMatch(result.stderr, /invalid fixture reached capture verification/);
+  }
 });
