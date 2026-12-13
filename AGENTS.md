@@ -362,9 +362,9 @@ not repeated here.
   `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
   and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
-  (`gui/`), each through its `go.mod`. `workspaceui`:
-  frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's
-  `go.mod`. frostnotes removed its NSGo client on 2026-11-26 (frostnotes
+  (`gui/`), each through its `go.mod`. frostyard/frostmail uses the suite
+  web package through `cmd/frostmail-wails/frontend/package.json`.
+  frostnotes removed its NSGo client on 2026-11-26 (frostnotes
   ADR-0050) and requires no frostui module.
 
 ## Documentation rules (enforced)
