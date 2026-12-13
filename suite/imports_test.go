@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -189,11 +190,41 @@ func TestModuleRequiresOnlyWailsAndGodbus(t *testing.T) {
 	}
 }
 
+// TestWailsPinsMatch keeps the kit, gallery and browser runtime on the
+// same release. The gallery's Go module can otherwise select a newer
+// Wails than the fixtures built directly from the kit module.
+func TestWailsPinsMatch(t *testing.T) {
+	goPin := regexp.MustCompile(`(?m)^[ \t]*(?:require[ \t]+)?` + regexp.QuoteMeta(wailsModule) + `[ \t]+v([^ \t\r\n]+)[ \t\r]*$`)
+	// Match the runtime entry under pnpm's root importer, which records
+	// the selected version for this package, not the peer range.
+	webPin := regexp.MustCompile(`(?m)^      '@wailsio/runtime':\r?
+        specifier: [^\r\n]+\r?
+        version: ([^ \t\r\n]+)\r?$`)
+	readPin := func(path string, pattern *regexp.Regexp) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		matches := pattern.FindAllSubmatch(data, 2)
+		if len(matches) != 1 {
+			t.Fatalf("%s must record exactly one Wails pin", path)
+		}
+		return string(matches[0][1])
+	}
+	kit := readPin("go.mod", goPin)
+	gallery := readPin("gallery/go.mod", goPin)
+	runtime := readPin("web/pnpm-lock.yaml", webPin)
+	if kit != gallery || kit != runtime {
+		t.Fatalf("Wails pins differ: suite/go.mod = v%s, suite/gallery/go.mod = v%s, suite/web/pnpm-lock.yaml runtime = %s", kit, gallery, runtime)
+	}
+}
+
 func TestModuleRequireProblemsFixture(t *testing.T) {
 	module := "module " + suiteModule + "\n\ngo 1.27.4\n\n"
-	wails := "require " + wailsModule + " v3.0.0\n"
+	wails := "require " + wailsModule + " v3.1.0\n"
 	godbus := "require " + godbusModule + " v5.2.2\n"
-	block := "require (\n\t" + wailsModule + " v3.0.0\n\t" + godbusModule + " v5.2.2"
+	block := "require (\n\t" + wailsModule + " v3.1.0\n\t" + godbusModule + " v5.2.2"
 	extra := "example.org/elsewhere v1.0.0\n"
 	for text, want := range map[string]int{
 		module + wails: 1,

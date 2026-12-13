@@ -171,7 +171,9 @@ its skills there (core ADR-0026); start a repo-local one from
   failure message and its comment against the spec. The jobs adapter takes
   the app's event callback. Guards:
   `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
-  `TestModuleRequiresOnlyWailsAndGodbus`). The root's guards skip the suite's
+  `TestModuleRequiresOnlyWailsAndGodbus`). `TestWailsPinsMatch` runs in the
+  required suite job and keeps both Go modules and the web lockfile on the
+  same Wails release. The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`
   ([spec](docs/specs/suite.md)).
 - **`workspaceui`'s tests** run headless on NSGo's `nsgotest`, by test id,
@@ -357,7 +359,7 @@ not repeated here.
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
-  `suite/go.mod` directly requires Wails v3 (v3.0.0) for `suite/desktop`
+  `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
   and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
 - Who uses this repository: frostyard/chairlift and frostyard/firn
   (`gui/`), each through its `go.mod`. `workspaceui`:
