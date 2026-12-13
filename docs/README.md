@@ -64,6 +64,7 @@ Docs are split by the question they answer:
 - [The Frostyard look](plans/frostyard-look.md)
 - [The NSGo kit and its look](plans/workspaceui.md)
 - [The suite kit for apps on Wails](plans/suite.md)
+- [Verify local gallery captures](plans/local-gallery-verifier.md)
 
 ## Conventions
 

@@ -198,8 +198,12 @@ The kept pictures come from the `base.css` pass.
 
 ## Capture evidence and the hosted artifact
 
-The `suite-live` job sets `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE`
-to one directory under the runner's temp, then uploads it as
+By default, `make suite-live` captures and verifies the gallery in a temporary
+directory that is removed on exit. Set `SUITE_LIVE_EVIDENCE` to keep the
+verified manifest and pictures, or `SUITE_LIVE_PICTURES` alone to export only
+the PNGs. The hosted `suite-live` job sets `SUITE_LIVE_PICTURES` and `SUITE_LIVE_EVIDENCE`
+to the pictures subdirectory and its artifact root under the runner's temp,
+then uploads the root as
 `suite-live-evidence-<head sha>-<run id>-<run attempt>`. The artifact holds
 `pictures/` with every captured PNG of both policies and schemes and
 `manifest.json`, which records:
@@ -212,10 +216,10 @@ to one directory under the runner's temp, then uploads it as
   `fonts-dejavu-core`, and the scene's `800x380` size at scale 1;
 - one entry per PNG with its scene, policy, scheme, size and SHA-256.
 
-The job then runs `node suite/gallery/evidence.mjs verify --artifact …`, so
+The capture target runs `node suite/gallery/evidence.mjs verify --artifact …`, so
 an artifact with no manifest (one from before this change), a metadata field
 the comparison needs, a required scene or a picture that no longer matches
-its digest fails CI instead of reaching a review. Nothing is dumped from the
+its digest fails the local and hosted gate. Nothing is dumped from the
 ambient environment: the manifest records only the fields listed above.
 
 **Get the artifact.** In the pull request, open *Checks* → *suite-live* →
