@@ -1,10 +1,12 @@
 package suite
 
 import (
+	"encoding/json"
 	"fmt"
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -190,33 +192,88 @@ func TestModuleRequiresOnlyWailsAndGodbus(t *testing.T) {
 	}
 }
 
+// wailsGoPin reads the required Wails version and checks that the module
+// builds from that release. Use Go's own parser for require and replace.
+func wailsGoPin(t *testing.T, path string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", "mod", "edit", "-json", path)
+	data, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	var mod struct {
+		Require []struct{ Path, Version string }
+		Replace []struct{ Old struct{ Path string } }
+	}
+	if err := json.Unmarshal(data, &mod); err != nil {
+		return "", fmt.Errorf("decode %s: %w", path, err)
+	}
+	for _, replacement := range mod.Replace {
+		if replacement.Old.Path == wailsModule {
+			return "", fmt.Errorf("%s replaces %s; use the required release", path, wailsModule)
+		}
+	}
+	for _, requirement := range mod.Require {
+		if requirement.Path == wailsModule {
+			return strings.TrimPrefix(requirement.Version, "v"), nil
+		}
+	}
+	return "", fmt.Errorf("%s must require %s", path, wailsModule)
+}
+
 // TestWailsPinsMatch keeps the kit, gallery and browser runtime on the
 // same release. The gallery's Go module can otherwise select a newer
 // Wails than the fixtures built directly from the kit module.
 func TestWailsPinsMatch(t *testing.T) {
-	goPin := regexp.MustCompile(`(?m)^[ \t]*(?:require[ \t]+)?` + regexp.QuoteMeta(wailsModule) + `[ \t]+v([^ \t\r\n]+)[ \t\r]*$`)
+	kit, err := wailsGoPin(t, "go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery, err := wailsGoPin(t, "gallery/go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
 	// Match the runtime entry under pnpm's root importer, which records
 	// the selected version for this package, not the peer range.
 	webPin := regexp.MustCompile(`(?m)^      '@wailsio/runtime':\r?
         specifier: [^\r\n]+\r?
         version: ([^ \t\r\n]+)\r?$`)
-	readPin := func(path string, pattern *regexp.Regexp) string {
-		t.Helper()
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		matches := pattern.FindAllSubmatch(data, 2)
-		if len(matches) != 1 {
-			t.Fatalf("%s must record exactly one Wails pin", path)
-		}
-		return string(matches[0][1])
+	const lock = "web/pnpm-lock.yaml"
+	data, err := os.ReadFile(lock)
+	if err != nil {
+		t.Fatal(err)
 	}
-	kit := readPin("go.mod", goPin)
-	gallery := readPin("gallery/go.mod", goPin)
-	runtime := readPin("web/pnpm-lock.yaml", webPin)
+	matches := webPin.FindAllSubmatch(data, 2)
+	if len(matches) != 1 {
+		t.Fatalf("%s must record exactly one Wails pin", lock)
+	}
+	runtime := string(matches[0][1])
 	if kit != gallery || kit != runtime {
 		t.Fatalf("Wails pins differ: suite/go.mod = v%s, suite/gallery/go.mod = v%s, suite/web/pnpm-lock.yaml runtime = %s", kit, gallery, runtime)
+	}
+}
+
+func TestWailsGoPinReplacements(t *testing.T) {
+	for _, test := range []struct {
+		name, directive string
+		wantRejected    bool
+	}{
+		{"unrelated suite replacement", "replace " + suiteModule + " => ../\n", false},
+		{"single-line downgrade", "replace " + wailsModule + " => " + wailsModule + " v3.0.0\n", true},
+		{"block with version and local path", "replace (\n\t" + suiteModule + " => ../\n\t\"" + wailsModule + "\" v3.1.0 => ../wails\n)\n", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "go.mod")
+			writeFixtureSource(t, path, "module example.com/fixture\n\nrequire "+wailsModule+" v3.1.0\n\n"+test.directive)
+			pin, err := wailsGoPin(t, path)
+			if test.wantRejected {
+				if err == nil || !strings.Contains(err.Error(), "replaces "+wailsModule) {
+					t.Fatalf("expected Wails replacement rejection, got pin %q and error %v", pin, err)
+				}
+			} else if err != nil || pin != "3.1.0" {
+				t.Fatalf("expected pin 3.1.0, got %q and error %v", pin, err)
+			}
+		})
 	}
 }
 
