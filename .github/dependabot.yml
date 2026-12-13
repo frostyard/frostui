@@ -33,6 +33,10 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+    ignore:
+      # Keep Node types on the pinned Node.js major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
