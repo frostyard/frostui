@@ -20,7 +20,7 @@ type Dialer func(context.Context, application.Window) (net.Conn, error)
 // Each page open dials once. The maximum is measured in payload bytes per line
 // in either direction, excluding the LF delimiter.
 func Register(d *desktop.Desktop, name string, maxLineBytes int, dial Dialer) error {
-	// Wails v3.0.0 silently ignores names outside this range.
+	// Wails v3.1.0 silently ignores names outside this range.
 	if len(name) == 0 || len(name) > 256 {
 		return errors.New("bridge stream name must be 1 to 256 bytes")
 	}

@@ -15,7 +15,7 @@ browser adapter that runs independently of this Go module.
 | Item | Value |
 | --- | --- |
 | Module path | `github.com/frostyard/frostui/suite` |
-| Direct requirements | Wails v3.0.0 for the desktop core and bridge. Godbus becomes direct with its first import in suite code. |
+| Direct requirements | Wails v3.1.0 for the desktop core and bridge. Godbus becomes direct with its first import in suite code. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
 | Targets | The desktop and bridge packages use Wails on Linux with cgo, Windows and macOS. The jobs package is platform-independent. |
 | API pin | `suite/api.txt`, including `suite/desktop`, `suite/bridge` and `suite/jobs` |

@@ -3,8 +3,8 @@
 This is the Wails gallery from the [suite plan](../../docs/plans/suite.md#phase-2--the-ground-for-the-controls-medium)
 and [gate map](../../docs/design/suite.md#versions-and-gates).
 It is a separate Go module without releases. The Go replacement points to
-the suite checkout, and the web package links to `../../web`. Wails is pinned
-to v3.0.0, the version used by the Frostmail reference below.
+the suite checkout, and the web package links to `../../web`. The gallery, the
+suite fixtures and the locked web runtime use Wails v3.1.0.
 
 Run `make suite-live` from the repository root. Use the repository's mise
 toolchain, a C compiler and pkg-config. On Ubuntu 26.04, install
