@@ -9,7 +9,7 @@ lockfile = true
 [tools]
 # The pinned lint of make verify; the fleet version (frostyard-go-repo skill,
 # Fleet toolchain).
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 # The template gate (make verify) runs scripts/check-template.mjs and the Node
 # tests, and make ci runs the js/wasm tests under Node. Node 24 LTS.
 node = "24.22.2"
