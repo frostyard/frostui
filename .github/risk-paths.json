@@ -288,6 +288,31 @@
       "why": "governance: the Openbox tests check real GTK menu callbacks, compositor state and page policy"
     },
     {
+      "glob": "suite/desktop/holding.js",
+      "level": "L2",
+      "why": "auth: retries only the held document once its own window has the page policy"
+    },
+    {
+      "glob": "suite/desktop/native_admission_linux.go",
+      "level": "L2",
+      "why": "auth: reports the Linux web view policy installation to its window"
+    },
+    {
+      "glob": "suite/desktop/native_admission_fixture_linux.go",
+      "level": "L2",
+      "why": "governance: withholds the Linux installation report only in native integration builds"
+    },
+    {
+      "glob": "suite/desktop/native_admission_linux_test.go",
+      "level": "L2",
+      "why": "governance: checks retry and frame admission in a real Linux web view"
+    },
+    {
+      "glob": "test/suite-admission.test.mjs",
+      "level": "L2",
+      "why": "governance: checks the held document's retry URL"
+    },
+    {
       "glob": "suite/desktop/policy.go",
       "level": "L2",
       "why": "auth: the asset, route, navigation and new-window policies"

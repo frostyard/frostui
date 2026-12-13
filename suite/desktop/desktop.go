@@ -148,6 +148,7 @@ type Desktop struct {
 	scheme         string
 	nextID         uint64
 	opened         map[string]*roleWindow
+	pagePolicies   map[uint]*viewPolicy
 	taskbarOwner   *roleWindow
 	create         func(application.WebviewWindowOptions) application.Window
 	invoke         func(func())
@@ -276,7 +277,7 @@ func (d *Desktop) wailsConfiguration() application.Options {
 	))
 	options.Assets.Middleware = application.ChainMiddleware(
 		func(next http.Handler) http.Handler {
-			return policyMiddleware(next, d.options.AdditionalCSP, d.options.AppRoutes)
+			return d.policyMiddleware(next)
 		},
 		func(next http.Handler) http.Handler {
 			if middleware := d.options.Assets.Middleware; middleware != nil {
@@ -351,7 +352,10 @@ func newDesktop(options Options) (*Desktop, error) {
 			return nil, fmt.Errorf("role %q closes with unknown role %q", role.Name, role.ClosesWith)
 		}
 	}
-	d := &Desktop{options: options, roles: roles, opened: make(map[string]*roleWindow), lifetime: context.Background()}
+	d := &Desktop{
+		options: options, roles: roles, lifetime: context.Background(),
+		opened: make(map[string]*roleWindow), pagePolicies: make(map[uint]*viewPolicy),
+	}
 	if err := validateScheme(options.Scheme); err != nil {
 		return nil, err
 	}

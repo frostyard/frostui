@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../suite/gallery/live.sh", import.meta.url));
 
-function runSession(t, mode, activation = "ready", nativeDrop) {
+function runSession(t, mode, activation = "ready", nativeDrop, nativeAdmission = "selected") {
   const dir = mkdtempSync(join(tmpdir(), "suite-gallery-wm-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -27,6 +27,15 @@ printf -- '--- PASS: %s (0.00s)\\n' "\${tests[@]}"
 case "$NATIVE_DROP:$5" in
   'selected:^TestNativeFileDropWiring$') printf -- '--- PASS: TestNativeFileDropWiring (0.00s)\\n' ;;
   'skipped:^TestNativeFileDropWiring$') printf -- '--- SKIP: TestNativeFileDropWiring (0.00s)\\n' ;;
+  selected:*TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall*)
+    printf -- '--- PASS: TestAnUntrustedRolePageWithAFragmentOpensAfterTheInstall (0.00s)\\n'
+    if [[ $NATIVE_ADMISSION != missing-overtake ]]; then
+      printf -- '--- PASS: TestAnInstallThatOvertakesTheRefusalRetriesOnce (0.00s)\\n'
+    fi
+    if [[ $NATIVE_ADMISSION != missing-frame ]]; then
+      printf -- '--- PASS: TestAFrameThatCannotRecoverWaitsForAdmission (0.00s)\\n'
+    fi
+    ;;
   *) printf 'testing: warning: no tests to run\\n' ;;
 esac
 printf 'PASS\\n'
@@ -111,6 +120,7 @@ esac
       BACKOFF_CALLS: backoff,
       ACTIVATION: activation,
       NATIVE_DROP: nativeDrop ?? "",
+      NATIVE_ADMISSION: nativeAdmission,
       SUITE_LIVE_COUNT: "1",
       SUITE_LIVE_NATIVE_PATTERN: "",
       SUITE_LIVE_POLICY: "frostmail",
@@ -192,4 +202,17 @@ test("gallery rejects a named native drop SKIP even when the binary exits zero",
   assert.match(skipped.stderr, /missing successful native test result: TestNativeFileDropWiring/);
   assert.doesNotMatch(skipped.stderr, /invalid fixture reached capture verification/);
   assert.deepEqual(skipped.calls, []);
+});
+
+test("gallery requires all native admission tests to pass", (t) => {
+  for (const [mode, missing] of [
+    ["missing-frame", "TestAFrameThatCannotRecoverWaitsForAdmission"],
+    ["missing-overtake", "TestAnInstallThatOvertakesTheRefusalRetriesOnce"],
+  ]) {
+    const result = runSession(t, "ready", "ready", "selected", mode);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /native admission tests passed 2\/3/);
+    assert.ok(result.stderr.includes(`missing successful native test result: ${missing}`));
+    assert.doesNotMatch(result.stderr, /invalid fixture reached capture verification/);
+  }
 });
