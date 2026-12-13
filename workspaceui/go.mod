@@ -2,7 +2,7 @@ module github.com/frostyard/frostui/workspaceui
 
 go 1.27.5
 
-require github.com/nsgo-dev/nsgo v0.4.0
+require github.com/nsgo-dev/nsgo v0.5.0
 
 require (
 	github.com/ebitengine/purego v0.11.3 // indirect
@@ -12,5 +12,5 @@ require (
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
+	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
 )
