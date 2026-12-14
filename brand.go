@@ -25,22 +25,32 @@ func panelFace() s.Attr {
 	return s.Background(themeColor(func(k ThemeColors) s.Color { return k.Panel }))
 }
 
-// railTheme is t for a rail's items, whose chosen item MyGo draws with the
-// accent's text color: the selected text, so that its icon and title read
-// on the selected fill. Another theme keeps its accent's own text, which
-// reads on MyGo's solid accent.
+// railTheme is t for a rail's items, whose chosen item is the selected
+// row: the selected fill over the chrome, with the selected text, whether
+// the rail has the focus or not. MyGo draws the chosen item on the accent
+// while the sidebar has the focus and on SurfacePressed otherwise; the
+// accent stays for the other items' icons, so the fill goes in
+// SurfacePressed, which railItem also takes while it is chosen. For a
+// theme other than Frostyard the text is moved until it reads on the fill
+// as it does on the background, as on a list's chosen row (choiceTheme).
 func railTheme(t *ui.Theme) *ui.Theme {
+	k := ColorsOf(t)
 	r := *t
-	if k, ok := frostyardColors(t); ok {
-		r.AccentText = k.SelectedText
+	r.SurfacePressed = k.SelectedFill.Over(k.Chrome)
+	r.AccentText = k.SelectedText
+	if _, ok := frostyardColors(t); !ok {
+		r.AccentText = readableOn(t.Text, t.Text, t.Background, r.SurfacePressed)
 	}
 	return &r
 }
 
-// railItem is a rail's item for id: square, with MyGo's own hover face.
-// The sidebar it is in draws it selected.
+// railItem is a rail's item for id: square, with MyGo's own hover face,
+// and, while it is chosen, the selected fill and text of railTheme with a
+// 1px accent rule on its leading edge. The sidebar it is in chooses it.
 func railItem(id, icon, title string) ui.Element {
-	return ui.SidebarItem(id, IconSVG(icon), title).Key(id).Style(s.Radius(0))
+	return ui.SidebarItem(id, IconSVG(icon), title).Key(id).Style(s.Radius(0),
+		s.Checked(s.Background(s.Palette.SurfacePressed), s.TextColor(s.Palette.AccentText),
+			s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Accent)))
 }
 
 // pillText is a pill's label: the text in capitals, monospace, bold and
