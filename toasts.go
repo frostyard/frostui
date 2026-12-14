@@ -48,7 +48,16 @@ func toastsAt(closeLabel string, top float32) {
 					countdown(look.until)
 				}
 				if toast.Action != "" {
-					p.ActionButton().Style(s.Padding(6, 10), s.Radius(RadiusChip), s.TextColor(hover)).Children(func() {
+					// MyGo's action button closes the toast before it runs
+					// OnAction: mark the action chosen first, so that the
+					// close does not report the toast expired.
+					p.ActionButton().OnClick(func() {
+						*look.acted = true
+						p.Dismiss()
+						if toast.OnAction != nil {
+							toast.OnAction()
+						}
+					}).Style(s.Padding(6, 10), s.Radius(RadiusChip), s.TextColor(hover)).Children(func() {
 						ui.Text(toast.Action).Style(textSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
 					})
 				}
@@ -91,6 +100,9 @@ type ActionToast struct {
 type actionToastLook struct {
 	countdown bool
 	until     time.Time
+	// acted is set as the user chooses the action, before the toast
+	// closes, so that its close does not report it expired.
+	acted *bool
 }
 
 // actionLooks holds the looks of the action toasts showing, by ID. It
@@ -116,21 +128,21 @@ func ShowActionToast(t ActionToast) string {
 	if timeout == 0 {
 		timeout = actionToastTime
 	}
-	acted := false
+	acted := new(bool)
 	actionToastIDs++
 	id := fmt.Sprintf("frostui-action-toast-%d", actionToastIDs)
-	actionLooks[id] = actionToastLook{countdown: t.Countdown && timeout > 0, until: c.Now().Add(timeout)}
+	actionLooks[id] = actionToastLook{countdown: t.Countdown && timeout > 0, until: c.Now().Add(timeout), acted: acted}
 	return c.AddToast(ui.Toast{
 		ID: id, Title: t.Title, Type: t.Type, Timeout: timeout, Action: t.Action,
 		OnAction: func() {
-			acted = true
+			*acted = true
 			if t.OnAction != nil {
 				t.OnAction()
 			}
 		},
 		OnClose: func() {
 			delete(actionLooks, id)
-			if !acted && t.OnExpire != nil {
+			if !*acted && t.OnExpire != nil {
 				t.OnExpire()
 			}
 		},

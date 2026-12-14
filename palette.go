@@ -360,7 +360,16 @@ func (p *Palette) Query() string {
 func (p *Palette) SetQuery(text string) {
 	p.init()
 	p.query.Set(text)
+	p.toFirst()
+}
+
+// toFirst chooses the first row and scrolls the list back to its top, so
+// that the row Enter runs shows highlighted.
+func (p *Palette) toFirst() {
 	p.sel.Set([2]string{})
+	if p.list != nil {
+		p.list.ScrollTo(0, s.Start)
+	}
 }
 
 // drop makes the query asked last stale: the palette no longer takes its
@@ -619,7 +628,7 @@ func (p *Palette) View(cmds func() []Command) {
 		// change while the palette shows.
 		label := func() string { p.shown.Get(); l, _ := p.placeholder(); return l }
 		placeholder := func() string { p.shown.Get(); _, t := p.placeholder(); return t }
-		field := ui.SearchField(p.query).Placeholder(placeholder).OnChange(func() { p.sel.Set([2]string{}) }).
+		field := ui.SearchField(p.query).Placeholder(placeholder).OnChange(p.toFirst).
 			OnSubmit(func() { run(ui.Current().Modifiers() & ui.Shift) })
 		field.Label(label).AutoFocus().
 			OnShortcut(0, ui.KeyDown, func() { move(1) }).

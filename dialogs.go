@@ -231,15 +231,23 @@ func (i *Info) View() {
 		return max(0, size.Get().Height-c.Theme().Space(20)) / 2
 	}
 	ui.DialogFor(i.signal(), func(ic *infoContent, panel ui.Element) {
+		// MyGo's panel keeps a minimum width and grows with its content:
+		// keep it inside the window, so that a long body scrolls and a
+		// narrow window keeps Close in sight.
+		panel.Style(s.MinWidth(0), s.MaxWidth(s.Percent(100)), s.MinHeight(0), s.MaxHeight(s.Percent(100)))
+		if ic.body == nil {
+			// A nil body draws nothing, and the dialog stays open.
+			return
+		}
 		panel.Label(ic.title)
-		ui.Column().Style(s.Width(460), s.MaxWidth(s.Percent(100)), s.MinHeight(0), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
+		ui.Column().Style(s.Width(460), s.MaxWidth(s.Percent(100)), s.MinHeight(0), s.MaxHeight(s.Percent(100)), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
 			ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
 				ui.ScrollView().Style(s.Grow(1), s.MaxHeight(titleLimit)).Children(func() {
 					ui.Text(ic.title).Style(textSize(18), s.FontWeight(s.Bold))
 				})
 				IconButton("window-close", "Close").OnClick(i.Close)
 			})
-			ui.ScrollView().Style(s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
+			ui.ScrollView().Style(s.MinHeight(0), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
 				if ic.body != nil {
 					ic.body()
 				}

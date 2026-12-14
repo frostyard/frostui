@@ -332,7 +332,7 @@ func (s *Settings) View(pages []SettingsPage) ui.Element {
 			ui.ScrollView().Style(style.Grow(1), style.Padding(SpaceXL, 28), style.Gap(18)).Children(func() {
 				ui.Column().Style(style.Gap(18), style.Align(style.Stretch)).Children(func() {
 					if key == "\x00search" {
-						ui.Dynamic(func() { s.results(pages, s.query.Get()) })
+						s.results(pages)
 						return
 					}
 					if page := pageOf(pages, key); page != nil {
@@ -348,26 +348,96 @@ func (s *Settings) View(pages []SettingsPage) ui.Element {
 	})
 }
 
-// results draws what the search for query found, page by page.
-func (s *Settings) results(pages []SettingsPage, query string) {
-	shown := false
-	for _, p := range pages {
-		whole, groups := p.found(query)
-		if !whole && len(groups) == 0 {
-			continue
+// results draws what the search for the query found, page by page. It
+// follows the query and keeps the rows that stay found by their keys, so
+// a field keeps its focus and its caret as the query changes.
+func (s *Settings) results(pages []SettingsPage) {
+	shown := func() []int {
+		q := s.query.Get()
+		var found []int
+		for i, p := range pages {
+			if whole, groups := p.found(q); whole || len(groups) > 0 {
+				found = append(found, i)
+			}
 		}
-		shown = true
+		return found
+	}
+	ui.For(shown, func(i int) int { return i }, func(i int) {
+		p := pages[i]
 		ui.Column().Style(style.Gap(18), style.Align(style.Stretch)).Children(func() {
 			Title(p.Title).Role(ui.RoleHeading).Level(1)
-			s.groups(groups)
-			if whole && p.Body != nil {
-				p.Body()
+			groups := func() []keyedGroup {
+				_, groups := p.found(s.query.Get())
+				return groups
+			}
+			ui.For(func() []rowKey {
+				var keys []rowKey
+				for _, g := range groups() {
+					keys = append(keys, g.key)
+				}
+				return keys
+			}, func(k rowKey) rowKey { return k }, func(k rowKey) {
+				// The group as found now, with its settings and values.
+				found := func() keyedGroup {
+					for _, g := range groups() {
+						if g.key == k {
+							return g
+						}
+					}
+					return keyedGroup{}
+				}
+				foundGroup(found)
+			})
+			if p.Body != nil {
+				ui.Show(func() bool {
+					whole, _ := p.found(s.query.Get())
+					return whole
+				}, func() { p.Body() })
 			}
 		})
-	}
-	if !shown {
+	})
+	ui.Show(func() bool { return len(shown()) == 0 }, func() {
 		Empty("edit-find", "No setting matches", "")
-	}
+	})
+}
+
+// foundGroup draws a group the search found, as groups does, following
+// found as the query changes: the settings that stay keep their rows.
+func foundGroup(found func() keyedGroup) {
+	g := ui.Untrack(found)
+	ui.Column().Style(style.Gap(SpaceS), style.Align(style.Stretch)).Children(func() {
+		if g.title != "" {
+			Heading(g.title).Role(ui.RoleHeading).Level(2)
+		}
+		if g.note != "" {
+			Muted(g.note).Style(style.Wrap(true))
+		}
+		keys := func() []rowKey {
+			var keys []rowKey
+			for _, st := range found().settings {
+				keys = append(keys, st.key)
+			}
+			return keys
+		}
+		ui.Show(func() bool { return len(keys()) > 0 }, func() {
+			Card().Children(func() {
+				ui.For(keys, func(k rowKey) rowKey { return k }, func(k rowKey) {
+					ui.Show(func() bool { ks := keys(); return len(ks) > 0 && ks[0] != k }, func() { RowDivider() })
+					// The row is made while its setting is found.
+					for _, st := range ui.Untrack(found).settings {
+						if st.key == k {
+							setting(st.Setting)
+						}
+					}
+				})
+			})
+		})
+		ui.Dynamic(func() {
+			if values := found().values; len(values) > 0 {
+				KeyValues(values)
+			}
+		})
+	})
 }
 
 // groups draws a page's cards.
