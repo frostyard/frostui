@@ -1,11 +1,15 @@
-//go:build mygo1pending
-
 package frostui
 
-import "github.com/egoist/mygo/ui"
+import (
+	"sync"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // Metrics of the kit, in DIPs. Pages use them instead of numbers of their
 // own so that every frostyard app has the same rhythm.
+
 const (
 	SpaceXS = 4
 	SpaceS  = 8
@@ -42,7 +46,7 @@ const (
 )
 
 // ToneColor is the foreground color of tone.
-func ToneColor(t *ui.Theme, tone Tone) ui.Color {
+func ToneColor(t *ui.Theme, tone Tone) s.Color {
 	switch tone {
 	case Accent:
 		return t.Accent
@@ -57,42 +61,83 @@ func ToneColor(t *ui.Theme, tone Tone) ui.Color {
 }
 
 // ToneFill is the soft background behind tone's foreground, as a pill's.
-func ToneFill(t *ui.Theme, tone Tone) ui.Color { return ColorsOf(t).Fill(tone) }
+func ToneFill(t *ui.Theme, tone Tone) s.Color { return ColorsOf(t).Fill(tone) }
 
-// Adapt sets the kit's theme for this frame and returns it: Frostyard when
-// MyGo picked a dark theme for the desktop, Frostyard light otherwise
-// (ADR-0011). The desktop's high contrast and text size still apply, but
-// not its accent: the accent is the brand's, and it stays in windows
-// without the focus. With high contrast the kit adds its own values, so
-// that every text pair holds 7:1, also over a Frostyard theme an app set
-// itself (ADR-0013, frostyard/frostui#32). A theme that is already
-// Frostyard (an app chose one itself, or Adapt ran earlier in the frame)
-// is kept. MyGo resets the theme at each build pass, so call it first in
-// the root view; Shell.View and PaneShell.View do. The first call
-// registers the kit's font.
-func Adapt(c *ui.Context) *ui.Theme {
+// Adapt has the window take the kit's theme and returns it: Frostyard when
+// the desktop is dark, Frostyard light otherwise (ADR-0011). The desktop's
+// high contrast and text size still apply, but not its accent: the accent
+// is the brand's, and it stays in windows without the focus. With high
+// contrast the kit adds its own values, so that every text pair holds
+// 7:1, also over a Frostyard theme an app set itself (ADR-0013,
+// frostyard/frostui#32).
+//
+// MyGo 1.0 keeps a theme until it is set again, so Adapt sets the pair of
+// themes the window follows (ui.Context.SetThemes) and sets it again
+// whenever the desktop's preferences change, for as long as the calling
+// component lives. A Frostyard theme the app set itself is kept, given the
+// kit's high-contrast values when the desktop asks for them. Call it once,
+// at the top of the root view; Shell.View and PaneShell.View do. A second
+// call changes nothing. The first call registers the kit's font.
+func Adapt() *ui.Theme {
+	c := ui.Current()
 	registerInter()
-	t := c.Theme()
-	p := c.Preferences()
-	if _, ok := frostyardColors(t); ok {
-		if !p.HighContrast || frostyardHighComplete(t) {
-			return t
+	ui.Watch(c.Preferences, func(p, _ ui.Preferences) { adaptTo(c, p) })
+	return ui.Untrack(c.Theme)
+}
+
+// adaptTo sets the kit's theme for the desktop's preferences p.
+func adaptTo(c *ui.Context, p ui.Preferences) {
+	p.Accent = s.Color{}
+	t := ui.Untrack(c.Theme)
+	if _, ok := frostyardColors(t); ok && !madeByAdapt(t) {
+		// The app's own Frostyard theme.
+		if p.HighContrast && !frostyardHighComplete(t) {
+			c.SetTheme(frostyardHighContrast(t))
 		}
-		ht := frostyardHighContrast(t)
-		c.SetTheme(ht)
-		return ht
+		return
 	}
-	p.Accent = ui.Color{}
-	ft := FrostyardTheme(t.Dark).WithPreferences(p)
+	if madeByAdapt(t) && adaptedFor(t) == p {
+		return
+	}
+	light, dark := FrostyardTheme(false).WithPreferences(p), FrostyardTheme(true).WithPreferences(p)
 	if p.HighContrast {
-		ft = frostyardHighContrast(ft)
+		light, dark = frostyardHighContrast(light), frostyardHighContrast(dark)
 	}
-	c.SetTheme(ft)
-	return ft
+	rememberAdapted(light, p)
+	rememberAdapted(dark, p)
+	c.SetThemes(light, dark)
+}
+
+// adapted holds the themes Adapt made and the preferences each was made
+// for, so that every Adapt of every window tells them from a Frostyard
+// theme the app set itself. Adapt makes a pair per change of the desktop's
+// preferences: a handful in a session.
+var (
+	adaptedMu sync.Mutex
+	adapted   = map[*ui.Theme]ui.Preferences{}
+)
+
+func rememberAdapted(t *ui.Theme, p ui.Preferences) {
+	adaptedMu.Lock()
+	defer adaptedMu.Unlock()
+	adapted[t] = p
+}
+
+func madeByAdapt(t *ui.Theme) bool {
+	adaptedMu.Lock()
+	defer adaptedMu.Unlock()
+	_, ok := adapted[t]
+	return ok
+}
+
+func adaptedFor(t *ui.Theme) ui.Preferences {
+	adaptedMu.Lock()
+	defer adaptedMu.Unlock()
+	return adapted[t]
 }
 
 // Chrome is the color of the top bar, rail, pane bars and status bar.
-func Chrome(t *ui.Theme) ui.Color { return ColorsOf(t).Chrome }
+func Chrome(t *ui.Theme) s.Color { return ColorsOf(t).Chrome }
 
 // Panel is the face of cards.
-func Panel(t *ui.Theme) ui.Color { return ColorsOf(t).Panel }
+func Panel(t *ui.Theme) s.Color { return ColorsOf(t).Panel }
