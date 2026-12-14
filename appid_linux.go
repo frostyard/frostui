@@ -6,7 +6,7 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// setAppID is SetAppID on Linux, where MyGo draws on GTK 3: it names the
+// setAppID is SetAppID on Linux, where MyGo opens its windows with GTK 4: it names the
 // program through GLib. MyGo's App.Run names the program after its
 // executable only while GLib has no name for it (egoist/mygo#1761), so
 // the name given here before Run is the one GTK gives the windows (the

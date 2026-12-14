@@ -1,3 +1,5 @@
+//go:build mygo1pending
+
 // Threepane opens frostui's frame without the rail with a small mail
 // reader for content: three panes under a top bar whose segments follow
 // them, a console called Activity (Ctrl J), the connection in the status

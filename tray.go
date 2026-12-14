@@ -97,8 +97,9 @@ type Tray struct {
 
 // NewTray adds the tray icon with its menu. Call it in
 // mygo.App.WhenReady, after the window exists. It fails when the icon is
-// not a PNG, when Window is nil, or when the platform has no tray: on
-// Linux, MyGo needs libayatana-appindicator3. Where no panel hosts the
+// not a PNG, when Window is nil, or when the platform has no tray. On
+// Linux, MyGo serves the icon on the session bus itself, as a
+// StatusNotifierItem, with no library to install. Where no panel hosts the
 // icon (GNOME without the AppIndicator extension), it succeeds and no
 // icon shows: CloseToTray asks TrayHosted at each close.
 func NewTray(opts TrayOptions) (*Tray, error) {
