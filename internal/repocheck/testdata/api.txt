@@ -277,6 +277,31 @@ field frostui.Shell.Palette Palette
 field frostui.ShortcutEntry.Group string
 field frostui.ShortcutEntry.Keys []string
 field frostui.ShortcutEntry.Title string
+field frostui.SourceList.CanRename func(item K) bool
+field frostui.SourceList.Children func(item K) []K
+field frostui.SourceList.DragItems func(items []K) any
+field frostui.SourceList.Label string
+field frostui.SourceList.Menu func(m *ui.Menu, item K, section string)
+field frostui.SourceList.OnActivate func(item K, mods ui.Modifiers)
+field frostui.SourceList.OnClick func(item K, mods ui.Modifiers)
+field frostui.SourceList.OnMiddleClick func(item K, mods ui.Modifiers)
+field frostui.SourceList.OnSelect func(item K)
+field frostui.SourceList.Rename func(item K, name string)
+field frostui.SourceList.Row func(item K) SourceRow
+field frostui.SourceRow.Alert string
+field frostui.SourceRow.Busy bool
+field frostui.SourceRow.Count string
+field frostui.SourceRow.CountTone Tone
+field frostui.SourceRow.Dim bool
+field frostui.SourceRow.Icon string
+field frostui.SourceRow.Spoken string
+field frostui.SourceRow.Tag string
+field frostui.SourceRow.Title string
+field frostui.SourceRow.Tooltip string
+field frostui.SourceSection.ID string
+field frostui.SourceSection.Items []K
+field frostui.SourceSection.Title string
+field frostui.SourceSection.Tooltip string
 field frostui.Stage.Empty string
 field frostui.Stage.Icon string
 field frostui.Stage.Note string
@@ -346,6 +371,7 @@ func frostui.DefaultOpenSchemes() []string
 func frostui.DesktopIconTheme() string
 func frostui.DisclosureCard(*ui.Signal[bool], Disclosure) ui.Element
 func frostui.DotPill(string, s.Color) ui.Element
+func frostui.DropOn[K comparable, T any](*SourceList[K], func(item K, v T) bool, func(item K, v T, mods ui.Modifiers))
 func frostui.Duration(time.Duration) string
 func frostui.Empty(string, string, string) ui.Element
 func frostui.Figures([]Figure) ui.Element
@@ -527,6 +553,20 @@ method (*Shell) frostui.Select(string)
 method (*Shell) frostui.Selected() string
 method (*Shell) frostui.SelectedSignal() *ui.Signal[string]
 method (*Shell) frostui.View(Frame)
+method (*SourceList[K]) frostui.ClearSelection()
+method (*SourceList[K]) frostui.CollapseAll()
+method (*SourceList[K]) frostui.ExpandAll()
+method (*SourceList[K]) frostui.IsOpen(string, K) bool
+method (*SourceList[K]) frostui.OpenGeneration() uint64
+method (*SourceList[K]) frostui.OpenItems(string) []K
+method (*SourceList[K]) frostui.Renaming() bool
+method (*SourceList[K]) frostui.SectionOpen(string) bool
+method (*SourceList[K]) frostui.Select(string, K)
+method (*SourceList[K]) frostui.Selected() (K, string, bool)
+method (*SourceList[K]) frostui.SetOpen(string, K, bool)
+method (*SourceList[K]) frostui.SetSectionOpen(string, bool)
+method (*SourceList[K]) frostui.StartRename(string, K)
+method (*SourceList[K]) frostui.View(func() []SourceSection[K]) ui.Element
 method (*Tray) frostui.CloseToTray(*mygo.CloseEvent, bool) bool
 method (*Tray) frostui.Destroy()
 method (*Tray) frostui.SetDot(bool)
@@ -598,6 +638,9 @@ type frostui.SettingsGroup struct
 type frostui.SettingsPage struct
 type frostui.Shell struct
 type frostui.ShortcutEntry struct
+type frostui.SourceList[K comparable] struct
+type frostui.SourceRow struct
+type frostui.SourceSection[K comparable] struct
 type frostui.Stage struct
 type frostui.StatusItem struct
 type frostui.Step struct
