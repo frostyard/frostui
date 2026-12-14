@@ -1,6 +1,8 @@
 package frostui
 
 import (
+	"math"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	// The kit's look is frostyard's brand, in a dark theme (Frostyard) and a
@@ -295,7 +297,9 @@ func frostyardHighContrast(t *ui.Theme) *ui.Theme {
 
 // ColorsOf returns the theme colors that go with t: the Frostyard colors of
 // a Frostyard theme, and for any other theme (MyGo's own, or an app's) one
-// derived from it as the kit drew before ADR-0011.
+// derived from it as the kit drew before ADR-0011, except that the selected
+// fill is a pale tint of the accent with the text on it, as the brand's: the
+// solid accent left a chosen row's muted text unreadable.
 func ColorsOf(t *ui.Theme) ThemeColors {
 	if p, ok := frostyardColors(t); ok {
 		return p
@@ -304,7 +308,7 @@ func ColorsOf(t *ui.Theme) ThemeColors {
 	panel := t.Background.Mix(t.Surface, 0.7)
 	p := ThemeColors{
 		Chrome: chrome, Panel: panel, PanelFrom: panel, PanelTo: panel,
-		SelectedFill: t.Accent, SelectedText: t.AccentText, HoverText: t.Text,
+		SelectedFill: t.Accent.Alpha(0.1), SelectedText: t.Text, HoverText: t.Text,
 		GradientFrom: t.Accent, GradientTo: t.Accent, OnGradient: t.AccentText,
 		Label: t.TextMuted, TagText: t.TextMuted, Code: t.Background, LineStrong: t.Border,
 	}
@@ -322,3 +326,31 @@ func ColorsOf(t *ui.Theme) ThemeColors {
 
 // ToneLine is the 1px outline of a pill or badge in tone.
 func ToneLine(t *ui.Theme, tone Tone) s.Color { return ColorsOf(t).Line(tone) }
+
+// luminance is a color's relative luminance, as WCAG 2 defines it.
+func luminance(c s.Color) float64 {
+	ch := func(v uint8) float64 {
+		c := float64(v) / 255
+		if c <= 0.03928 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*ch(c.R) + 0.7152*ch(c.G) + 0.0722*ch(c.B)
+}
+
+// contrast is the WCAG 2 contrast ratio of fg drawn on bg, each composited
+// over the opaque base first when it is translucent.
+func contrast(fg, bg, base s.Color) float64 {
+	if bg.A < 255 {
+		bg = bg.Over(base)
+	}
+	if fg.A < 255 {
+		fg = fg.Over(bg)
+	}
+	a, b := luminance(fg), luminance(bg)
+	if a < b {
+		a, b = b, a
+	}
+	return (a + 0.05) / (b + 0.05)
+}

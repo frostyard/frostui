@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "palette.go (Palette.View)",
+  "correction": "Draw the palette's chosen row in the selected fill, through choiceTheme, so the muted detail, icon and key hints on it stay readable in light and dark; MyGo's solid accent left the detail at about 1.3:1.",
+  "evidence": "frostyard/frostui#302, from a screenshot review of the sourcelist example on GNOME Wayland that showed the detail 'Projects' unreadable on the chosen Quick Switcher row. Fixed in #302, which carries this record.",
+  "promoted_to": "palette_row_test.go"
+}
