@@ -5,10 +5,11 @@ package frostui
 // report them unused. Each part drops the names it brings a caller for,
 // and the last part removes this file.
 var _ = []any{
+	(*CommandTable).merged,
+	(*CommandTable).provide,
+	(*CommandTable).withdraw,
 	(*Console).usePost,
 	choiceTheme,
-	railItem,
 	railLabel,
-	railTheme,
 	selectedPill,
 }
