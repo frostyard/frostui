@@ -277,7 +277,9 @@ when empty).
 
 `dialogs.go`: `Dialogs.Ask(Confirm{…})` queues confirmations and shows them
 one at a time (a destructive action in the danger color, a `Note` with a
-password icon for administrator authentication). `Info` shows content
+password icon for administrator authentication). A confirmation opens with
+its action focused, so Enter confirms it, except a `Destructive` one, which
+opens with Cancel focused: Enter never destroys by default. `Info` shows content
 dialogs; `ShortcutsBody` and `AboutBody` build the usual two. The dialog
 stacks a header row (wrapped title and fixed Close button) above a vertical
 scroll container. To leave room for the body in a short window, the title
@@ -922,6 +924,11 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 `Pipeline`'s list is named "Pipeline" instead of "Update run".
 
 ## API changes
+
+2026-12-14: no signature change, but a `Confirm` with `Destructive: true`
+opens with Cancel focused instead of its action, so Enter on a freshly
+opened one cancels and never calls `OnConfirm` (frostyard/frostui#286).
+Other confirmations still focus their action.
 
 2026-12-14: breaking, the move to MyGo 1.0 (v1.0.0-beta.13), see
 [ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md). Every
