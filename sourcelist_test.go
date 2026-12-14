@@ -860,8 +860,7 @@ func TestSourceListMiddleClick(t *testing.T) {
 // for the click (no ui.Handle, which would stay registered with the window
 // each time), and each click still fires exactly once, released over its
 // own row. A release over the next row, outside the list or over the
-// section header pinned above the row (in the row's box, but not over the
-// row), or a canceled press, fires none.
+// section header just above the row, or a canceled press, fires none.
 func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	notes := make([]string, 2000)
 	for i := range notes {
@@ -953,23 +952,24 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 		}
 	}
 
-	// Scrolled by less than a row, the section's header stays pinned over
-	// the top of Today's row: a release there is over the header, not the
-	// row, though it lies in the row's box.
+	// Scrolled by less than a row, the section's header shows in part
+	// above Today's row: a release there is over the header, not the row.
+	// (Headers scroll with the rows: MyGo's sticky headers need a list's
+	// Header, which a Tree does not take.)
 	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, 10)
 	today, _ := tt.Find("Today")
 	title, _ := tt.Find("Pinned")
 	// The header's row is 28 DIPs tall, its title centered in it.
 	header := ui.Rect{Y: title.Y + title.H/2 - 14, H: 28}
-	ry := today.Y + 2
-	if !(header.Y < ry && ry < header.Y+header.H) {
-		t.Fatalf("the Pinned header %+v (its title %+v) does not cover the top of Today's row %+v", header, title, today)
+	ry := (max(header.Y, 0) + today.Y) / 2
+	if !(header.Y < ry && ry < header.Y+header.H && ry < today.Y) {
+		t.Fatalf("the Pinned header %+v (its title %+v) is not shown above Today's row %+v", header, title, today)
 	}
 	tt.PressButton(ui.Point{X: x, Y: today.Y + today.H - 6}, 2, 1)
 	tt.MoveTo(ui.Point{X: x, Y: ry})
 	tt.ReleaseButton(ui.Point{X: x, Y: ry}, 2)
 	if !slices.Equal(clicked, want) {
-		t.Fatalf("a middle press on Today released over the header pinned above it clicked %q, want %q", clicked, want)
+		t.Fatalf("a middle press on Today released over the header above it clicked %q, want %q", clicked, want)
 	}
 	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, -10)
 
@@ -1073,5 +1073,96 @@ func TestSourceListDoubleClickCallsOnClickTwice(t *testing.T) {
 	}
 	if clicks != 2 {
 		t.Fatalf("double click called OnClick %d times", clicks)
+	}
+}
+
+// TestSourceListKeysPassTheHeaders checks that no key chooses a section's
+// header: the keys that move along the rows pass it to the nearest item the
+// way they went, or the other way at an end, and stay put when no item is
+// past it; Left on an item at the top of a section stays on it. OnSelect
+// hears only of items.
+func TestSourceListKeysPassTheHeaders(t *testing.T) {
+	l := mailList()
+	var chosen []string
+	l.OnSelect = func(item string) { chosen = append(chosen, item) }
+	tt := listTester(l, mailSections())
+	at := func(step, wantSection, wantItem string) {
+		t.Helper()
+		item, section, ok := l.Selected()
+		if !ok || item != wantItem || section != wantSection {
+			t.Fatalf("after %s: Selected = %q, %q, %v; want %q in %q", step, item, section, ok, wantItem, wantSection)
+		}
+		for _, name := range []string{"Favorites", "Work"} {
+			if a, _ := tt.AccessByRole(ui.RoleTreeItem, name); a.Selected {
+				t.Fatalf("after %s: the %s header reads as chosen", step, name)
+			}
+		}
+	}
+	if err := tt.Click("Spam"); err != nil {
+		t.Fatal(err)
+	}
+	at("a click", "work", "Spam")
+	// Home reaches the Favorites header at the top and goes down past it.
+	tt.Key(0, ui.KeyHome)
+	at("Home", "fav", "Inbox")
+	// Up at the top has no item past the header: the choice stays.
+	tt.Key(0, ui.KeyUp)
+	at("Up at the top", "fav", "Inbox")
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyDown)
+	at("Down past the Work header", "work", "Inbox")
+	tt.Key(0, ui.KeyUp)
+	at("Up past the Work header", "fav", "Flagged")
+	// Left on an item of the top level goes to no parent: the header is not
+	// one to choose.
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyLeft)
+	at("Left on an item at the top of a section", "work", "Inbox")
+	// Closing Work hides the choice, which stays; the keys go on from the
+	// top. End then reaches the last row, Work's header, and the choice
+	// goes back up past it.
+	l.SetSectionOpen("work", false)
+	tt.Frame()
+	at("closing the section with the choice", "work", "Inbox")
+	tt.Key(0, ui.KeyHome)
+	at("Home with the choice hidden", "fav", "Inbox")
+	tt.Key(0, ui.KeyEnd)
+	at("End with the last section closed", "fav", "Flagged")
+	want := []string{"Spam", "Inbox", "Flagged", "Inbox", "Flagged", "Inbox", "Inbox", "Flagged"}
+	if !reflect.DeepEqual(chosen, want) {
+		t.Errorf("OnSelect saw %q, want %q", chosen, want)
+	}
+}
+
+// TestSourceListClickOnAHeaderKeepsTheChoice checks that a click on a
+// section's header opens or closes it and chooses nothing, with the choice
+// in another section staying as it was.
+func TestSourceListClickOnAHeaderKeepsTheChoice(t *testing.T) {
+	l := mailList()
+	tt := listTester(l, mailSections())
+	if err := tt.Click("Flagged"); err != nil {
+		t.Fatal(err)
+	}
+	fired := 0
+	l.OnSelect = func(string) { fired++ }
+	for range 2 {
+		if err := tt.Click("Work"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if item, section, ok := l.Selected(); !ok || item != "Flagged" || section != "fav" {
+			t.Fatalf("a click on the Work header moved the choice: %q, %q, %v", item, section, ok)
+		}
+	}
+	if !l.SectionOpen("work") {
+		t.Error("two clicks on the Work header left it closed")
+	}
+	// The keys go on from the choice, not from the header clicked.
+	tt.Key(0, ui.KeyDown)
+	if item, section, _ := l.Selected(); item != "Inbox" || section != "work" {
+		t.Errorf("Down after the clicks chose %q in %q, want Inbox in work", item, section)
+	}
+	if fired != 1 {
+		t.Errorf("OnSelect ran %d times, want once for Down", fired)
 	}
 }

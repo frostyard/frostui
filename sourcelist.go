@@ -1,7 +1,7 @@
 package frostui
 
 import (
-	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -158,7 +158,25 @@ type SourceList[K comparable] struct {
 	// press is the row a primary press went down on; middle the row a
 	// middle-button press went down on, until its release.
 	press, middle sourceKey[K]
+	// via is what last moved the choice, which tells a header the keys
+	// reached, which they pass, from one a click or Left reached.
+	via sourceVia
 }
+
+// sourceVia is what moved a SourceList's choice.
+type sourceVia uint8
+
+const (
+	// viaOther is a click on an item, the app, or a section closing.
+	viaOther sourceVia = iota
+	// viaKey is a key that moves along the rows: arrows, Home, End, Page
+	// Up and Down, and typing a title.
+	viaKey
+	// viaParent is Left, which goes up to an item's parent.
+	viaParent
+	// viaPointer is a press on a section's header.
+	viaPointer
+)
 
 // sourceKey is a row of a SourceList: a section's header, or an item in a
 // section, which tells apart an item shown in two sections. none is no
@@ -598,21 +616,35 @@ func (s *SourceList[K]) rows() []sourceKey[K] {
 	return out
 }
 
-// headersOf makes the rows of l whose item holds a sourceKey that is a
-// header the list's headers: sticky, never chosen, passed by the keys.
-// Tree takes no Header of its own and its rows' type is MyGo's, so the
-// key is found in the row by its type.
-func headersOf[E any, K comparable](l *ui.ListElement[E, K]) {
-	want := reflect.TypeFor[K]()
-	l.Header(func(e E) bool {
-		v := reflect.ValueOf(e)
-		for i := 0; i < v.NumField(); i++ {
-			if f := v.Field(i); f.Type() == want {
-				return f.FieldByName("header").Bool()
+// pastHeader returns the item a key that reached header h from prev
+// goes on to: the nearest item past h in the way the key went, else the
+// nearest the other way, as Home reaching a header at the top goes down
+// to the first item, looking down first when no row shows prev. ok is false when the choice goes back to prev: a
+// header a click, Left or a section closing reached, or no item past it
+// but prev.
+func (s *SourceList[K]) pastHeader(h, prev sourceKey[K], via sourceVia) (to sourceKey[K], row int, ok bool) {
+	if via != viaKey || prev.none || prev.header {
+		return to, -1, false
+	}
+	rows := s.rows()
+	ih, ip := slices.Index(rows, h), slices.Index(rows, prev)
+	if ih < 0 {
+		return to, -1, false
+	}
+	// From a choice in a closed section, which no row shows, the keys
+	// look down first.
+	step := 1
+	if ip >= 0 && ih < ip {
+		step = -1
+	}
+	for _, d := range []int{step, -step} {
+		for i := ih + d; i >= 0 && i < len(rows); i += d {
+			if !rows[i].header {
+				return rows[i], i, rows[i] != prev
 			}
 		}
-		return false
-	})
+	}
+	return to, -1, false
 }
 
 // View draws the list of the sections' trees, which sections returns and
@@ -628,13 +660,23 @@ func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
 		ui.Untrack(func() bool { s.openNew(secs); return true })
 		return len(secs)
 	}, func(int, int) {})
-	// The choice, as the user moves it: OnSelect hears of it; a header is
-	// never chosen, as when closing a section would choose it.
+	// The choice, as the user moves it: OnSelect hears of it. A header is
+	// never chosen: the keys pass it to the next item, and the choice a
+	// click on it, Left or a section closing moved to it goes back.
 	ui.Watch(s.sel.Get, func(k, prev sourceKey[K]) {
+		via := s.via
+		s.via = viaOther
 		switch {
 		case k == s.quiet:
 			s.quiet = noRow[K]()
 		case k.header:
+			if to, row, ok := s.pastHeader(k, prev, via); ok {
+				s.sel.Set(to)
+				if s.tree != nil {
+					s.tree.ScrollTo(row, 0)
+				}
+				return
+			}
 			s.quiet = prev
 			s.sel.Set(prev)
 		case !k.none && s.OnSelect != nil:
@@ -685,7 +727,17 @@ func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
 		// The rows draw their own indentation and arrow.
 		t.Prefix(func(ui.TreeRow) {})
 		t.Expanded(s.open).Select(s.sel).Label(s.Label).Style(style.Grow(1), style.MinHeight(0))
-		headersOf(t.ListElement)
+		// The headers are rows of the tree, which pastHeader keeps from
+		// being chosen: it needs to know what moved the choice. This runs
+		// before the tree's own keys.
+		t.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyLeft {
+				s.via = viaParent
+			} else {
+				s.via = viaKey
+			}
+			return false
+		})
 		t.RowLabel(func(k sourceKey[K]) string {
 			// A header is named by its title; an item's name also tells
 			// its count and state.
@@ -773,6 +825,11 @@ func (s *SourceList[K]) header(k sourceKey[K], r ui.TreeRow) {
 		style.Padding(0, SpaceS), style.Align(style.Center), style.Cursor(style.CursorPointer),
 		style.Background(themeColor(func(k ThemeColors) style.Color { return k.Chrome })))
 	head.OnHover(hover.Set)
+	head.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown {
+			s.via = viaPointer
+		}
+	})
 	head.Tooltip(func() string {
 		if sec := s.section(k.section); sec != nil {
 			return sec.Tooltip
