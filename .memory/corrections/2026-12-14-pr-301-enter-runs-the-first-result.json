@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "palette.go (Palette.View)",
+  "correction": "Keep the first result chosen after typing even when it is the same row as before, so Enter runs it without an arrow key first.",
+  "evidence": "frostyard/frostui#301, from a cross-review of the ChairLift port that reproduced Enter running nothing after typing in the palette; a screenshot run on GNOME Wayland found it first. Fixed in #301, which carries this record.",
+  "promoted_to": "palette_enter_test.go"
+}

@@ -59,7 +59,8 @@ func main() {
 			return
 		}
 		d.tray = tray
-		win.OnClose(func(e *mygo.CloseEvent) { tray.CloseToTray(e, d.closeToTray) })
+		win.Update(func() { d.applyTray(d.trayState()) })
+		win.OnClose(func(e *mygo.CloseEvent) { tray.CloseToTray(e, d.closeToTray.Peek()) })
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

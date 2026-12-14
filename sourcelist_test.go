@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,12 +45,29 @@ func mailList() *SourceList[string] {
 }
 
 func listTester(l *SourceList[string], sections []SourceSection[string]) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			l.View(c, sections).Grow(1)
+	return listTesterOf(l, sectionsOf(sections).Get)
+}
+
+// listTesterOf draws l with the sections that sections returns.
+func listTesterOf(l *SourceList[string], sections func() []SourceSection[string]) *ui.Tester {
+	return ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			l.View(sections).Style(s.Grow(1))
 		})
 	}, 700, 640)
+}
+
+// sectionsOf holds sections in a signal, which a test sets to change them.
+func sectionsOf[K comparable](sections []SourceSection[K]) *ui.Signal[[]SourceSection[K]] {
+	return ui.NewSignalFunc(sections, nil)
+}
+
+// withItems returns sections with section i holding items.
+func withItems(sections []SourceSection[string], i int, items ...string) []SourceSection[string] {
+	sections = slices.Clone(sections)
+	sections[i].Items = items
+	return sections
 }
 
 func TestSourceListShowsSectionsAndRows(t *testing.T) {
@@ -87,7 +105,7 @@ func TestSourceListRowShowsItsTooltipOnHover(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Projects row in %q", tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	if !tt.HasText("Repositories: frostyard/snow") {
@@ -103,7 +121,7 @@ func hoverText(t *testing.T, tt *ui.Tester, text string) []string {
 	if !ok {
 		t.Fatalf("no %q in %q", text, tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	return tt.Texts()
@@ -182,8 +200,8 @@ func TestSourceListF2WhileRenamingKeepsTheDraft(t *testing.T) {
 	tt.Type("Junk")
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
-	if l.draft != "Junk" {
-		t.Errorf("draft = %q after F2 in the field", l.draft)
+	if l.draft.Peek() != "Junk" {
+		t.Errorf("draft = %q after F2 in the field", l.draft.Peek())
 	}
 }
 
@@ -270,12 +288,12 @@ func TestSourceListKeepsTheChoiceThroughAClosedSection(t *testing.T) {
 
 func TestSourceListForgetsAChoiceThatIsGone(t *testing.T) {
 	l := mailList()
-	sections := mailSections()
-	tt := listTester(l, sections)
+	sections := sectionsOf(mailSections())
+	tt := listTesterOf(l, sections.Get)
 	if err := tt.Click("Spam"); err != nil {
 		t.Fatal(err)
 	}
-	sections[1].Items = []string{"Inbox", "Projects"}
+	sections.Set(withItems(sections.Peek(), 1, "Inbox", "Projects"))
 	tt.Frame()
 	tt.Frame()
 	if item, _, ok := l.Selected(); ok {
@@ -374,9 +392,9 @@ func TestSourceListBuildsContextMenus(t *testing.T) {
 	l := mailList()
 	got := ""
 	l.Menu = func(m *ui.Menu, item, section string) {
-		if m.Item("Empty " + item).Chosen() {
+		m.Item("Empty " + item).OnClick(func() {
 			got = section + "/" + item
-		}
+		})
 	}
 	tt := listTester(l, mailSections())
 	if err := tt.RightClick("Spam"); err != nil {
@@ -404,14 +422,14 @@ func dragTo(t *testing.T, tt *ui.Tester, from, to string, hold func()) {
 		t.Fatalf("cannot find %q or %q in %q", from, to, tt.Texts())
 	}
 	ax, ay, bx, by := a.X+a.W/2, a.Y+a.H/2, b.X+b.W/2, b.Y+b.H/2
-	tt.Press(ax, ay)
-	tt.Move(ax+8, ay+8)
-	tt.Move(bx, by)
+	tt.PressButton(ui.Point{X: ax, Y: ay}, 0, 1)
+	tt.MoveTo(ui.Point{X: ax + 8, Y: ay + 8})
+	tt.MoveTo(ui.Point{X: bx, Y: by})
 	tt.Frame()
 	if hold != nil {
 		hold()
 	}
-	tt.Release(bx, by)
+	tt.ReleaseButton(ui.Point{X: bx, Y: by}, 0)
 	tt.Frame()
 }
 
@@ -429,11 +447,11 @@ func TestSourceListTakesDrops(t *testing.T) {
 		got = append(got, dropped{item, m.subject, mods})
 	})
 	sections := mailSections()
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(280).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
-			ui.Box(c).Size(120, 40).Drag(message{"Hello"}).Children(func() { ui.Text(c, "A message") })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(s.Width(280), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
+			ui.Box().Style(s.Width(120), s.Height(40)).Drag(message{"Hello"}).Children(func() { ui.Text("A message") })
 		})
 	}, 700, 640)
 	tint := func(name string) any {
@@ -552,13 +570,13 @@ func TestSourceListRenameEndsWhenItsRowGoes(t *testing.T) {
 	var renamed, activated []string
 	l.Rename = func(item, name string) { renamed = append(renamed, item+"="+name) }
 	l.OnActivate = func(item string, _ ui.Modifiers) { activated = append(activated, item) }
-	sections := mailSections()
-	tt := listTester(l, sections)
+	sections := sectionsOf(mailSections())
+	tt := listTesterOf(l, sections.Get)
 	l.StartRename("work", "Spam")
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("Junk")
-	sections[1].Items = []string{"Inbox", "Projects"}
+	sections.Set(withItems(sections.Peek(), 1, "Inbox", "Projects"))
 	tt.Frame()
 	tt.Frame()
 	if l.Renaming() {
@@ -608,13 +626,13 @@ func TestSourceListRenameEndsWhenTheFocusLeaves(t *testing.T) {
 	l := mailList()
 	var renamed []string
 	l.Rename = func(_, name string) { renamed = append(renamed, name) }
-	other := ""
+	other := ui.NewSignal("")
 	sections := mailSections()
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			ui.TextInput(c, &other).Label("Other")
-			l.View(c, sections).Grow(1)
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			ui.TextInput(other).Label("Other")
+			l.View(sectionsOf(sections).Get).Style(s.Grow(1))
 		})
 	}, 700, 640)
 	l.StartRename("work", "Spam")
@@ -635,17 +653,19 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
 	}
 	l := mailList()
-	var other string
-	var selected, muted ui.Color
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		selected, muted = ColorsOf(c.Theme()).SelectedText, c.Theme().TextMuted
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			ui.TextInput(c, &other).Label("Other")
-			l.View(c, mailSections()).Grow(1)
+	other := ui.NewSignal("")
+	var selected, muted s.Color
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Adapt()
+		// The palette's colors are the theme's: resolved, they are what shows.
+		selected, muted = c.Theme().Resolve(ColorsOf(c.Theme()).SelectedText), c.Theme().Resolve(s.Palette.TextMuted)
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			ui.TextInput(other).Label("Other")
+			l.View(mailSections).Style(s.Grow(1))
 		})
 	}, 700, 640)
-	colorInTag := func(want ui.Color) bool {
+	colorInTag := func(want s.Color) bool {
 		rect, ok := tt.Find("VIP")
 		if !ok {
 			t.Fatal("missing VIP tag")
@@ -654,7 +674,7 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 		for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
 			for x := int(rect.X); x < int(rect.X+rect.W); x++ {
 				p := frame.RGBAAt(x, y)
-				if colorDistance(ui.Color{R: p.R, G: p.G, B: p.B}, want) <= 5 {
+				if colorDistance(s.RGB(p.R, p.G, p.B), want) <= 5 {
 					return true
 				}
 			}
@@ -739,15 +759,14 @@ func TestSourceListBuildsOnlyTheRowsInView(t *testing.T) {
 		},
 	}
 	sections := []SourceSection[int]{{ID: "v", Title: "Vault", Items: items}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(400).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
 	}, 700, 420)
-	tt.Frame()
-	rows = 0
+	// The view runs once: the rows it builds are those it asked for.
 	tt.Frame()
 	if rows == 0 || rows > 500 {
-		t.Errorf("a frame asked for %d rows of 10000", rows)
+		t.Errorf("the list asked for %d rows of 10000", rows)
 	}
 	l.Select("v", 9000)
 	tt.Frame()
@@ -764,7 +783,7 @@ func TestSourceListClickIsIndependentOfKeyboardSelection(t *testing.T) {
 	if err := tt.Click("Inbox"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Move(1000, 1000)
+	tt.MoveTo(ui.Point{X: 1000, Y: 1000})
 	tt.Key(0, ui.KeyDown)
 	if !slices.Equal(clicked, []string{"Inbox"}) {
 		t.Fatalf("clicks %v", clicked)
@@ -807,16 +826,16 @@ func TestSourceListMiddleClick(t *testing.T) {
 				t.Fatal("no Inbox")
 			}
 			x, y := r.X+r.W/2, r.Y+r.H/2
-			tt.PressButton(2, x, y)
+			tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 			if clicked != "" {
 				t.Fatal("middle press activated before release")
 			}
 			switch ending {
 			case "inside":
-				tt.ReleaseButton(2, x, y)
+				tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 			case "outside":
-				tt.Move(600, 620)
-				tt.ReleaseButton(2, 600, 620)
+				tt.MoveTo(ui.Point{X: 600, Y: 620})
+				tt.ReleaseButton(ui.Point{X: 600, Y: 620}, 2)
 			case "canceled":
 				tt.CancelPress()
 			}
@@ -841,8 +860,7 @@ func TestSourceListMiddleClick(t *testing.T) {
 // for the click (no ui.Handle, which would stay registered with the window
 // each time), and each click still fires exactly once, released over its
 // own row. A release over the next row, outside the list or over the
-// section header pinned above the row (in the row's box, but not over the
-// row), or a canceled press, fires none.
+// section header just above the row, or a canceled press, fires none.
 func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	notes := make([]string, 2000)
 	for i := range notes {
@@ -861,9 +879,9 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	selected := 0
 	l.OnSelect = func(string) { selected++ }
 	l.OnMiddleClick = func(item string, _ ui.Modifiers) { clicked = append(clicked, item) }
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(400).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
 	}, 700, 420)
 	if err := tt.Click("Ideas"); err != nil {
 		t.Fatal(err)
@@ -880,11 +898,11 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 		return r.X + r.W/2, r.Y + r.H/2
 	}
 	for cycle := range 5 {
-		tt.Scroll(140, 200, 0, 40000)
+		tt.Scroll(ui.Point{X: 140, Y: 200}, 0, 40000)
 		if tt.HasText("Note 3") || tt.HasText("Today") {
 			t.Fatalf("cycle %d: the list did not scroll far down: %q", cycle, tt.Texts())
 		}
-		tt.Scroll(140, 200, 0, -60000)
+		tt.Scroll(ui.Point{X: 140, Y: 200}, 0, -60000)
 		if !tt.HasText("Note 3") || !tt.HasText("Today") {
 			t.Fatalf("cycle %d: the list did not scroll back: %q", cycle, tt.Texts())
 		}
@@ -899,16 +917,16 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 			t.Fatalf("cycle %d: the sections did not close and open again: %q", cycle, tt.Texts())
 		}
 	}
-	tt.Move(600, 400)
+	tt.MoveTo(ui.Point{X: 600, Y: 400})
 
 	var want []string
 	for _, name := range []string{"Note 3", "Today", "Note 3"} {
 		x, y := center(name)
-		tt.PressButton(2, x, y)
+		tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 		if !slices.Equal(clicked, want) {
 			t.Fatalf("a middle press on %s clicked %q before its release", name, clicked)
 		}
-		tt.ReleaseButton(2, x, y)
+		tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 		want = append(want, name)
 		if !slices.Equal(clicked, want) {
 			t.Fatalf("middle click on %s: clicked %q, want %q", name, clicked, want)
@@ -918,14 +936,14 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	x, y := center("Note 3")
 	nx, ny := center("Note 4")
 	for _, ending := range []string{"over the next row", "outside the list", "canceled"} {
-		tt.PressButton(2, x, y)
+		tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 		switch ending {
 		case "over the next row":
-			tt.Move(nx, ny)
-			tt.ReleaseButton(2, nx, ny)
+			tt.MoveTo(ui.Point{X: nx, Y: ny})
+			tt.ReleaseButton(ui.Point{X: nx, Y: ny}, 2)
 		case "outside the list":
-			tt.Move(600, 400)
-			tt.ReleaseButton(2, 600, 400)
+			tt.MoveTo(ui.Point{X: 600, Y: 400})
+			tt.ReleaseButton(ui.Point{X: 600, Y: 400}, 2)
 		case "canceled":
 			tt.CancelPress()
 		}
@@ -934,28 +952,29 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 		}
 	}
 
-	// Scrolled by less than a row, the section's header stays pinned over
-	// the top of Today's row: a release there is over the header, not the
-	// row, though it lies in the row's box.
-	tt.Scroll(140, 200, 0, 10)
+	// Scrolled by less than a row, the section's header shows in part
+	// above Today's row: a release there is over the header, not the row.
+	// (Headers scroll with the rows: MyGo's sticky headers need a list's
+	// Header, which a Tree does not take.)
+	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, 10)
 	today, _ := tt.Find("Today")
 	title, _ := tt.Find("Pinned")
 	// The header's row is 28 DIPs tall, its title centered in it.
 	header := ui.Rect{Y: title.Y + title.H/2 - 14, H: 28}
-	ry := today.Y + 2
-	if !(header.Y < ry && ry < header.Y+header.H) {
-		t.Fatalf("the Pinned header %+v (its title %+v) does not cover the top of Today's row %+v", header, title, today)
+	ry := (max(header.Y, 0) + today.Y) / 2
+	if !(header.Y < ry && ry < header.Y+header.H && ry < today.Y) {
+		t.Fatalf("the Pinned header %+v (its title %+v) is not shown above Today's row %+v", header, title, today)
 	}
-	tt.PressButton(2, x, today.Y+today.H-6)
-	tt.Move(x, ry)
-	tt.ReleaseButton(2, x, ry)
+	tt.PressButton(ui.Point{X: x, Y: today.Y + today.H - 6}, 2, 1)
+	tt.MoveTo(ui.Point{X: x, Y: ry})
+	tt.ReleaseButton(ui.Point{X: x, Y: ry}, 2)
 	if !slices.Equal(clicked, want) {
-		t.Fatalf("a middle press on Today released over the header pinned above it clicked %q, want %q", clicked, want)
+		t.Fatalf("a middle press on Today released over the header above it clicked %q, want %q", clicked, want)
 	}
-	tt.Scroll(140, 200, 0, -10)
+	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, -10)
 
-	tt.PressButton(2, x, y)
-	tt.ReleaseButton(2, x, y)
+	tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
+	tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 	if want = append(want, "Note 3"); !slices.Equal(clicked, want) {
 		t.Fatalf("a middle click after the missed ones: clicked %q, want %q", clicked, want)
 	}
@@ -1054,5 +1073,171 @@ func TestSourceListDoubleClickCallsOnClickTwice(t *testing.T) {
 	}
 	if clicks != 2 {
 		t.Fatalf("double click called OnClick %d times", clicks)
+	}
+}
+
+// TestSourceListKeysPassTheHeaders checks that no key chooses a section's
+// header: the keys that move along the rows pass it to the nearest item the
+// way they went, or the other way at an end, and stay put when no item is
+// past it; Left on an item at the top of a section stays on it. OnSelect
+// hears only of items.
+func TestSourceListKeysPassTheHeaders(t *testing.T) {
+	l := mailList()
+	var chosen []string
+	l.OnSelect = func(item string) { chosen = append(chosen, item) }
+	tt := listTester(l, mailSections())
+	at := func(step, wantSection, wantItem string) {
+		t.Helper()
+		item, section, ok := l.Selected()
+		if !ok || item != wantItem || section != wantSection {
+			t.Fatalf("after %s: Selected = %q, %q, %v; want %q in %q", step, item, section, ok, wantItem, wantSection)
+		}
+		for _, name := range []string{"Favorites", "Work"} {
+			if a, _ := tt.AccessByRole(ui.RoleTreeItem, name); a.Selected {
+				t.Fatalf("after %s: the %s header reads as chosen", step, name)
+			}
+		}
+	}
+	if err := tt.Click("Spam"); err != nil {
+		t.Fatal(err)
+	}
+	at("a click", "work", "Spam")
+	// Home reaches the Favorites header at the top and goes down past it.
+	tt.Key(0, ui.KeyHome)
+	at("Home", "fav", "Inbox")
+	// Up at the top has no item past the header: the choice stays.
+	tt.Key(0, ui.KeyUp)
+	at("Up at the top", "fav", "Inbox")
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyDown)
+	at("Down past the Work header", "work", "Inbox")
+	tt.Key(0, ui.KeyUp)
+	at("Up past the Work header", "fav", "Flagged")
+	// Left on an item of the top level goes to no parent: the header is not
+	// one to choose.
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyLeft)
+	at("Left on an item at the top of a section", "work", "Inbox")
+	// Closing Work hides the choice, which stays; the keys go on from the
+	// top. End then reaches the last row, Work's header, and the choice
+	// goes back up past it.
+	l.SetSectionOpen("work", false)
+	tt.Frame()
+	at("closing the section with the choice", "work", "Inbox")
+	tt.Key(0, ui.KeyHome)
+	at("Home with the choice hidden", "fav", "Inbox")
+	tt.Key(0, ui.KeyEnd)
+	at("End with the last section closed", "fav", "Flagged")
+	want := []string{"Spam", "Inbox", "Flagged", "Inbox", "Flagged", "Inbox", "Inbox", "Flagged"}
+	if !reflect.DeepEqual(chosen, want) {
+		t.Errorf("OnSelect saw %q, want %q", chosen, want)
+	}
+}
+
+// TestSourceListClickOnAHeaderKeepsTheChoice checks that a click on a
+// section's header opens or closes it and chooses nothing, with the choice
+// in another section staying as it was.
+func TestSourceListClickOnAHeaderKeepsTheChoice(t *testing.T) {
+	l := mailList()
+	tt := listTester(l, mailSections())
+	if err := tt.Click("Flagged"); err != nil {
+		t.Fatal(err)
+	}
+	fired := 0
+	l.OnSelect = func(string) { fired++ }
+	for range 2 {
+		if err := tt.Click("Work"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if item, section, ok := l.Selected(); !ok || item != "Flagged" || section != "fav" {
+			t.Fatalf("a click on the Work header moved the choice: %q, %q, %v", item, section, ok)
+		}
+	}
+	if !l.SectionOpen("work") {
+		t.Error("two clicks on the Work header left it closed")
+	}
+	// The keys go on from the choice, not from the header clicked.
+	tt.Key(0, ui.KeyDown)
+	if item, section, _ := l.Selected(); item != "Inbox" || section != "work" {
+		t.Errorf("Down after the clicks chose %q in %q, want Inbox in work", item, section)
+	}
+	if fired != 1 {
+		t.Errorf("OnSelect ran %d times, want once for Down", fired)
+	}
+}
+
+// TestSourceListKeysPassAHeaderWithNothingChosen checks that the first key
+// after Tab, with nothing chosen yet, passes a header too: Home goes to the
+// first item, Down to the first item and End to the last.
+func TestSourceListKeysPassAHeaderWithNothingChosen(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		key           ui.Key
+		section, item string
+	}{
+		{"Home", ui.KeyHome, "fav", "Inbox"},
+		{"Down", ui.KeyDown, "fav", "Inbox"},
+		{"End", ui.KeyEnd, "work", "Spam"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := mailList()
+			var chosen []string
+			l.OnSelect = func(item string) { chosen = append(chosen, item) }
+			tt := listTester(l, mailSections())
+			tt.Frame()
+			tt.Key(0, ui.KeyTab)
+			if a, ok := tt.AccessByRole(ui.RoleTree, "Mailboxes"); !ok || !a.Focused {
+				t.Fatalf("Tab did not reach the list: %+v, %v", a, ok)
+			}
+			tt.Key(0, tc.key)
+			item, section, ok := l.Selected()
+			if !ok || item != tc.item || section != tc.section {
+				t.Fatalf("Tab then %s: Selected = %q, %q, %v; want %q in %q", tc.name, item, section, ok, tc.item, tc.section)
+			}
+			if !reflect.DeepEqual(chosen, []string{tc.item}) {
+				t.Errorf("OnSelect saw %q, want %q", chosen, tc.item)
+			}
+		})
+	}
+}
+
+// TestSourceListAccentCountKeepsItsOutlineInOtherThemes draws a source
+// list in MyGo's own themes with the desktop's accent: the accent count
+// of a row not chosen keeps the outline of the window's accent, not one
+// of the pale selected fill the tree's theme has for its accent.
+func TestSourceListAccentCountKeepsItsOutlineInOtherThemes(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
+	}
+	for _, dark := range []bool{false, true} {
+		prefs := ui.Preferences{Accent: s.Hex("#e01b24")}
+		l := mailList()
+		set := false
+		tt := ui.NewTesterWith(func() {
+			if !set {
+				set = true
+				base := ui.LightTheme()
+				if dark {
+					base = ui.DarkTheme()
+				}
+				ui.Current().SetTheme(base.WithPreferences(prefs))
+			}
+			ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+				l.View(mailSections).Style(s.Grow(1))
+			})
+		}, 700, 640, ui.TesterOptions{Dark: dark, Preferences: prefs})
+		if err := tt.Click("Flagged"); err != nil {
+			t.Fatal(err)
+		}
+		r := rect(t, tt, "12")
+		ground := pixel(tt, r.X+r.W+12, r.Y+r.H/2)
+		far := 0
+		for x := r.X - 9; x < r.X-1; x++ {
+			far = max(far, colorDistance(pixel(tt, x, r.Y+r.H/2), ground))
+		}
+		if far < 40 {
+			t.Errorf("dark %v: the accent count's outline is %d from the row's ground %v; want the window's accent", dark, far, ground)
+		}
 	}
 }

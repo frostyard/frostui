@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "commandtable.go (CommandTable.Bind and BindKeys)",
+  "correction": "Bind a table key at the window only while a command binding it is enabled and its scope lets it work with the focus where it is, so a disabled or out-of-scope key reaches the window's own shortcut for it, as on MyGo 0.x.",
+  "evidence": "frostyard/frostui#291, review round 1 of the MyGo 1.0 stack at 6a15261, item 1: Bind registered disabled and out-of-scope chords unconditionally (commandtable.go:335-345), so a disabled Ctrl+E swallowed the window's own Ctrl+E. Fixed in #299.",
+  "promoted_to": "commandtable_test.go"
+}

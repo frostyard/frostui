@@ -118,19 +118,42 @@ func PaletteBindings() []KeyBinding {
 // its own table.
 type CommandTable struct {
 	// Editing reports whether a text editor has the keyboard focus in
-	// c's window: keys of the scope OutsideEditors step aside while it
+	// the window: keys of the scope OutsideEditors step aside while it
 	// does. Nil counts any element that takes text as an editor
-	// (c.FocusTakesText), so that a key never goes past a field; an app
-	// with editors names them, as with handles bound to them:
+	// (ui.Context.FocusTakesText), so that a key never goes past a field;
+	// an app with editors names them, as by a signal its editor's
+	// OnFocus sets:
 	//
-	//	table.Editing = func(c *ui.Context) bool { return c.FocusWithin(app.editor) }
-	Editing func(c *ui.Context) bool
+	//	table.Editing = func() bool { return app.editorFocused.Peek() }
+	Editing func() bool
 
 	cmds  []Command
 	index map[string]int
 	// provided are the IDs of the commands a frame brought (provide).
 	provided map[string]bool
+	// rev counts the changes of the table's commands, for the keys Bind
+	// binds and for readers that follow the table.
+	rev *ui.Signal[uint64]
 }
+
+// signal returns the table's revision, made on first use.
+func (t *CommandTable) signal() *ui.Signal[uint64] {
+	if t.rev == nil {
+		t.rev = ui.NewSignal[uint64](0)
+	}
+	return t.rev
+}
+
+// changed tells the table's readers that its commands changed.
+func (t *CommandTable) changed() {
+	if t.rev != nil {
+		t.rev.Set(t.rev.Peek() + 1)
+	}
+}
+
+// Rev returns the table's revision, which changes as commands are added
+// or removed: a binding or a ui.Dynamic reading it follows the table.
+func (t *CommandTable) Rev() uint64 { return t.signal().Get() }
 
 // NewCommandTable returns a table of cmds, in their order.
 func NewCommandTable(cmds ...Command) *CommandTable {
@@ -154,6 +177,7 @@ func (t *CommandTable) Add(cmds ...Command) {
 		t.index[cmd.ID] = len(t.cmds)
 		t.cmds = append(t.cmds, cmd)
 	}
+	t.changed()
 }
 
 // Remove takes the commands with these IDs out of the table.
@@ -175,6 +199,7 @@ func (t *CommandTable) Remove(ids ...string) {
 	for i, cmd := range t.cmds {
 		t.index[cmd.ID] = i
 	}
+	t.changed()
 }
 
 // provide adds a command a frame brings to the table, as the palette's,
@@ -273,54 +298,129 @@ func (t *CommandTable) Tooltip(id string) string {
 	return cmd.Title + " (" + cmd.Bindings[0].String() + ")"
 }
 
-// Bind binds the keys of the table's enabled commands at c's window,
-// with ui.Context.OnWindowShortcut, where their scopes let them work:
-// call it in every frame, as the shell does with Frame.Table. When two
-// commands bind one key, the first enabled one in the table takes it, and
-// the key is bound once. Keys bound behind a dialog wait, as every window
-// shortcut does.
-func (t *CommandTable) Bind(c *ui.Context) {
-	editing, text := t.focus(c)
-	type chord struct {
-		mods ui.Modifiers
-		key  ui.Key
-	}
-	bound := map[chord]bool{}
+// chord is a key with its modifiers.
+type chord struct {
+	mods ui.Modifiers
+	key  ui.Key
+}
+
+// chords lists the keys the table's commands bind, each once, in the
+// order they first come, working now or not. It follows the table (Rev).
+func (t *CommandTable) chords() []chord {
+	t.Rev()
+	seen := map[chord]bool{}
+	var out []chord
 	for _, cmd := range t.cmds {
-		if len(cmd.Bindings) == 0 {
-			continue
-		}
-		if ok, _ := t.Enabled(cmd.ID); !ok {
-			continue
-		}
-		id := cmd.ID
-		for _, b := range cmd.Bindings {
-			if k := (chord{b.Mods, b.Key}); !bound[k] && b.works(editing, text) {
-				bound[k] = true
-				c.OnWindowShortcut(b.Mods, b.Key, func() { t.Run(id) })
+		for _, k := range cmd.Bindings {
+			if c := (chord{k.Mods, k.Key}); !seen[c] {
+				seen[c] = true
+				out = append(out, c)
 			}
 		}
 	}
+	return out
 }
 
-// BindKeys binds keys that run run at c's window, with the table's rule
-// of where each scope works, for keys outside the table, as a window of
-// the app's own binds PaletteBindings.
-func (t *CommandTable) BindKeys(c *ui.Context, keys []KeyBinding, run func()) {
-	editing, text := t.focus(c)
-	for _, b := range keys {
-		if b.works(editing, text) {
-			c.OnWindowShortcut(b.Mods, b.Key, run)
+// works reports whether key k works now: a command binding it runs
+// (Enabled) and its scope lets it work with the focus where it is. It
+// follows the table (Rev) and the keys held down, so it is read again as
+// each key goes down, before the window's shortcuts take it: the focus and
+// the enabled rules are read then, as at a press.
+func (t *CommandTable) works(c *ui.Context, k chord) bool {
+	t.Rev()
+	c.KeysDown()
+	editing, text := t.focusIn(c)
+	for _, cmd := range t.cmds {
+		if cmd.Enabled != nil {
+			if ok, _ := cmd.Enabled(); !ok {
+				continue
+			}
 		}
+		for _, b := range cmd.Bindings {
+			if b.Mods == k.mods && b.Key == k.key && b.works(editing, text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Bind binds the keys of the table's commands at the window, with
+// ui.Shortcut, for as long as the component calling it lasts: call it
+// once, in the view, as the shell does with Frame.Table. A key is bound
+// only while it works: while a command in the table that binds it runs
+// now (Enabled) and its scope lets it work with the focus where it is.
+// Each key is read again as each key goes down, on its own, so a key that
+// does not work, disabled or out of its scope, is not taken and goes on to
+// the window's own shortcut of the same key, as a window's fallback; when
+// it works again it is bound again, after the window's shortcuts made
+// before then. Another key changing, or commands added or removed, leaves
+// it where it was: whether a window's shortcut or the table's wins a key
+// changes only as that key starts or stops working. A key whose scope
+// steps aside, as Ctrl K in an editor, goes to the focused element first,
+// which takes it if it binds it (Element.OnShortcut); the table then does
+// nothing with it. Keys bound behind a dialog wait, as every window
+// shortcut does.
+func (t *CommandTable) Bind() {
+	c := ui.Current()
+	ui.For(t.chords, func(k chord) chord { return k }, func(k chord) {
+		ui.Show(func() bool { return t.works(c, k) }, func() {
+			ui.Shortcut(k.mods, k.key, func() { t.press(k) })
+		})
+	})
+}
+
+// press runs the first command that binds k and works now.
+func (t *CommandTable) press(k chord) bool {
+	editing, text := t.focus()
+	for _, cmd := range t.cmds {
+		for _, b := range cmd.Bindings {
+			if b.Mods != k.mods || b.Key != k.key || !b.works(editing, text) {
+				continue
+			}
+			if t.Run(cmd.ID) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// BindKeys binds keys that run run at the window, with the table's rule
+// of where each scope works, for keys outside the table, as a window of
+// the app's own binds PaletteBindings. Call it once, in the view: the
+// keys stay bound for as long as the component calling it lasts. As
+// Bind's, each key is bound only while its scope lets it work with the
+// focus where it is, and goes on to the window's own shortcut otherwise.
+func (t *CommandTable) BindKeys(keys []KeyBinding, run func()) {
+	c := ui.Current()
+	for _, b := range keys {
+		ui.Show(func() bool {
+			c.KeysDown()
+			editing, text := t.focusIn(c)
+			return b.works(editing, text)
+		}, func() {
+			ui.Shortcut(b.Mods, b.Key, func() {
+				if editing, text := t.focus(); b.works(editing, text) {
+					run()
+				}
+			})
+		})
 	}
 }
 
 // focus tells whether an editor, and any element taking text, has the
-// keyboard focus in c's window.
-func (t *CommandTable) focus(c *ui.Context) (editing, text bool) {
+// keyboard focus in the window. It runs as a key is pressed, where the
+// window's context is current.
+func (t *CommandTable) focus() (editing, text bool) {
+	return t.focusIn(ui.Current())
+}
+
+// focusIn is focus in c's window, read wherever it runs.
+func (t *CommandTable) focusIn(c *ui.Context) (editing, text bool) {
 	text = c.FocusTakesText()
 	if t != nil && t.Editing != nil {
-		return t.Editing(c), text
+		return t.Editing(), text
 	}
 	return text, text
 }
@@ -360,9 +460,7 @@ func (t *CommandTable) MenuItem(m *ui.Menu, id string) *ui.MenuItem {
 			it.Tooltip(cmd.Reason)
 		}
 	}
-	if it.Chosen() {
-		t.Run(id)
-	}
+	it.OnClick(func() { t.Run(id) })
 	return it
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,42 +19,53 @@ const ToastWidth = 640
 // its time. A toast of Type "error" leads with a warning icon, and one
 // made by ShowActionToast has its action button and its countdown. Plain
 // text only (the Title). Call it once per frame, as ui.ToastViewportBase.
-func TopToasts(c *ui.Context, closeLabel string) { toastsAt(c, closeLabel, SpaceM) }
+func TopToasts(closeLabel string) { toastsAt(closeLabel, SpaceM) }
 
 // toastsAt is TopToasts with the first toast top DIPs from the top of the
 // window.
-func toastsAt(c *ui.Context, closeLabel string, top float32) {
-	t := c.Theme()
+func toastsAt(closeLabel string, top float32) {
 	// The brand's toasts float on the panel inside a strong hairline,
 	// with no shadow (ADR-0011).
-	k := ColorsOf(t)
-	fill, text := k.Panel, t.Text
-	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Justify(ui.Start).AlignItems(ui.Center).Padding(top, SpaceXL, SpaceM, SpaceXL).Gap(SpaceS)
-		for _, toast := range toasts {
-			p := ui.ToastBase(c, toast)
-			p.Root.Row().Gap(SpaceM).Padding(8, 8, 8, 16).Radius(RadiusCard).MaxWidth(ToastWidth).AlignItems(ui.Center).
-				Background(fill).TextColor(text).Border(1, k.LineStrong)
-			p.Root.Children(func() {
-				if toast.Type == "error" {
-					Icon(c, "dialog-warning").TextColor(t.Warning)
+	line := themeColor(func(k ThemeColors) s.Color { return k.LineStrong })
+	hover := themeColor(func(k ThemeColors) s.Color { return k.HoverText })
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		// The layer takes the pointer where it lies, so it has no height
+		// but its toasts': no padding above or below, which would cover
+		// the top bar with no toast showing.
+		viewport.Style(s.Position(s.Absolute), s.Top(top), s.Left(0), s.Right(0), s.Justify(s.Start), s.Align(s.Center),
+			s.Padding(0, SpaceXL), s.Gap(SpaceS))
+	}, func(p ui.ToastParts) {
+		toast := p.Toast
+		p.Root.Style(s.Direction(s.Horizontal), s.Gap(SpaceM), s.Padding(8, 8, 8, 16), s.Radius(RadiusCard), s.MaxWidth(ToastWidth), s.Align(s.Center),
+			panelFace(), s.TextColor(s.Palette.Text), s.BorderWidth(1), s.BorderColor(line))
+		p.Root.Children(func() {
+			if toast.Type == "error" {
+				Icon("dialog-warning").Style(s.TextColor(s.Palette.Warning))
+			}
+			ui.Text(toast.Title).Style(textSize(13), s.Grow(1), s.Shrink(1))
+			if look, ok := actionLook(toast.ID); ok {
+				if look.countdown {
+					countdown(look.until)
 				}
-				ui.Text(c, toast.Title).FontSize(13).Grow(1).Shrink(1)
-				if action, ok := toast.Data.(actionToastLook); ok {
-					if action.countdown {
-						countdown(c, p.Left(), text)
-					}
-					if toast.Action != "" {
-						p.ActionButton().Padding(6, 10).Radius(RadiusChip).TextColor(k.HoverText).Children(func() {
-							ui.Text(c, toast.Action).FontSize(13).Bold().SingleLine()
-						})
-					}
+				if toast.Action != "" {
+					// MyGo's action button closes the toast before it runs
+					// OnAction: mark the action chosen first, so that the
+					// close does not report the toast expired.
+					p.ActionButton().OnClick(func() {
+						*look.acted = true
+						p.Dismiss()
+						if toast.OnAction != nil {
+							toast.OnAction()
+						}
+					}).Style(s.Padding(6, 10), s.Radius(RadiusChip), s.TextColor(hover)).Children(func() {
+						ui.Text(toast.Action).Style(textSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
+					})
 				}
-				p.CloseButton().Label(closeLabel).Tooltip(closeLabel).Padding(6).Radius(RadiusChip).Children(func() {
-					Icon(c, "window-close").TextColor(text)
-				})
+			}
+			p.CloseButton().Label(closeLabel).Tooltip(closeLabel).Style(s.Padding(6), s.Radius(RadiusChip), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+				Icon("window-close").Style(s.TextColor(s.Palette.Text))
 			})
-		}
+		})
 	})
 }
 
@@ -83,47 +95,89 @@ type ActionToast struct {
 	OnExpire func()
 }
 
-// actionToastLook is the Data of a toast ShowActionToast made, which tells
-// TopToasts to draw its action.
-type actionToastLook struct{ countdown bool }
+// actionToastLook is how TopToasts draws a toast ShowActionToast made:
+// its action and, with countdown, the seconds left until until.
+type actionToastLook struct {
+	countdown bool
+	until     time.Time
+	// acted is set as the user chooses the action, before the toast
+	// closes, so that its close does not report it expired.
+	acted *bool
+}
+
+// actionLooks holds the looks of the action toasts showing, by ID. It
+// belongs to the UI thread.
+var actionLooks = map[string]actionToastLook{}
+
+// actionLook returns the look of the action toast id.
+func actionLook(id string) (actionToastLook, bool) {
+	l, ok := actionLooks[id]
+	return l, ok
+}
+
+// actionToastIDs numbers the action toasts, so that each has an ID of
+// its own.
+var actionToastIDs int
 
 // ShowActionToast shows t and returns its ID, for Context.CloseToast. Each
 // call shows a toast of its own, so one never replaces another and loses
 // its OnExpire. Draw the window's toasts with TopToasts.
-func ShowActionToast(c *ui.Context, t ActionToast) string {
+func ShowActionToast(t ActionToast) string {
+	c := ui.Current()
 	timeout := t.Timeout
 	if timeout == 0 {
 		timeout = actionToastTime
 	}
-	acted := false
+	acted := new(bool)
+	actionToastIDs++
+	id := fmt.Sprintf("frostui-action-toast-%d", actionToastIDs)
+	actionLooks[id] = actionToastLook{countdown: t.Countdown && timeout > 0, until: c.Now().Add(timeout), acted: acted}
 	return c.AddToast(ui.Toast{
-		Title: t.Title, Type: t.Type, Timeout: timeout, Action: t.Action,
-		Data: actionToastLook{countdown: t.Countdown && timeout > 0},
+		ID: id, Title: t.Title, Type: t.Type, Timeout: timeout, Action: t.Action,
 		OnAction: func() {
-			acted = true
+			*acted = true
 			if t.OnAction != nil {
 				t.OnAction()
 			}
 		},
 		OnClose: func() {
-			if !acted && t.OnExpire != nil {
+			delete(actionLooks, id)
+			if !*acted && t.OnExpire != nil {
 				t.OnExpire()
 			}
 		},
 	})
 }
 
-// countdown draws the whole seconds left, rounded up, and asks for the
-// frame that changes them.
-func countdown(c *ui.Context, left time.Duration, color ui.Color) {
-	if left <= 0 {
-		return
+// countdown shows the whole seconds left until until, rounded up, and
+// counts them down. The toast's time stops while the pointer rests on it,
+// which the count does not know: it stops at 1 until the toast closes.
+func countdown(until time.Time) {
+	c := ui.Current()
+	// left is the time until until on the window's clock, which a
+	// Tester's Advance moves.
+	left := func() time.Duration { return until.Sub(c.Now()) }
+	secondsLeft := func() int {
+		return max(1, int((left()+time.Second-1)/time.Second))
 	}
-	seconds := int((left + time.Second - 1) / time.Second)
-	label := fmt.Sprintf("%d seconds left", seconds)
-	if seconds == 1 {
-		label = "1 second left"
+	seconds := ui.NewSignal(secondsLeft())
+	var tick func()
+	stop := func() {}
+	tick = func() {
+		seconds.Set(secondsLeft())
+		if left() > 0 {
+			stop = c.After(left()%time.Second+time.Millisecond, tick)
+		}
 	}
-	ui.Text(c, fmt.Sprintf("%ds", seconds)).FontSize(13).TextColor(color.Alpha(0.75)).SingleLine().Role(ui.RoleTimer).Label(label)
-	c.After(left - time.Duration(seconds-1)*time.Second)
+	tick()
+	ui.OnCleanup(func() { stop() })
+	ui.Text(func() string { return fmt.Sprintf("%ds", seconds.Get()) }).
+		Style(textSize(13), s.TextColor(s.Palette.Text.Alpha(0.75)), s.SingleLine(true)).
+		Role(ui.RoleTimer).
+		Label(func() string {
+			if n := seconds.Get(); n != 1 {
+				return fmt.Sprintf("%d seconds left", n)
+			}
+			return "1 second left"
+		})
 }

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -16,15 +17,28 @@ import (
 // The zero value is ready to use. File operations belong to the caller.
 type DiffView struct {
 	patch  string
-	lines  []diffLine
-	list   ui.ListState
-	digits int
+	gen    int
+	lines  *ui.Signal[[]diffLine]
+	list   *ui.ListElement[diffLine, diffKey]
+	digits *ui.Signal[int]
 }
 
 type diffLine struct {
 	text      string
 	kind      byte
 	old, next int
+	key       diffKey
+}
+
+// diffKey tells a row of a patch from the rows of every other patch shown.
+type diffKey struct{ gen, row int }
+
+// signals makes the view's state on first use.
+func (v *DiffView) signals() {
+	if v.lines == nil {
+		v.lines = ui.NewSignalFunc[[]diffLine](nil, func(a, b []diffLine) bool { return len(a) == 0 && len(b) == 0 })
+		v.digits = ui.NewSignal(4)
+	}
 }
 
 var diffHunk = regexp.MustCompile(`^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@`)
@@ -36,13 +50,20 @@ func (v *DiffView) SetPatch(patch string) {
 	if v.patch == patch {
 		return
 	}
+	v.signals()
 	v.patch = patch
-	v.lines = parseDiff(patch)
-	v.digits = 4
-	for _, line := range v.lines {
-		v.digits = max(v.digits, len(strconv.Itoa(max(line.old, line.next))))
+	v.gen++
+	lines := parseDiff(patch)
+	digits := 4
+	for i := range lines {
+		lines[i].key = diffKey{v.gen, i}
+		digits = max(digits, len(strconv.Itoa(max(lines[i].old, lines[i].next))))
 	}
-	v.list.ScrollTo(0, ui.Start)
+	v.lines.Set(lines)
+	v.digits.Set(digits)
+	if v.list != nil && v.list.Valid() {
+		v.list.ScrollTo(0, style.Start)
+	}
 }
 
 func parseDiff(patch string) []diffLine {
@@ -120,26 +141,26 @@ func parseHunkHeader(text string) (old, next, leftOld, leftNew int, ok bool) {
 	return old, next, leftOld, leftNew, true
 }
 
-// View draws the diff. Give the returned element a height or a share of a sized
-// parent with Grow. Text can be selected and copied; the original +/- prefixes
-// distinguish changes without relying on color.
-func (v *DiffView) View(c *ui.Context) ui.Element {
-	t := c.Theme()
-	width := float32(max(v.digits, 4)) * TextSize(c, 8)
-	v.list.Label = func(i int) string { return v.lines[i].text }
-	return ui.List(c, &v.list, len(v.lines), func(i int) {
-		line := v.lines[i]
-		bg, fg := ColorsOf(t).Code, t.Text
+// View makes the diff. Call it once; it follows SetPatch by itself. Give
+// the returned element a height or a share of a sized parent with Grow.
+// Text can be selected and copied; the original +/- prefixes distinguish
+// changes without relying on color.
+func (v *DiffView) View() ui.Element {
+	v.signals()
+	width := func() float32 { return float32(max(v.digits.Get(), 4)) * TextSize(8) }
+	code := themeColor(func(tc ThemeColors) style.Color { return tc.Code })
+	v.list = ui.List(v.lines, func(l diffLine) diffKey { return l.key }, func(line diffLine, _ ui.ListRow) {
+		bg, fg := code, themed(func(t *ui.Theme) style.Color { return t.Text })
 		switch line.kind {
 		case '+':
-			bg = ToneFill(t, Success)
+			bg = themed(func(t *ui.Theme) style.Color { return ToneFill(t, Success) })
 		case '-':
-			bg = ToneFill(t, Danger)
+			bg = themed(func(t *ui.Theme) style.Color { return ToneFill(t, Danger) })
 		case '@':
-			bg = ToneFill(t, Accent)
-			fg = ToneColor(t, Accent)
+			bg = themed(func(t *ui.Theme) style.Color { return ToneFill(t, Accent) })
+			fg = themed(func(t *ui.Theme) style.Color { return ToneColor(t, Accent) })
 		}
-		ui.Row(c).Gap(SpaceS).Padding(2, SpaceS).AlignItems(ui.Start).Background(bg).Children(func() {
+		ui.Row().Style(style.Gap(SpaceS), style.Padding(2, SpaceS), style.Align(style.Start), style.Background(bg)).Children(func() {
 			old, next := "", ""
 			if line.old > 0 {
 				old = fmt.Sprint(line.old)
@@ -147,9 +168,10 @@ func (v *DiffView) View(c *ui.Context) ui.Element {
 			if line.next > 0 {
 				next = fmt.Sprint(line.next)
 			}
-			Mono(c, old).Width(width).TextColor(t.TextMuted).AccessHidden(true)
-			Mono(c, next).Width(width).TextColor(t.TextMuted).AccessHidden(true)
-			Mono(c, line.text).TextColor(fg).Wrap().Grow(1).Basis(0).Selectable()
+			Mono(old).Style(style.Width(width), style.TextColor(style.Palette.TextMuted)).AccessHidden(true)
+			Mono(next).Style(style.Width(width), style.TextColor(style.Palette.TextMuted)).AccessHidden(true)
+			Mono(line.text).Style(style.TextColor(fg), style.Wrap(true), style.Grow(1), style.Basis(0)).Selectable()
 		})
-	}).Label("Changes").Background(ColorsOf(t).Code)
+	}).RowLabel(func(l diffLine) string { return l.text })
+	return v.list.Label("Changes").Style(style.Background(code)).Element
 }

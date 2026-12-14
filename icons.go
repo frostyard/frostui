@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -115,13 +116,17 @@ func IconSVG(name string) *ui.SVG { return icons.Get(name) }
 // Icon draws the named icon at the text size, in the text color, which
 // TextColor changes. A missing icon is an empty box of the text size, as a
 // drawn icon is, so layouts do not move.
-func Icon(c *ui.Context, name string) ui.Element {
+func Icon(name string) ui.Element {
+	c := ui.Current()
 	if svg := icons.Get(name); svg != nil {
-		return ui.Icon(c, svg)
+		return ui.Icon(svg)
 	}
-	size := c.Theme().FontSize
-	if size <= 0 {
-		size = 14
+	// Read in the bindings, so that the box follows the text size.
+	size := func() float32 {
+		if fs := c.Theme().FontSize; fs > 0 {
+			return fs
+		}
+		return 14
 	}
-	return ui.Box(c).Size(size, size)
+	return ui.Box().Style(style.Width(size), style.Height(size))
 }

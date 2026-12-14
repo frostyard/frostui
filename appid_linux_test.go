@@ -133,9 +133,9 @@ func appIDHelperEnv(environ []string, id string) []string {
 	return env
 }
 
-// errNoGTK is why parseAppIDHelper skips: MyGo could not load GTK 3 or
+// errNoGTK is why parseAppIDHelper skips: MyGo could not load GTK 4 or
 // another library it opens, so Run failed before it named the program.
-var errNoGTK = errors.New("MyGo's App.Run could not load its libraries (no GTK 3?)")
+var errNoGTK = errors.New("MyGo's App.Run could not load its libraries (no GTK 4?)")
 
 // parseAppIDHelper reads what runAppIDHelper printed by name (run,
 // prgname, application). Run must have failed at gtk_init_check, after it
@@ -168,7 +168,7 @@ func parseAppIDHelper(out string) (map[string]string, error) {
 // runAppIDHelperProcess runs the test binary as the helper of
 // runAppIDHelper, with no display (appIDHelperEnv), and returns what it
 // printed (parseAppIDHelper). It skips the test only when MyGo cannot
-// load GTK 3, and not in CI (CI=true), which installs it. A deadline
+// load GTK 4, and not in CI (CI=true), which installs it. A deadline
 // ends a helper that hangs, as one that opened a display would in MyGo's
 // event loop.
 func runAppIDHelperProcess(t *testing.T, id string) map[string]string {
@@ -188,7 +188,7 @@ func runAppIDHelperProcess(t *testing.T, id string) map[string]string {
 	}
 	got, err := parseAppIDHelper(string(out))
 	if errors.Is(err, errNoGTK) && os.Getenv("CI") != "true" {
-		// CI installs GTK 3 (.github/workflows/ci.yml), so there it fails.
+		// CI installs GTK 4 (.github/workflows/ci.yml), so there it fails.
 		t.Skip(err)
 	}
 	if err != nil {
@@ -217,7 +217,7 @@ func TestParseAppIDHelperFailsUnlessRunReachedTheDisplay(t *testing.T) {
 		ok        bool
 	}{
 		{name: "display", out: "run: mygo: cannot open display (is DISPLAY or WAYLAND_DISPLAY set?)\n" + names, ok: true},
-		{name: "no GTK", out: "run: libgtk-3.so.0: cannot open shared object file: No such file or directory\n" + names, noGTK: true},
+		{name: "no GTK", out: "run: libgtk-4.so.1: cannot open shared object file: No such file or directory\n" + names, noGTK: true},
 		{name: "no result", out: names},
 		{name: "empty", out: ""},
 		{name: "success", out: "run: <nil>\n" + names},

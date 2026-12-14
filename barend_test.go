@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,15 +30,20 @@ func TestPaneShellBarEndStaysInTheWindow(t *testing.T) {
 		{side: 200, rtl: true, compact: true},
 	} {
 		var s PaneShell
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, PaneFrame{
+		tt := ui.NewTester(func() {
+			s.View(PaneFrame{
 				SidebarPane: "side",
-				Panes: []Pane{
-					{ID: "main", Label: "Main", Bar: func() { ui.Text(c, "main bar") }, Content: func() { ui.Text(c, "main body") }},
-					{ID: "side", Label: "Side", Width: tc.side, Min: tc.side, Max: tc.side, Collapsible: true,
-						Bar: func() { ui.Text(c, "side bar") }, Content: func() { ui.Text(c, "side body") }},
+				Panes: func() []Pane {
+					return []Pane{
+						{ID: "main", Label: "Main", Bar: func() { ui.Text("main bar") }, Content: func() { ui.Text("main body") }},
+						{ID: "side", Label: "Side", Width: tc.side, Min: tc.side, Max: tc.side, Collapsible: true,
+							// MyGo's text keeps its longest word's width, and Find
+							// reports a box its clipping row hides: as a bar's
+							// content may, this one gives way to nothing.
+							Bar: func() { ui.Text("side bar").Style(style.MinWidth(0)) }, Content: func() { ui.Text("side body") }},
+					}
 				},
-				End:         func() { IconButton(c, "view-refresh", "App item") },
+				End:         func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
 			})
@@ -55,7 +61,7 @@ func TestPaneShellBarEndStaysInTheWindow(t *testing.T) {
 		barEndClear(t, tt, barTestWidth, controls, paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		barApart(t, tt, barTestWidth, "Sidebar", "main bar", "side bar", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		paletteCompact(t, tt, barTestWidth, tc.compact, segmentFieldLeast)
-		barEndWorks(t, tt, barTestWidth, &s.Palette, &s.Console.Open)
+		barEndWorks(t, tt, barTestWidth, &s.Palette, &s.Console)
 	}
 }
 
@@ -70,22 +76,22 @@ func TestPaneShellPlainBarEndStaysInTheWindow(t *testing.T) {
 	}{{width: 800}, {width: 560, compact: true}} {
 		var s PaneShell
 		var side Panes
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, PaneFrame{
+		tt := ui.NewTester(func() {
+			s.View(PaneFrame{
 				SidebarPane: "left", SidebarPanes: &side,
-				Start:       func() { ui.Text(c, "Brand") },
-				End:         func() { IconButton(c, "view-refresh", "App item") },
+				Start:       func() { ui.Text("Brand") },
+				End:         func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
-				Content:     func() { side.View(c, shellPanesNoBar(c)).Grow(1) },
+				Content:     func() { side.View(shellPanesNoBar).Style(style.Grow(1)) },
 			})
-		}, tc.width, barTestHeight)
+		}, float32(tc.width), barTestHeight)
 		tt.SetTitleBar(barTestControls)
 		tt.Frame()
 		barEndClear(t, tt, tc.width, barTestControls, "Sidebar", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		barApart(t, tt, tc.width, "Sidebar", "Brand", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		paletteCompact(t, tt, tc.width, tc.compact, paletteFieldLeast)
-		barEndWorks(t, tt, tc.width, &s.Palette, &s.Console.Open)
+		barEndWorks(t, tt, tc.width, &s.Palette, &s.Console)
 	}
 }
 
@@ -99,20 +105,20 @@ func TestShellBarEndStaysInTheWindow(t *testing.T) {
 	}{{width: 900}, {width: 760, compact: true}} {
 		var s Shell
 		s.Brand.Name = "Example"
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, Frame{
-				Actions:     func() { IconButton(c, "view-refresh", "App item") },
+		tt := ui.NewTester(func() {
+			s.View(Frame{
+				Actions:     func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
 				Content:     func() {},
 			})
-		}, tc.width, barTestHeight)
+		}, float32(tc.width), barTestHeight)
 		tt.SetTitleBar(barTestControls)
 		tt.Frame()
 		barEndClear(t, tt, tc.width, barTestControls, "Example", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		barApart(t, tt, tc.width, "Example", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
 		paletteCompact(t, tt, tc.width, tc.compact, paletteFieldLeast)
-		barEndWorks(t, tt, tc.width, &s.Palette, &s.Console.Open)
+		barEndWorks(t, tt, tc.width, &s.Palette, &s.Console)
 	}
 }
 
@@ -163,7 +169,7 @@ func paletteCompact(t *testing.T, tt *ui.Tester, w int, compact bool, least floa
 
 // barEndWorks clicks the main menu, the palette's control and the
 // console's button, and presses Ctrl K.
-func barEndWorks(t *testing.T, tt *ui.Tester, w int, p *Palette, consoleOpen *bool) {
+func barEndWorks(t *testing.T, tt *ui.Tester, w int, p *Palette, console *ConsoleView) {
 	t.Helper()
 	if err := tt.Click("Main menu"); err != nil {
 		t.Fatalf("window %v: %v", w, err)
@@ -175,21 +181,21 @@ func barEndWorks(t *testing.T, tt *ui.Tester, w int, p *Palette, consoleOpen *bo
 	if err := tt.Click(paletteLabel); err != nil {
 		t.Fatalf("window %v: %v", w, err)
 	}
-	if !p.Open {
+	if !p.Showing() {
 		t.Errorf("window %v: a click did not open the palette", w)
 	}
-	p.Open = false
+	p.Hide()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !p.Open {
+	if !p.Showing() {
 		t.Errorf("window %v: Ctrl K did not open the palette", w)
 	}
-	p.Open = false
+	p.Hide()
 	tt.Frame()
 	if err := tt.Click("Console (Ctrl J)"); err != nil {
 		t.Fatalf("window %v: %v", w, err)
 	}
-	if !*consoleOpen {
+	if !console.IsOpen() {
 		t.Errorf("window %v: the button did not open the console", w)
 	}
 }

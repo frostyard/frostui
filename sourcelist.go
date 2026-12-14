@@ -1,8 +1,10 @@
 package frostui
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -74,25 +76,29 @@ func (r SourceRow) accessName() string {
 }
 
 // SourceList is a sidebar of items in a tree, under section headers, as
-// a mail app's mailboxes or a notes app's files. It draws on MyGo's
-// Outline, which builds only the rows in view, so a tree of thousands of
-// items is as fast as a small one. A click or the arrows choose an item;
-// Left and Right close and open it; a click on a section's header hides
-// and shows its items. Rows show an icon, the title, a tag, a spinner or
-// an alert, and a count. Items take context menus (Menu), values dropped
-// on them (DropOn) and new names typed in place (Rename). Assistive
-// technology sees a tree of items with their levels, open or closed.
+// a mail app's mailboxes or a notes app's files. It draws on MyGo's Tree,
+// which builds only the rows in view, so a tree of thousands of items is
+// as fast as a small one. A click or the arrows choose an item; Left and
+// Right close and open it; a click on a section's header hides and shows
+// its items. Rows show an icon, the title, a tag, a spinner or an alert,
+// and a count. Items take context menus (Menu), values dropped on them
+// (DropOn) and new names typed in place (Rename). Assistive technology
+// sees a tree of items with their levels, open or closed.
 //
-// Keep one SourceList per window in the app's state, and call View from
-// the view every frame. Its fields are read as View runs.
+// The zero value is ready. Keep one SourceList per window in the app's
+// state, set its fields, and call View once, in the view: the fields are
+// read as View runs, and Row and Children again as what they read
+// changes. What is chosen, open and being renamed are signals, which
+// Selected, IsOpen, SectionOpen and Renaming read tracked.
 type SourceList[K comparable] struct {
 	// Label names the tree for assistive technology, as "Mailboxes".
 	Label string
 	// Children returns an item's children, nil for an item without any
 	// (a leaf); an empty, non-nil slice for a branch that holds nothing
-	// now. View asks it for every item open, every frame: keep it cheap.
+	// now. The tree asks it for every item open as what it reads
+	// changes: keep it cheap.
 	Children func(item K) []K
-	// Row returns how an item shows.
+	// Row returns how an item shows; a row follows what it reads.
 	Row func(item K) SourceRow
 	// Menu, when set, builds the context menu of item, as it shows in
 	// section.
@@ -121,104 +127,168 @@ type SourceList[K comparable] struct {
 	CanRename func(item K) bool
 	// DragItems, when set, lets the user drag items out of the list,
 	// onto an item of it (DropOn) or elsewhere: it returns the value they
-	// drag, as ui.Drop takes it, nil for items that do not drag.
+	// drag, as Element.OnDrop takes it, nil for items that do not drag.
 	DragItems func(items []K) any
+
+	// sel is the row chosen, none for no choice; quiet is a choice the app
+	// made, which OnSelect does not hear of.
+	sel   *ui.Signal[sourceKey[K]]
+	quiet sourceKey[K]
+	// open holds the rows that show what is under them: items, and the
+	// headers of the sections that show their items.
+	open *ui.Set[sourceKey[K]]
+	// seen holds the sections that have had a header, open until hidden.
+	seen map[string]bool
 
 	openSnapshot   map[sourceKey[K]]struct{}
 	openGeneration uint64
-	state          ui.OutlineState[sourceKey[K]]
-	clicked        bool
-	started        bool
-	row            int
-	sel            sourceKey[K]
-	hasSel         bool
-	want           *sourceKey[K]
-	wantAny        bool
-	seen           map[string]bool
-	sections       []SourceSection[K]
-	cur            ui.OutlineRow
-	drops          []func(c *ui.Context, row ui.Element, item K) bool
 
-	renaming   bool
-	renameKey  sourceKey[K]
+	sections func() []SourceSection[K]
+	tree     *ui.TreeElement[sourceKey[K], sourceKey[K]]
+	// accent is the accent of the theme around the tree, for the rows'
+	// icons and marks: inside the tree's choiceTheme, Palette.Accent and
+	// the context's Theme are the selected fill's.
+	accent *ui.Signal[style.Color]
+	// want is a choice Select made before View ran.
+	want    *sourceKey[K]
+	wantAny bool
+	drops   []func(row ui.Element, item K) func() bool
+
+	// renaming is the row whose name is being typed, none for none.
+	renaming   *ui.Signal[sourceKey[K]]
 	renameFrom string
-	draft      string
+	draft      *ui.Signal[string]
 
-	// The row a middle-button press holds until its release, and whether
-	// that release came over the row (middleClick).
-	middle     sourceKey[K]
-	middleSet  bool
-	middleOver bool
+	// press is the row a primary press went down on; middle the row a
+	// middle-button press went down on, until its release.
+	press, middle sourceKey[K]
+	// via is what last moved the choice, which tells a header the keys
+	// reached, which they pass, from one a click or Left reached.
+	via sourceVia
 }
 
+// sourceVia is what moved a SourceList's choice.
+type sourceVia uint8
+
+const (
+	// viaOther is a click on an item, the app, or a section closing.
+	viaOther sourceVia = iota
+	// viaKey is a key that moves along the rows: arrows, Home, End, Page
+	// Up and Down, and typing a title.
+	viaKey
+	// viaParent is Left, which goes up to an item's parent.
+	viaParent
+	// viaPointer is a press on a section's header.
+	viaPointer
+)
+
 // sourceKey is a row of a SourceList: a section's header, or an item in a
-// section, which tells apart an item shown in two sections.
+// section, which tells apart an item shown in two sections. none is no
+// row, which a choice of none holds.
 type sourceKey[K comparable] struct {
 	section string
 	item    K
 	header  bool
+	none    bool
+}
+
+func noRow[K comparable]() sourceKey[K] { return sourceKey[K]{none: true} }
+
+func (s *SourceList[K]) init() {
+	if s.sel != nil {
+		return
+	}
+	s.sel = ui.NewSignal(noRow[K]())
+	s.quiet = noRow[K]()
+	s.open = ui.NewSet[sourceKey[K]]()
+	s.seen = map[string]bool{}
+	s.renaming = ui.NewSignal(noRow[K]())
+	s.draft = ui.NewSignal("")
+	s.press, s.middle = noRow[K](), noRow[K]()
 }
 
 // DropOn makes the items of l take values of type T dropped on them, as
 // messages on a mailbox or notes on a folder: accept reports whether item
 // takes v, and the row shows that it does while v is over it; drop gets
 // what is dropped there, with the modifier keys held (Ctrl or Alt to copy
-// rather than move). Call it once, as the list is set up; call it again
-// for other types.
+// rather than move). Call it once, as the list is set up, before View;
+// call it again for other types.
 func DropOn[K comparable, T any](l *SourceList[K], accept func(item K, v T) bool, drop func(item K, v T, mods ui.Modifiers)) {
-	l.drops = append(l.drops, func(c *ui.Context, row ui.Element, item K) bool {
-		v, over := ui.DragOver[T](row)
-		if over && accept != nil && !accept(item, v) {
-			over = false
-		}
-		if v, ok := ui.Drop[T](row); ok && (accept == nil || accept(item, v)) && drop != nil {
-			drop(item, v, c.Modifiers())
-		}
-		return over
+	l.drops = append(l.drops, func(row ui.Element, item K) func() bool {
+		c := ui.Current()
+		over := ui.NewSignal(false)
+		row.OnDragOver(func(v T, in bool) {
+			over.Set(in && (accept == nil || accept(item, v)))
+		})
+		row.OnDrop(func(v T, _ ui.Point) {
+			over.Set(false)
+			if (accept == nil || accept(item, v)) && drop != nil {
+				drop(item, v, c.Modifiers())
+			}
+		})
+		return over.Get
 	})
 }
 
 // Selected returns the item chosen and the section it shows in; ok is
-// false when none is.
+// false when none is. It is tracked.
 func (s *SourceList[K]) Selected() (item K, section string, ok bool) {
-	return s.sel.item, s.sel.section, s.hasSel
+	s.init()
+	k := s.sel.Get()
+	if k.none {
+		return item, "", false
+	}
+	return k.item, k.section, true
 }
 
 // Select chooses item in section, or in the first section that holds it
-// for "": View opens the items above it and scrolls to it. OnSelect does
-// not run.
+// for "": it opens the items above it and scrolls to it, now or as View
+// runs. OnSelect does not run.
 func (s *SourceList[K]) Select(section string, item K) {
+	s.init()
 	s.want = &sourceKey[K]{section: section, item: item}
 	s.wantAny = section == ""
+	if s.sections != nil {
+		s.reveal()
+	}
 }
 
 // ClearSelection chooses no item.
 func (s *SourceList[K]) ClearSelection() {
-	s.row, s.hasSel, s.want = -1, false, nil
-	s.sel = sourceKey[K]{}
+	s.init()
+	s.want = nil
+	s.choose(noRow[K]())
+}
+
+// choose makes k the choice, which OnSelect does not hear of.
+func (s *SourceList[K]) choose(k sourceKey[K]) {
+	if s.sel.Peek() == k {
+		return
+	}
+	s.quiet = k
+	s.sel.Set(k)
 }
 
 // SetOpen opens or closes item in section, showing or hiding its
 // children.
 func (s *SourceList[K]) SetOpen(section string, item K, open bool) {
-	k := sourceKey[K]{section: section, item: item}
-	if open {
-		s.state.Open.Add(k)
-	} else {
-		s.state.Open.Remove(k)
-	}
+	s.init()
+	s.open.Set(sourceKey[K]{section: section, item: item}, open)
 }
 
-// IsOpen reports whether item in section shows its children.
+// IsOpen reports whether item in section shows its children. It is
+// tracked.
 func (s *SourceList[K]) IsOpen(section string, item K) bool {
-	return s.state.Open.Has(sourceKey[K]{section: section, item: item})
+	s.init()
+	return s.open.Has(sourceKey[K]{section: section, item: item})
 }
 
 // OpenItems returns the items of section that show their children, to
-// keep them open the next time the app starts (SetOpen).
+// keep them open the next time the app starts (SetOpen). It is tracked.
 func (s *SourceList[K]) OpenItems(section string) []K {
+	s.init()
 	var out []K
-	for k := range s.state.Open.All() {
+	for _, k := range s.open.Keys() {
 		if !k.header && k.section == section {
 			out = append(out, k.item)
 		}
@@ -228,10 +298,13 @@ func (s *SourceList[K]) OpenItems(section string) []K {
 
 // OpenGeneration changes when the set of open items changes, including
 // changes made by the arrows, assistive technology, Select and SetOpen.
+// It is tracked.
 func (s *SourceList[K]) OpenGeneration() uint64 {
-	changed := len(s.openSnapshot) != s.state.Open.Len()
+	s.init()
+	keys := s.open.Keys()
+	changed := len(s.openSnapshot) != len(keys)
 	if !changed {
-		for k := range s.state.Open.All() {
+		for _, k := range keys {
 			if _, ok := s.openSnapshot[k]; !ok {
 				changed = true
 				break
@@ -243,7 +316,7 @@ func (s *SourceList[K]) OpenGeneration() uint64 {
 			s.openSnapshot = make(map[sourceKey[K]]struct{})
 		}
 		clear(s.openSnapshot)
-		for k := range s.state.Open.All() {
+		for _, k := range keys {
 			s.openSnapshot[k] = struct{}{}
 		}
 		s.openGeneration++
@@ -254,41 +327,35 @@ func (s *SourceList[K]) OpenGeneration() uint64 {
 // SetSectionOpen shows or hides the items of the section with the ID, as
 // a click on its header does.
 func (s *SourceList[K]) SetSectionOpen(id string, open bool) {
-	if s.seen == nil {
-		s.seen = map[string]bool{}
-	}
+	s.init()
 	s.seen[id] = true
-	h := sourceKey[K]{section: id, header: true}
-	if open {
-		s.state.Open.Add(h)
-	} else {
-		s.state.Open.Remove(h)
-	}
+	s.open.Set(sourceKey[K]{section: id, header: true}, open)
 }
 
 // SectionOpen reports whether the section with the ID shows its items. A
-// section shows them until the user or SetSectionOpen hides them.
+// section shows them until the user or SetSectionOpen hides them. It is
+// tracked.
 func (s *SourceList[K]) SectionOpen(id string) bool {
-	return !s.seen[id] || s.state.Open.Has(sourceKey[K]{section: id, header: true})
+	s.init()
+	return s.open.Has(sourceKey[K]{section: id, header: true}) || !s.seen[id]
 }
 
 // CollapseAll closes every item, leaving the sections as they are.
 func (s *SourceList[K]) CollapseAll() {
+	s.init()
 	var headers []sourceKey[K]
-	for k := range s.state.Open.All() {
+	for _, k := range s.open.PeekKeys() {
 		if k.header {
 			headers = append(headers, k)
 		}
 	}
-	s.state.Open.Clear()
-	for _, h := range headers {
-		s.state.Open.Add(h)
-	}
+	s.open.Replace(headers...)
 }
 
-// ExpandAll opens every item of the sections View last drew that has
+// ExpandAll opens every item of the sections View shows that has
 // children, walking the whole tree.
 func (s *SourceList[K]) ExpandAll() {
+	s.init()
 	if s.Children == nil {
 		return
 	}
@@ -296,12 +363,12 @@ func (s *SourceList[K]) ExpandAll() {
 	walk = func(section string, items []K) {
 		for _, it := range items {
 			if kids := s.Children(it); kids != nil {
-				s.state.Open.Add(sourceKey[K]{section: section, item: it})
+				s.open.Add(sourceKey[K]{section: section, item: it})
 				walk(section, kids)
 			}
 		}
 	}
-	for _, sec := range s.sections {
+	for _, sec := range s.sectionsNow() {
 		walk(sec.ID, sec.Items)
 	}
 }
@@ -310,23 +377,46 @@ func (s *SourceList[K]) ExpandAll() {
 // holds it for "", and shows a field of its title in its row, when Rename
 // is set and CanRename lets it.
 func (s *SourceList[K]) StartRename(section string, item K) {
+	s.init()
 	if s.Rename == nil || s.CanRename != nil && !s.CanRename(item) {
 		return
 	}
 	s.Select(section, item)
-	s.renaming, s.renameKey = true, sourceKey[K]{section: section, item: item}
-	s.renameFrom = s.title(s.renameKey)
-	s.draft = s.renameFrom
+	k := sourceKey[K]{section: section, item: item}
+	if cur := s.sel.Peek(); !cur.none && cur.item == item {
+		k = cur
+	}
+	if s.sections != nil && s.rowOf(k) < 0 {
+		return
+	}
+	s.renameFrom = ui.Untrack(func() string { return s.title(k) })
+	s.draft.Set(s.renameFrom)
+	s.renaming.Set(k)
 }
 
-// Renaming reports whether an item's name is being typed.
-func (s *SourceList[K]) Renaming() bool { return s.renaming }
+// Renaming reports whether an item's name is being typed. It is tracked.
+func (s *SourceList[K]) Renaming() bool {
+	s.init()
+	return !s.renaming.Get().none
+}
+
+// sectionsNow returns the sections View shows, untracked.
+func (s *SourceList[K]) sectionsNow() []SourceSection[K] {
+	if s.sections == nil {
+		return nil
+	}
+	return ui.Untrack(s.sections)
+}
 
 // section returns the first section with the ID, or nil if none matches.
 func (s *SourceList[K]) section(id string) *SourceSection[K] {
-	for i := range s.sections {
-		if s.sections[i].ID == id {
-			return &s.sections[i]
+	if s.sections == nil {
+		return nil
+	}
+	secs := s.sections()
+	for i := range secs {
+		if secs[i].ID == id {
+			return &secs[i]
 		}
 	}
 	return nil
@@ -374,27 +464,41 @@ func (s *SourceList[K]) children(k sourceKey[K]) []sourceKey[K] {
 // sections without one.
 func (s *SourceList[K]) roots() []sourceKey[K] {
 	var roots []sourceKey[K]
-	for _, sec := range s.sections {
+	if s.sections == nil {
+		return nil
+	}
+	for _, sec := range s.sections() {
 		if sec.Title == "" {
 			for _, it := range sec.Items {
 				roots = append(roots, sourceKey[K]{section: sec.ID, item: it})
 			}
 			continue
 		}
-		h := sourceKey[K]{section: sec.ID, header: true}
-		if !s.seen[sec.ID] {
-			s.seen[sec.ID] = true
-			s.state.Open.Add(h)
-		}
-		roots = append(roots, h)
+		roots = append(roots, sourceKey[K]{section: sec.ID, header: true})
 	}
 	return roots
 }
 
-// reveal opens the rows above the item asked for by Select, and returns
-// the row it will show in, -1 when no section holds it.
-func (s *SourceList[K]) reveal(roots []sourceKey[K]) (sourceKey[K], int) {
-	want := *s.want
+// openNew opens the header of each section with a title seen for the
+// first time: a section shows its items until hidden.
+func (s *SourceList[K]) openNew(secs []SourceSection[K]) {
+	for _, sec := range secs {
+		if sec.Title != "" && !s.seen[sec.ID] {
+			s.seen[sec.ID] = true
+			s.open.Add(sourceKey[K]{section: sec.ID, header: true})
+		}
+	}
+}
+
+// reveal opens the rows above the item Select asked for, chooses it and
+// scrolls to it; an item no section holds ends a rename and chooses
+// nothing new.
+func (s *SourceList[K]) reveal() {
+	if s.want == nil {
+		return
+	}
+	want, anySection := *s.want, s.wantAny
+	s.want = nil
 	// The path from a section's items down to the item.
 	var path []sourceKey[K]
 	var find func(section string, items []K) bool
@@ -419,28 +523,38 @@ func (s *SourceList[K]) reveal(roots []sourceKey[K]) (sourceKey[K], int) {
 		return false
 	}
 	found := false
-	for _, sec := range s.sections {
-		if (s.wantAny || sec.ID == want.section) && find(sec.ID, sec.Items) {
-			found = true
-			if sec.Title != "" {
-				s.state.Open.Add(sourceKey[K]{section: sec.ID, header: true})
+	ui.Untrack(func() bool {
+		for _, sec := range s.sections() {
+			if (anySection || sec.ID == want.section) && find(sec.ID, sec.Items) {
+				found = true
+				if sec.Title != "" {
+					s.seen[sec.ID] = true
+					s.open.Add(sourceKey[K]{section: sec.ID, header: true})
+				}
+				break
 			}
-			break
 		}
-	}
+		return found
+	})
 	if !found {
-		return want, -1
+		s.renaming.Set(noRow[K]())
+		return
 	}
 	for _, k := range path[:len(path)-1] {
-		s.state.Open.Add(k)
+		s.open.Add(k)
 	}
 	target := path[len(path)-1]
-	return target, s.rowOf(roots, target)
+	s.choose(target)
+	if s.tree != nil {
+		if row := s.rowOf(target); row >= 0 {
+			s.tree.ScrollTo(row, 0)
+		}
+	}
 }
 
-// rowOf returns the row that shows target as Outline will lay the rows
-// out, -1 when none does.
-func (s *SourceList[K]) rowOf(roots []sourceKey[K], target sourceKey[K]) int {
+// rowOf returns the row that shows target as the tree lays the rows out,
+// -1 when none does. It is untracked.
+func (s *SourceList[K]) rowOf(target sourceKey[K]) int {
 	row, at := 0, -1
 	var walk func(keys []sourceKey[K]) bool
 	walk = func(keys []sourceKey[K]) bool {
@@ -450,7 +564,7 @@ func (s *SourceList[K]) rowOf(roots []sourceKey[K], target sourceKey[K]) int {
 				return true
 			}
 			row++
-			if s.state.Open.Has(k) {
+			if s.open.PeekHas(k) {
 				if kids := s.children(k); kids != nil && walk(kids) {
 					return true
 				}
@@ -458,315 +572,456 @@ func (s *SourceList[K]) rowOf(roots []sourceKey[K], target sourceKey[K]) int {
 		}
 		return false
 	}
-	walk(roots)
+	ui.Untrack(func() bool { return walk(s.roots()) })
 	return at
 }
 
-// restore finds the row of an item whose choice lost its row: while its
-// section is closed it stays chosen, and shows again as the section
-// opens; an item no longer shown otherwise is no longer chosen.
-func (s *SourceList[K]) restore(roots []sourceKey[K]) {
-	st := &s.state
-	if !s.hasSel || s.row >= 0 && s.row < st.Rows() && !st.Item(s.row).header || !s.SectionOpen(s.sel.section) {
-		return
+// holds reports whether k's section holds k, at any depth, shown or not.
+func (s *SourceList[K]) holds(k sourceKey[K]) bool {
+	sec := s.section(k.section)
+	if sec == nil || k.header {
+		return sec != nil
 	}
-	if s.row = s.rowOf(roots, s.sel); s.row < 0 {
-		s.hasSel, s.sel = false, sourceKey[K]{}
+	seen := map[K]bool{}
+	var find func(items []K) bool
+	find = func(items []K) bool {
+		for _, it := range items {
+			if it == k.item {
+				return true
+			}
+			if s.Children == nil || seen[it] {
+				continue
+			}
+			seen[it] = true
+			if find(s.Children(it)) {
+				return true
+			}
+		}
+		return false
 	}
+	return find(sec.Items)
 }
 
-// View draws the list of the sections' trees, filling the height its
-// parent gives it (Grow it in a column), and returns the outline.
-func (s *SourceList[K]) View(c *ui.Context, sections []SourceSection[K]) ui.Element {
-	t := c.Theme()
-	s.clicked = false
-	s.sections = sections
-	if s.seen == nil {
-		s.seen = map[string]bool{}
-	}
-	if !s.started {
-		s.started = true
-		if !s.hasSel {
-			s.row = -1 // the zero row would be a choice
-		}
-	}
-	roots := s.roots()
-	st := &s.state
-	if s.want != nil {
-		k, row := s.reveal(roots)
-		if row >= 0 {
-			s.row, s.sel, s.hasSel = row, k, true
-			st.List.ScrollIntoView(row)
-			if s.renaming && s.renameKey.item == k.item {
-				s.renameKey = k
-			}
-		} else {
-			s.renaming = false
-		}
-		s.want = nil
-	} else {
-		s.restore(roots)
-	}
-	if s.renaming && s.rowOf(roots, s.renameKey) < 0 {
-		// Its row is gone, and with it the field that would end this.
-		s.renaming = false
-	}
-	st.List.Selected = &s.row
-	st.List.Header = func(i int) bool { return st.Item(i).header }
-	st.List.Label = func(i int) string {
-		// A header is named by its title, inside the part that takes the
-		// click; an item's name also tells its count and state.
-		k := st.Item(i)
-		if k.header || s.Row == nil {
-			return ""
-		}
-		return s.Row(k.item).accessName()
-	}
-	st.List.DragRows = nil
-	if s.DragItems != nil {
-		st.List.DragRows = func(rows []int) any {
-			var items []K
-			for _, i := range rows {
-				if k := st.Item(i); !k.header {
-					items = append(items, k.item)
+// rows returns the rows the tree shows, in order, untracked.
+func (s *SourceList[K]) rows() []sourceKey[K] {
+	var out []sourceKey[K]
+	var walk func(keys []sourceKey[K])
+	walk = func(keys []sourceKey[K]) {
+		for _, k := range keys {
+			out = append(out, k)
+			if s.open.PeekHas(k) {
+				if kids := s.children(k); kids != nil {
+					walk(kids)
 				}
 			}
-			if len(items) == 0 {
-				return nil
-			}
-			return s.DragItems(items)
 		}
 	}
-	st.Prefix = func(r ui.OutlineRow) { s.cur = r }
-	// The focused list paints its chosen row with the selected fill and
-	// text. An unfocused list uses MyGo's gray selection.
-	var out ui.Element
-	ui.Themed(c, choiceTheme(t)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Background(ui.Transparent).Children(func() {
-		out = ui.Outline(c, st, roots, s.children, func(k sourceKey[K]) {
-			if k.header {
-				s.header(c, t, k)
-			} else {
-				s.item(c, t, k)
+	ui.Untrack(func() bool { walk(s.roots()); return true })
+	return out
+}
+
+// pastHeader returns the item a key that reached header h from prev
+// goes on to: the nearest item past h in the way the key went, else the
+// nearest the other way, as Home reaching a header at the top goes down
+// to the first item, looking down first when no row shows prev (or
+// nothing was chosen, as when Home is the first key after Tab). ok is
+// false when the choice goes back to prev: a header a click, Left or a
+// section closing reached, or no item past it but prev.
+func (s *SourceList[K]) pastHeader(h, prev sourceKey[K], via sourceVia) (to sourceKey[K], row int, ok bool) {
+	if via != viaKey || prev.header {
+		return to, -1, false
+	}
+	rows := s.rows()
+	ih, ip := slices.Index(rows, h), slices.Index(rows, prev)
+	if ih < 0 {
+		return to, -1, false
+	}
+	// From a choice in a closed section, which no row shows, the keys
+	// look down first.
+	step := 1
+	if ip >= 0 && ih < ip {
+		step = -1
+	}
+	for _, d := range []int{step, -step} {
+		for i := ih + d; i >= 0 && i < len(rows); i += d {
+			if !rows[i].header {
+				return rows[i], i, rows[i] != prev
 			}
-		}).Label(s.Label)
+		}
+	}
+	return to, -1, false
+}
+
+// View draws the list of the sections' trees, which sections returns and
+// it follows, filling the height its parent gives it (Grow it in a
+// column), and returns the box that holds the tree. It runs once.
+func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
+	s.init()
+	c := ui.Current()
+	s.sections = sections
+	// A section shows its items until hidden.
+	ui.Watch(func() int {
+		secs := sections()
+		ui.Untrack(func() bool { s.openNew(secs); return true })
+		return len(secs)
+	}, func(int, int) {})
+	// The choice, as the user moves it: OnSelect hears of it. A header is
+	// never chosen: the keys pass it to the next item, and the choice a
+	// click on it, Left or a section closing moved to it goes back.
+	ui.Watch(s.sel.Get, func(k, prev sourceKey[K]) {
+		via := s.via
+		s.via = viaOther
+		switch {
+		case k == s.quiet:
+			s.quiet = noRow[K]()
+		case k.header:
+			if to, row, ok := s.pastHeader(k, prev, via); ok {
+				s.sel.Set(to)
+				if s.tree != nil {
+					s.tree.ScrollTo(row, 0)
+				}
+				return
+			}
+			s.quiet = prev
+			s.sel.Set(prev)
+		case !k.none && s.OnSelect != nil:
+			s.OnSelect(k.item)
+		}
 	})
-	// The choice, as the user moved it.
-	if s.row >= 0 && s.row < st.Rows() && !st.Item(s.row).header {
-		if k := st.Item(s.row); !s.hasSel || k != s.sel {
-			s.sel, s.hasSel = k, true
-			if s.OnSelect != nil {
-				s.OnSelect(k.item)
-			}
+	// A choice no section holds any more, open or closed, is forgotten,
+	// which OnSelect does not hear of.
+	ui.Watch(func() bool {
+		k := s.sel.Get()
+		if k.none {
+			return true
 		}
-	}
-	if s.Rename != nil {
-		out.OnShortcut(0, ui.KeyF2, func() {
-			if s.hasSel && !s.renaming {
-				s.StartRename(s.sel.section, s.sel.item)
+		sections()
+		return ui.Untrack(func() bool { return s.rowOf(k) >= 0 || s.holds(k) })
+	}, func(ok, _ bool) {
+		if !ok {
+			s.choose(noRow[K]())
+		}
+	})
+	// A rename whose row is gone ends without a call: the field that
+	// would end it went with the row.
+	ui.Watch(func() bool {
+		k := s.renaming.Get()
+		if k.none {
+			return true
+		}
+		s.open.Keys()
+		s.roots()
+		return s.rowOf(k) >= 0
+	}, func(ok, _ bool) {
+		if !ok {
+			s.renaming.Set(noRow[K]())
+		}
+	})
+	// A watch computes where it is made, outside the tree's theme.
+	s.accent = ui.NewSignal(ui.Untrack(c.Theme).Accent)
+	ui.Watch(func() style.Color { return c.Theme().Accent }, func(a, _ style.Color) { s.accent.Set(a) })
+	box := ui.Themed(func() *ui.Theme { return choiceTheme(c.Theme()) }).
+		Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch), style.Background(style.Transparent))
+	box.Children(func() {
+		key := func(k sourceKey[K]) sourceKey[K] { return k }
+		t := ui.Tree(s.roots, key, s.children, func(k sourceKey[K], r ui.TreeRow) {
+			if k.header {
+				s.header(k, r)
+			} else {
+				s.item(k, r)
 			}
 		})
-	}
-	if s.OnClick != nil && s.OnActivate == nil {
-		if out.Submitted() && !s.clicked && s.hasSel && !s.renaming {
-			s.OnClick(s.sel.item, c.Modifiers())
+		s.tree = t
+		// The rows draw their own indentation and arrow.
+		t.Prefix(func(ui.TreeRow) {})
+		t.Expanded(s.open).Select(s.sel).Label(s.Label).Style(style.Grow(1), style.MinHeight(0))
+		// The headers are rows of the tree, which pastHeader keeps from
+		// being chosen: it needs to know what moved the choice. This runs
+		// before the tree's own keys.
+		t.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyLeft {
+				s.via = viaParent
+			} else {
+				s.via = viaKey
+			}
+			return false
+		})
+		t.RowLabel(func(k sourceKey[K]) string {
+			// A header is named by its title; an item's name also tells
+			// its count and state.
+			if k.header {
+				return s.title(k)
+			}
+			if s.Row == nil {
+				return ""
+			}
+			return s.Row(k.item).accessName()
+		})
+		if s.DragItems != nil {
+			t.DragRows(func(rows []int) any {
+				all := s.rows()
+				var items []K
+				for _, i := range rows {
+					if i >= 0 && i < len(all) && !all[i].header {
+						items = append(items, all[i].item)
+					}
+				}
+				if len(items) == 0 {
+					return nil
+				}
+				return s.DragItems(items)
+			})
 		}
-		for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt} {
-			out.OnShortcut(mods, ui.KeyEnter, func() {
-				if s.hasSel && !s.renaming {
-					s.OnClick(s.sel.item, mods)
+		chosen := func() (sourceKey[K], bool) {
+			k := s.sel.Peek()
+			return k, !k.none && !k.header && s.renaming.Peek().none
+		}
+		// Enter and a double click: OnActivate, or OnClick without it, for
+		// which the second click of a double click is this call.
+		if s.OnActivate != nil || s.OnClick != nil {
+			t.OnActivate(func(k sourceKey[K]) {
+				if k.header || !s.renaming.Peek().none {
+					return
+				}
+				if s.OnActivate != nil {
+					s.OnActivate(k.item, c.Modifiers())
+				} else {
+					s.OnClick(k.item, c.Modifiers())
+				}
+			})
+			for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt} {
+				t.OnShortcut(mods, ui.KeyEnter, func() {
+					k, ok := chosen()
+					switch {
+					case !ok:
+					case s.OnActivate != nil:
+						s.OnActivate(k.item, mods)
+					default:
+						s.OnClick(k.item, mods)
+					}
+				})
+			}
+		}
+		if s.Rename != nil {
+			t.OnShortcut(0, ui.KeyF2, func() {
+				if k, ok := chosen(); ok {
+					s.StartRename(k.section, k.item)
 				}
 			})
 		}
-	}
-	if s.OnActivate != nil {
-		if out.Submitted() && s.hasSel && !s.renaming {
-			s.OnActivate(s.sel.item, c.Modifiers())
-		}
-		for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt} {
-			out.OnShortcut(mods, ui.KeyEnter, func() {
-				if s.hasSel {
-					s.OnActivate(s.sel.item, mods)
-				}
-			})
-		}
-	}
-	return out
+	})
+	s.reveal()
+	return box
+}
+
+// chevron draws the arrow of a row that opens: pointing at the row
+// closed, down open.
+func chevron(r ui.TreeRow, color func() style.Color) {
+	ui.Show(r.Expanded, func() {
+		Icon("pan-down").Style(textSize(11), style.TextColor(color))
+	}, func() {
+		Icon("go-next").Style(textSize(11), style.TextColor(color))
+	})
 }
 
 // header draws a section's header: its title, which hides and shows the
 // section's items, with an arrow that shows as the pointer rests on it,
 // and the section's tooltip when it has one.
-func (s *SourceList[K]) header(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
-	r := s.cur
-	head := r.Arrow().Grow(1).Height(28).Row().Gap(SpaceS).Padding(0, SpaceS).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Background(Chrome(t))
-	if sec := s.section(k.section); sec != nil && sec.Tooltip != "" {
-		head.Tooltip(sec.Tooltip)
-	}
+func (s *SourceList[K]) header(k sourceKey[K], r ui.TreeRow) {
+	hover := ui.NewSignal(false)
+	head := r.Arrow().Style(style.Grow(1), style.Height(28), style.Direction(style.Horizontal), style.Gap(SpaceS),
+		style.Padding(0, SpaceS), style.Align(style.Center), style.Cursor(style.CursorPointer),
+		style.Background(themeColor(func(k ThemeColors) style.Color { return k.Chrome })))
+	head.OnHover(hover.Set)
+	head.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown {
+			s.via = viaPointer
+		}
+	})
+	head.Tooltip(func() string {
+		if sec := s.section(k.section); sec != nil {
+			return sec.Tooltip
+		}
+		return ""
+	})
 	head.Children(func() {
-		Label(c, s.title(k)).Grow(1).SingleLine()
-		chevron := "go-next"
-		if r.Open {
-			chevron = "pan-down"
-		}
-		icon := Icon(c, chevron).FontSize(11).TextColor(t.TextMuted)
-		if !head.Hovered() {
-			icon.Opacity(0)
-		}
+		Label(func() string { return s.title(k) }).Style(style.Grow(1), style.SingleLine(true))
+		ui.Box().Style(style.Opacity(func() float32 {
+			if hover.Get() {
+				return 1
+			}
+			return 0
+		})).Children(func() {
+			chevron(r, func() style.Color { return style.Palette.TextMuted })
+		})
 	})
 }
 
 // item draws an item's row: its indentation and arrow, icon, title (or
 // the field renaming it), tag, spinner or alert, and count.
-func (s *SourceList[K]) item(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
-	r := s.cur
-	var row SourceRow
-	if s.Row != nil {
-		row = s.Row(k.item)
+func (s *SourceList[K]) item(k sourceKey[K], r ui.TreeRow) {
+	c := ui.Current()
+	t := s.tree
+	row := func() SourceRow {
+		if s.Row == nil {
+			return SourceRow{}
+		}
+		return s.Row(k.item)
 	}
-	st := &s.state
-	chosen := s.row >= 0 && s.row < st.Rows() && st.Item(s.row) == k
-	emphasized := chosen && st.List.Emphasized(c)
-	depth := r.Depth
-	if sec := s.section(k.section); sec != nil && sec.Title != "" {
+	// The row chosen is emphasized while the tree has the focus: its
+	// icons and badges take the selected text.
+	emphasized := func() bool { return r.Selected() && t.Focused() }
+	muted := func() style.Color {
+		if emphasized() {
+			return ColorsOf(c.Theme()).SelectedText
+		}
+		return style.Palette.TextMuted
+	}
+	depth := r.Depth()
+	if sec := ui.Untrack(func() *SourceSection[K] { return s.section(k.section) }); sec != nil && sec.Title != "" {
 		depth--
 	}
-	content := ui.Row(c).Grow(1).Height(28).Gap(6).Padding(0, SpaceS, 0, SpaceXS).AlignItems(ui.Center)
-	if s.OnClick != nil && !s.renaming && content.RowClicked() {
-		s.clicked = true
-		s.OnClick(k.item, c.Modifiers())
+	content := ui.Row().Style(style.Grow(1), style.Height(28), style.Gap(6), style.Padding(0, SpaceS, 0, SpaceXS), style.Align(style.Center))
+	var overs []func() bool
+	for _, drop := range s.drops {
+		overs = append(overs, drop(content, k.item))
 	}
-	if s.OnMiddleClick != nil {
-		s.middleClick(content, k)
+	over := func() bool {
+		for _, o := range overs {
+			if o() {
+				return true
+			}
+		}
+		return false
 	}
-
+	content.Style(style.Dynamic(func() style.Attr {
+		var attrs []style.Attr
+		if over() {
+			attrs = append(attrs, style.Radius(c.Theme().Radius), style.Background(s.accent.Get().Alpha(0.22)),
+				style.BorderWidth(1), style.BorderColor(s.accent.Get()))
+		} else if r.Selected() {
+			attrs = append(attrs, style.BorderWidth(style.Pad(0, 0, 0, 1)), style.BorderColor(s.accent.Get()))
+		}
+		if row().Dim {
+			attrs = append(attrs, style.Opacity(0.55))
+		}
+		return style.Of(attrs...)
+	}))
+	content.Tooltip(func() string { return row().Tooltip })
 	if s.Menu != nil {
 		content.ContextMenu(func(m *ui.Menu) { s.Menu(m, k.item, k.section) })
 	}
-	if row.Tooltip != "" {
-		content.Tooltip(row.Tooltip)
-	}
-	over := false
-	for _, drop := range s.drops {
-		if drop(c, content, k.item) {
-			over = true
-		}
-	}
-	if over {
-		content.Radius(t.Radius).Background(t.Accent.Alpha(0.22)).Border(1, t.Accent)
-	}
-	if row.Dim {
-		content.Opacity(0.55)
-	}
-	if chosen {
-		content.BorderWidth(0, 0, 0, 1).BorderColor(t.Accent)
-	}
-	muted := t.TextMuted
-	if emphasized {
-		muted = ColorsOf(t).SelectedText
-	}
-	content.Children(func() {
-		if depth > 0 {
-			ui.Box(c).Width(16 * float32(depth)).Shrink(0)
-		}
-		arrow := r.Arrow().Size(16, 16).Center()
-		if r.Branch {
-			arrow.Cursor(ui.CursorPointer).Children(func() {
-				chevron := "go-next"
-				if r.Open {
-					chevron = "pan-down"
-				}
-				Icon(c, chevron).FontSize(11).TextColor(muted)
-			})
-		}
-		icon := Icon(c, row.Icon)
-		if !emphasized {
-			icon.TextColor(t.Accent)
-		}
-		if s.renaming && s.renameKey == k {
-			s.renameField(c)
-		} else {
-			ui.Text(c, row.Title).Grow(1).MinWidth(0).SingleLine()
-		}
-		if row.Tag != "" {
-			ui.Box(c).Padding(0, 4).Radius(RadiusChip).Border(1, muted).Shrink(0).Children(func() {
-				ui.Text(c, row.Tag).FontSize(TextSize(c, 10)).TextColor(muted).SingleLine()
-			})
-		}
-		if row.Busy {
-			ui.Spinner(c).Size(14, 14).Label("Busy")
-		}
-		if row.Alert != "" {
-			alert := Icon(c, "dialog-warning").Label(row.Alert).Tooltip(row.Alert)
-			if !emphasized {
-				alert.TextColor(t.Warning)
-			}
-		}
-		if row.Count != "" {
-			if emphasized {
-				selectedPill(c, row.Count, t).Shrink(0)
-			} else {
-				Pill(c, row.Count, row.CountTone)
-			}
-		}
-	})
-}
-
-// middleClick has the row of k take a middle-button press, so that it
-// chooses nothing, and call OnMiddleClick as the press ends over the same
-// row. The list keeps the press in its own fields: no ui.Handle, which
-// stays registered with the window until the window closes, so that one
-// made each time a row is built again, as it scrolls back into view or
-// its section opens, would pile up for good. MyGo's hit test tells where
-// the release is: the row's observer sees a release over the row before
-// the row's handler, which holds the press, gets it, wherever it is.
-func (s *SourceList[K]) middleClick(content ui.Element, k sourceKey[K]) {
+	// A primary click calls OnClick as it ends over the row it began on;
+	// the second click of a double click is OnActivate's, or OnClick's
+	// through it. A middle click calls OnMiddleClick and chooses nothing:
+	// the list takes only the primary button.
 	content.ObserveInput(func(ev ui.InputEvent) {
-		if ev.Kind == ui.InputPointerUp && ev.Button == 2 && !ev.Canceled && s.middleSet && s.middle == k {
-			s.middleOver = true
-		}
-	})
-	content.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Button != 2 {
-			return false
-		}
-		switch ev.Kind {
-		case ui.InputPointerDown:
-			s.middle, s.middleSet, s.middleOver = k, true, false
-			return true // capture the matching release without selecting
-		case ui.InputPointerUp:
-			click := s.middleSet && s.middle == k && s.middleOver && !ev.Canceled
-			s.middle, s.middleSet, s.middleOver = sourceKey[K]{}, false, false
-			if click {
+		switch {
+		case ev.Kind == ui.InputPointerDown && ev.Button == 0:
+			s.press = k
+		case ev.Kind == ui.InputPointerUp && ev.Button == 0:
+			click := s.press == k && !ev.Canceled
+			s.press = noRow[K]()
+			if click && s.OnClick != nil && s.renaming.Peek().none && (ev.Clicks < 2 || s.OnActivate != nil) {
+				s.OnClick(k.item, ev.Mods)
+			}
+		case ev.Kind == ui.InputPointerDown && ev.Button == 2:
+			s.middle = k
+		case ev.Kind == ui.InputPointerUp && ev.Button == 2:
+			click := s.middle == k && !ev.Canceled
+			s.middle = noRow[K]()
+			if click && s.OnMiddleClick != nil {
 				s.OnMiddleClick(k.item, ev.Mods)
 			}
-			return true
 		}
-		return false
+	})
+	content.Children(func() {
+		if depth > 0 {
+			ui.Box().Style(style.Width(16*float32(depth)), style.NoShrink(true))
+		}
+		arrow := r.Arrow().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center))
+		if r.HasChildren() {
+			arrow.Style(style.Cursor(style.CursorPointer)).Children(func() { chevron(r, muted) })
+		}
+		accent := func() style.Color {
+			if emphasized() {
+				return ColorsOf(c.Theme()).SelectedText
+			}
+			return s.accent.Get()
+		}
+		ui.DynamicOn(func() string { return row().Icon }, func(name string) {
+			Icon(name).Style(style.TextColor(accent))
+		})
+		ui.Show(func() bool { return s.renaming.Get() == k }, func() {
+			s.renameField()
+		}, func() {
+			ui.Text(func() string { return row().Title }).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+		})
+		ui.Dynamic(func() {
+			rw := row()
+			if rw.Tag != "" {
+				ui.Box().Style(style.Padding(0, 4), style.Radius(RadiusChip), style.BorderWidth(1), style.BorderColor(muted), style.NoShrink(true)).Children(func() {
+					ui.Text(rw.Tag).Style(textSize(10), style.TextColor(muted), style.SingleLine(true))
+				})
+			}
+			if rw.Busy {
+				ui.Spinner().Style(style.Width(14), style.Height(14)).Label("Busy")
+			}
+			if rw.Alert != "" {
+				Icon("dialog-warning").Label(rw.Alert).Tooltip(rw.Alert).Style(style.TextColor(func() style.Color {
+					if emphasized() {
+						return ColorsOf(c.Theme()).SelectedText
+					}
+					return style.Palette.Warning
+				}))
+			}
+			if rw.Count != "" {
+				count, tone := rw.Count, rw.CountTone
+				ui.Show(emphasized, func() {
+					selectedPill(count).Style(style.NoShrink(true))
+				}, func() {
+					if tone == Accent {
+						// In the window's accent: the tree's theme has the
+						// selected fill for it, and the outline too.
+						line := func() style.Color {
+							th := *c.Theme()
+							th.Accent = s.accent.Get()
+							return ToneLine(&th, tone)
+						}
+						outlinedPill(count, s.accent.Get, line, nil)
+						return
+					}
+					Pill(count, tone)
+				})
+			}
+		})
 	})
 }
 
 // renameField draws the field of the name being typed.
-func (s *SourceList[K]) renameField(c *ui.Context) {
-	in := ui.TextInput(c, &s.draft).Label("Name").AutoFocus().Grow(1).MinWidth(0).Height(24)
+func (s *SourceList[K]) renameField() {
+	in := ui.TextInput(s.draft)
+	in.Label("Name").AutoFocus().Style(style.Grow(1), style.MinWidth(0), style.Height(24))
 	end := func(keep bool) {
-		if !s.renaming {
+		k := s.renaming.Peek()
+		if k.none {
 			return
 		}
-		s.renaming = false
-		if name := strings.TrimSpace(s.draft); keep && name != "" && name != s.renameFrom {
-			s.Rename(s.renameKey.item, name)
+		s.renaming.Set(noRow[K]())
+		if s.rowOf(k) < 0 {
+			return
+		}
+		if name := strings.TrimSpace(s.draft.Peek()); keep && name != "" && name != s.renameFrom {
+			s.Rename(k.item, name)
 		}
 	}
 	in.OnShortcut(0, ui.KeyEscape, func() {
 		end(false)
-		s.state.List.Focus(c)
+		s.tree.Focus()
 	})
-	switch {
-	case in.Submitted():
+	in.OnSubmit(func() {
 		end(true)
-		s.state.List.Focus(c)
-	case in.FocusLeft():
-		end(true)
-	}
+		s.tree.Focus()
+	})
+	in.OnFocusLeave(func() { end(true) })
 }

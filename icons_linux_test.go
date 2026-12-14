@@ -57,10 +57,10 @@ func TestThemeIconsFindFallbackAndEmbedded(t *testing.T) {
 	if IconSVG("go-next") == nil {
 		t.Error("IconSVG does not read the kit's icons")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() {
-			Icon(c, "go-next").Label("next")
-			Icon(c, "no-such-icon").Label("placeholder")
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			Icon("go-next").Label("next")
+			Icon("no-such-icon").Label("placeholder")
 		})
 	}, 200, 100)
 	icon, ok1 := tt.Find("next")

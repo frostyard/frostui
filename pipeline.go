@@ -1,6 +1,7 @@
 package frostui
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -63,21 +64,20 @@ type Stage struct {
 // steps, with arrows between the stages: one run across sources. Screen
 // readers hear it as a list named "Pipeline"; chain Label on the result to
 // name the run.
-func Pipeline(c *ui.Context, stages []Stage) ui.Element {
-	t := c.Theme()
-	return ui.Row(c).Gap(SpaceS).AlignItems(ui.Start).Role(ui.RoleList).Label("Pipeline").Children(func() {
+func Pipeline(stages []Stage) ui.Element {
+	return ui.Row().Style(style.Gap(SpaceS), style.Align(style.Start)).Role(ui.RoleList).Label("Pipeline").Children(func() {
 		for i, st := range stages {
 			if i > 0 {
-				ui.Box(c.Key(i*2)).Padding(34, 0, 0, 0).Children(func() {
-					Icon(c, "go-next").TextColor(t.TextMuted)
+				ui.Box().Key(i * 2).Style(style.Padding(34, 0, 0, 0)).Children(func() {
+					Icon("go-next").Style(style.TextColor(style.Palette.TextMuted))
 				})
 			}
-			ui.Column(c.Key(i*2 + 1)).Grow(1).Basis(0).Gap(6).AlignItems(ui.Stretch).Children(func() {
-				ui.Row(c).Gap(6).Padding(0, 2, 4, 2).AlignItems(ui.Center).Children(func() {
-					stageIcon(c, st)
-					ui.Text(c, st.Title).Bold().FontSize(13).SingleLine().Grow(1)
+			ui.Column().Key(i*2+1).Style(style.Grow(1), style.Basis(0), style.Gap(6), style.Align(style.Stretch)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Padding(0, 2, 4, 2), style.Align(style.Center)).Children(func() {
+					stageIcon(st)
+					ui.Text(st.Title).Style(style.FontWeight(style.Bold), textSize(13), style.SingleLine(true), style.Grow(1))
 					if st.Note != "" {
-						Caption(c, st.Note).SingleLine()
+						Caption(st.Note).Style(style.SingleLine(true))
 					}
 				})
 				if len(st.Steps) == 0 {
@@ -85,19 +85,19 @@ func Pipeline(c *ui.Context, stages []Stage) ui.Element {
 					if empty == "" {
 						empty = "Nothing to do"
 					}
-					ui.Row(c).Padding(8, 10).Radius(RadiusChip).Border(1, t.Border.Alpha(0.6)).Children(func() {
-						Muted(c, empty).SingleLine()
+					ui.Row().Style(style.Padding(8, 10), style.Radius(RadiusChip), style.BorderWidth(1), style.BorderColor(style.Palette.Border.Alpha(0.6))).Children(func() {
+						Muted(empty).Style(style.SingleLine(true))
 					})
 				}
-				for j, step := range st.Steps {
-					stepChip(c.Key(j), step)
+				for _, step := range st.Steps {
+					stepChip(step)
 				}
 			})
 		}
 	})
 }
 
-func stageIcon(c *ui.Context, st Stage) {
+func stageIcon(st Stage) {
 	running, failed, done, all := false, false, 0, 0
 	for _, s := range st.Steps {
 		switch s.State {
@@ -112,54 +112,52 @@ func stageIcon(c *ui.Context, st Stage) {
 			all++
 		}
 	}
-	t := c.Theme()
+
 	switch {
 	case running:
-		ui.Spinner(c).Label(st.Title + " running")
+		ui.Spinner().Label(st.Title + " running")
 	case failed:
-		Icon(c, "dialog-error").TextColor(t.Danger)
+		Icon("dialog-error").Style(style.TextColor(style.Palette.Danger))
 	case all > 0 && done == all:
-		Icon(c, "object-select").TextColor(t.Success)
+		Icon("object-select").Style(style.TextColor(style.Palette.Success))
 	default:
-		Icon(c, st.Icon).TextColor(t.TextMuted)
+		Icon(st.Icon).Style(style.TextColor(style.Palette.TextMuted))
 	}
 }
 
-func stepChip(c *ui.Context, s Step) {
-	t := c.Theme()
-	border, bg := t.Border, Panel(t)
+func stepChip(s Step) {
+	border, bg := style.Palette.Border, style.Attr(panelFace())
 	opacity := float32(1)
 	switch s.State {
 	case StepRunning:
-		border, bg = t.Accent, t.Accent.Alpha(0.12)
+		border, bg = style.Palette.Accent, style.Background(style.Palette.Accent.Alpha(0.12))
 	case StepDone:
-		border = t.Success.Alpha(0.5)
+		border = style.Palette.Success.Alpha(0.5)
 	case StepFailed:
-		border, bg = t.Danger, t.Danger.Alpha(0.1)
+		border, bg = style.Palette.Danger, style.Background(style.Palette.Danger.Alpha(0.1))
 	case StepHeld, StepSkipped:
 		opacity = 0.55
 	}
-	ui.Row(c).Gap(SpaceS).Padding(7, 10).Radius(RadiusChip).Background(bg).Border(1, border).Opacity(opacity).
-		AlignItems(ui.Center).Role(ui.RoleListItem).Label(s.Title + ", " + stepWord(s.State)).Children(func() {
+	ui.Row().Style(style.Gap(SpaceS), style.Padding(7, 10), style.Radius(RadiusChip), bg, style.BorderWidth(1), style.BorderColor(border), style.Opacity(opacity), style.Align(style.Center)).Role(ui.RoleListItem).Label(s.Title + ", " + stepWord(s.State)).Children(func() {
 		switch s.State {
 		case StepRunning:
-			ui.Spinner(c).Label("Running")
+			ui.Spinner().Label("Running")
 		case StepDone:
-			Icon(c, "object-select").TextColor(t.Success)
+			Icon("object-select").Style(style.TextColor(style.Palette.Success))
 		case StepFailed:
-			Icon(c, "dialog-error").TextColor(t.Danger)
+			Icon("dialog-error").Style(style.TextColor(style.Palette.Danger))
 		case StepHeld:
-			Icon(c, "changes-prevent").TextColor(t.TextMuted)
+			Icon("changes-prevent").Style(style.TextColor(style.Palette.TextMuted))
 		case StepSkipped:
-			Icon(c, "media-skip-forward").TextColor(t.TextMuted)
+			Icon("media-skip-forward").Style(style.TextColor(style.Palette.TextMuted))
 		case StepQueued:
-			Icon(c, "content-loading").TextColor(t.TextMuted)
+			Icon("content-loading").Style(style.TextColor(style.Palette.TextMuted))
 		default:
-			Icon(c, "software-update-available").TextColor(t.TextMuted)
+			Icon("software-update-available").Style(style.TextColor(style.Palette.TextMuted))
 		}
-		ui.Text(c, s.Title).FontSize(12.5).SingleLine().Grow(1)
+		ui.Text(s.Title).Style(textSize(12.5), style.SingleLine(true), style.Grow(1))
 		if s.Note != "" {
-			Caption(c, s.Note).SingleLine()
+			Caption(s.Note).Style(style.SingleLine(true))
 		}
 	})
 }
@@ -169,34 +167,46 @@ func stepWord(s StepState) string {
 }
 
 // JobCard is the rail's card for the running job: its title, the batch's
-// progress and "Job 2 of 5". It draws nothing while the queue is idle.
-func JobCard(c *ui.Context, q *Jobs) {
-	cur := q.Current()
-	if cur == nil {
-		return
+// progress and "Job 2 of 5". It shows nothing while the queue is idle, and
+// follows the queue by itself.
+func JobCard(q *Jobs) {
+	type shown struct {
+		id       int
+		stopping bool
 	}
-	t := c.Theme()
-	done, total := q.Batch()
-	ui.Column(c).Gap(6).Padding(10, 12).Radius(RadiusChip).Background(t.Accent.Alpha(0.10)).Border(1, t.Accent.Alpha(0.35)).
-		AlignItems(ui.Stretch).Role(ui.RoleStatus).Label(cur.Title).Children(func() {
-		ui.Row(c).Gap(SpaceS).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c).Label("Working")
-			ui.Text(c, cur.Title).FontSize(12.5).Bold().SingleLine().Grow(1)
-			stop := "Stop: drop the queued jobs and cancel this one"
-			if cur.Unstoppable {
-				stop = "Stop: drop the queued jobs; this one cannot be stopped and finishes first"
-			}
-			if !q.Stopping() && IconButton(c, "process-stop", stop).Clicked() {
-				q.CancelAll()
-			}
-		})
-		ui.Progress(c, q.BatchFraction()).Label("Progress")
-		status := cur.Status
-		if q.Stopping() {
-			status = "Finishing; the queued jobs were dropped"
-		} else if status == "" {
-			status = sprintf("Job %d of %d", done+1, total)
+	ui.DynamicOn(func() shown {
+		if cur := q.Current(); cur != nil {
+			return shown{cur.ID, q.Stopping()}
 		}
-		Caption(c, status).SingleLine()
+		return shown{}
+	}, func(k shown) {
+		cur := ui.Untrack(q.Current)
+		if k.id == 0 || cur == nil {
+			return
+		}
+		ui.Column().Style(style.Gap(6), style.Padding(10, 12), style.Radius(RadiusChip), style.Background(style.Palette.Accent.Alpha(0.10)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.35)), style.Align(style.Stretch)).Role(ui.RoleStatus).Label(cur.Title).Children(func() {
+			ui.Row().Style(style.Gap(SpaceS), style.Align(style.Center)).Children(func() {
+				ui.Spinner().Label("Working")
+				ui.Text(cur.Title).Style(textSize(12.5), style.FontWeight(style.Bold), style.SingleLine(true), style.Grow(1))
+				stop := "Stop: drop the queued jobs and cancel this one"
+				if cur.Unstoppable {
+					stop = "Stop: drop the queued jobs; this one cannot be stopped and finishes first"
+				}
+				if !k.stopping {
+					IconButton("process-stop", stop).OnClick(q.CancelAll)
+				}
+			})
+			ui.ProgressBar(q.BatchFraction).Label("Progress")
+			Caption(func() string {
+				if q.Stopping() {
+					return "Finishing; the queued jobs were dropped"
+				}
+				if st := q.Current(); st != nil && st.Status != "" {
+					return st.Status
+				}
+				done, total := q.Batch()
+				return sprintf("Job %d of %d", done+1, total)
+			}).Style(style.SingleLine(true))
+		})
 	})
 }

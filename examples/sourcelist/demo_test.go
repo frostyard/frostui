@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/frostyard/frostui"
@@ -74,19 +75,19 @@ func TestPinnedHeaderExplainsItsRule(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Pinned header in %q", tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(at.Center())
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	hasAll(t, tt, tip)
 }
 
-func clickRole(t *testing.T, tt *ui.Tester, role ui.Role, name string) {
+func clickRole(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	t.Helper()
 	a, ok := tt.AccessByRole(role, name)
 	if !ok {
 		t.Fatalf("no element of role %v named %q", role, name)
 	}
-	tt.ClickAt(a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+	tt.ClickAt(a.Bounds.Center())
 }
 
 func TestEditorKeepsCtrlKAndThePaletteOpensElsewhere(t *testing.T) {
@@ -94,21 +95,21 @@ func TestEditorKeepsCtrlKAndThePaletteOpensElsewhere(t *testing.T) {
 	tt := ui.NewTester(d.view, 1000, 680)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !d.palette.Open {
+	if !d.palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette outside the editor")
 	}
 	tt.Key(0, ui.KeyEscape)
 	clickRole(t, tt, ui.RoleTextField, "Note")
-	before := d.current.body
+	before := d.current.body.Peek()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if d.palette.Open {
+	if d.palette.Showing() {
 		t.Fatal("Ctrl K opened the palette in the editor")
 	}
-	if d.current.body == before {
+	if d.current.body.Peek() == before {
 		t.Error("the editor did not take Ctrl K")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !d.palette.Open {
+	if !d.palette.Showing() {
 		t.Error("Ctrl+Shift+P did not open the palette in the editor")
 	}
 }
@@ -311,11 +312,11 @@ func TestExampleLinkLongErrorStaysReadableInNarrowWindow(t *testing.T) {
 		// Measure ordinary body text independently, at the footer's content
 		// width. Find returns clipped bounds, so matching the full paragraph's
 		// height also checks that no lines were cut off at the window's edge.
-		reference := ui.NewTester(func(c *ui.Context) {
-			frostui.Adapt(c)
-			ui.Column(c).Fill().Padding(0, frostui.SpaceL).AlignItems(ui.Stretch).Children(func() {
-				frostui.Body(c, "One line")
-				frostui.Body(c, want)
+		reference := ui.NewTester(func() {
+			frostui.Adapt()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, frostui.SpaceL), style.Align(style.Stretch)).Children(func() {
+				frostui.Body("One line")
+				frostui.Body(want)
 			})
 		}, width, height)
 		single, ok := reference.Find("One line")
@@ -459,12 +460,12 @@ func TestNotesMoveAndRenameInTheTree(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("texts: %q", tt.Texts())
 	}
-	sx, sy, dx, dy := src.X+src.W/2, src.Y+src.H/2, dst.X+dst.W/2, dst.Y+dst.H/2
-	tt.Press(sx, sy)
-	tt.Move(sx+8, sy+8)
-	tt.Move(dx, dy)
+	from, to := src.Center(), dst.Center()
+	tt.PressButton(from, 0, 1)
+	tt.MoveTo(ui.Point{X: from.X + 8, Y: from.Y + 8})
+	tt.MoveTo(to)
 	tt.Frame()
-	tt.Release(dx, dy)
+	tt.ReleaseButton(to, 0)
 	tt.Frame()
 	if n := d.notes[1]; n.folder != "Journal" {
 		t.Errorf("Reading list is in %q", n.folder)
@@ -484,5 +485,47 @@ func TestNotesMoveAndRenameInTheTree(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	if d.notes[0].title != "Orchard" {
 		t.Errorf("title = %q", d.notes[0].title)
+	}
+}
+
+// The palette's note results come under a heading of their own, not the
+// name of a command group: under a second "Notes" the section, cut by the
+// list's end, read as an empty duplicate. Scrolled, its notes show.
+func TestPaletteNotesHaveTheirOwnHeading(t *testing.T) {
+	loop := frostuitest.NewLoop()
+	d := newDemo(loop.Post)
+	tt := ui.NewTester(d.view, 1000, 680)
+	tt.Frame()
+	d.palette.Show()
+	// The tree shows the titles too: wait for the palette's own rows.
+	loop.RunUntil(t, func() bool {
+		tt.Frame()
+		_, ok := tt.AccessByRole(ui.RoleListItem, "Reading list, Projects")
+		return ok
+	})
+	headings := map[string]int{}
+	for _, cmd := range d.table.Commands() {
+		headings[cmd.Group] = 0
+	}
+	var list ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleList {
+			list = a.Bounds
+		}
+		if _, ok := headings[a.Name]; ok && a.Role == ui.RoleListItem {
+			headings[a.Name]++
+		}
+	}
+	for name, n := range headings {
+		if n > 1 {
+			t.Errorf("%d palette rows named %q: a source's heading repeats a command group", n, name)
+		}
+	}
+	tt.Scroll(ui.Point{X: list.X + list.W/2, Y: list.Y + list.H/2}, 0, 400)
+	tt.Frame()
+	for _, name := range []string{"Vault", "Garden plan, Projects", "Reading list, Projects"} {
+		if a, ok := tt.AccessByRole(ui.RoleListItem, name); !ok || a.Offscreen {
+			t.Errorf("scrolled to its end, the palette does not show %q: %+v, %v", name, a, ok)
+		}
 	}
 }

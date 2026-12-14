@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "commandtable.go (CommandTable.Bind and BindKeys)",
+  "correction": "Bind each table key on its own, so re-binding one key never changes whether a window's shortcut or the table wins another, as on MyGo 0.x.",
+  "evidence": "frostyard/frostui#300, from the Reviewer's second review round of the MyGo 1.0 stack (#291, #299) at 54e8260, item 1: a window Cmd+E made after the table moved to the table when only an unrelated Cmd+J command was enabled, because commandtable.go:349-361 re-registered the whole set.",
+  "promoted_to": "commandtable_test.go"
+}

@@ -66,16 +66,16 @@ nonempty action label for the accessible name and tooltip. The kit passes
 an empty label through unchanged, without validation or a fallback. See the
 [icon-only label contract](docs/design/frostui.md#icon-only-button-labels).
 
-`QuietIconButton(c, icon, label)` is an icon-only action with no resting fill
+`QuietIconButton(icon, label)` is an icon-only action with no resting fill
 or border, and visible hover, press and keyboard-focus treatments. Chain
-dimensions, `Disabled`, `Clicked` or `OnClick` as on `IconButton`, which keeps
+dimensions, `Disabled` or `OnClick` as on `IconButton`, which keeps
 its ghost hairline.
 
-`PrimaryIconButton(c, icon, label)` is an icon-only primary action on
-`PrimaryButton`'s gradient and foreground. Dimensions, activation, focus and
+`PrimaryIconButton(icon, label)` is an icon-only primary action on
+`PrimaryButton`'s face: MyGo's primary button, the accent with its text. Dimensions, activation, focus and
 `Disabled` chain as on MyGo's button.
 
-Use `Icon(c, "cpu")` for a processor glyph. The [embedded icon set](docs/design/frostui.md#the-kits-icon-set)
+Use `Icon("cpu")` for a processor glyph. The [embedded icon set](docs/design/frostui.md#the-kits-icon-set)
 provides `cpu` and `cpu-symbolic` when neither the app nor the desktop theme does.
 
 It builds without CGO for Linux, Windows and macOS on amd64 and arm64, and for js/wasm. The freedesktop parts (app ID, icon theme, launching desktop apps, whether a panel hosts the tray icon) work on Linux and fall back elsewhere.
@@ -83,7 +83,7 @@ It builds without CGO for Linux, Windows and macOS on amd64 and arm64, and for j
 ## Requirements
 
 - Go 1.27.
-- At run time, what MyGo needs: GTK 3, libepoxy and Pango on Linux, and `libayatana-appindicator3` for a tray icon.
+- At run time, what MyGo 1.0 needs on Linux: GTK 4.14 or later and Pango. Vulkan is optional (without it MyGo draws on the CPU). A tray icon needs no extra library: MyGo serves it on the session bus.
 - For the tests: Pango and cairo, and no display.
 
 ## Install
@@ -105,17 +105,18 @@ import (
 )
 
 func main() {
-	shell := &frostui.Shell{Brand: frostui.Brand{Name: "Notes"}, Selected: "all"}
+	shell := &frostui.Shell{Brand: frostui.Brand{Name: "Notes"}}
+	shell.Select("all")
 	nav := []frostui.NavSection{{Title: "Notebooks", Items: []frostui.NavItem{
 		{ID: "all", Title: "All notes", Icon: "folder"},
 	}}}
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
 			Title: "Notes", Width: 1100, Height: 720, TitleBarStyle: mygo.TitleBarHidden,
-			Content: ui.View(func(c *ui.Context) {
-				shell.View(c, frostui.Frame{
-					Nav:     nav,
-					Content: func() { frostui.PageHeader(c, "All notes", "3 notes", nil) },
+			Content: ui.View(func() {
+				shell.View(frostui.Frame{
+					Nav:     func() []frostui.NavSection { return nav },
+					Content: func() { frostui.PageHeader("All notes", "3 notes", nil) },
 				})
 			}),
 		})

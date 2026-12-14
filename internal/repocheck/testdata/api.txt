@@ -65,6 +65,10 @@ field frostui.ActionToast.Type string
 field frostui.Brand.Logo *ui.SVG
 field frostui.Brand.Name string
 field frostui.Brand.Tagline string
+field frostui.CodeText.Action string
+field frostui.CodeText.Summary string
+field frostui.CodeText.Text string
+field frostui.CodeText.Title string
 field frostui.Command.Bindings []KeyBinding
 field frostui.Command.Checked func() bool
 field frostui.Command.Disabled bool
@@ -84,7 +88,7 @@ field frostui.CommandItem.Command string
 field frostui.CommandItem.Icon string
 field frostui.CommandItem.Status func()
 field frostui.CommandItem.Title string
-field frostui.CommandTable.Editing func(c *ui.Context) bool
+field frostui.CommandTable.Editing func() bool
 field frostui.Confirm.Action string
 field frostui.Confirm.Body string
 field frostui.Confirm.Cancel string
@@ -102,15 +106,13 @@ field frostui.Connection.OnRetry func()
 field frostui.Connection.Reason string
 field frostui.Connection.State ConnectionState
 field frostui.ConsoleView.EmptyNote string
-field frostui.ConsoleView.Levels LevelSet
 field frostui.ConsoleView.Offered LevelSet
-field frostui.ConsoleView.Open bool
-field frostui.ConsoleView.Query string
 field frostui.ConsoleView.Subtitle string
 field frostui.ConsoleView.Title string
 field frostui.ConsoleWriter.Classify func(text string) Level
 field frostui.Disclosure.Body func()
 field frostui.Disclosure.Icon string
+field frostui.Disclosure.OnToggle func(open bool)
 field frostui.Disclosure.Subtitle string
 field frostui.Disclosure.Title string
 field frostui.Disclosure.Trailing func()
@@ -120,21 +122,20 @@ field frostui.Figure.OnClick func()
 field frostui.Figure.Tone Tone
 field frostui.Figure.Value string
 field frostui.Frame.Actions func()
-field frostui.Frame.Commands []Command
+field frostui.Frame.Commands func() []Command
 field frostui.Frame.ConsoleData *Console
 field frostui.Frame.Content func()
 field frostui.Frame.Menu func(m *ui.Menu)
-field frostui.Frame.Nav []NavSection
+field frostui.Frame.Nav func() []NavSection
 field frostui.Frame.RailFooter func()
-field frostui.Frame.Status []StatusItem
-field frostui.Frame.StatusEnd []StatusItem
+field frostui.Frame.Status func() []StatusItem
+field frostui.Frame.StatusEnd func() []StatusItem
 field frostui.Frame.Table *CommandTable
 field frostui.HeroIcon.Busy bool
 field frostui.HeroIcon.Logo *ui.SVG
 field frostui.HeroIcon.Name string
 field frostui.HeroIcon.Tone Tone
 field frostui.Icons.Theme string
-field frostui.Info.Open bool
 field frostui.Job.Done func(err error)
 field frostui.Job.Ended time.Time
 field frostui.Job.Err error
@@ -177,9 +178,6 @@ field frostui.Opener.Launch func(url string) error
 field frostui.Opener.LaunchFile func(path string) error
 field frostui.Opener.Roots []string
 field frostui.Opener.Schemes []string
-field frostui.Palette.Open bool
-field frostui.Palette.Query string
-field frostui.Palette.Selected int
 field frostui.Palette.Sources []PaletteSource
 field frostui.PaletteItem.Detail string
 field frostui.PaletteItem.Disabled bool
@@ -202,35 +200,33 @@ field frostui.Pane.Bar func()
 field frostui.Pane.Collapsible bool
 field frostui.Pane.Content func()
 field frostui.Pane.ID string
+field frostui.Pane.Key string
 field frostui.Pane.Label string
 field frostui.Pane.Max float32
 field frostui.Pane.Min float32
 field frostui.Pane.Width float32
-field frostui.PaneFrame.Commands []Command
-field frostui.PaneFrame.Connection *Connection
+field frostui.PaneFrame.Commands func() []Command
+field frostui.PaneFrame.Connection func() Connection
 field frostui.PaneFrame.ConsoleData *Console
 field frostui.PaneFrame.Content func()
 field frostui.PaneFrame.End func()
-field frostui.PaneFrame.InEditor bool
+field frostui.PaneFrame.InEditor func() bool
 field frostui.PaneFrame.Menu func(m *ui.Menu)
-field frostui.PaneFrame.Panes []Pane
+field frostui.PaneFrame.Panes func() []Pane
 field frostui.PaneFrame.SidebarPane string
 field frostui.PaneFrame.SidebarPanes *Panes
 field frostui.PaneFrame.Start func()
-field frostui.PaneFrame.Status []StatusItem
-field frostui.PaneFrame.StatusEnd []StatusItem
+field frostui.PaneFrame.Status func() []StatusItem
+field frostui.PaneFrame.StatusEnd func() []StatusItem
 field frostui.PaneFrame.Table *CommandTable
 field frostui.PaneFrame.ToastCloseLabel string
 field frostui.PaneLayout.Collapsed map[string]bool
 field frostui.PaneLayout.Widths map[string]float32
 field frostui.PaneShell.Console ConsoleView
-field frostui.PaneShell.ConsoleHeight float32
 field frostui.PaneShell.Dialogs *Dialogs
 field frostui.PaneShell.Info Info
 field frostui.PaneShell.Palette Palette
 field frostui.PaneShell.Panes Panes
-field frostui.Panes.Layout PaneLayout
-field frostui.Panes.Step float32
 field frostui.RowStatus.Compact bool
 field frostui.RowStatus.Label string
 field frostui.RowStatus.State StepState
@@ -247,31 +243,28 @@ field frostui.Segment.Value float64
 field frostui.Series.Name string
 field frostui.Series.Tone Tone
 field frostui.Series.Values []float64
-field frostui.Setting.Choice *string
-field frostui.Setting.Control func(c *ui.Context)
+field frostui.Setting.Choice *ui.Signal[string]
+field frostui.Setting.Control func()
 field frostui.Setting.Disabled bool
 field frostui.Setting.Keywords string
 field frostui.Setting.Max float64
 field frostui.Setting.Min float64
-field frostui.Setting.Number *float64
+field frostui.Setting.Number *ui.Signal[float64]
 field frostui.Setting.OnChange func()
 field frostui.Setting.Options []string
 field frostui.Setting.Placeholder string
 field frostui.Setting.Step float64
 field frostui.Setting.Subtitle string
-field frostui.Setting.Switch *bool
-field frostui.Setting.Text *string
+field frostui.Setting.Switch *ui.Signal[bool]
+field frostui.Setting.Text *ui.Signal[string]
 field frostui.Setting.Title string
 field frostui.Setting.Value string
-field frostui.Settings.Open bool
-field frostui.Settings.Query string
 field frostui.Settings.Search bool
-field frostui.Settings.Selected string
 field frostui.SettingsGroup.Note string
 field frostui.SettingsGroup.Settings []Setting
 field frostui.SettingsGroup.Title string
 field frostui.SettingsGroup.Values []KeyValue
-field frostui.SettingsPage.Body func(c *ui.Context)
+field frostui.SettingsPage.Body func()
 field frostui.SettingsPage.Groups []SettingsGroup
 field frostui.SettingsPage.ID string
 field frostui.SettingsPage.Icon string
@@ -282,7 +275,6 @@ field frostui.Shell.Console ConsoleView
 field frostui.Shell.Dialogs *Dialogs
 field frostui.Shell.Info Info
 field frostui.Shell.Palette Palette
-field frostui.Shell.Selected string
 field frostui.ShortcutEntry.Group string
 field frostui.ShortcutEntry.Keys []string
 field frostui.ShortcutEntry.Title string
@@ -328,20 +320,20 @@ field frostui.Step.State StepState
 field frostui.Step.Title string
 field frostui.Tab.Icon string
 field frostui.Tab.Title string
-field frostui.ThemeColors.Chrome ui.Color
-field frostui.ThemeColors.Code ui.Color
-field frostui.ThemeColors.GradientFrom ui.Color
-field frostui.ThemeColors.GradientTo ui.Color
-field frostui.ThemeColors.HoverText ui.Color
-field frostui.ThemeColors.Label ui.Color
-field frostui.ThemeColors.LineStrong ui.Color
-field frostui.ThemeColors.OnGradient ui.Color
-field frostui.ThemeColors.Panel ui.Color
-field frostui.ThemeColors.PanelFrom ui.Color
-field frostui.ThemeColors.PanelTo ui.Color
-field frostui.ThemeColors.SelectedFill ui.Color
-field frostui.ThemeColors.SelectedText ui.Color
-field frostui.ThemeColors.TagText ui.Color
+field frostui.ThemeColors.Chrome s.Color
+field frostui.ThemeColors.Code s.Color
+field frostui.ThemeColors.GradientFrom s.Color
+field frostui.ThemeColors.GradientTo s.Color
+field frostui.ThemeColors.HoverText s.Color
+field frostui.ThemeColors.Label s.Color
+field frostui.ThemeColors.LineStrong s.Color
+field frostui.ThemeColors.OnGradient s.Color
+field frostui.ThemeColors.Panel s.Color
+field frostui.ThemeColors.PanelFrom s.Color
+field frostui.ThemeColors.PanelTo s.Color
+field frostui.ThemeColors.SelectedFill s.Color
+field frostui.ThemeColors.SelectedText s.Color
+field frostui.ThemeColors.TagText s.Color
 field frostui.Tile.Caption string
 field frostui.Tile.Current bool
 field frostui.Tile.Detail string
@@ -361,114 +353,115 @@ field frostui.TrayOptions.Items []TrayItem
 field frostui.TrayOptions.OpenLabel string
 field frostui.TrayOptions.ToolTip string
 field frostui.TrayOptions.Window *mygo.Window
-func frostui.AboutBody(About) func(c *ui.Context)
-func frostui.Adapt(*ui.Context) *ui.Theme
-func frostui.Banner(*ui.Context, Tone, string, string, string, bool) (bool, bool)
-func frostui.BannerClose(*ui.Context, Tone, string, string, string, string) (bool, bool)
-func frostui.Body(*ui.Context, string) ui.Element
-func frostui.Caption(*ui.Context, string) ui.Element
-func frostui.Card(*ui.Context) ui.Element
-func frostui.CardHeader(*ui.Context, string, string, func())
-func frostui.Chrome(*ui.Theme) ui.Color
-func frostui.CodeDialog(*ui.Context, string, string, string, string) (bool, bool)
-func frostui.ColorPill(*ui.Context, string, ui.Color) ui.Element
+func frostui.AboutBody(About) func()
+func frostui.Adapt() *ui.Theme
+func frostui.Banner(Tone, string, string, string, func(), func()) ui.Element
+func frostui.BannerClose(Tone, string, string, string, string, func(), func()) ui.Element
+func frostui.Body[V ui.StringValue](V) ui.Element
+func frostui.Caption[V ui.StringValue](V) ui.Element
+func frostui.Card() ui.Element
+func frostui.CardHeader(string, string, func())
+func frostui.Chrome(*ui.Theme) s.Color
+func frostui.CodeDialog(*ui.Signal[*CodeText], func(*CodeText), func(*CodeText))
+func frostui.ColorPill(string, s.Color) ui.Element
 func frostui.ColorsOf(*ui.Theme) ThemeColors
-func frostui.CommandRow(*ui.Context, CommandItem) ui.Element
-func frostui.ConnectingScreen(*ui.Context, Connection) ui.Element
-func frostui.ConnectionStatus(*ui.Context, Connection) ui.Element
+func frostui.CommandRow(CommandItem) ui.Element
+func frostui.ConnectingScreen(Connection) ui.Element
+func frostui.ConnectionStatus(Connection) ui.Element
 func frostui.DefaultOpenSchemes() []string
 func frostui.DesktopIconTheme() string
-func frostui.DisclosureCard(*ui.Context, *bool, Disclosure) bool
-func frostui.DotPill(*ui.Context, string, ui.Color) ui.Element
+func frostui.DisclosureCard(*ui.Signal[bool], Disclosure) ui.Element
+func frostui.DotPill(string, s.Color) ui.Element
 func frostui.DropOn[K comparable, T any](*SourceList[K], func(item K, v T) bool, func(item K, v T, mods ui.Modifiers))
 func frostui.Duration(time.Duration) string
-func frostui.Empty(*ui.Context, string, string, string) ui.Element
-func frostui.Figures(*ui.Context, []Figure) ui.Element
+func frostui.Empty(string, string, string) ui.Element
+func frostui.Figures([]Figure) ui.Element
 func frostui.Filter([]Command, string) []Command
 func frostui.FrostyardTheme(bool) *ui.Theme
-func frostui.Gauge(*ui.Context, float64, float64, string, string, Tone, float32) ui.Element
-func frostui.Heading(*ui.Context, string) ui.Element
-func frostui.Hero(*ui.Context, HeroIcon, string, string) ui.Element
-func frostui.Icon(*ui.Context, string) ui.Element
-func frostui.IconButton(*ui.Context, string, string) ui.Element
-func frostui.IconPill(*ui.Context, string, string, Tone) ui.Element
+func frostui.Gauge(float64, float64, string, string, Tone, float32) ui.Element
+func frostui.Heading[V ui.StringValue](V) ui.Element
+func frostui.Hero(HeroIcon, string, string) ui.Element
+func frostui.Icon(string) ui.Element
+func frostui.IconButton(string, string) ui.Element
+func frostui.IconPill(string, string, Tone) ui.Element
 func frostui.IconSVG(string) *ui.SVG
-func frostui.IconTile(*ui.Context, string, Tone, float32) ui.Element
+func frostui.IconTile(string, Tone, float32) ui.Element
 func frostui.Initials(string) string
-func frostui.JobCard(*ui.Context, *Jobs)
-func frostui.JobStatus(*ui.Context, RowStatus)
-func frostui.Kbd(*ui.Context, string) ui.Element
-func frostui.KeyValues(*ui.Context, []KeyValue, ...KeyValuesStyle) ui.Element
-func frostui.Label(*ui.Context, string) ui.Element
-func frostui.LabeledButton(*ui.Context, string, string, bool) ui.Element
+func frostui.JobCard(*Jobs)
+func frostui.JobStatus(RowStatus)
+func frostui.Kbd(string) ui.Element
+func frostui.KeyValues([]KeyValue, ...KeyValuesStyle) ui.Element
+func frostui.Label[V ui.StringValue](V) ui.Element
+func frostui.LabeledButton(string, string, bool) ui.Element
 func frostui.LaunchDesktopApp(string) error
-func frostui.Legend(*ui.Context, Tone, string) ui.Element
-func frostui.LiveChart(*ui.Context, string, float32, ...Series) ui.Element
-func frostui.Loading(*ui.Context, string) ui.Element
+func frostui.Legend(Tone, string) ui.Element
+func frostui.LiveChart(string, float32, ...Series) ui.Element
+func frostui.Loading(string) ui.Element
 func frostui.Match(string, string) (int, bool)
-func frostui.Mono(*ui.Context, string) ui.Element
-func frostui.Muted(*ui.Context, string) ui.Element
+func frostui.Mono[V ui.StringValue](V) ui.Element
+func frostui.Muted[V ui.StringValue](V) ui.Element
 func frostui.NewCommandTable(...Command) *CommandTable
 func frostui.NewConsole(int) *Console
 func frostui.NewIcons(map[string][]byte) *Icons
 func frostui.NewJobs(func(func()), *Console) *Jobs
 func frostui.NewTray(TrayOptions) (*Tray, error)
 func frostui.NewWaker(func(func()), time.Duration) *Waker
-func frostui.NumberRow(*ui.Context, string, string, *float64, float64, float64, float64) ui.Element
-func frostui.PageHeader(*ui.Context, string, string, func())
+func frostui.NumberRow(string, string, *ui.Signal[float64], float64, float64, float64) ui.Element
+func frostui.PageHeader(string, string, func())
 func frostui.PaletteBindings() []KeyBinding
-func frostui.PaletteField(*ui.Context, *Palette) ui.Element
-func frostui.Panel(*ui.Theme) ui.Color
-func frostui.Pill(*ui.Context, string, Tone) ui.Element
-func frostui.PillTabs(*ui.Context, *int, []Tab) ui.Element
-func frostui.Pipeline(*ui.Context, []Stage) ui.Element
-func frostui.PrimaryButton(*ui.Context, string) ui.Element
-func frostui.PrimaryIconButton(*ui.Context, string, string) ui.Element
-func frostui.Problem(*ui.Context, string) ui.Element
-func frostui.QuietIconButton(*ui.Context, string, string) ui.Element
+func frostui.PaletteField(*Palette) ui.Element
+func frostui.Panel(*ui.Theme) s.Color
+func frostui.Pill(string, Tone) ui.Element
+func frostui.PillTabs(*ui.Signal[int], []Tab) ui.Element
+func frostui.Pipeline([]Stage) ui.Element
+func frostui.PrimaryButton[V ui.StringValue](V) ui.Element
+func frostui.PrimaryIconButton(string, string) ui.Element
+func frostui.Problem(string) ui.Element
+func frostui.QuietIconButton(string, string) ui.Element
 func frostui.Rank[T any]([]T, string, int, func(T) string) []T
-func frostui.RowDivider(*ui.Context) ui.Element
+func frostui.RowDivider() ui.Element
 func frostui.RunSummary([]*Job) string
 func frostui.SanitizeMailto(string) (string, error)
-func frostui.Section(*ui.Context, string, string, string, func())
-func frostui.SectionHeader(*ui.Context, SectionHead) ui.Element
-func frostui.SegmentBar(*ui.Context, string, float64, []Segment, func(Segment) string) ui.Element
-func frostui.SelectRow(*ui.Context, string, string, *string, []string) ui.Element
+func frostui.Section(string, string, string, func())
+func frostui.SectionHeader(SectionHead) ui.Element
+func frostui.SegmentBar(string, float64, []Segment, func(Segment) string) ui.Element
+func frostui.SelectRow(string, string, *ui.Signal[string], []string) ui.Element
 func frostui.SetAppID(string, string) error
 func frostui.SetIcons(*Icons)
-func frostui.Shortcut(*ui.Context, ...string) ui.Element
-func frostui.ShortcutsBody([]ShortcutEntry) func(c *ui.Context)
-func frostui.ShowActionToast(*ui.Context, ActionToast) string
+func frostui.Shortcut(...string) ui.Element
+func frostui.ShortcutsBody([]ShortcutEntry) func()
+func frostui.ShowActionToast(ActionToast) string
 func frostui.SoftSelection(*ui.Theme) *ui.Theme
-func frostui.SquareAvatar(*ui.Context, string, float32) ui.Element
+func frostui.SquareAvatar(string, float32) ui.Element
 func frostui.StateOf(*Job) StepState
-func frostui.StepDots(*ui.Context, int, int) ui.Element
-func frostui.StepTile(*ui.Context, Tile) ui.Element
-func frostui.Strong(*ui.Context, string) ui.Element
-func frostui.SwitchRow(*ui.Context, string, string, *bool) ui.Element
+func frostui.StepDots(int, int) ui.Element
+func frostui.StepTile(Tile) ui.Element
+func frostui.Strong[V ui.StringValue](V) ui.Element
+func frostui.SwitchRow(string, string, *ui.Signal[bool]) ui.Element
 func frostui.Text([]Line) string
-func frostui.TextRow(*ui.Context, string, string, *string) ui.Element
-func frostui.TextSize(*ui.Context, float32) float32
-func frostui.TileGrid(*ui.Context) ui.Element
-func frostui.Title(*ui.Context, string) ui.Element
-func frostui.ToggleTile(*ui.Context, string, string, string, bool, bool) bool
-func frostui.ToneColor(*ui.Theme, Tone) ui.Color
-func frostui.ToneFill(*ui.Theme, Tone) ui.Color
-func frostui.ToneLine(*ui.Theme, Tone) ui.Color
-func frostui.Toned(*ui.Context, string, Tone) ui.Element
-func frostui.TopToasts(*ui.Context, string)
+func frostui.TextRow(string, string, *ui.Signal[string]) *ui.TextInputElement
+func frostui.TextSize(float32) float32
+func frostui.TileGrid() ui.Element
+func frostui.Title[V ui.StringValue](V) ui.Element
+func frostui.ToggleTile(string, string, string, bool, bool, func()) ui.Element
+func frostui.ToneColor(*ui.Theme, Tone) s.Color
+func frostui.ToneFill(*ui.Theme, Tone) s.Color
+func frostui.ToneLine(*ui.Theme, Tone) s.Color
+func frostui.Toned[V ui.StringValue](V, Tone) ui.Element
+func frostui.TopToasts(string)
 func frostui.TrayHosted() bool
-func frostui.VersionChange(*ui.Context, string, string) ui.Element
+func frostui.VersionChange(string, string) ui.Element
 func frostuitest.NewLoop() *Loop
 method (*CommandTable) frostui.Add(...Command)
-method (*CommandTable) frostui.Bind(*ui.Context)
-method (*CommandTable) frostui.BindKeys(*ui.Context, []KeyBinding, func())
+method (*CommandTable) frostui.Bind()
+method (*CommandTable) frostui.BindKeys([]KeyBinding, func())
 method (*CommandTable) frostui.Command(string) (Command, bool)
 method (*CommandTable) frostui.Commands() []Command
 method (*CommandTable) frostui.Enabled(string) (bool, string)
 method (*CommandTable) frostui.Menu(...string) func(m *ui.Menu)
 method (*CommandTable) frostui.MenuItem(*ui.Menu, string) *ui.MenuItem
 method (*CommandTable) frostui.Remove(...string)
+method (*CommandTable) frostui.Rev() uint64
 method (*CommandTable) frostui.Run(string) bool
 method (*CommandTable) frostui.Shortcuts() []ShortcutEntry
 method (*CommandTable) frostui.Tooltip(string) string
@@ -477,19 +470,29 @@ method (*Console) frostui.Addf(Level, string, string, ...any)
 method (*Console) frostui.Clear()
 method (*Console) frostui.Counts() (int, int)
 method (*Console) frostui.Lines(*LevelSet, string) []Line
+method (*Console) frostui.Rev() uint64
 method (*Console) frostui.Seq() uint64
 method (*Console) frostui.SetNotify(func())
+method (*Console) frostui.SetPost(func(func()))
 method (*Console) frostui.Writer(Level, string) *ConsoleWriter
-method (*ConsoleView) frostui.View(*ui.Context, *Console)
+method (*ConsoleView) frostui.IsOpen() bool
+method (*ConsoleView) frostui.Levels() LevelSet
+method (*ConsoleView) frostui.Query() string
+method (*ConsoleView) frostui.SetLevels(LevelSet)
+method (*ConsoleView) frostui.SetOpen(bool)
+method (*ConsoleView) frostui.SetQuery(string)
+method (*ConsoleView) frostui.View(*Console)
 method (*ConsoleWriter) frostui.Write([]byte) (int, error)
 method (*Dialogs) frostui.Ask(Confirm)
 method (*Dialogs) frostui.Showing() bool
-method (*Dialogs) frostui.View(*ui.Context)
+method (*Dialogs) frostui.View()
 method (*DiffView) frostui.SetPatch(string)
-method (*DiffView) frostui.View(*ui.Context) ui.Element
+method (*DiffView) frostui.View() ui.Element
 method (*Icons) frostui.Get(string) *ui.SVG
-method (*Info) frostui.Show(string, func(c *ui.Context))
-method (*Info) frostui.View(*ui.Context)
+method (*Info) frostui.Close()
+method (*Info) frostui.Show(string, func())
+method (*Info) frostui.Showing() bool
+method (*Info) frostui.View()
 method (*Jobs) frostui.Batch() (int, int)
 method (*Jobs) frostui.BatchFraction() float64
 method (*Jobs) frostui.BatchJobs() []*Job
@@ -502,6 +505,7 @@ method (*Jobs) frostui.Find(string, string) *Job
 method (*Jobs) frostui.History() []*Job
 method (*Jobs) frostui.Pending(string, string) bool
 method (*Jobs) frostui.Queued() []*Job
+method (*Jobs) frostui.Rev() uint64
 method (*Jobs) frostui.Stopping() bool
 method (*LevelSet) frostui.Has(Level) bool
 method (*LevelSet) frostui.Toggle(Level)
@@ -512,27 +516,44 @@ method (*Loop) frostuitest.Ran() int
 method (*Loop) frostuitest.RunUntil(testing.TB, func() bool)
 method (*Loop) frostuitest.Settle(time.Duration)
 method (*Palette) frostui.Command() Command
+method (*Palette) frostui.Hide()
+method (*Palette) frostui.Query() string
 method (*Palette) frostui.RunPending()
+method (*Palette) frostui.SetQuery(string)
 method (*Palette) frostui.Show()
 method (*Palette) frostui.ShowSource(string)
+method (*Palette) frostui.Showing() bool
 method (*Palette) frostui.ShownSource() string
-method (*Palette) frostui.View(*ui.Context, []Command)
+method (*Palette) frostui.View(func() []Command)
 method (*PaletteQuery) frostui.Context() context.Context
 method (*PaletteQuery) frostui.Reply([]PaletteItem) bool
 method (*PaletteQuery) frostui.Stale() bool
 method (*PaneShell) frostui.ConsoleCommand() Command
-method (*PaneShell) frostui.View(*ui.Context, PaneFrame)
+method (*PaneShell) frostui.ConsoleHeight() float32
+method (*PaneShell) frostui.SetConsoleHeight(float32)
+method (*PaneShell) frostui.View(PaneFrame)
+method (*Panes) frostui.Layout() PaneLayout
 method (*Panes) frostui.SetCollapsed(string, bool)
+method (*Panes) frostui.SetLayout(PaneLayout)
 method (*Panes) frostui.Shown(string) bool
 method (*Panes) frostui.Toggle(string)
-method (*Panes) frostui.View(*ui.Context, []Pane) ui.Element
+method (*Panes) frostui.View(func() []Pane) ui.Element
 method (*Progress) frostui.Log(Level, string, ...any)
 method (*Progress) frostui.Set(float64, string)
-method (*Settings) frostui.Dialog(*ui.Context, string, []SettingsPage)
+method (*Settings) frostui.Dialog(string, []SettingsPage)
+method (*Settings) frostui.Hide()
+method (*Settings) frostui.Query() string
+method (*Settings) frostui.Select(string)
+method (*Settings) frostui.Selected() string
+method (*Settings) frostui.SetQuery(string)
 method (*Settings) frostui.Show(string)
-method (*Settings) frostui.View(*ui.Context, []SettingsPage) ui.Element
+method (*Settings) frostui.Showing() bool
+method (*Settings) frostui.View([]SettingsPage) ui.Element
 method (*Shell) frostui.ConsoleCommand() Command
-method (*Shell) frostui.View(*ui.Context, Frame)
+method (*Shell) frostui.Select(string)
+method (*Shell) frostui.Selected() string
+method (*Shell) frostui.SelectedSignal() *ui.Signal[string]
+method (*Shell) frostui.View(Frame)
 method (*SourceList[K]) frostui.ClearSelection()
 method (*SourceList[K]) frostui.CollapseAll()
 method (*SourceList[K]) frostui.ExpandAll()
@@ -546,12 +567,13 @@ method (*SourceList[K]) frostui.Selected() (K, string, bool)
 method (*SourceList[K]) frostui.SetOpen(string, K, bool)
 method (*SourceList[K]) frostui.SetSectionOpen(string, bool)
 method (*SourceList[K]) frostui.StartRename(string, K)
-method (*SourceList[K]) frostui.View(*ui.Context, []SourceSection[K]) ui.Element
+method (*SourceList[K]) frostui.View(func() []SourceSection[K]) ui.Element
 method (*Tray) frostui.CloseToTray(*mygo.CloseEvent, bool) bool
 method (*Tray) frostui.Destroy()
 method (*Tray) frostui.SetDot(bool)
 method (*Tray) frostui.SetItems([]TrayItem)
 method (*Tray) frostui.SetStatus(string)
+method (*Waker) frostui.Rev() uint64
 method (*Waker) frostui.Wake()
 method (Command) frostui.Resolve() Command
 method (JobState) frostui.Ended() bool
@@ -561,11 +583,12 @@ method (Opener) frostui.CheckFile(string) (string, error)
 method (Opener) frostui.CheckURL(string) (string, error)
 method (Opener) frostui.OpenFile(string) error
 method (Opener) frostui.OpenURL(string) error
-method (ThemeColors) frostui.Fill(Tone) ui.Color
-method (ThemeColors) frostui.Line(Tone) ui.Color
+method (ThemeColors) frostui.Fill(Tone) s.Color
+method (ThemeColors) frostui.Line(Tone) s.Color
 type frostui.About struct
 type frostui.ActionToast struct
 type frostui.Brand struct
+type frostui.CodeText struct
 type frostui.Command struct
 type frostui.CommandItem struct
 type frostui.CommandTable struct

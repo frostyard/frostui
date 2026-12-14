@@ -34,7 +34,7 @@ func main() {
 	d := newDemo(p.post)
 	d.quit = mygo.App.Quit
 	// The first connection takes a moment, to show the connecting screen.
-	d.conn.State = frostui.Connecting
+	d.setConnection(frostui.Connecting, "")
 	time.AfterFunc(1500*time.Millisecond, func() { p.post(d.connected) })
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
