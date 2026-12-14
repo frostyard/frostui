@@ -487,3 +487,45 @@ func TestNotesMoveAndRenameInTheTree(t *testing.T) {
 		t.Errorf("title = %q", d.notes[0].title)
 	}
 }
+
+// The palette's note results come under a heading of their own, not the
+// name of a command group: under a second "Notes" the section, cut by the
+// list's end, read as an empty duplicate. Scrolled, its notes show.
+func TestPaletteNotesHaveTheirOwnHeading(t *testing.T) {
+	loop := frostuitest.NewLoop()
+	d := newDemo(loop.Post)
+	tt := ui.NewTester(d.view, 1000, 680)
+	tt.Frame()
+	d.palette.Show()
+	// The tree shows the titles too: wait for the palette's own rows.
+	loop.RunUntil(t, func() bool {
+		tt.Frame()
+		_, ok := tt.AccessByRole(ui.RoleListItem, "Reading list, Projects")
+		return ok
+	})
+	headings := map[string]int{}
+	for _, cmd := range d.table.Commands() {
+		headings[cmd.Group] = 0
+	}
+	var list ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleList {
+			list = a.Bounds
+		}
+		if _, ok := headings[a.Name]; ok && a.Role == ui.RoleListItem {
+			headings[a.Name]++
+		}
+	}
+	for name, n := range headings {
+		if n > 1 {
+			t.Errorf("%d palette rows named %q: a source's heading repeats a command group", n, name)
+		}
+	}
+	tt.Scroll(ui.Point{X: list.X + list.W/2, Y: list.Y + list.H/2}, 0, 400)
+	tt.Frame()
+	for _, name := range []string{"Vault", "Garden plan, Projects", "Reading list, Projects"} {
+		if a, ok := tt.AccessByRole(ui.RoleListItem, name); !ok || a.Offscreen {
+			t.Errorf("scrolled to its end, the palette does not show %q: %+v, %v", name, a, ok)
+		}
+	}
+}

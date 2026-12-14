@@ -501,7 +501,9 @@ func setting(st Setting) {
 func (s *Settings) Dialog(title string, pages []SettingsPage) {
 	s.init()
 	ui.Dialog(s.open, func(panel ui.Element) {
-		panel.Style(style.Width(760), style.Height(540), style.Align(style.Stretch)).Label(title)
+		// Its own width, past the 560 the dialog look caps a panel at:
+		// in a narrower card a text row's field squeezes its title.
+		panel.Style(style.Width(760), style.MaxWidth(style.Percent(100)), style.Height(540), style.Align(style.Stretch)).Label(title)
 		ui.Row().Style(style.Align(style.Center), style.Padding(0, 0, SpaceM, 0)).Children(func() {
 			ui.Text(title).Style(textSize(18), style.FontWeight(style.Bold), style.Grow(1))
 			IconButton("window-close", "Close").OnClick(s.Hide)

@@ -273,7 +273,7 @@ func (d *demo) openLink(raw string) {
 // noteSource finds notes by title on a worker, and posts them back.
 func (d *demo) noteSource() frostui.PaletteSource {
 	type found struct{ id, title, folder string }
-	return frostui.PaletteSource{ID: "notes", Title: "Notes", Placeholder: "Find a note", Limit: 5, Query: func(q *frostui.PaletteQuery) {
+	return frostui.PaletteSource{ID: "notes", Title: "Vault", Placeholder: "Find a note", Limit: 5, Query: func(q *frostui.PaletteQuery) {
 		all := make([]found, len(d.notes))
 		for i, n := range d.notes {
 			all[i] = found{n.id, n.title, n.folder}
