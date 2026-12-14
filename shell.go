@@ -60,6 +60,8 @@ type Shell struct {
 
 	selected *ui.Signal[string]
 	split    *ui.Signal[float32]
+	// trailW follows the width of the top bar's trailing controls.
+	trailW *measured
 }
 
 // Frame is what the app gives the shell. View reads its plain fields
@@ -102,6 +104,7 @@ func (s *Shell) signals() {
 	if s.selected == nil {
 		s.selected = ui.NewSignal("")
 		s.split = ui.NewSignal[float32](36)
+		s.trailW = newMeasured()
 	}
 }
 
@@ -186,10 +189,6 @@ func (s *Shell) View(f Frame) {
 	s.Palette.View(cmds)
 }
 
-// compactShellBelow is the window width under which the top bar shows the
-// palette's compact button in place of its field.
-const compactShellBelow = RailWidth + paletteFieldLeast + 4*SpaceM + 2*SpaceL + 160
-
 // topBar makes the brand, the palette field and the trailing controls.
 // The brand and the trailing controls keep their size: the field gives
 // way, down to its least width, and to its compact button in a narrow
@@ -197,7 +196,16 @@ const compactShellBelow = RailWidth + paletteFieldLeast + 4*SpaceM + 2*SpaceL + 
 func (s *Shell) topBar(f Frame) {
 	c := ui.Current()
 	size := c.Size()
-	ui.Row().Style(style.Height(TopBarHeight), titleBarPadding(c.TitleBar()), style.Gap(SpaceM), style.Align(style.Center), style.Background(themed(Chrome))).DragWindow().Children(func() {
+	tb := c.TitleBar()
+	// The room left for the field, between the window controls, the
+	// brand and the trailing controls; under its least width, it is drawn
+	// compact.
+	compact := func() bool {
+		b := tb.Get()
+		room := size.Get().Width - 2*SpaceL - b.Left - b.Right - (RailWidth - SpaceL) - 4*SpaceM - s.trailW.w()
+		return fieldWidth(room, paletteFieldWidth, paletteFieldLeast) == 0
+	}
+	ui.Row().Style(style.Height(TopBarHeight), titleBarPadding(tb), style.Gap(SpaceM), style.Align(style.Center), style.Background(themed(Chrome))).DragWindow().Children(func() {
 		ui.Row().Style(style.Width(RailWidth-SpaceL), style.NoShrink(true), style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(30), style.Height(30), style.Radius(4), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.Accent)).Children(func() {
 				if s.Brand.Logo != nil {
@@ -212,7 +220,7 @@ func (s *Shell) topBar(f Frame) {
 			})
 		})
 		ui.Spacer()
-		ui.Show(func() bool { return size.Get().Width >= compactShellBelow }, func() {
+		ui.Show(func() bool { return !compact() }, func() {
 			// Looks like a search field and opens the palette.
 			ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Grow(1), style.Basis(0), style.MaxWidth(paletteFieldWidth), style.MinWidth(paletteFieldLeast),
 				style.Height(32), style.Padding(0, 10), style.Gap(SpaceS), style.Radius(RadiusChip), style.Align(style.Center),
@@ -229,7 +237,9 @@ func (s *Shell) topBar(f Frame) {
 			paletteButton(&s.Palette)
 		})
 		ui.Spacer()
-		ui.Row().Style(style.NoShrink(true), style.Gap(SpaceXS), style.Align(style.Center)).Children(func() {
+		trail := ui.Row().Style(style.NoShrink(true), style.Gap(SpaceXS), style.Align(style.Center))
+		s.trailW.of(trail)
+		trail.Children(func() {
 			if f.Actions != nil {
 				f.Actions()
 			}

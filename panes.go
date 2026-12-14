@@ -338,34 +338,86 @@ func (p *Panes) view(panes func() []Pane, bar segmentFunc) ui.Element {
 }
 
 // chain lays out panes lo to hi, which hold the flexible pane: a split
-// for the pane at either end, nested around the rest.
-func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) {
+// for the pane at either end, nested around the rest. It returns the box
+// it made.
+func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) ui.Element {
 	fill := []s.Attr{s.Width(s.Fill), s.Height(s.Fill)}
+	var pane, rest ui.Element
 	switch {
 	case lo < flex:
 		pn := panes[lo]
-		rest := func() { p.chain(panes, flex, lo+1, hi, bar) }
-		lim := ui.SplitLimits{FirstMin: paneMin(pn), FirstMax: pn.Max, SecondMin: paneMin(panes[flex])}
-		ui.Split(p.width(pn), func() { p.column(panes, lo, bar) }, rest).
-			Reset(defaultPane(pn)).Limits(lim).
-			Collapsed(func() bool { return !p.Shown(pn.ID) }).
-			Style(fill...)
+		sp := ui.Split(p.width(pn), func() { pane = p.column(panes, lo, bar) },
+			func() { rest = p.chain(panes, flex, lo+1, hi, bar) }).
+			Reset(defaultPane(pn)).
+			Collapsed(func() bool { return !p.Shown(pn.ID) })
+		// The rest keeps the minimums of the panes in it that show.
+		ui.Watch(func() float32 { return p.restMin(panes, lo+1, hi) }, func(least, _ float32) {
+			sp.Limits(ui.SplitLimits{FirstMin: paneMin(pn), FirstMax: pn.Max, SecondMin: least})
+		})
+		p.edgeKeys(sp, pn, lo+1, hi, panes, &pane, &rest, false)
+		return sp.Style(fill...)
 	case hi > flex:
 		pn := panes[hi]
-		rest := func() { p.chain(panes, flex, lo, hi-1, bar) }
-		lim := ui.SplitLimits{SecondMin: paneMin(pn), SecondMax: pn.Max, FirstMin: paneMin(panes[flex])}
-		ui.Split(p.width(pn), rest, func() { p.column(panes, hi, bar) }).Second().
-			Reset(defaultPane(pn)).Limits(lim).
-			Collapsed(func() bool { return !p.Shown(pn.ID) }).
-			Style(fill...)
+		sp := ui.Split(p.width(pn), func() { rest = p.chain(panes, flex, lo, hi-1, bar) },
+			func() { pane = p.column(panes, hi, bar) }).Second().
+			Reset(defaultPane(pn)).
+			Collapsed(func() bool { return !p.Shown(pn.ID) })
+		ui.Watch(func() float32 { return p.restMin(panes, lo, hi-1) }, func(least, _ float32) {
+			sp.Limits(ui.SplitLimits{SecondMin: paneMin(pn), SecondMax: pn.Max, FirstMin: least})
+		})
+		p.edgeKeys(sp, pn, lo, hi-1, panes, &rest, &pane, true)
+		return sp.Style(fill...)
 	default:
-		p.column(panes, flex, bar)
+		return p.column(panes, flex, bar)
 	}
+}
+
+// restMin is the least room panes from to to take, those of them that
+// show with the dividers between them. It is tracked.
+func (p *Panes) restMin(panes []Pane, from, to int) float32 {
+	sh := p.shown(panes)
+	var need, n float32
+	for i := from; i <= to; i++ {
+		if sh[i] {
+			need += paneMin(panes[i])
+			n++
+		}
+	}
+	return need + max(n-1, 0)
+}
+
+// edgeKeys moves the divider of sp to either end with Home and End, as
+// the arrows move it a step: Home to the start, End to the end. pn is
+// the pane the split sizes, second when it is the split's second pane,
+// and from to to the panes in the rest. first and second are the split's
+// panes, whose keys are their own.
+func (p *Panes) edgeKeys(sp *ui.SplitElement, pn Pane, from, to int, panes []Pane, first, second *ui.Element, sized bool) {
+	room := sp.Size()
+	sp.OnKey(func(k ui.KeyEvent) bool {
+		if k.Mods != 0 || k.Key != ui.KeyHome && k.Key != ui.KeyEnd {
+			return false
+		}
+		if !sp.FocusWithin() || first.FocusWithin() || second.FocusWithin() {
+			return false
+		}
+		least := paneMin(pn)
+		most := room.Peek().Width - 1 - ui.Untrack(func() float32 { return p.restMin(panes, from, to) })
+		if pn.Max > 0 {
+			most = min(most, pn.Max)
+		}
+		most = max(most, least)
+		w := least
+		if (k.Key == ui.KeyEnd) != sized {
+			w = most
+		}
+		p.width(pn).Set(w)
+		return true
+	})
 }
 
 // column draws pane i: its top-bar segment, when bar is set, over its
 // content.
-func (p *Panes) column(panes []Pane, i int, bar segmentFunc) {
+func (p *Panes) column(panes []Pane, i int, bar segmentFunc) ui.Element {
 	pn := panes[i]
 	col := ui.Column().Key(pn.ID).Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Overflow(s.Clip))
 	p.cols[pn.ID] = col.Size()
@@ -381,6 +433,7 @@ func (p *Panes) column(panes []Pane, i int, bar segmentFunc) {
 			body.Children(pn.Content)
 		}
 	})
+	return col
 }
 
 // lastShown returns the width of the last pane shown, as last laid out,

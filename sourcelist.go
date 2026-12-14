@@ -554,6 +554,32 @@ func (s *SourceList[K]) rowOf(target sourceKey[K]) int {
 	return at
 }
 
+// holds reports whether k's section holds k, at any depth, shown or not.
+func (s *SourceList[K]) holds(k sourceKey[K]) bool {
+	sec := s.section(k.section)
+	if sec == nil || k.header {
+		return sec != nil
+	}
+	seen := map[K]bool{}
+	var find func(items []K) bool
+	find = func(items []K) bool {
+		for _, it := range items {
+			if it == k.item {
+				return true
+			}
+			if s.Children == nil || seen[it] {
+				continue
+			}
+			seen[it] = true
+			if find(s.Children(it)) {
+				return true
+			}
+		}
+		return false
+	}
+	return find(sec.Items)
+}
+
 // rows returns the rows the tree shows, in order, untracked.
 func (s *SourceList[K]) rows() []sourceKey[K] {
 	var out []sourceKey[K]
@@ -613,6 +639,20 @@ func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
 			s.sel.Set(prev)
 		case !k.none && s.OnSelect != nil:
 			s.OnSelect(k.item)
+		}
+	})
+	// A choice no section holds any more, open or closed, is forgotten,
+	// which OnSelect does not hear of.
+	ui.Watch(func() bool {
+		k := s.sel.Get()
+		if k.none {
+			return true
+		}
+		sections()
+		return ui.Untrack(func() bool { return s.rowOf(k) >= 0 || s.holds(k) })
+	}, func(ok, _ bool) {
+		if !ok {
+			s.choose(noRow[K]())
 		}
 	})
 	// A rename whose row is gone ends without a call: the field that

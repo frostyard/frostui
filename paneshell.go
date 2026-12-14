@@ -327,22 +327,20 @@ func (s *PaneShell) topBar(f PaneFrame) {
 func (s *PaneShell) segment(f PaneFrame, pn Pane, at segment) {
 	c := ui.Current()
 	tb := c.TitleBar()
-	rtl := c.Direction() == ui.RightToLeft
+	// Read in the bindings, so that the bar follows the direction.
+	rtl := func() bool { return c.Direction() == ui.RightToLeft }
 	row := ui.Row().Style(style.Height(TopBarHeight), style.NoShrink(true), style.Gap(SpaceXS), style.Align(style.Center),
 		style.Background(themed(Chrome)), style.Overflow(style.Clip)).DragWindow()
 	size := row.Size()
 	row.Style(style.Padding(func() style.Edges {
-		start, end := barEdges(tb, rtl)
+		start, end := barEdges(tb, rtl())
 		lead := float32(SpaceM)
 		if at.first() {
 			lead += start
 		}
 		under := s.endW.w() + SpaceXS + SpaceM + end - at.after()
 		trail := max(min(under, size.Get().Width-lead), SpaceM)
-		if rtl {
-			return style.Pad(0, lead, 0, trail)
-		}
-		return style.Pad(0, trail, 0, lead)
+		return style.Pad(0, trail, 0, lead).Logical()
 	}))
 	row.Children(func() {
 		if f.SidebarPane != "" {
@@ -366,24 +364,20 @@ func (s *PaneShell) segment(f PaneFrame, pn Pane, at segment) {
 func (s *PaneShell) barEnd(f PaneFrame) {
 	c := ui.Current()
 	tb := c.TitleBar()
-	rtl := c.Direction() == ui.RightToLeft
+	// Read in the bindings, so that the end follows the direction.
+	rtl := func() bool { return c.Direction() == ui.RightToLeft }
 	inset := func() float32 {
-		_, end := barEdges(tb, rtl)
+		_, end := barEdges(tb, rtl())
 		return SpaceM + end
 	}
-	row := ui.Row().Key("bar-end").Style(style.Position(style.Absolute), style.Top(0), style.Height(TopBarHeight), style.Gap(SpaceXS),
+	row := ui.Row().Key("bar-end").Style(style.Position(style.Absolute), style.Top(0), style.InsetEnd(inset), style.Height(TopBarHeight), style.Gap(SpaceXS),
 		style.Align(style.Center), style.Background(themed(Chrome)), style.ZIndex(1)).DragWindow()
-	if rtl {
-		row.Style(style.Left(inset))
-	} else {
-		row.Style(style.Right(inset))
-	}
 	s.endW.of(row)
 	// The room left for the field: the last segment less its start, the
 	// gap before the end, the trailing controls with the gap before them,
 	// and the room by the window controls.
 	width := func() float32 {
-		start, end := barEdges(tb, rtl)
+		start, end := barEdges(tb, rtl())
 		last, alone := s.Panes.lastShown()
 		lead := float32(SpaceM)
 		if alone {

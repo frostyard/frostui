@@ -45,12 +45,29 @@ func mailList() *SourceList[string] {
 }
 
 func listTester(l *SourceList[string], sections []SourceSection[string]) *ui.Tester {
+	return listTesterOf(l, sectionsOf(sections).Get)
+}
+
+// listTesterOf draws l with the sections that sections returns.
+func listTesterOf(l *SourceList[string], sections func() []SourceSection[string]) *ui.Tester {
 	return ui.NewTester(func() {
 		Adapt()
 		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
 			l.View(sections).Style(s.Grow(1))
 		})
 	}, 700, 640)
+}
+
+// sectionsOf holds sections in a signal, which a test sets to change them.
+func sectionsOf[K comparable](sections []SourceSection[K]) *ui.Signal[[]SourceSection[K]] {
+	return ui.NewSignalFunc(sections, nil)
+}
+
+// withItems returns sections with section i holding items.
+func withItems(sections []SourceSection[string], i int, items ...string) []SourceSection[string] {
+	sections = slices.Clone(sections)
+	sections[i].Items = items
+	return sections
 }
 
 func TestSourceListShowsSectionsAndRows(t *testing.T) {
@@ -88,7 +105,7 @@ func TestSourceListRowShowsItsTooltipOnHover(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Projects row in %q", tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	if !tt.HasText("Repositories: frostyard/snow") {
@@ -104,7 +121,7 @@ func hoverText(t *testing.T, tt *ui.Tester, text string) []string {
 	if !ok {
 		t.Fatalf("no %q in %q", text, tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	return tt.Texts()
@@ -183,8 +200,8 @@ func TestSourceListF2WhileRenamingKeepsTheDraft(t *testing.T) {
 	tt.Type("Junk")
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
-	if l.draft != "Junk" {
-		t.Errorf("draft = %q after F2 in the field", l.draft)
+	if l.draft.Peek() != "Junk" {
+		t.Errorf("draft = %q after F2 in the field", l.draft.Peek())
 	}
 }
 
@@ -271,12 +288,12 @@ func TestSourceListKeepsTheChoiceThroughAClosedSection(t *testing.T) {
 
 func TestSourceListForgetsAChoiceThatIsGone(t *testing.T) {
 	l := mailList()
-	sections := mailSections()
-	tt := listTester(l, sections)
+	sections := sectionsOf(mailSections())
+	tt := listTesterOf(l, sections.Get)
 	if err := tt.Click("Spam"); err != nil {
 		t.Fatal(err)
 	}
-	sections[1].Items = []string{"Inbox", "Projects"}
+	sections.Set(withItems(sections.Peek(), 1, "Inbox", "Projects"))
 	tt.Frame()
 	tt.Frame()
 	if item, _, ok := l.Selected(); ok {
@@ -375,7 +392,6 @@ func TestSourceListBuildsContextMenus(t *testing.T) {
 	l := mailList()
 	got := ""
 	l.Menu = func(m *ui.Menu, item, section string) {
-		// TODO(mygo 1.0): this handler changes got, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item("Empty " + item).OnClick(func() {
 			got = section + "/" + item
 		})
@@ -406,14 +422,14 @@ func dragTo(t *testing.T, tt *ui.Tester, from, to string, hold func()) {
 		t.Fatalf("cannot find %q or %q in %q", from, to, tt.Texts())
 	}
 	ax, ay, bx, by := a.X+a.W/2, a.Y+a.H/2, b.X+b.W/2, b.Y+b.H/2
-	tt.Press(ax, ay)
-	tt.Move(ax+8, ay+8)
-	tt.Move(bx, by)
+	tt.PressButton(ui.Point{X: ax, Y: ay}, 0, 1)
+	tt.MoveTo(ui.Point{X: ax + 8, Y: ay + 8})
+	tt.MoveTo(ui.Point{X: bx, Y: by})
 	tt.Frame()
 	if hold != nil {
 		hold()
 	}
-	tt.Release(bx, by)
+	tt.ReleaseButton(ui.Point{X: bx, Y: by}, 0)
 	tt.Frame()
 }
 
@@ -434,7 +450,7 @@ func TestSourceListTakesDrops(t *testing.T) {
 	tt := ui.NewTester(func() {
 		Adapt()
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-			ui.Column().Style(s.Width(280), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
+			ui.Column().Style(s.Width(280), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
 			ui.Box().Style(s.Width(120), s.Height(40)).Drag(message{"Hello"}).Children(func() { ui.Text("A message") })
 		})
 	}, 700, 640)
@@ -554,13 +570,13 @@ func TestSourceListRenameEndsWhenItsRowGoes(t *testing.T) {
 	var renamed, activated []string
 	l.Rename = func(item, name string) { renamed = append(renamed, item+"="+name) }
 	l.OnActivate = func(item string, _ ui.Modifiers) { activated = append(activated, item) }
-	sections := mailSections()
-	tt := listTester(l, sections)
+	sections := sectionsOf(mailSections())
+	tt := listTesterOf(l, sections.Get)
 	l.StartRename("work", "Spam")
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("Junk")
-	sections[1].Items = []string{"Inbox", "Projects"}
+	sections.Set(withItems(sections.Peek(), 1, "Inbox", "Projects"))
 	tt.Frame()
 	tt.Frame()
 	if l.Renaming() {
@@ -610,14 +626,13 @@ func TestSourceListRenameEndsWhenTheFocusLeaves(t *testing.T) {
 	l := mailList()
 	var renamed []string
 	l.Rename = func(_, name string) { renamed = append(renamed, name) }
-	other := ""
+	other := ui.NewSignal("")
 	sections := mailSections()
 	tt := ui.NewTester(func() {
 		Adapt()
 		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep other in a *ui.Signal and pass it
-			ui.TextInput(&other).Label("Other")
-			l.View(sections).Style(s.Grow(1))
+			ui.TextInput(other).Label("Other")
+			l.View(sectionsOf(sections).Get).Style(s.Grow(1))
 		})
 	}, 700, 640)
 	l.StartRename("work", "Spam")
@@ -638,16 +653,16 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
 	}
 	l := mailList()
-	var other string
+	other := ui.NewSignal("")
 	var selected, muted s.Color
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		Adapt()
-		selected, muted = ColorsOf(c.Theme()).SelectedText, s.Palette.TextMuted
+		// The palette's colors are the theme's: resolved, they are what shows.
+		selected, muted = c.Theme().Resolve(ColorsOf(c.Theme()).SelectedText), c.Theme().Resolve(s.Palette.TextMuted)
 		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep other in a *ui.Signal and pass it
-			ui.TextInput(&other).Label("Other")
-			l.View(mailSections()).Style(s.Grow(1))
+			ui.TextInput(other).Label("Other")
+			l.View(mailSections).Style(s.Grow(1))
 		})
 	}, 700, 640)
 	colorInTag := func(want s.Color) bool {
@@ -659,8 +674,7 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 		for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
 			for x := int(rect.X); x < int(rect.X+rect.W); x++ {
 				p := frame.RGBAAt(x, y)
-				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-				if colorDistance(s.Color{R: p.R, G: p.G, B: p.B}, want) <= 5 {
+				if colorDistance(s.RGB(p.R, p.G, p.B), want) <= 5 {
 					return true
 				}
 			}
@@ -747,13 +761,12 @@ func TestSourceListBuildsOnlyTheRowsInView(t *testing.T) {
 	sections := []SourceSection[int]{{ID: "v", Title: "Vault", Items: items}}
 	tt := ui.NewTester(func() {
 		Adapt()
-		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
 	}, 700, 420)
-	tt.Frame()
-	rows = 0
+	// The view runs once: the rows it builds are those it asked for.
 	tt.Frame()
 	if rows == 0 || rows > 500 {
-		t.Errorf("a frame asked for %d rows of 10000", rows)
+		t.Errorf("the list asked for %d rows of 10000", rows)
 	}
 	l.Select("v", 9000)
 	tt.Frame()
@@ -770,7 +783,7 @@ func TestSourceListClickIsIndependentOfKeyboardSelection(t *testing.T) {
 	if err := tt.Click("Inbox"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Move(1000, 1000)
+	tt.MoveTo(ui.Point{X: 1000, Y: 1000})
 	tt.Key(0, ui.KeyDown)
 	if !slices.Equal(clicked, []string{"Inbox"}) {
 		t.Fatalf("clicks %v", clicked)
@@ -813,16 +826,16 @@ func TestSourceListMiddleClick(t *testing.T) {
 				t.Fatal("no Inbox")
 			}
 			x, y := r.X+r.W/2, r.Y+r.H/2
-			tt.PressButton(2, x, y)
+			tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 			if clicked != "" {
 				t.Fatal("middle press activated before release")
 			}
 			switch ending {
 			case "inside":
-				tt.ReleaseButton(2, x, y)
+				tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 			case "outside":
-				tt.Move(600, 620)
-				tt.ReleaseButton(2, 600, 620)
+				tt.MoveTo(ui.Point{X: 600, Y: 620})
+				tt.ReleaseButton(ui.Point{X: 600, Y: 620}, 2)
 			case "canceled":
 				tt.CancelPress()
 			}
@@ -869,7 +882,7 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	l.OnMiddleClick = func(item string, _ ui.Modifiers) { clicked = append(clicked, item) }
 	tt := ui.NewTester(func() {
 		Adapt()
-		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sectionsOf(sections).Get).Style(s.Grow(1)) })
 	}, 700, 420)
 	if err := tt.Click("Ideas"); err != nil {
 		t.Fatal(err)
@@ -886,11 +899,11 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 		return r.X + r.W/2, r.Y + r.H/2
 	}
 	for cycle := range 5 {
-		tt.Scroll(140, 200, 0, 40000)
+		tt.Scroll(ui.Point{X: 140, Y: 200}, 0, 40000)
 		if tt.HasText("Note 3") || tt.HasText("Today") {
 			t.Fatalf("cycle %d: the list did not scroll far down: %q", cycle, tt.Texts())
 		}
-		tt.Scroll(140, 200, 0, -60000)
+		tt.Scroll(ui.Point{X: 140, Y: 200}, 0, -60000)
 		if !tt.HasText("Note 3") || !tt.HasText("Today") {
 			t.Fatalf("cycle %d: the list did not scroll back: %q", cycle, tt.Texts())
 		}
@@ -905,16 +918,16 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 			t.Fatalf("cycle %d: the sections did not close and open again: %q", cycle, tt.Texts())
 		}
 	}
-	tt.Move(600, 400)
+	tt.MoveTo(ui.Point{X: 600, Y: 400})
 
 	var want []string
 	for _, name := range []string{"Note 3", "Today", "Note 3"} {
 		x, y := center(name)
-		tt.PressButton(2, x, y)
+		tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 		if !slices.Equal(clicked, want) {
 			t.Fatalf("a middle press on %s clicked %q before its release", name, clicked)
 		}
-		tt.ReleaseButton(2, x, y)
+		tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 		want = append(want, name)
 		if !slices.Equal(clicked, want) {
 			t.Fatalf("middle click on %s: clicked %q, want %q", name, clicked, want)
@@ -924,14 +937,14 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	x, y := center("Note 3")
 	nx, ny := center("Note 4")
 	for _, ending := range []string{"over the next row", "outside the list", "canceled"} {
-		tt.PressButton(2, x, y)
+		tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
 		switch ending {
 		case "over the next row":
-			tt.Move(nx, ny)
-			tt.ReleaseButton(2, nx, ny)
+			tt.MoveTo(ui.Point{X: nx, Y: ny})
+			tt.ReleaseButton(ui.Point{X: nx, Y: ny}, 2)
 		case "outside the list":
-			tt.Move(600, 400)
-			tt.ReleaseButton(2, 600, 400)
+			tt.MoveTo(ui.Point{X: 600, Y: 400})
+			tt.ReleaseButton(ui.Point{X: 600, Y: 400}, 2)
 		case "canceled":
 			tt.CancelPress()
 		}
@@ -943,7 +956,7 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	// Scrolled by less than a row, the section's header stays pinned over
 	// the top of Today's row: a release there is over the header, not the
 	// row, though it lies in the row's box.
-	tt.Scroll(140, 200, 0, 10)
+	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, 10)
 	today, _ := tt.Find("Today")
 	title, _ := tt.Find("Pinned")
 	// The header's row is 28 DIPs tall, its title centered in it.
@@ -952,16 +965,16 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	if !(header.Y < ry && ry < header.Y+header.H) {
 		t.Fatalf("the Pinned header %+v (its title %+v) does not cover the top of Today's row %+v", header, title, today)
 	}
-	tt.PressButton(2, x, today.Y+today.H-6)
-	tt.Move(x, ry)
-	tt.ReleaseButton(2, x, ry)
+	tt.PressButton(ui.Point{X: x, Y: today.Y + today.H - 6}, 2, 1)
+	tt.MoveTo(ui.Point{X: x, Y: ry})
+	tt.ReleaseButton(ui.Point{X: x, Y: ry}, 2)
 	if !slices.Equal(clicked, want) {
 		t.Fatalf("a middle press on Today released over the header pinned above it clicked %q, want %q", clicked, want)
 	}
-	tt.Scroll(140, 200, 0, -10)
+	tt.Scroll(ui.Point{X: 140, Y: 200}, 0, -10)
 
-	tt.PressButton(2, x, y)
-	tt.ReleaseButton(2, x, y)
+	tt.PressButton(ui.Point{X: x, Y: y}, 2, 1)
+	tt.ReleaseButton(ui.Point{X: x, Y: y}, 2)
 	if want = append(want, "Note 3"); !slices.Equal(clicked, want) {
 		t.Fatalf("a middle click after the missed ones: clicked %q, want %q", clicked, want)
 	}
