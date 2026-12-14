@@ -2,6 +2,6 @@
   "date": "2026-12-14",
   "scope": "dialogs.go (Dialogs, Confirm)",
   "correction": "Open a destructive Confirm with Cancel focused, so Enter on a freshly opened one never runs the destructive action.",
-  "evidence": "frostyard/frostui#286, from a review of ChairLift that reproduced Enter running a destructive confirmation on MyGo 0.11.1 and 1.0. Fixed in #297; this record is added late, in #299.",
+  "evidence": "frostyard/frostui#286, from a review of ChairLift that reproduced Enter running a destructive confirmation on MyGo 0.11.1 and 1.0. Fixed in #297, which carries this record.",
   "promoted_to": "frostui_test.go"
 }
