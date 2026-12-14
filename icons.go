@@ -121,9 +121,12 @@ func Icon(name string) ui.Element {
 	if svg := icons.Get(name); svg != nil {
 		return ui.Icon(svg)
 	}
-	size := c.Theme().FontSize
-	if size <= 0 {
-		size = 14
+	// Read in the bindings, so that the box follows the text size.
+	size := func() float32 {
+		if fs := c.Theme().FontSize; fs > 0 {
+			return fs
+		}
+		return 14
 	}
 	return ui.Box().Style(style.Width(size), style.Height(size))
 }

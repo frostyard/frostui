@@ -547,12 +547,16 @@ func paletteButton(p *Palette) ui.Element {
 // measured follows the width of an element made after the bindings that
 // read it, as the bar fits the palette field to the controls after it:
 // of tells it the element, again as the element is made again.
+//
+// gen is layout bookkeeping written as the element is made, inside a
+// view body, with no event to write it from: it opts in with MyGo's
+// OwnedWrite, as MyGo's own boundaries and lists do for their counters.
 type measured struct {
 	size ui.Reader[ui.Size]
 	gen  *ui.Signal[int]
 }
 
-func newMeasured() *measured { return &measured{gen: ui.NewSignal(0)} }
+func newMeasured() *measured { return &measured{gen: ui.NewSignal(0).OwnedWrite()} }
 
 func (m *measured) of(e ui.Element) {
 	m.size = e.Size()
