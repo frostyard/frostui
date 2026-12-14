@@ -1,6 +1,9 @@
 package frostui
 
 import (
+	"fmt"
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -42,6 +45,13 @@ type Pane struct {
 	Bar func()
 	// Content draws the pane, which is full height and does not scroll.
 	Content func()
+	// Key names what the pane shows, as the ID of the message a reader
+	// pane has open. A change to it makes the pane's bar and content again
+	// from the new Bar and Content; a pane whose Key, Label and the
+	// presence of its Bar and Content stay keeps its elements and their
+	// state, as Panes.View tells. Give a pane a Key when its Bar or Content
+	// changes to another function, rather than to one that reads signals.
+	Key string
 }
 
 // PaneLayout is what the user changed in a Panes split: the width given to
@@ -90,9 +100,16 @@ func (p *Panes) init() {
 }
 
 // View draws the panes panes returns and gives back the box that holds
-// them; give it a size, as Fill or Grow. It runs once: the panes are made
-// again when what the panes function reads changes, so it should read only
-// what changes the panes. Widths and collapsed panes are kept by ID.
+// them; give it a size, as Fill or Grow. It runs once, and the panes
+// function runs again when what it reads changes. Only what changed is made
+// again: the dividers when the panes' IDs, order, Width, Min, Max or
+// Collapsible change, and a pane's bar and content when its Key or Label
+// changes or it gains or loses a Bar or Content. Every other pane keeps its
+// elements and their state, as a list's scroll position. Functions cannot
+// be compared, so a pane whose Bar or Content becomes another function
+// shows the new one only when its Key changes too; content that changes
+// on its own should read signals. Widths and collapsed panes are kept by
+// ID.
 func (p *Panes) View(panes func() []Pane) ui.Element {
 	return p.view(panes, nil)
 }
@@ -317,39 +334,66 @@ func (p *Panes) view(panes func() []Pane, bar segmentFunc) ui.Element {
 	box := ui.Column().Style(s.Align(s.Stretch), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0))
 	p.room = box.Size()
 	box.Children(func() {
-		// The panes are made again each time the panes function runs
-		// again, as what it reads changes: a pane can change under the
-		// same ID, and its content cannot be compared. Their widths, and
-		// which show, are signals kept by ID, which the splits follow.
-		rev := 0
-		ui.DynamicOn(func() int {
-			panes()
-			rev++
-			return rev
-		}, func(int) {
-			list := ui.Untrack(panes)
+		// The panes function runs once per change, for all that reads it
+		// here: its panes cannot be compared, as their functions cannot.
+		now := ui.NewMemoFunc(panes, nil)
+		// The splits are made again only when the panes' order or sizing
+		// changes; their widths, and which show, are signals kept by ID,
+		// which the splits follow. Each pane makes its own content again
+		// only when it changes (see column), so that a change to one pane
+		// leaves the state of the others, as a list's scroll position.
+		ui.DynamicOn(func() string { return paneOrder(now.Get()) }, func(string) {
+			list := ui.Untrack(now.Get)
 			if len(list) == 0 {
 				return
 			}
 			p.cols = map[string]ui.Reader[ui.Size]{}
-			p.chain(list, flexPane(list), 0, len(list)-1, bar)
+			p.chain(list, flexPane(list), 0, len(list)-1, now.Get, bar)
 			p.built.Set(ui.Untrack(p.built.Get) + 1)
 		})
 	})
 	return box
 }
 
+// paneOrder is what the splits are made from: the panes' IDs in order, with
+// their sizing.
+func paneOrder(panes []Pane) string {
+	var b strings.Builder
+	for _, pn := range panes {
+		fmt.Fprintf(&b, "%q %g %g %g %t;", pn.ID, pn.Width, pn.Min, pn.Max, pn.Collapsible)
+	}
+	return b.String()
+}
+
+// paneLook is what makes a pane's content again when it changes: its key
+// and label, and whether it has a bar and content. Its functions cannot be
+// compared.
+type paneLook struct {
+	found, bar, content bool
+	key, label          string
+}
+
+// lookOf finds pane id in panes.
+func lookOf(panes []Pane, id string) (Pane, paneLook) {
+	for _, pn := range panes {
+		if pn.ID == id {
+			return pn, paneLook{found: true, bar: pn.Bar != nil, content: pn.Content != nil, key: pn.Key, label: pn.Label}
+		}
+	}
+	return Pane{}, paneLook{}
+}
+
 // chain lays out panes lo to hi, which hold the flexible pane: a split
 // for the pane at either end, nested around the rest. It returns the box
 // it made.
-func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) ui.Element {
+func (p *Panes) chain(panes []Pane, flex, lo, hi int, now func() []Pane, bar segmentFunc) ui.Element {
 	fill := []s.Attr{s.Width(s.Fill), s.Height(s.Fill)}
 	var pane, rest ui.Element
 	switch {
 	case lo < flex:
 		pn := panes[lo]
-		sp := ui.Split(p.width(pn), func() { pane = p.column(panes, lo, bar) },
-			func() { rest = p.chain(panes, flex, lo+1, hi, bar) }).
+		sp := ui.Split(p.width(pn), func() { pane = p.column(panes, lo, now, bar) },
+			func() { rest = p.chain(panes, flex, lo+1, hi, now, bar) }).
 			Reset(defaultPane(pn)).
 			Collapsed(func() bool { return !p.Shown(pn.ID) })
 		// The rest keeps the minimums of the panes in it that show.
@@ -360,8 +404,8 @@ func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) ui.Elemen
 		return sp.Style(fill...)
 	case hi > flex:
 		pn := panes[hi]
-		sp := ui.Split(p.width(pn), func() { rest = p.chain(panes, flex, lo, hi-1, bar) },
-			func() { pane = p.column(panes, hi, bar) }).Second().
+		sp := ui.Split(p.width(pn), func() { rest = p.chain(panes, flex, lo, hi-1, now, bar) },
+			func() { pane = p.column(panes, hi, now, bar) }).Second().
 			Reset(defaultPane(pn)).
 			Collapsed(func() bool { return !p.Shown(pn.ID) })
 		ui.Watch(func() float32 { return p.restMin(panes, lo, hi-1) }, func(least, _ float32) {
@@ -370,7 +414,7 @@ func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) ui.Elemen
 		p.edgeKeys(sp, pn, lo, hi-1, panes, &rest, &pane, true)
 		return sp.Style(fill...)
 	default:
-		return p.column(panes, flex, bar)
+		return p.column(panes, flex, now, bar)
 	}
 }
 
@@ -418,22 +462,33 @@ func (p *Panes) edgeKeys(sp *ui.SplitElement, pn Pane, from, to int, panes []Pan
 }
 
 // column draws pane i: its top-bar segment, when bar is set, over its
-// content.
-func (p *Panes) column(panes []Pane, i int, bar segmentFunc) ui.Element {
-	pn := panes[i]
-	col := ui.Column().Key(pn.ID).Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Overflow(s.Clip))
-	p.cols[pn.ID] = col.Size()
+// content. Both are made again from the pane as now returns it when its
+// key or label changes, or it gains or loses a bar or content; otherwise
+// they stay, with their state.
+func (p *Panes) column(panes []Pane, i int, now func() []Pane, bar segmentFunc) ui.Element {
+	id := panes[i].ID
+	col := ui.Column().Key(id).Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Overflow(s.Clip))
+	p.cols[id] = col.Size()
 	col.Children(func() {
-		if bar != nil {
-			bar(pn, p.segmentOf(i))
-		}
-		body := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch), s.Overflow(s.Clip))
-		if pn.Label != "" {
-			body.Role(ui.RoleRegion).Label(pn.Label)
-		}
-		if pn.Content != nil {
-			body.Children(pn.Content)
-		}
+		ui.DynamicOn(func() paneLook {
+			_, look := lookOf(now(), id)
+			return look
+		}, func(look paneLook) {
+			if !look.found {
+				return
+			}
+			pn, _ := lookOf(ui.Untrack(now), id)
+			if bar != nil {
+				bar(pn, p.segmentOf(i))
+			}
+			body := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch), s.Overflow(s.Clip))
+			if pn.Label != "" {
+				body.Role(ui.RoleRegion).Label(pn.Label)
+			}
+			if pn.Content != nil {
+				body.Children(pn.Content)
+			}
+		})
 	})
 	return col
 }

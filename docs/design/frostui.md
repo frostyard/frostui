@@ -165,11 +165,19 @@ inside the window, apart, and working.
 ### Panes
 
 `panes.go`: `Panes.View(func() []Pane{…})` lays panes side by side in
-nested MyGo splits and runs once; the panes are made again each time what
-the panes function reads changes, since a pane can change under the same ID
-(its content cannot be compared), so the function should read only what
-changes the panes. Widths and collapsed panes are kept by ID. A `Pane` has an `ID`, a `Label` (the region's name), a `Width`,
-`Min` and `Max`, `Collapsible`, `Bar` and `Content`. The first pane with no
+nested MyGo splits and runs once; the panes function runs again when what
+it reads changes, and only what changed is made again. The splits are made
+again when the panes' IDs, order or sizing (`Width`, `Min`, `Max`,
+`Collapsible`) change; a pane's bar and content when its `Key` or `Label`
+changes or it gains or loses a `Bar` or `Content`. The other panes keep
+their elements and state, as a message list keeps its place while the
+reader pane beside it opens another message. A pane's functions cannot be
+compared, so a pane whose `Bar` or `Content` becomes another function (a
+reader pane given the open message's) names what it shows in `Key`, as the
+message's ID; content that changes on its own reads signals instead.
+Widths and collapsed panes are kept by ID. A `Pane` has an `ID`, a `Label`
+(the region's name), a `Width`, `Min` and `Max`, `Collapsible`, `Bar`,
+`Content` and `Key`. The first pane with no
 `Width` takes the room left (the last pane when all have one).
 
 A divider is MyGo's splitter and follows its rules: it resizes the pane on
@@ -278,7 +286,11 @@ write without a final newline is a line of its own) and does not strip
 the standard logger's timestamp. `ConsoleView` is the pane: filters by level
 (`DefaultLevels` hides debug) and text, follow, pause, copy, clear and
 close; its `Subtitle` follows the title ("every command the app runs, as
-it runs" when empty). `IsOpen` and `SetOpen`, `Query` and `SetQuery`, and
+it runs" when empty). Its header has two rows, so every control shows in a
+narrow pane and with larger text: the title and subtitle with the buttons
+at the end (Pause, newest line, copy, clear, close), and under them the
+level toggles and the filter field, which wrap onto another line where they
+do not fit. Only the subtitle gives way, cut short. `IsOpen` and `SetOpen`, `Query` and `SetQuery`, and
 `Levels` and `SetLevels` read and set its state. The list follows the newest line until the user
 scrolls away or presses "Pause following", a toggle that shows pressed,
 with "Paused" beside it, and is announced. Paused, the lines in view stay
@@ -400,8 +412,10 @@ the palette and to anything else that reads `Command`.
   shortcut that steps aside is not exported, so the table reads this
   again as each key goes down (`Context.KeysDown`), and a disabled or
   out-of-scope key goes on to the window's own shortcut of the same key,
-  its fallback. `BindKeys(keys, run)` binds keys outside the table by
-  the same rule.
+  its fallback. Each key is bound on its own: whether the window's
+  shortcut or the table's wins a key changes only as that key starts or
+  stops working, never as another command is enabled, added or removed.
+  `BindKeys(keys, run)` binds keys outside the table by the same rule.
 - `Commands()` fills the palette; `Menu(ids...)` returns a function for
   `Frame.Menu`, `ui.MenuButton`, `Element.ContextMenu` and
   `Element.PopoverMenu` ("" is a separator; nest with `m.Submenu`);
@@ -943,6 +957,25 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 
 ## API changes
 
+2026-12-14: added `Pane.Key string`; nothing removed or changed in
+signature. A change to a pane's `Key` makes its bar and content again from
+its new `Bar` and `Content`, so a pane given other functions under the same
+`ID` and `Label` (a reader pane opening another message) shows them, while
+the other panes keep their state. A pane with no `Key` behaves as before:
+made again only when its `Label` changes or it gains or loses a `Bar` or
+`Content`.
+
+2026-12-14: no signature change. `CommandTable.Bind` and `BindKeys` bind
+each key on its own: whether a window's shortcut or the table's wins a key
+changes only as that key starts or stops working, no longer as another
+command is enabled, added or removed. `Panes.View` makes again only what
+changed: the splits when the panes' IDs, order or sizing change, and a
+pane's bar and content when its `Label` changes or it gains or loses a
+`Bar` or `Content`; the other panes keep their state, as a list's scroll
+position. A pane whose content changes on its own reads signals. The
+`ConsoleView` header is two rows, the title with the buttons and the
+filters under it, which wrap, so every control shows in a narrow pane.
+
 2026-12-14: no signature change. `ConsoleView` gains a "Pause following"
 toggle: paused, the lines in view stay while more come, until the toggle or
 "Show the newest line" resumes. `CommandTable.Bind` and `BindKeys` bind a
@@ -977,24 +1010,25 @@ every signature. View functions and methods run once, when the window is
 made, and read what changes from signals or functions.
 
 - **The `*ui.Context` parameter goes**, with nothing else changed, from
-  `AboutBody`, `Adapt` (now `Adapt() *ui.Theme`), `Card`, `CardHeader`,
-  `Chrome`, `CommandRow`, `ConnectingScreen`, `ConnectionStatus`, `Empty`,
-  `Figures`, `Gauge`, `Hero`, `Icon`, `IconButton`, `IconPill`, `IconTile`,
-  `JobCard`, `JobStatus`, `Kbd`, `KeyValues`, `LabeledButton`, `Legend`,
-  `LiveChart`, `Loading`, `PageHeader`, `PaletteField`, `Panel`, `Pill`,
-  `Pipeline`, `PrimaryIconButton`, `Problem`, `QuietIconButton`,
-  `RowDivider`, `Section`, `SectionHeader`, `SegmentBar`, `Shortcut`,
-  `ShortcutsBody`, `ShowActionToast`, `SquareAvatar`, `StepDots`,
-  `StepTile`, `TextSize`, `TileGrid`, `ToneColor`, `ToneFill`, `ToneLine`,
+  `Adapt` (now `Adapt() *ui.Theme`), `Card`, `CardHeader`, `CommandRow`,
+  `ConnectingScreen`, `ConnectionStatus`, `Empty`, `Figures`, `Gauge`,
+  `Hero`, `Icon`, `IconButton`, `IconPill`, `IconTile`, `JobCard`,
+  `JobStatus`, `Kbd`, `KeyValues`, `LabeledButton`, `Legend`, `LiveChart`,
+  `Loading`, `PageHeader`, `PaletteField`, `Pill`, `Pipeline`,
+  `PrimaryIconButton`, `Problem`, `QuietIconButton`, `RowDivider`,
+  `Section`, `SectionHeader`, `SegmentBar`, `Shortcut`, `ShowActionToast`,
+  `SquareAvatar`, `StepDots`, `StepTile`, `TextSize`, `TileGrid`,
   `TopToasts`, `VersionChange`, and the methods `CommandTable.Bind`,
   `CommandTable.BindKeys`, `ConsoleView.View`, `Dialogs.View`,
-  `DiffView.View`, `Info.Show`, `Info.View`, `PaneShell.View`,
-  `Settings.Dialog`, `Settings.View` and `Shell.View`. Callers drop the
-  first argument: `IconButton(c, icon, label)` is `IconButton(icon, label)`.
-- **Body functions lose their context too**: `func(c *ui.Context)` is
-  `func()` in `AboutBody` and `ShortcutsBody` results, `Info.Show`'s body,
-  `Setting.Control`, `SettingsPage.Body` and `CommandTable.Editing`
-  (`func() bool`).
+  `DiffView.View`, `Info.View`, `PaneShell.View`, `Settings.Dialog`,
+  `Settings.View` and `Shell.View`. Callers drop the first argument:
+  `IconButton(c, icon, label)` is `IconButton(icon, label)`. The other
+  functions that took one change more, below.
+- **Body functions lose their context**, in a callback rather than an
+  argument: `func(c *ui.Context)` is `func()` in the callbacks `AboutBody`
+  and `ShortcutsBody` return (their arguments are as before), the body
+  `Info.Show` takes, `Setting.Control`, `SettingsPage.Body` and
+  `CommandTable.Editing` (`func() bool`).
 - **Text functions are generic** over `ui.StringValue`, so they take a
   string or a tracked `func() string`: `Body`, `Caption`, `Heading`,
   `Label`, `Mono`, `Muted`, `PrimaryButton`, `Strong`, `Title` and `Toned`
@@ -1003,8 +1037,9 @@ made, and read what changes from signals or functions.
   field (`Chrome`, `Code`, `GradientFrom`, `GradientTo`, `HoverText`,
   `Label`, `LineStrong`, `OnGradient`, `Panel`, `PanelFrom`, `PanelTo`,
   `SelectedFill`, `SelectedText`, `TagText`), `ThemeColors.Fill` and
-  `Line`, `Chrome`, `Panel`, `ToneColor`, `ToneFill`, `ToneLine`, and the
-  color parameter of `ColorPill` and `DotPill`.
+  `Line`, the results of `Chrome`, `Panel`, `ToneColor`, `ToneFill` and
+  `ToneLine` (which still take the `*ui.Theme`), and the color parameter of
+  `ColorPill` and `DotPill`, which also drop the `*ui.Context`.
 - **Views take functions**: `Panes.View(c, []Pane)` is
   `Panes.View(func() []Pane)`, `SourceList.View(c, []SourceSection[K])` is
   `View(func() []SourceSection[K])` and `Palette.View(c, []Command)` is
