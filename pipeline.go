@@ -75,7 +75,7 @@ func Pipeline(stages []Stage) ui.Element {
 			ui.Column().Key(i*2+1).Style(style.Grow(1), style.Basis(0), style.Gap(6), style.Align(style.Stretch)).Children(func() {
 				ui.Row().Style(style.Gap(6), style.Padding(0, 2, 4, 2), style.Align(style.Center)).Children(func() {
 					stageIcon(st)
-					ui.Text(st.Title).Style(style.FontWeight(style.Bold), style.FontSize(13), style.SingleLine(true), style.Grow(1))
+					ui.Text(st.Title).Style(style.FontWeight(style.Bold), textSize(13), style.SingleLine(true), style.Grow(1))
 					if st.Note != "" {
 						Caption(st.Note).Style(style.SingleLine(true))
 					}
