@@ -93,47 +93,45 @@ func TestRailChosenItemReadsWithAndWithoutFocus(t *testing.T) {
 	}
 }
 
-// Settings draws the same rail in the window's own theme. Its chosen item
-// is the derived selected fill with the text on it, with and without the
-// focus, in MyGo's light and dark themes with the desktop's accent and in
-// a light theme whose text is barely readable on its background, with and
-// without high contrast.
-func TestSettingsRailChosenItemReadsInOtherThemes(t *testing.T) {
+// Settings draws the same rail in the window's own theme, and the
+// keyboard's Tab onto it, with the pointer away, shows that the rail has
+// the focus and Tab off it that it has lost it. In MyGo's own light theme,
+// with its accent and with a light desktop accent, the rail keeps MyGo's
+// drawing: the chosen item on the accent with the focus and on
+// SurfacePressed without. In Frostyard the chosen item stays the selected
+// fill, its title held to 4.5:1 (7:1 under high contrast), and a focus ring
+// drawn inside the rail stands out from its chrome by at least 3:1.
+func TestSettingsRailShowsTheKeyboardFocus(t *testing.T) {
 	if runtime.GOOS == "js" {
 		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
 	}
 	type railCase struct {
-		faint, dark, high bool
+		name        string
+		brand, dark bool
+		high        bool
+		accent      string
 	}
-	var cases []railCase
-	for _, dark := range []bool{false, true} {
-		for _, high := range []bool{false, true} {
-			cases = append(cases, railCase{false, dark, high})
+	for _, tc := range []railCase{
+		{name: "MyGo light"},
+		{name: "MyGo light, accent #f5c211", accent: "#f5c211"},
+		{name: "Frostyard light", brand: true},
+		{name: "Frostyard dark", brand: true, dark: true},
+		{name: "Frostyard light, high contrast", brand: true, high: true},
+	} {
+		prefs := ui.Preferences{HighContrast: tc.high}
+		if tc.accent != "" {
+			prefs.Accent = s.Hex(tc.accent)
 		}
-	}
-	cases = append(cases, railCase{true, false, false}, railCase{true, false, true})
-	for _, tc := range cases {
-		name := fmt.Sprintf("faint %v, dark %v, high contrast %v", tc.faint, tc.dark, tc.high)
-		prefs := ui.Preferences{HighContrast: tc.high, Accent: s.Hex("#e01b24")}
 		st := Settings{}
 		var th *ui.Theme
 		set := false
 		tt := ui.NewTesterWith(func() {
 			c := ui.Current()
-			if !set {
+			if tc.brand {
+				Adapt()
+			} else if !set {
 				set = true
-				base := ui.LightTheme()
-				if tc.dark {
-					base = ui.DarkTheme()
-				}
-				own := base.WithPreferences(prefs)
-				if tc.faint {
-					own.Text, own.TextMuted = s.Hex("#737373"), s.Hex("#767676")
-					if tc.high {
-						own.Text, own.TextMuted = s.Hex("#545454"), s.Hex("#595959")
-					}
-				}
-				c.SetTheme(own)
+				c.SetTheme(ui.LightTheme().WithPreferences(prefs))
 			}
 			th = c.Theme()
 			st.View([]SettingsPage{
@@ -141,44 +139,78 @@ func TestSettingsRailChosenItemReadsInOtherThemes(t *testing.T) {
 				{ID: "sound", Title: "Sound", Icon: "audio-volume-high", Body: func() { ui.Button("Elsewhere") }},
 			})
 		}, 1000, 700, ui.TesterOptions{Dark: tc.dark, Preferences: prefs})
+		tt.MoveTo(ui.Point{X: 900, Y: 650})
 		tt.Frame()
-		if _, ok := frostyardColors(th); ok {
-			t.Fatalf("%s: the window's theme is Frostyard", name)
+		if _, ok := frostyardColors(th); ok != tc.brand {
+			t.Fatalf("%s: the window's theme is Frostyard: %v", tc.name, ok)
 		}
 		want := 4.5
 		if tc.high {
 			want = 7
 		}
-		check := func(state string) {
-			title := rect(t, tt, "Sound")
-			face := pixel(tt, title.X+title.W+6, title.Y+title.H/2)
-			if colorDistance(face, th.Accent) <= 12 {
-				t.Errorf("%s, %s: the chosen item is the solid accent %v; want the selected fill", name, state, face)
+		title := rect(t, tt, "General")
+		face := func() s.Color { return pixel(tt, title.X+title.W+6, title.Y+title.H/2) }
+		// edge is the rail's left edge at mid height, where a ring drawn
+		// inside it goes.
+		edge := func() []s.Color {
+			var px []s.Color
+			for x := float32(0); x < 8; x++ {
+				px = append(px, pixel(tt, x, 350))
 			}
-			img := tt.Image()
-			best, far := face, -1
-			for y := title.Y; y < title.Y+title.H; y++ {
-				for x := title.X; x < title.X+title.W; x++ {
-					if p := pixelAt(img, x, y); colorDistance(p, face) > far {
-						best, far = p, colorDistance(p, face)
-					}
+			return px
+		}
+		before, idle := face(), edge()
+		tt.Key(0, ui.KeyTab)
+		if !tt.Focused("General") {
+			t.Fatalf("%s: Tab did not put the focus in the rail", tc.name)
+		}
+		focused, ring := face(), edge()
+		tt.Key(0, ui.KeyTab)
+		if tt.Focused("General") {
+			t.Fatalf("%s: a second Tab left the focus in the rail", tc.name)
+		}
+		after, left := face(), edge()
+		if !tc.brand {
+			// MyGo's own drawing, untouched by the kit.
+			if colorDistance(focused, th.Accent) > 12 || colorDistance(before, th.SurfacePressed) > 12 || colorDistance(after, th.SurfacePressed) > 12 {
+				t.Errorf("%s: the chosen item is %v, then %v with the focus, then %v; want MyGo's %v, %v, %v",
+					tc.name, before, focused, after, th.SurfacePressed, th.Accent, th.SurfacePressed)
+			}
+			t.Logf("%s: chosen item %v, %v with the focus (%.2f:1 between them)", tc.name, before, focused, contrast(before, focused, focused))
+			continue
+		}
+		k := ColorsOf(th)
+		fill := k.SelectedFill.Over(k.Chrome)
+		for _, f := range []s.Color{before, focused, after} {
+			if colorDistance(f, fill) > 12 {
+				t.Errorf("%s: the chosen item is %v; want the selected fill %v with and without the focus", tc.name, f, fill)
+			}
+		}
+		best := 0.0
+		for i := range ring {
+			best = max(best, contrast(ring[i], idle[i], idle[i]))
+		}
+		t.Logf("%s: focus ring inside the rail %.2f:1 on its chrome", tc.name, best)
+		if best < 3 {
+			t.Errorf("%s: with the focus, the rail's left edge %v differs from %v by %.2f:1; want a ring of at least 3:1", tc.name, ring, idle, best)
+		}
+		for i := range left {
+			if left[i] != idle[i] {
+				t.Errorf("%s: after Tab off the rail its edge is %v; want %v as before", tc.name, left, idle)
+				break
+			}
+		}
+		img := tt.Image()
+		ink, far := focused, -1
+		for y := title.Y; y < title.Y+title.H; y++ {
+			for x := title.X; x < title.X+title.W; x++ {
+				if p := pixelAt(img, x, y); colorDistance(p, focused) > far {
+					ink, far = p, colorDistance(p, focused)
 				}
 			}
-			if got := contrast(best, face, face); got < want {
-				t.Errorf("%s, %s: the chosen title %v on %v reads at %.2f:1; want at least %.1f:1", name, state, best, face, got, want)
-			} else {
-				t.Logf("%s, %s: face %v, title %.2f:1", name, state, face, got)
-			}
 		}
-		if err := tt.Click("Sound"); err != nil {
-			t.Fatal(err)
+		if got := contrast(ink, focused, focused); got < want {
+			t.Errorf("%s: the chosen title on %v reads at %.2f:1; want at least %.1f:1", tc.name, focused, got, want)
 		}
-		tt.Frame()
-		check("with the focus")
-		if err := tt.Click("Elsewhere"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		check("without the focus")
 	}
 }

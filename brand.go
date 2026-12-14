@@ -25,32 +25,41 @@ func panelFace() s.Attr {
 	return s.Background(themeColor(func(k ThemeColors) s.Color { return k.Panel }))
 }
 
-// railTheme is t for a rail's items, whose chosen item is the selected
-// row: the selected fill over the chrome, with the selected text, whether
-// the rail has the focus or not. MyGo draws the chosen item on the accent
-// while the sidebar has the focus and on SurfacePressed otherwise; the
-// accent stays for the other items' icons, so the fill goes in
-// SurfacePressed, which railItem also takes while it is chosen. For a
-// theme other than Frostyard the text is moved until it reads on the fill
-// as it does on the background, as on a list's chosen row (choiceTheme).
+// railTheme is t for a rail's items. In Frostyard the chosen item is the
+// selected row: the selected fill over the chrome, with the selected text,
+// whether the rail has the focus or not. MyGo draws the chosen item on the
+// accent while the sidebar has the focus and on SurfacePressed otherwise;
+// the accent stays for the other items' icons, so the fill goes in
+// SurfacePressed, which railItem also takes while it is chosen. Another
+// theme keeps MyGo's own drawing, whose change of face shows the focus.
 func railTheme(t *ui.Theme) *ui.Theme {
-	k := ColorsOf(t)
+	k, ok := frostyardColors(t)
+	if !ok {
+		return t
+	}
 	r := *t
 	r.SurfacePressed = k.SelectedFill.Over(k.Chrome)
 	r.AccentText = k.SelectedText
-	if _, ok := frostyardColors(t); !ok {
-		r.AccentText = readableOn(t.Text, t.Text, t.Background, r.SurfacePressed)
-	}
+	r.FocusRingOffset = -2
 	return &r
 }
 
+// railChosen is a Frostyard rail's chosen item: the selected fill and text
+// of railTheme with a 1px accent rule on its leading edge.
+var railChosen = s.Of(s.Checked(s.Background(s.Palette.SurfacePressed), s.TextColor(s.Palette.AccentText),
+	s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Accent)))
+
 // railItem is a rail's item for id: square, with MyGo's own hover face,
-// and, while it is chosen, the selected fill and text of railTheme with a
-// 1px accent rule on its leading edge. The sidebar it is in chooses it.
+// and, in Frostyard while it is chosen, railChosen. The sidebar it is in
+// chooses it.
 func railItem(id, icon, title string) ui.Element {
-	return ui.SidebarItem(id, IconSVG(icon), title).Key(id).Style(s.Radius(0),
-		s.Checked(s.Background(s.Palette.SurfacePressed), s.TextColor(s.Palette.AccentText),
-			s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Accent)))
+	c := ui.Current()
+	return ui.SidebarItem(id, IconSVG(icon), title).Key(id).Style(s.Radius(0), s.Dynamic(func() s.Attr {
+		if _, ok := frostyardColors(c.Theme()); ok {
+			return railChosen
+		}
+		return s.Attr{}
+	}))
 }
 
 // pillText is a pill's label: the text in capitals, monospace, bold and
