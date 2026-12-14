@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -7,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,16 +24,16 @@ func TestQuietIconButton(t *testing.T) {
 			t.Run(fmt.Sprintf("dark=%v/high=%v", dark, high), func(t *testing.T) {
 				var th *ui.Theme
 				clicks := 0
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					th = Adapt(c)
-					ui.Column(c).Fill().Background(th.Background).Padding(20).Gap(20).AlignItems(ui.Start).Children(func() {
-						if QuietIconButton(c, "window-close", "Copy item").Width(72).Height(44).Clicked() {
+				tt := ui.NewTesterWith(func() {
+					th = Adapt()
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(th.Background), s.Padding(20), s.Gap(20), s.Align(s.Start)).Children(func() {
+						QuietIconButton("window-close", "Copy item").Style(s.Width(72), s.Height(44)).OnClick(func() {
 							clicks++
-						}
-						if QuietIconButton(c, "window-close", "Unavailable").Size(72, 44).Disabled(true).Clicked() {
+						})
+						QuietIconButton("window-close", "Unavailable").Style(s.Width(72), s.Height(44)).Disabled(true).OnClick(func() {
 							clicks++
-						}
-						IconButton(c, "window-close", "Ghost").Size(72, 44)
+						})
+						IconButton("window-close", "Ghost").Style(s.Width(72), s.Height(44))
 					})
 				}, 240, 240, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{HighContrast: high}})
 				tt.Frame()
@@ -51,13 +50,13 @@ func TestQuietIconButton(t *testing.T) {
 				if !off.Disabled {
 					t.Error("disabled button not reported disabled")
 				}
-				assertColor := func(name string, got, want ui.Color) {
+				assertColor := func(name string, got, want s.Color) {
 					t.Helper()
 					if colorDistance(got, want) > 3 {
 						t.Errorf("%s: paint %v, want %v", name, got, want)
 					}
 				}
-				face := func(r ui.Rect) ui.Color { return pixel(tt, r.X+5, r.Y+r.H/2) }
+				face := func(r ui.Rect) s.Color { return pixel(tt, r.X+5, r.Y+r.H/2) }
 				assertColor("rest face", face(b), th.Background)
 				assertColor("rest border", pixel(tt, b.X, b.Y+b.H/2), th.Background)
 				if colorDistance(pixel(tt, ghost.Bounds.X, ghost.Bounds.Y+ghost.Bounds.H/2), th.Background) < 5 {
@@ -65,16 +64,17 @@ func TestQuietIconButton(t *testing.T) {
 				}
 				// Locate actual SVG ink, not a text-engine-dependent glyph. It must
 				// retain Text's tested contrast on each painted face, including AAA.
-				checkInk := func(name string, bg ui.Color, disabled bool) {
+				checkInk := func(name string, bg s.Color, disabled bool) {
 					t.Helper()
 					want := th.Text
 					if disabled {
 						want = want.Alpha(0.5).Over(bg)
 					}
-					ink, distance := ui.Color{}, 1000
+					ink, distance := s.Color{}, 1000
+					img := tt.Image()
 					for y := b.Y + b.H/2 - 7; y < b.Y+b.H/2+7; y++ {
 						for x := b.X + b.W/2 - 7; x < b.X+b.W/2+7; x++ {
-							p := pixel(tt, x, y)
+							p := pixelAt(img, x, y)
 							if d := colorDistance(p, want); d < distance {
 								ink, distance = p, d
 							}
@@ -94,8 +94,8 @@ func TestQuietIconButton(t *testing.T) {
 					}
 				}
 				checkInk("rest", face(b), false)
-				x, y := b.X+b.W/2, b.Y+b.H/2
-				tt.Move(x, y)
+				at := ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2}
+				tt.MoveTo(at)
 				assertColor("hover", face(b), th.SurfaceHover)
 				if colorDistance(face(b), th.Background) < 5 {
 					t.Error("hover has no visible treatment")
@@ -115,17 +115,17 @@ func TestQuietIconButton(t *testing.T) {
 				if labelCount() <= beforeTooltip {
 					t.Error("required label not used as tooltip")
 				}
-				tt.Press(x, y)
+				tt.Press(at, 0)
 				assertColor("pressed", face(b), th.SurfacePressed)
 				if colorDistance(face(b), th.SurfaceHover) < 5 {
 					t.Error("press does not differ visibly from hover")
 				}
 				checkInk("pressed", face(b), false)
-				tt.Release(x, y)
+				tt.Release(at)
 				if clicks != 1 {
 					t.Errorf("pointer activation: clicks=%d", clicks)
 				}
-				tt.Move(220, 220)
+				tt.MoveTo(ui.Point{X: 220, Y: 220})
 				tt.Key(0, ui.KeyTab) // Pointer focus is not keyboard focus; cycle back.
 				tt.Key(0, ui.KeyTab)
 				if !tt.Focused("Copy item") {
@@ -138,11 +138,11 @@ func TestQuietIconButton(t *testing.T) {
 				if clicks != 3 {
 					t.Errorf("Enter and Space activation: clicks=%d, want 3", clicks)
 				}
-				tt.Move(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.MoveTo(off.Bounds.Center())
 				assertColor("disabled hover face", face(off.Bounds), th.Background)
-				tt.Press(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.Press(off.Bounds.Center(), 0)
 				assertColor("disabled pressed face", face(off.Bounds), th.Background)
-				tt.Release(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.Release(off.Bounds.Center())
 				if clicks != 3 {
 					t.Errorf("disabled activation: clicks=%d", clicks)
 				}

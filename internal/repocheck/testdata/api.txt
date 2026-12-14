@@ -40,6 +40,15 @@ const frostui.ToastWidth = 640
 const frostui.TopBarHeight = 52
 const frostui.Warning Tone
 const frostuitest.Timeout = 5 * time.Second
+field frostui.About.Copyright string
+field frostui.About.Developers []string
+field frostui.About.Issues string
+field frostui.About.License string
+field frostui.About.Logo string
+field frostui.About.Name string
+field frostui.About.Summary string
+field frostui.About.Version string
+field frostui.About.Website string
 field frostui.ActionToast.Action string
 field frostui.ActionToast.Countdown bool
 field frostui.ActionToast.OnAction func()
@@ -47,12 +56,25 @@ field frostui.ActionToast.OnExpire func()
 field frostui.ActionToast.Timeout time.Duration
 field frostui.ActionToast.Title string
 field frostui.ActionToast.Type string
+field frostui.CodeText.Action string
+field frostui.CodeText.Summary string
+field frostui.CodeText.Text string
+field frostui.CodeText.Title string
 field frostui.CommandItem.Action func()
 field frostui.CommandItem.Admin bool
 field frostui.CommandItem.Command string
 field frostui.CommandItem.Icon string
 field frostui.CommandItem.Status func()
 field frostui.CommandItem.Title string
+field frostui.Confirm.Action string
+field frostui.Confirm.Body string
+field frostui.Confirm.Cancel string
+field frostui.Confirm.Destructive bool
+field frostui.Confirm.Details []KeyValue
+field frostui.Confirm.Note string
+field frostui.Confirm.OnCancel func()
+field frostui.Confirm.OnConfirm func()
+field frostui.Confirm.Title string
 field frostui.Connection.Daemon string
 field frostui.Connection.Host string
 field frostui.Connection.OnClick func()
@@ -124,6 +146,9 @@ field frostui.Segment.Value float64
 field frostui.Series.Name string
 field frostui.Series.Tone Tone
 field frostui.Series.Values []float64
+field frostui.ShortcutEntry.Group string
+field frostui.ShortcutEntry.Keys []string
+field frostui.ShortcutEntry.Title string
 field frostui.Stage.Empty string
 field frostui.Stage.Icon string
 field frostui.Stage.Note string
@@ -167,6 +192,7 @@ field frostui.TrayOptions.Items []TrayItem
 field frostui.TrayOptions.OpenLabel string
 field frostui.TrayOptions.ToolTip string
 field frostui.TrayOptions.Window *mygo.Window
+func frostui.AboutBody(About) func()
 func frostui.Adapt() *ui.Theme
 func frostui.Banner(Tone, string, string, string, func(), func()) ui.Element
 func frostui.BannerClose(Tone, string, string, string, string, func(), func()) ui.Element
@@ -175,6 +201,7 @@ func frostui.Caption[V ui.StringValue](V) ui.Element
 func frostui.Card() ui.Element
 func frostui.CardHeader(string, string, func())
 func frostui.Chrome(*ui.Theme) s.Color
+func frostui.CodeDialog(*ui.Signal[*CodeText], func(*CodeText), func(*CodeText))
 func frostui.ColorPill(string, s.Color) ui.Element
 func frostui.ColorsOf(*ui.Theme) ThemeColors
 func frostui.CommandRow(CommandItem) ui.Element
@@ -232,6 +259,7 @@ func frostui.SegmentBar(string, float64, []Segment, func(Segment) string) ui.Ele
 func frostui.SetAppID(string, string) error
 func frostui.SetIcons(*Icons)
 func frostui.Shortcut(...string) ui.Element
+func frostui.ShortcutsBody([]ShortcutEntry) func()
 func frostui.ShowActionToast(ActionToast) string
 func frostui.SoftSelection(*ui.Theme) *ui.Theme
 func frostui.SquareAvatar(string, float32) ui.Element
@@ -264,9 +292,16 @@ method (*Console) frostui.SetNotify(func())
 method (*Console) frostui.SetPost(func(func()))
 method (*Console) frostui.Writer(Level, string) *ConsoleWriter
 method (*ConsoleWriter) frostui.Write([]byte) (int, error)
+method (*Dialogs) frostui.Ask(Confirm)
+method (*Dialogs) frostui.Showing() bool
+method (*Dialogs) frostui.View()
 method (*DiffView) frostui.SetPatch(string)
 method (*DiffView) frostui.View() ui.Element
 method (*Icons) frostui.Get(string) *ui.SVG
+method (*Info) frostui.Close()
+method (*Info) frostui.Show(string, func())
+method (*Info) frostui.Showing() bool
+method (*Info) frostui.View()
 method (*Jobs) frostui.Batch() (int, int)
 method (*Jobs) frostui.BatchFraction() float64
 method (*Jobs) frostui.BatchJobs() []*Job
@@ -305,17 +340,22 @@ method (Opener) frostui.OpenFile(string) error
 method (Opener) frostui.OpenURL(string) error
 method (ThemeColors) frostui.Fill(Tone) s.Color
 method (ThemeColors) frostui.Line(Tone) s.Color
+type frostui.About struct
 type frostui.ActionToast struct
+type frostui.CodeText struct
 type frostui.CommandItem struct
+type frostui.Confirm struct
 type frostui.Connection struct
 type frostui.ConnectionState int
 type frostui.Console struct
 type frostui.ConsoleWriter struct
+type frostui.Dialogs struct
 type frostui.DiffView struct
 type frostui.Disclosure struct
 type frostui.Figure struct
 type frostui.HeroIcon struct
 type frostui.Icons struct
+type frostui.Info struct
 type frostui.Job struct
 type frostui.JobState int
 type frostui.Jobs struct
@@ -330,6 +370,7 @@ type frostui.RowStatus struct
 type frostui.SectionHead struct
 type frostui.Segment struct
 type frostui.Series struct
+type frostui.ShortcutEntry struct
 type frostui.Stage struct
 type frostui.Step struct
 type frostui.StepState int

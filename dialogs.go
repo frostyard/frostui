@@ -1,8 +1,7 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -26,106 +25,160 @@ type Confirm struct {
 }
 
 // Dialogs shows the app's confirmations, one at a time, in the order they
-// were asked.
+// were asked. Its zero value is ready; call View once, from the root
+// view, and Ask from anywhere on the UI thread.
 type Dialogs struct {
-	queue []Confirm
-	open  bool
+	queue []askedConfirm
+	next  uint64
+	shown *ui.Signal[uint64]
+}
+
+// askedConfirm is a confirmation in the queue, by the number it was asked
+// under.
+type askedConfirm struct {
+	id  uint64
+	req Confirm
+}
+
+func (d *Dialogs) signal() *ui.Signal[uint64] {
+	if d.shown == nil {
+		d.shown = ui.NewSignal[uint64](0)
+	}
+	return d.shown
 }
 
 // Ask queues a confirmation.
 func (d *Dialogs) Ask(req Confirm) {
-	d.queue = append(d.queue, req)
-	d.open = true
+	d.next++
+	d.queue = append(d.queue, askedConfirm{d.next, req})
+	if sh := d.signal(); sh.Peek() == 0 {
+		sh.Set(d.next)
+	}
 }
 
-// Showing reports whether a confirmation is up.
-func (d *Dialogs) Showing() bool { return len(d.queue) > 0 }
+// Showing reports whether a confirmation is up; a binding reading it
+// follows it.
+func (d *Dialogs) Showing() bool { return d.signal().Get() != 0 }
 
-// View draws the first confirmation, if any.
-func (d *Dialogs) View(c *ui.Context) {
-	if len(d.queue) == 0 {
+// decide takes the confirmation shown off the queue, shows the next one
+// and runs what the answer asks for.
+func (d *Dialogs) decide(id uint64, confirmed bool) {
+	if len(d.queue) == 0 || d.queue[0].id != id {
 		return
 	}
-	req := d.queue[0]
-	t := c.Theme()
-	decided := false
-	confirmed := false
-	d.open = true
-	ui.Modal(c, &d.open, func() {
-		ui.Column(c).Width(440).Gap(SpaceM).AlignItems(ui.Stretch).Role(ui.RoleAlertDialog).Label(req.Title).Children(func() {
-			ui.Text(c, req.Title).FontSize(18).Bold().Wrap()
+	req := d.queue[0].req
+	d.queue = d.queue[1:]
+	next := uint64(0)
+	if len(d.queue) > 0 {
+		next = d.queue[0].id
+	}
+	d.signal().Set(next)
+	if confirmed {
+		if req.OnConfirm != nil {
+			req.OnConfirm()
+		}
+	} else if req.OnCancel != nil {
+		req.OnCancel()
+	}
+}
+
+// View makes the dialog that shows the first confirmation, while there is
+// one. Call it once. Escape and a click outside cancel, as Cancel does.
+func (d *Dialogs) View() {
+	sh := d.signal()
+	// Escape or a click outside sets the signal to 0 with the
+	// confirmation still queued: that is a cancel.
+	ui.Watch(sh.Get, func(id, prev uint64) {
+		if id == 0 && prev != 0 {
+			d.decide(prev, false)
+		}
+	})
+	ui.DialogFor(sh, func(id uint64, panel ui.Element) {
+		if len(d.queue) == 0 || d.queue[0].id != id {
+			return
+		}
+		req := d.queue[0].req
+		panel.Role(ui.RoleAlertDialog).Label(req.Title)
+		ui.Column().Style(s.Width(440), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
+			ui.Text(req.Title).Style(textSize(18), s.FontWeight(s.Bold))
 			if req.Body != "" {
-				Body(c, req.Body).Wrap().TextColor(t.TextMuted)
+				Body(req.Body).Style(s.Wrap(true), s.TextColor(s.Palette.TextMuted))
 			}
 			if len(req.Details) > 0 {
-				KeyValues(c, req.Details)
+				KeyValues(req.Details)
 			}
 			if req.Note != "" {
-				ui.Row(c).Gap(SpaceS).AlignItems(ui.Center).Children(func() {
-					Icon(c, "dialog-password").TextColor(t.TextMuted)
-					Muted(c, req.Note).Wrap()
+				ui.Row().Style(s.Gap(SpaceS), s.Align(s.Center)).Children(func() {
+					Icon("dialog-password").Style(s.TextColor(s.Palette.TextMuted))
+					Muted(req.Note).Style(s.Wrap(true))
 				})
 			}
-			ui.Row(c).Gap(SpaceS).Justify(ui.End).Padding(SpaceS, 0, 0, 0).Children(func() {
+			ui.Row().Style(s.Gap(SpaceS), s.Justify(s.End), s.Padding(SpaceS, 0, 0, 0)).Children(func() {
 				cancel := req.Cancel
 				if cancel == "" {
 					cancel = "Cancel"
 				}
-				if ui.Button(c, cancel).Clicked() {
-					decided = true
-				}
-				action := PrimaryButton(c, req.Action).AutoFocus()
+				ui.Button(cancel).OnClick(func() { d.decide(id, false) })
+				var action ui.Element
 				if req.Destructive {
-					action.Background(ToneFill(t, Danger)).TextColor(t.Danger).Border(1, ToneLine(t, Danger))
+					action = ui.Button(req.Action).Style(
+						s.Background(themed(func(t *ui.Theme) s.Color { return ToneFill(t, Danger) })),
+						s.TextColor(s.Palette.Danger),
+						s.BorderWidth(1), s.BorderColor(themed(func(t *ui.Theme) s.Color { return ToneLine(t, Danger) })))
+				} else {
+					action = PrimaryButton(req.Action)
 				}
-				if action.Clicked() {
-					decided, confirmed = true, true
-				}
+				action.AutoFocus().OnClick(func() { d.decide(id, true) })
 			})
 		})
 	})
-	if !d.open || decided {
-		d.queue = d.queue[1:]
-		d.open = len(d.queue) > 0
-		if confirmed {
-			if req.OnConfirm != nil {
-				req.OnConfirm()
-			}
-		} else if req.OnCancel != nil {
-			req.OnCancel()
-		}
-	}
+}
+
+// CodeText is what a CodeDialog shows: a title, a summary, the text the
+// user should read exactly as it is and the action's label.
+type CodeText struct {
+	Title, Summary, Text, Action string
 }
 
 // CodeDialog asks about text the user should read exactly as it is, as a
 // report before it is sent: a title, a summary, the text in a scrollable
 // monospaced box with its spaces and lines kept, then Cancel and the
-// action. It holds no state: draw it while the app's own state says it is
-// open. It reports, in the frame they happen, a click on the action
-// (acted) and a cancel: Cancel, Escape or a click outside (canceled).
-func CodeDialog(c *ui.Context, title, summary, text, action string) (acted, canceled bool) {
-	t := c.Theme()
-	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(620).Gap(SpaceM).AlignItems(ui.Stretch).Role(ui.RoleAlertDialog).Label(title).Children(func() {
-			ui.Text(c, title).FontSize(18).Bold().Wrap()
-			if summary != "" {
-				Muted(c, summary).Wrap()
+// action. Call it once; it shows while shown holds a CodeText, and the
+// app opens it by setting one. A click on the action closes it and runs
+// onAction with what it showed; Cancel, Escape or a click outside close it
+// and run onCancel. Either may be nil.
+func CodeDialog(shown *ui.Signal[*CodeText], onAction, onCancel func(*CodeText)) {
+	acted := false
+	ui.Watch(shown.Get, func(v, prev *CodeText) {
+		if v == nil && prev != nil {
+			if !acted && onCancel != nil {
+				onCancel(prev)
 			}
-			ui.ScrollBoth(c).Height(300).Radius(RadiusChip).Background(t.Background).Border(1, t.Border).Children(func() {
-				ui.Text(c, text).Font("monospace").FontSize(12).NoWrap().PreserveSpaces().Selectable().Padding(10, 12)
+			acted = false
+		}
+	})
+	ui.DialogFor(shown, func(ct *CodeText, panel ui.Element) {
+		panel.Role(ui.RoleAlertDialog).Label(ct.Title)
+		ui.Column().Style(s.Width(620), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
+			ui.Text(ct.Title).Style(textSize(18), s.FontWeight(s.Bold))
+			if ct.Summary != "" {
+				Muted(ct.Summary).Style(s.Wrap(true))
+			}
+			ui.ScrollView().Style(s.Overflow(s.ScrollBoth), s.Height(300), s.Radius(RadiusChip), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Text(ct.Text).Style(s.Font("monospace"), textSize(12), s.NoWrap(true), s.Padding(10, 12)).PreserveSpaces().Selectable()
 			})
-			ui.Row(c).Gap(SpaceS).Justify(ui.End).Padding(SpaceS, 0, 0, 0).Children(func() {
-				if ui.Button(c, "Cancel").AutoFocus().Clicked() {
-					canceled = true
-				}
-				if PrimaryButton(c, action).Clicked() {
+			ui.Row().Style(s.Gap(SpaceS), s.Justify(s.End), s.Padding(SpaceS, 0, 0, 0)).Children(func() {
+				ui.Button("Cancel").AutoFocus().OnClick(func() { shown.Set(nil) })
+				PrimaryButton(ct.Action).OnClick(func() {
 					acted = true
-				}
+					shown.Set(nil)
+					if onAction != nil {
+						onAction(ct)
+					}
+				})
 			})
 		})
 	})
-	return acted, canceled || !open
 }
 
 // Info is a dialog that only shows content and closes: About, keyboard
@@ -137,41 +190,76 @@ func CodeDialog(c *ui.Context, title, summary, text, action string) (acted, canc
 // Use content-sized children, or give a child an explicit height if it needs
 // one. The scroll container lays out its direct children without a bounded
 // height, so Grow does not fill the visible body and percentage heights do
-// not resolve against it.
+// not resolve against it. Its zero value is ready; call View once.
 type Info struct {
-	Open  bool
+	shown *ui.Signal[*infoContent]
+}
+
+// infoContent is what an Info dialog shows.
+type infoContent struct {
 	title string
-	body  func(c *ui.Context)
+	body  func()
 }
 
-// Show opens the dialog with title and the content body draws.
-func (i *Info) Show(title string, body func(c *ui.Context)) {
-	i.Open, i.title, i.body = true, title, body
-}
-
-// View draws the dialog while it is open.
-func (i *Info) View(c *ui.Context) {
-	if !i.Open || i.body == nil {
-		return
+func (i *Info) signal() *ui.Signal[*infoContent] {
+	if i.shown == nil {
+		i.shown = ui.NewSignal[*infoContent](nil)
 	}
-	_, height := c.Size()
-	// MyGo Modal subtracts Space(10) from the window height and pads
-	// the panel by Space(5) at each end. Limit the title against the
-	// available height, not the dialog's content height.
-	titleLimit := max(0, height-c.Theme().Space(20)) / 2
-	ui.Modal(c, &i.Open, func() {
-		ui.Column(c).Width(460).MaxWidthPercent(100).MinHeight(0).Gap(SpaceM).AlignItems(ui.Stretch).Role(ui.RoleDialog).Label(i.title).Children(func() {
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(func() {
-				ui.Scroll(c).Grow(1).MaxHeight(titleLimit).Children(func() {
-					ui.Text(c, i.title).FontSize(18).Bold().Wrap()
+	return i.shown
+}
+
+// Show opens the dialog with title and the content body makes. body runs
+// each time the dialog opens.
+func (i *Info) Show(title string, body func()) {
+	i.signal().Set(&infoContent{title, body})
+}
+
+// Close closes the dialog.
+func (i *Info) Close() { i.signal().Set(nil) }
+
+// Showing reports whether the dialog shows; a binding reading it follows
+// it.
+func (i *Info) Showing() bool { return i.signal().Get() != nil }
+
+// View makes the dialog, which shows while Show opened it. Call it once.
+func (i *Info) View() {
+	c := ui.Current()
+	size := c.Size()
+	// The dialog's panel leaves room around it; limit the title against
+	// the height the window has, not the dialog's content height.
+	titleLimit := func() float32 {
+		return max(0, size.Get().Height-c.Theme().Space(20)) / 2
+	}
+	// A nil body draws nothing, no panel that would hold the window with
+	// nothing in it, and Showing stays true until Close: the dialog MyGo
+	// draws follows shown without it, and its own close (Escape) closes
+	// Info.
+	shown := ui.NewSignal[*infoContent](nil)
+	ui.Watch(i.signal().Get, func(ic, _ *infoContent) {
+		if ic != nil && ic.body == nil {
+			ic = nil
+		}
+		shown.Set(ic)
+	})
+	ui.Watch(shown.Get, func(ic, prev *infoContent) {
+		if ic == nil && prev != nil && i.signal().Peek() == prev {
+			i.Close()
+		}
+	})
+	ui.DialogFor(shown, func(ic *infoContent, panel ui.Element) {
+		// MyGo's panel keeps a minimum width and grows with its content:
+		// keep it inside the window, so that a long body scrolls and a
+		// narrow window keeps Close in sight.
+		panel.Style(s.MinWidth(0), s.MaxWidth(s.Percent(100)), s.MinHeight(0), s.MaxHeight(s.Percent(100)))
+		panel.Label(ic.title)
+		ui.Column().Style(s.Width(460), s.MaxWidth(s.Percent(100)), s.MinHeight(0), s.MaxHeight(s.Percent(100)), s.Gap(SpaceM), s.Align(s.Stretch)).Children(func() {
+			ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+				ui.ScrollView().Style(s.Grow(1), s.MaxHeight(titleLimit)).Children(func() {
+					ui.Text(ic.title).Style(textSize(18), s.FontWeight(s.Bold))
 				})
-				if IconButton(c, "window-close", "Close").Clicked() {
-					i.Open = false
-				}
+				IconButton("window-close", "Close").OnClick(i.Close)
 			})
-			ui.Scroll(c).Gap(SpaceM).AlignItems(ui.Stretch).Children(func() {
-				i.body(c)
-			})
+			ui.ScrollView().Style(s.MinHeight(0), s.Gap(SpaceM), s.Align(s.Stretch)).Children(ic.body)
 		})
 	})
 }
@@ -183,17 +271,17 @@ type ShortcutEntry struct {
 }
 
 // ShortcutsBody draws shortcut entries grouped, for Info.Show.
-func ShortcutsBody(entries []ShortcutEntry) func(c *ui.Context) {
-	return func(c *ui.Context) {
+func ShortcutsBody(entries []ShortcutEntry) func() {
+	return func() {
 		group := ""
-		for i, e := range entries {
+		for _, e := range entries {
 			if e.Group != group {
 				group = e.Group
-				Caption(c.Key(i*2), group).Padding(SpaceS, 0, 0, 0)
+				Caption(group).Style(s.Padding(SpaceS, 0, 0, 0))
 			}
-			ui.Row(c.Key(i*2 + 1)).Gap(SpaceM).AlignItems(ui.Center).Children(func() {
-				Body(c, e.Title).Grow(1)
-				Shortcut(c, e.Keys...)
+			ui.Row().Style(s.Gap(SpaceM), s.Align(s.Center)).Children(func() {
+				Body(e.Title).Style(s.Grow(1))
+				Shortcut(e.Keys...)
 			})
 		}
 	}
@@ -209,19 +297,18 @@ type About struct {
 }
 
 // AboutBody draws a for Info.Show.
-func AboutBody(a About) func(c *ui.Context) {
-	return func(c *ui.Context) {
-		t := c.Theme()
-		ui.Column(c).Gap(SpaceS).AlignItems(ui.Center).Padding(SpaceS, 0).Children(func() {
+func AboutBody(a About) func() {
+	return func() {
+		ui.Column().Style(s.Gap(SpaceS), s.Align(s.Center), s.Padding(SpaceS, 0)).Children(func() {
 			if a.Logo != "" {
-				primaryFace(ui.Box(c).Size(64, 64).Radius(4).Center(), t).Children(func() {
-					Icon(c, a.Logo).FontSize(40).TextColor(ColorsOf(t).OnGradient)
+				ui.Box().Style(s.Width(64), s.Height(64), s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Accent)).Children(func() {
+					Icon(a.Logo).Style(s.FontSize(40), s.TextColor(s.Palette.AccentText))
 				})
 			}
-			ui.Text(c, a.Name).FontSize(22).Bold()
-			Pill(c, a.Version, Accent)
+			ui.Text(a.Name).Style(textSize(22), s.FontWeight(s.Bold))
+			Pill(a.Version, Accent)
 			if a.Summary != "" {
-				Muted(c, a.Summary).Wrap()
+				Muted(a.Summary).Style(s.Wrap(true))
 			}
 		})
 		rows := []KeyValue{}
@@ -240,13 +327,13 @@ func AboutBody(a About) func(c *ui.Context) {
 		if a.Copyright != "" {
 			rows = append(rows, KeyValue{Key: "Copyright", Value: a.Copyright})
 		}
-		KeyValues(c, rows)
-		ui.Row(c).Gap(SpaceM).Justify(ui.Center).Children(func() {
+		KeyValues(rows)
+		ui.Row().Style(s.Gap(SpaceM), s.Justify(s.Center)).Children(func() {
 			if a.Website != "" {
-				ui.Link(c, "Website", a.Website)
+				ui.Link("Website", a.Website)
 			}
 			if a.Issues != "" {
-				ui.Link(c, "Report an issue", a.Issues)
+				ui.Link("Report an issue", a.Issues)
 			}
 		})
 	}

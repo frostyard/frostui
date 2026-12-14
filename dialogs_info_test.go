@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -8,13 +6,27 @@ import (
 	"runtime"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // infoVisible requires visible geometry: Find also returns clipped elements.
+// infoFind returns what shows of the element labeled label, cut by the
+// scroll containers around it, as Find did before MyGo 1.0: W and H are 0
+// where none of it shows. MyGo 1.0's Find no longer cuts; the box an
+// assistive technology gets does.
+func infoFind(tt *ui.Tester, label string) (ui.Rect, bool) {
+	info, ok := tt.AccessNamed(label)
+	return info.Bounds, ok
+}
+
+// infoPanelInset is the height MyGo's dialog panel adds around the
+// dialog's content: its padding of 20 and its border of 1, above and below.
+const infoPanelInset = 2 * (20 + 1)
+
 func infoVisible(t *testing.T, tt *ui.Tester, label string, width, height int) ui.Rect {
 	t.Helper()
-	r, ok := tt.Find(label)
+	r, ok := infoFind(tt, label)
 	if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.Y < 0 ||
 		r.X+r.W > float32(width) || r.Y+r.H > float32(height) {
 		t.Fatalf("%q is not visible inside %dx%d: found=%v, bounds=%+v", label, width, height, ok, r)
@@ -46,10 +58,10 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, tc := range []struct {
 			name    string
-			body    func(*ui.Context)
+			body    func()
 			visible []string
 		}{
-			{name: "empty", body: func(*ui.Context) {}},
+			{name: "empty", body: func() {}},
 			{name: "single", body: ShortcutsBody([]ShortcutEntry{{Group: "General", Title: "One command", Keys: []string{"Ctrl", "K"}}}),
 				visible: []string{"General", "One command", "Ctrl", "K"}},
 			{name: "about", body: AboutBody(About{Name: "Example", Version: "v1.0.0", Summary: "A short summary.", License: "MIT"}),
@@ -58,9 +70,9 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/dark=%v", tc.name, dark), func(t *testing.T) {
 				// Measure the body's natural height independently. This uses the
 				// current text engine on native and js/wasm, not native font metrics.
-				reference := ui.NewTesterWith(func(c *ui.Context) {
-					Adapt(c)
-					ui.Column(c).Width(460).Gap(SpaceM).AlignItems(ui.Stretch).Label("Reference body").Children(func() { tc.body(c) })
+				reference := ui.NewTesterWith(func() {
+					Adapt()
+					ui.Column().Style(s.Width(460), s.Gap(SpaceM), s.Align(s.Stretch)).Label("Reference body").Children(func() { tc.body() })
 				}, width, height, ui.TesterOptions{Dark: dark})
 				body, ok := reference.Find("Reference body")
 				if !ok {
@@ -68,17 +80,17 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 				}
 				var info Info
 				info.Show("Info size test", tc.body)
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{Dark: dark})
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, width, height, ui.TesterOptions{Dark: dark})
 				dialog := infoVisible(t, tt, "Info size test", width, height)
 				close := infoVisible(t, tt, "Close", width, height)
-				infoSameHeight(t, "content-sized dialog", dialog.H, close.H+SpaceM+body.H)
+				infoSameHeight(t, "content-sized dialog", dialog.H, infoPanelInset+close.H+SpaceM+body.H)
 				for _, label := range tc.visible {
 					r := infoVisible(t, tt, label, width, height)
 					full := infoVisible(t, reference, label, width, height)
 					infoSameHeight(t, label, r.H, full.H)
 				}
-				if err := tt.Click("Close"); err != nil || info.Open {
-					t.Fatalf("Close: err=%v, open=%v", err, info.Open)
+				if err := tt.Click("Close"); err != nil || info.Showing() {
+					t.Fatalf("Close: err=%v, open=%v", err, info.Showing())
 				}
 			})
 		}
@@ -90,29 +102,29 @@ func TestInfoBodyChildrenWithGrowAndPercentStayContentSized(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		height float32
-		probe  func(*ui.Context)
+		probe  func()
 	}{
-		{name: "grow", height: 24, probe: func(c *ui.Context) {
-			ui.Column(c).Grow(1).Label("Probe").Children(func() {
-				ui.Box(c).Height(24)
+		{name: "grow", height: 24, probe: func() {
+			ui.Column().Style(s.Grow(1)).Label("Probe").Children(func() {
+				ui.Box().Style(s.Height(24))
 			})
 		}},
-		{name: "percent", height: 36, probe: func(c *ui.Context) {
+		{name: "percent", height: 36, probe: func() {
 			// Prevent flex shrink from hiding a resolved percentage.
-			ui.Column(c).HeightPercent(100).Shrink(0).Label("Probe").Children(func() {
-				ui.Box(c).Height(36)
+			ui.Column().Style(s.Height(s.Percent(100)), s.NoShrink(true)).Label("Probe").Children(func() {
+				ui.Box().Style(s.Height(36))
 			})
 		}},
 	} {
 		for _, dark := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/dark=%v", tc.name, dark), func(t *testing.T) {
 				var info Info
-				info.Show("Info child sizing", func(c *ui.Context) {
-					tc.probe(c)
-					ui.Box(c).Height(height).Label("Overflow marker")
+				info.Show("Info child sizing", func() {
+					tc.probe()
+					ui.Box().Style(s.Height(height)).Label("Overflow marker")
 				})
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{Dark: dark})
-				probe, ok := tt.Find("Probe")
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, width, height, ui.TesterOptions{Dark: dark})
+				probe, ok := infoFind(tt, "Probe")
 				if !ok || math.Abs(float64(probe.H-tc.height)) > 0.01 {
 					t.Fatalf("probe height = %v, want %v (found=%v)", probe.H, tc.height, ok)
 				}
@@ -133,9 +145,24 @@ func TestInfoNilBodyKeepsExistingBehavior(t *testing.T) {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
 			var info Info
 			info.Show("Nil body", nil)
-			tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, 640, 480, ui.TesterOptions{Dark: dark})
-			if !info.Open || len(tt.Texts()) != 0 {
-				t.Fatalf("nil body must draw nothing without closing: open=%v, texts=%q", info.Open, tt.Texts())
+			tt := ui.NewTesterWith(func() { Adapt(); info.View() }, 640, 480, ui.TesterOptions{Dark: dark})
+			if !info.Showing() || len(tt.Texts()) != 0 {
+				t.Fatalf("nil body must draw nothing without closing: open=%v, texts=%q", info.Showing(), tt.Texts())
+			}
+			// Nothing is drawn: no empty dialog holds the window.
+			if a, ok := tt.AccessByRole(ui.RoleDialog, ""); ok {
+				t.Fatalf("nil body opened an empty dialog: %+v", a)
+			}
+			// A body given later opens the dialog, which Escape closes.
+			info.Show("Later", func() { Body("Now a body") })
+			tt.Frame()
+			if !tt.HasText("Now a body") {
+				t.Fatalf("a body after a nil one did not show: %q", tt.Texts())
+			}
+			tt.Key(0, ui.KeyEscape)
+			tt.Frame()
+			if info.Showing() || tt.HasText("Now a body") {
+				t.Fatalf("Escape did not close the dialog: open=%v, texts=%q", info.Showing(), tt.Texts())
 			}
 		})
 	}
@@ -148,12 +175,12 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d/dark=%v", initial[0], initial[1], dark), func(t *testing.T) {
 				var info Info
 				info.Show("Long info", ShortcutsBody(entries))
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, initial[0], initial[1], ui.TesterOptions{Dark: dark})
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, float32(initial[0]), float32(initial[1]), ui.TesterOptions{Dark: dark})
 				// Include both supplied viewport sizes and a width below 460.
 				// Every resize uses this same Info and Tester.
 				var distance float32
 				for _, size := range [][2]int{initial, {640, 480}, {360, 480}, {1280, 800}, initial} {
-					tt.SetSize(size[0], size[1])
+					tt.Resize(float32(size[0]), float32(size[1]))
 					width, height := size[0], size[1]
 					dialog := infoVisible(t, tt, "Long info", width, height)
 					close := infoVisible(t, tt, "Close", width, height)
@@ -161,8 +188,8 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 					second := infoVisible(t, tt, entries[1].Title, width, height)
 					key := infoVisible(t, tt, entries[0].Keys[1], width, height)
 					group := infoVisible(t, tt, entries[0].Group, width, height)
-					// MyGo v0.10.0 Find retains fully clipped labels with zero height.
-					last, ok := tt.Find(entries[len(entries)-1].Title)
+					// infoFind keeps fully clipped labels, with zero height.
+					last, ok := infoFind(tt, entries[len(entries)-1].Title)
 					if !ok || last.H != 0 {
 						t.Fatalf("long body's last row must initially be clipped: found=%v, bounds=%+v", ok, last)
 					}
@@ -175,7 +202,7 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 					// Bound the full content by row stride plus every group header.
 					// Precise Scroll applies the distance immediately, without sleeps.
 					distance = float32(len(entries))*(second.Y-first.Y) + float32(groups)*(group.H+SpaceM)
-					tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, distance)
+					tt.Scroll(first.Center(), 0, distance)
 					last = infoVisible(t, tt, entries[len(entries)-1].Title, width, height)
 					lastKey := infoVisible(t, tt, entries[len(entries)-1].Keys[1], width, height)
 					infoSameHeight(t, "last title", last.H, first.H)
@@ -186,7 +213,7 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 					if after := infoVisible(t, tt, "Close", width, height); after != close {
 						t.Errorf("scroll moved Close: before=%+v, after=%+v", close, after)
 					}
-					tt.Scroll(last.X+last.W/2, last.Y+last.H/2, 0, -distance)
+					tt.Scroll(last.Center(), 0, -distance)
 					if returned := infoVisible(t, tt, entries[0].Title, width, height); returned != first {
 						t.Errorf("scroll did not restore first row: before=%+v, after=%+v", first, returned)
 					}
@@ -194,11 +221,11 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 				}
 				// Close must still take a click with the body at its end.
 				first := infoVisible(t, tt, entries[0].Title, initial[0], initial[1])
-				tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, distance)
+				tt.Scroll(first.Center(), 0, distance)
 				infoVisible(t, tt, entries[len(entries)-1].Title, initial[0], initial[1])
 				infoVisible(t, tt, "Close", initial[0], initial[1])
-				if err := tt.Click("Close"); err != nil || info.Open {
-					t.Fatalf("Close after scrolling and resizing: err=%v, open=%v", err, info.Open)
+				if err := tt.Click("Close"); err != nil || info.Showing() {
+					t.Fatalf("Close after scrolling and resizing: err=%v, open=%v", err, info.Showing())
 				}
 			})
 		}
@@ -211,18 +238,18 @@ func TestInfoDismissalAndFocus(t *testing.T) {
 		for _, dismissal := range []string{"Close", "Escape", "backdrop"} {
 			t.Run(fmt.Sprintf("%s/dark=%v", dismissal, dark), func(t *testing.T) {
 				var info Info
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					Adapt(c)
-					ui.Column(c).Children(func() {
-						if ui.Button(c, "Open info").Clicked() {
-							info.Show("Focus info", func(c *ui.Context) {
-								ui.Button(c, "First action")
-								ui.Button(c, "Last action")
+				tt := ui.NewTesterWith(func() {
+					Adapt()
+					ui.Column().Children(func() {
+						ui.Button("Open info").OnClick(func() {
+							info.Show("Focus info", func() {
+								ui.Button("First action")
+								ui.Button("Last action")
 							})
-						}
-						ui.Button(c, "Behind dialog")
+						})
+						ui.Button("Behind dialog")
 					})
-					info.View(c)
+					info.View()
 				}, width, height, ui.TesterOptions{Dark: dark})
 				if err := tt.Click("Open info"); err != nil {
 					t.Fatal(err)
@@ -258,10 +285,10 @@ func TestInfoDismissalAndFocus(t *testing.T) {
 					}
 					tt.Key(0, ui.KeyEscape)
 				case "backdrop":
-					tt.ClickAt(width-1, height-1)
+					tt.ClickAt(ui.Point{X: width - 1, Y: height - 1})
 				}
-				if info.Open || !tt.Focused("Open info") {
-					t.Fatalf("dismissal must close and return focus: open=%v, opener focused=%v", info.Open, tt.Focused("Open info"))
+				if info.Showing() || !tt.Focused("Open info") {
+					t.Fatalf("dismissal must close and return focus: open=%v, opener focused=%v", info.Showing(), tt.Focused("Open info"))
 				}
 				if _, ok := tt.Find("Close"); ok {
 					t.Error("dismissed Info still draws Close")
@@ -280,14 +307,14 @@ func TestInfoBodyScrollsWithLongTitleInShortViewport(t *testing.T) {
 	const firstLabel, lastLabel = "Dialog body", "End of body"
 	const middleRows = 20
 	var info Info
-	info.Show(title, func(c *ui.Context) {
-		ui.Text(c, firstLabel)
+	info.Show(title, func() {
+		ui.Text(firstLabel)
 		for n := range middleRows {
-			ui.Text(c, fmt.Sprintf("Body row %d", n))
+			ui.Textf("Body row %d", n)
 		}
-		ui.Text(c, lastLabel)
+		ui.Text(lastLabel)
 	})
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); info.View(c) }, width, tall)
+	tt := ui.NewTester(func() { Adapt(); info.View() }, width, tall)
 	dialog := infoVisible(t, tt, title, width, tall)
 	close := infoVisible(t, tt, "Close", width, tall)
 	first := infoVisible(t, tt, firstLabel, width, tall)
@@ -295,7 +322,7 @@ func TestInfoBodyScrollsWithLongTitleInShortViewport(t *testing.T) {
 		t.Fatalf("expected the wrapped header to be taller than Close at %dx%d: header=%v, Close=%v", width, tall, headerH, close.H)
 	}
 
-	tt.SetSize(width, short)
+	tt.Resize(width, short)
 	firstShort := infoVisible(t, tt, firstLabel, width, short)
 	infoSameHeight(t, firstLabel, firstShort.H, first.H)
 	dialog = infoVisible(t, tt, title, width, short)
@@ -303,12 +330,12 @@ func TestInfoBodyScrollsWithLongTitleInShortViewport(t *testing.T) {
 	if closeShort.W != close.W || closeShort.H != close.H {
 		t.Fatalf("resize clipped Close: before=%+v, after=%+v", close, closeShort)
 	}
-	if end, ok := tt.Find(lastLabel); !ok || end.H != 0 {
+	if end, ok := infoFind(tt, lastLabel); !ok || end.H != 0 {
 		t.Fatalf("overflowing body end must start clipped: found=%v, bounds=%+v", ok, end)
 	}
 	// Scroll past the height of the rows and their gaps to reach the end.
 	distance := (middleRows + 2) * (first.H + SpaceM)
-	tt.Scroll(firstShort.X+firstShort.W/2, firstShort.Y+firstShort.H/2, 0, distance)
+	tt.Scroll(firstShort.Center(), 0, distance)
 	end := infoVisible(t, tt, lastLabel, width, short)
 	infoSameHeight(t, lastLabel, end.H, first.H)
 	if end.Y < closeShort.Y+closeShort.H || end.Y+end.H > dialog.Y+dialog.H {
@@ -317,8 +344,8 @@ func TestInfoBodyScrollsWithLongTitleInShortViewport(t *testing.T) {
 	if after := infoVisible(t, tt, "Close", width, short); after != closeShort {
 		t.Errorf("body scroll moved Close: before=%+v, after=%+v", closeShort, after)
 	}
-	if err := tt.Click("Close"); err != nil || info.Open {
-		t.Fatalf("Close at %dx%d after scrolling: err=%v, open=%v", width, short, err, info.Open)
+	if err := tt.Click("Close"); err != nil || info.Showing() {
+		t.Fatalf("Close at %dx%d after scrolling: err=%v, open=%v", width, short, err, info.Showing())
 	}
 }
 
@@ -329,10 +356,10 @@ func TestInfoCloseWithLongTitleInNarrowViewport(t *testing.T) {
 	const width, height = 240, 480
 	const title = "Keyboard shortcuts for navigating between windows, switching workspaces, and managing open documents"
 	var info Info
-	info.Show(title, func(c *ui.Context) { ui.Text(c, "Dialog body") })
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height)
+	info.Show(title, func() { ui.Text("Dialog body") })
+	tt := ui.NewTester(func() { Adapt(); info.View() }, width, height)
 	infoVisible(t, tt, "Close", width, height)
-	if err := tt.Click("Close"); err != nil || info.Open {
-		t.Fatalf("Close with a long title: err=%v, open=%v", err, info.Open)
+	if err := tt.Click("Close"); err != nil || info.Showing() {
+		t.Fatalf("Close with a long title: err=%v, open=%v", err, info.Showing())
 	}
 }
