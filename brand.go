@@ -25,18 +25,6 @@ func panelFace() s.Attr {
 	return s.Background(themeColor(func(k ThemeColors) s.Color { return k.Panel }))
 }
 
-// selectedRow is the face of the selected row of a list the kit draws
-// itself: the selected fill, a 1px accent rule on its leading edge and the
-// selected text.
-func selectedRow() s.Attr {
-	return s.Of(
-		s.Background(themeColor(func(k ThemeColors) s.Color { return k.SelectedFill })),
-		s.BorderWidth(s.Pad(0, 0, 0, 1)),
-		s.BorderColor(s.Palette.Accent),
-		s.TextColor(themeColor(func(k ThemeColors) s.Color { return k.SelectedText })),
-	)
-}
-
 // railTheme is t for a rail's items, whose chosen item MyGo draws with the
 // accent's text color: the selected text, so that its icon and title read
 // on the selected fill.
