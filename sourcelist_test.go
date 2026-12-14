@@ -1166,3 +1166,38 @@ func TestSourceListClickOnAHeaderKeepsTheChoice(t *testing.T) {
 		t.Errorf("OnSelect ran %d times, want once for Down", fired)
 	}
 }
+
+// TestSourceListKeysPassAHeaderWithNothingChosen checks that the first key
+// after Tab, with nothing chosen yet, passes a header too: Home goes to the
+// first item, Down to the first item and End to the last.
+func TestSourceListKeysPassAHeaderWithNothingChosen(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		key           ui.Key
+		section, item string
+	}{
+		{"Home", ui.KeyHome, "fav", "Inbox"},
+		{"Down", ui.KeyDown, "fav", "Inbox"},
+		{"End", ui.KeyEnd, "work", "Spam"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := mailList()
+			var chosen []string
+			l.OnSelect = func(item string) { chosen = append(chosen, item) }
+			tt := listTester(l, mailSections())
+			tt.Frame()
+			tt.Key(0, ui.KeyTab)
+			if a, ok := tt.AccessByRole(ui.RoleTree, "Mailboxes"); !ok || !a.Focused {
+				t.Fatalf("Tab did not reach the list: %+v, %v", a, ok)
+			}
+			tt.Key(0, tc.key)
+			item, section, ok := l.Selected()
+			if !ok || item != tc.item || section != tc.section {
+				t.Fatalf("Tab then %s: Selected = %q, %q, %v; want %q in %q", tc.name, item, section, ok, tc.item, tc.section)
+			}
+			if !reflect.DeepEqual(chosen, []string{tc.item}) {
+				t.Errorf("OnSelect saw %q, want %q", chosen, tc.item)
+			}
+		})
+	}
+}

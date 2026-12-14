@@ -6,10 +6,12 @@ import (
 )
 
 // ConsoleView is the console pane: every command the app ran and its
-// output, as it ran, with filters by level and text, follow, copy and
-// clear. Its zero value is ready; set the plain fields before View runs.
-// Whether it shows, its levels and its filter are signals inside it, so
-// the shell and the pane follow them by themselves.
+// output, as it ran, with filters by level and text, follow and pause,
+// copy and clear. Its zero value is ready; set the plain fields before
+// View runs. Whether it shows, its levels and its filter are signals
+// inside it, so the shell and the pane follow them by themselves.
+// Paused, the lines in view stay as more come, until the pause toggle
+// or "Show the newest line" resumes following the newest line.
 type ConsoleView struct {
 	// Subtitle follows the pane's title; empty shows "every command the
 	// app runs, as it runs".
@@ -27,6 +29,7 @@ type ConsoleView struct {
 	open   *ui.Signal[bool]
 	query  *ui.Signal[string]
 	levels *ui.Signal[LevelSet]
+	paused *ui.Signal[bool]
 }
 
 // signals makes the pane's state on first use.
@@ -35,6 +38,7 @@ func (v *ConsoleView) signals() {
 		v.open = ui.NewSignal(false)
 		v.query = ui.NewSignal("")
 		v.levels = ui.NewSignal(DefaultLevels)
+		v.paused = ui.NewSignal(false)
 	}
 }
 
@@ -105,6 +109,22 @@ func (v *ConsoleView) View(con *Console) {
 		copied, clearLabel, closeLabel = v.Title+" copied", "Clear "+v.Title, "Close "+v.Title
 	}
 	var list *ui.ListElement[Line, uint64]
+	// pause stops the list following the newest line, or, with on false,
+	// follows it again from the end, and says so.
+	pause := func(on bool) {
+		if on == v.paused.Peek() {
+			return
+		}
+		v.paused.Set(on)
+		if on {
+			c.Announce("Following paused")
+			return
+		}
+		if list != nil {
+			list.ScrollToEnd()
+		}
+		c.Announce("Following the newest line")
+	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(themeColor(func(tc ThemeColors) s.Color { return tc.Code })), s.Align(s.Stretch)).Role(ui.RoleRegion).Label(title).Children(func() {
 		ui.Row().Style(s.Gap(SpaceS), s.Padding(SpaceS, SpaceL), s.Align(s.Center)).Children(func() {
 			Icon("utilities-terminal").Style(s.TextColor(s.Palette.TextMuted))
@@ -133,7 +153,14 @@ func (v *ConsoleView) View(con *Console) {
 				}
 			}).Label("Levels")
 			ui.SearchField(v.query).Placeholder("Filter lines").Label("Filter lines").Style(s.Width(200))
+			ui.Show(v.paused.Get, func() {
+				Muted("Paused").Style(s.SingleLine(true))
+			})
+			toggleButton("media-playback-pause", "Pause following", v.paused.Get).OnClick(func() {
+				pause(!v.paused.Peek())
+			})
 			IconButton("go-bottom", "Show the newest line").OnClick(func() {
+				pause(false)
 				if list != nil {
 					list.ScrollToEnd()
 				}
@@ -157,6 +184,16 @@ func (v *ConsoleView) View(con *Console) {
 				RowLabel(func(l Line) string { return l.Text }).
 				FollowEnd().Label(title).
 				Style(s.Grow(1), s.Padding(SpaceXS, 0))
+			// MyGo has no call that stops a list following its end, so
+			// while paused the list holds its place each time the lines
+			// change (and once as it is made): held once, it would follow
+			// on as soon as it shows its end.
+			l := list
+			ui.WatchFunc(lines.Get, func([]Line, []Line) {
+				if v.paused.Peek() {
+					l.HoldPlace()
+				}
+			}, sameLines)
 		})
 	})
 }

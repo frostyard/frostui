@@ -304,15 +304,26 @@ type chord struct {
 	key  ui.Key
 }
 
-// chords lists the keys the table's commands bind, each once, in the
-// order they first come, following the table (Rev).
-func (t *CommandTable) chords() string {
+// chords lists the keys the table's commands bind and that work now,
+// each once, in the order they first come: a key is in it while a command
+// binding it runs (Enabled) and its scope lets it work with the focus
+// where it is. It follows the table (Rev) and the keys held down, so it
+// is read again as each key goes down, before the window's shortcuts
+// take it: the focus and the enabled rules are read then, as at a press.
+func (t *CommandTable) chords(c *ui.Context) string {
 	t.Rev()
+	c.KeysDown()
+	editing, text := t.focusIn(c)
 	seen := map[chord]bool{}
 	var b strings.Builder
 	for _, cmd := range t.cmds {
+		if cmd.Enabled != nil {
+			if ok, _ := cmd.Enabled(); !ok {
+				continue
+			}
+		}
 		for _, k := range cmd.Bindings {
-			if c := (chord{k.Mods, k.Key}); !seen[c] {
+			if c := (chord{k.Mods, k.Key}); !seen[c] && k.works(editing, text) {
 				seen[c] = true
 				b.WriteString(strconv.Itoa(int(k.Mods)) + ":" + strconv.Itoa(int(k.Key)) + ",")
 			}
@@ -323,27 +334,30 @@ func (t *CommandTable) chords() string {
 
 // Bind binds the keys of the table's commands at the window, with
 // ui.Shortcut, for as long as the component calling it lasts: call it
-// once, in the view, as the shell does with Frame.Table. Each key is
-// bound once, and the table is read as the key is pressed: the first
-// command in the table that binds it, runs now (Enabled) and whose
-// scope lets it work with the focus where it is, runs. Commands added
-// or removed later bind or free their keys, as the bindings follow the
-// table. A key whose scope steps aside, as Ctrl K in an editor, goes to
-// the focused element first, which takes it if it binds it
-// (Element.OnShortcut); the table then does nothing with it. Keys bound
-// behind a dialog wait, as every window shortcut does.
+// once, in the view, as the shell does with Frame.Table. A key is bound
+// only while it works: while the first command in the table that binds
+// it runs now (Enabled) and its scope lets it work with the focus where
+// it is. The table is read again as each key goes down, so a key that
+// does not work, disabled or out of its scope, is not taken and goes on
+// to the window's own shortcut of the same key, made before the table's
+// keys changed last, as a window's fallback. Commands added or removed
+// later bind or free their keys, as the bindings follow the table. A key
+// whose scope steps aside, as Ctrl K in an editor, goes to the focused
+// element first, which takes it if it binds it (Element.OnShortcut); the
+// table then does nothing with it. Keys bound behind a dialog wait, as
+// every window shortcut does.
 func (t *CommandTable) Bind() {
-	ui.DynamicOn(t.chords, func(string) {
-		seen := map[chord]bool{}
-		for _, cmd := range t.cmds {
-			for _, b := range cmd.Bindings {
-				k := chord{b.Mods, b.Key}
-				if seen[k] {
-					continue
-				}
-				seen[k] = true
-				ui.Shortcut(k.mods, k.key, func() { t.press(k) })
+	c := ui.Current()
+	ui.DynamicOn(func() string { return t.chords(c) }, func(keys string) {
+		for _, f := range strings.Split(strings.TrimSuffix(keys, ","), ",") {
+			mods, key, ok := strings.Cut(f, ":")
+			if !ok {
+				continue
 			}
+			m, _ := strconv.Atoi(mods)
+			n, _ := strconv.Atoi(key)
+			k := chord{ui.Modifiers(m), ui.Key(n)}
+			ui.Shortcut(k.mods, k.key, func() { t.press(k) })
 		}
 	})
 }
@@ -367,22 +381,46 @@ func (t *CommandTable) press(k chord) bool {
 // BindKeys binds keys that run run at the window, with the table's rule
 // of where each scope works, for keys outside the table, as a window of
 // the app's own binds PaletteBindings. Call it once, in the view: the
-// keys stay bound for as long as the component calling it lasts.
+// keys stay bound for as long as the component calling it lasts. As
+// Bind's, a key is bound only while its scope lets it work with the
+// focus where it is, and goes on to the window's own shortcut otherwise.
 func (t *CommandTable) BindKeys(keys []KeyBinding, run func()) {
-	for _, b := range keys {
-		ui.Shortcut(b.Mods, b.Key, func() {
-			if editing, text := t.focus(); b.works(editing, text) {
-				run()
+	c := ui.Current()
+	working := func() string {
+		c.KeysDown()
+		editing, text := t.focusIn(c)
+		var b strings.Builder
+		for i, k := range keys {
+			if k.works(editing, text) {
+				b.WriteString(strconv.Itoa(i) + ",")
 			}
-		})
+		}
+		return b.String()
 	}
+	ui.DynamicOn(working, func(on string) {
+		for _, f := range strings.Split(strings.TrimSuffix(on, ","), ",") {
+			if i, err := strconv.Atoi(f); err == nil {
+				b := keys[i]
+				ui.Shortcut(b.Mods, b.Key, func() {
+					if editing, text := t.focus(); b.works(editing, text) {
+						run()
+					}
+				})
+			}
+		}
+	})
 }
 
 // focus tells whether an editor, and any element taking text, has the
 // keyboard focus in the window. It runs as a key is pressed, where the
 // window's context is current.
 func (t *CommandTable) focus() (editing, text bool) {
-	text = ui.Current().FocusTakesText()
+	return t.focusIn(ui.Current())
+}
+
+// focusIn is focus in c's window, read wherever it runs.
+func (t *CommandTable) focusIn(c *ui.Context) (editing, text bool) {
+	text = c.FocusTakesText()
 	if t != nil && t.Editing != nil {
 		return t.Editing(), text
 	}

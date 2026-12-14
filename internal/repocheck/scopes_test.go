@@ -28,7 +28,9 @@ var scopeMakers = []string{
 // handlerCalls are the methods and functions that take a function to run
 // later, outside the component's body: an event handler, a timer, a post
 // to the UI thread, a goroutine's work. Any method named On followed by a
-// capital letter counts too (OnClick, OnChange, OnActivate, OnClose).
+// capital letter counts too (OnClick, OnChange, OnActivate, OnClose), and
+// so does the function given to MyGo's own ui.Shortcut, which runs on a
+// key press.
 var handlerCalls = []string{"After", "Post", "Update", "AfterFunc"}
 
 // handlerFields are the struct fields of the kit's own types (and MyGo's)
@@ -52,7 +54,7 @@ func isOnName(name string) bool {
 // change of what it reads until the window closes.
 //
 // A handler is a function literal passed to a method named On…, to
-// After, Post, Update or time.AfterFunc, started with go, or given to a
+// After, Post, Update, time.AfterFunc or ui.Shortcut, started with go, or given to a
 // field named On…, Run, Done or Click (in a composite literal or an
 // assignment). Only the handler's own body is read: a function literal
 // inside it is a handler only by the same rule, since one passed on (a
@@ -118,7 +120,13 @@ func scopeProblems(rel string, src []byte) (handlers int, problems []string, err
 			case *ast.Ident:
 				name = f.Name
 			}
-			if name == "OnCleanup" {
+			if maker(x) == "Shortcut" {
+				// ui.Shortcut's function runs on a key press, outside
+				// any body, like a click's.
+				for _, a := range x.Args {
+					mark(a, "a Shortcut")
+				}
+			} else if name == "OnCleanup" {
 				// ui.OnCleanup's function runs as its owner goes: a
 				// scope made there has no owner either.
 				for _, a := range x.Args {
@@ -222,6 +230,18 @@ func View(post func(func())) {
 	ui.Current().Post(func() { ui.Shortcut(ui.Cmd, ui.KeyK, func() {}) })
 }
 `, true},
+		{"a Watch made in a Shortcut", `package frostui
+import "github.com/egoist/mygo/ui"
+func View(s *ui.Signal[int]) {
+	ui.Shortcut(ui.Cmd, ui.KeyK, func() { ui.Watch(s.Get, func(int, int) {}) })
+}
+`, true},
+		{"a Dynamic made in a renamed Shortcut", `package frostui
+import mui "github.com/egoist/mygo/ui"
+func View() {
+	mui.Shortcut(mui.Cmd, mui.KeyK, func() { mui.Dynamic(func() {}) })
+}
+`, true},
 		{"a memo made in a goroutine", `package frostui
 import "github.com/egoist/mygo/ui"
 func Start(s *ui.Signal[int]) {
@@ -293,6 +313,13 @@ func View(s *ui.Signal[int]) {
 		{"a file without MyGo's ui", `package frostui
 func View(on func(func())) {
 	on(func() {})
+}
+`, false},
+		{"the kit's own Shortcut, whose function is a view", `package frostui
+import "github.com/egoist/mygo/ui"
+func Shortcut(body func()) {}
+func View(s *ui.Signal[int]) {
+	Shortcut(func() { ui.Watch(s.Get, func(int, int) {}) })
 }
 `, false},
 		{"the kit's own Watch, not MyGo's", `package frostui
