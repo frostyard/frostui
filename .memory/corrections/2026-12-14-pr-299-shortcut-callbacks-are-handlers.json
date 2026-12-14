@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "internal/repocheck/scopes_test.go (scope guard)",
+  "correction": "Count the function given to MyGo's ui.Shortcut as a handler in the scope guard, so a Watch, Dynamic or other scope made in it is reported.",
+  "evidence": "frostyard/frostui#292, review round 1 of the MyGo 1.0 stack at 6a15261, item 3: the guard (scopes_test.go:28-32, 111-130) missed the ui.Shortcut callback; a Watch made there gave 0 handlers and 0 issues. Fixed in #299.",
+  "promoted_to": "internal/repocheck/scopes_test.go"
+}
