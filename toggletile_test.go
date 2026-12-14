@@ -11,8 +11,8 @@ import (
 // A tile's title wraps to a second line, as ChairLift's "Developer tools:
 // compilers, debuggers and container tools", which one line cut to
 // "Developer tools: compile…". The tile grows to hold the title and the
-// line under it at 100% and 150% text, and the tiles of a row stay one
-// height.
+// line under it at 100% and 150% text, widens with the text, and the
+// tiles of a row stay one height.
 func TestToggleTileTitleWrapsToTwoLines(t *testing.T) {
 	if runtime.GOOS == "js" {
 		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
@@ -49,6 +49,10 @@ func TestToggleTileTitleWrapsToTwoLines(t *testing.T) {
 			inLine = ink
 		}
 		t.Logf("%s: tile %v, line under it %v, title on %d lines", name, tile, sub, lines)
+		// The tile widens with the text, so a larger text shows as much.
+		if tile.W != 210*scale {
+			t.Errorf("%s: the tile is %.0f wide; want %.0f", name, tile.W, 210*scale)
+		}
 		if lines != 2 {
 			t.Errorf("%s: the title is drawn on %d lines; want 2", name, lines)
 		}
@@ -59,6 +63,55 @@ func TestToggleTileTitleWrapsToTwoLines(t *testing.T) {
 			if r := rect(t, tt, other); r.Y != tile.Y || r.H != tile.H {
 				t.Errorf("%s: the tile %q is %v; want the row's %v", name, other, r, tile)
 			}
+		}
+	}
+}
+
+// A title that is one long word, as feature metadata can be, stays inside
+// its tile: none of its ink reaches the tile's right padding, the gap to
+// the next tile or that tile, at 100% and 150% text.
+func TestToggleTileKeepsALongWordInside(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
+	}
+	const word = "containerdevelopmenttoolchainscompilersanddebuggers"
+	for _, scale := range []float32{1, 1.5} {
+		name := fmt.Sprintf("text at %.0f%%", scale*100)
+		tt := ui.NewTesterWith(func() {
+			Adapt()
+			TileGrid().Children(func() {
+				ToggleTile("applications-development", word, "Off", false, false, func() {})
+				ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false, func() {})
+			})
+		}, 730, 500, ui.TesterOptions{Preferences: ui.Preferences{TextScale: scale}})
+		tt.Frame()
+		tile, sub, next := rect(t, tt, word), rect(t, tt, "Off"), rect(t, tt, "Docker")
+		img := tt.Image()
+		face := pixelAt(img, tile.X+tile.W-6, tile.Y+4)
+		ground := pixelAt(img, tile.X+tile.W+2, tile.Y+tile.H+4)
+		// The title's lines lie between the icon and the line under it.
+		top, bottom := tile.Y+14+34, sub.Y
+		inside, past := float32(-1), float32(-1)
+		for y := top; y < bottom; y++ {
+			for x := tile.X + 14; x < tile.X+tile.W-1; x++ {
+				if colorDistance(pixelAt(img, x, y), face) > 60 {
+					inside = max(inside, x)
+				}
+			}
+			if next.Y == tile.Y {
+				for x := tile.X + tile.W + 1; x < next.X; x++ {
+					if colorDistance(pixelAt(img, x, y), ground) > 30 {
+						past = max(past, x)
+					}
+				}
+			}
+		}
+		t.Logf("%s: tile %v, next %v, title ink to x %.0f, in the gap to %.0f", name, tile, next, inside, past)
+		if edge := tile.X + tile.W - 14; inside >= edge {
+			t.Errorf("%s: the title's ink reaches x %.0f, into the tile's padding from %.0f", name, inside, edge)
+		}
+		if past >= 0 {
+			t.Errorf("%s: the title's ink crosses the gap to x %.0f", name, past)
 		}
 	}
 }

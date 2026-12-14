@@ -119,8 +119,9 @@ func SegmentBar(label string, total float64, parts []Segment, legend func(Segmen
 
 // ToggleTile is a large tile that shows a thing on or off, as a quick
 // setting: an icon, a title on up to two lines and a line under it, filled
-// with the accent while on. It is 210 wide and at least 112 tall, taller
-// where its text needs it. onClick runs on a click, Enter or Space unless busy; the app
+// with the accent while on. It is 210 wide at the theme's own text size,
+// wider as the text is larger, and at least 112 tall, taller where its
+// text needs it; a title of one long word breaks inside it. onClick runs on a click, Enter or Space unless busy; the app
 // decides what a click does (ask first). busy shows a spinner instead of
 // the icon. It returns the tile.
 func ToggleTile(icon, title, sub string, on, busy bool, onClick func()) ui.Element {
@@ -130,7 +131,9 @@ func ToggleTile(icon, title, sub string, on, busy bool, onClick func()) ui.Eleme
 		bg, fg, muted = style.Background(style.Palette.Accent), style.Palette.AccentText, style.Palette.AccentText.Alpha(0.8)
 		hover = style.Of()
 	}
-	tile := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Width(210), style.MinHeight(112), style.Padding(14), style.Gap(SpaceS), style.Radius(RadiusCard), bg, hover,
+	c := ui.Current()
+	width := func() float32 { return scaleText(c.Theme(), 210) }
+	tile := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Width(width), style.MinHeight(112), style.Padding(14), style.Gap(SpaceS), style.Radius(RadiusCard), bg, hover,
 		style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Start), style.Cursor(style.CursorPointer)).
 		Role(ui.RoleSwitch).Checked(on).Label(title).Description(sub).
 		OnClick(func() {
@@ -147,7 +150,7 @@ func ToggleTile(icon, title, sub string, on, busy bool, onClick func()) ui.Eleme
 			}
 		})
 		ui.Spacer()
-		ui.Text(title).Style(style.FontWeight(style.Bold), textSize(13.5), style.TextColor(fg), style.MaxLines(2))
+		ui.Text(title).Style(style.Width(style.Fill), style.FontWeight(style.Bold), textSize(13.5), style.TextColor(fg), style.MaxLines(2))
 		ui.Text(sub).Style(textSize(12), style.TextColor(muted), style.SingleLine(true))
 	})
 }
