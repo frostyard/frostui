@@ -5,6 +5,7 @@ package frostui
 // report them unused. Each part drops the names it brings a caller for,
 // and the last part removes this file.
 var _ = []any{
+	(*Console).usePost,
 	choiceTheme,
 	railItem,
 	railLabel,

@@ -1,10 +1,9 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,28 +22,27 @@ type HeroIcon struct {
 
 // Hero is the centered top of a wizard's step or of a page that says one
 // thing: a large icon, a title and a description under it.
-func Hero(c *ui.Context, icon HeroIcon, title, description string) ui.Element {
-	t := c.Theme()
-	return ui.Column(c).Gap(10).AlignItems(ui.Center).Children(func() {
+func Hero(icon HeroIcon, title, description string) ui.Element {
+	return ui.Column().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 		switch {
 		case icon.Logo != nil:
-			primaryFace(ui.Box(c).Size(HeroSize, HeroSize).Radius(4).Center(), t).Children(func() {
-				ui.Icon(c, icon.Logo).FontSize(38).TextColor(ColorsOf(t).OnGradient)
+			ui.Box().Style(s.Width(HeroSize), s.Height(HeroSize), s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Accent)).Children(func() {
+				ui.Icon(icon.Logo).Style(s.FontSize(38), s.TextColor(s.Palette.AccentText))
 			})
 		case icon.Busy:
-			ui.Box(c).Size(HeroSize, HeroSize).Radius(4).Background(ToneFill(t, Accent)).Center().Children(func() {
-				ui.Spinner(c).Size(30, 30).Label(title)
+			ui.Box().Style(s.Width(HeroSize), s.Height(HeroSize), s.Radius(4), s.Background(themed(func(t *ui.Theme) s.Color { return ToneFill(t, Accent) })), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Spinner().Style(s.Width(30), s.Height(30)).Label(title)
 			})
 		default:
 			tone := icon.Tone
 			if tone == Neutral {
 				tone = Accent
 			}
-			IconTile(c, icon.Name, tone, HeroSize)
+			IconTile(icon.Name, tone, HeroSize)
 		}
-		ui.Text(c, title).FontSize(24).Bold().TextAlign(ui.Center).Role(ui.RoleHeading)
+		ui.Text(title).Style(textSize(24), s.FontWeight(s.Bold), s.TextAlign(s.Center)).Role(ui.RoleHeading)
 		if description != "" {
-			ui.Text(c, description).FontSize(13.5).TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(500)
+			ui.Text(description).Style(textSize(13.5), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(500))
 		}
 	})
 }
@@ -52,20 +50,19 @@ func Hero(c *ui.Context, icon HeroIcon, title, description string) ui.Element {
 // StepDots is a wizard's step indicator: one dot per step, the current one
 // (counted from 0) drawn long in the accent, the steps before it in a
 // lighter accent. Screen readers hear it as a progress, "2 / 5".
-func StepDots(c *ui.Context, n, current int) ui.Element {
-	t := c.Theme()
-	return ui.Row(c).Gap(6).Justify(ui.Center).AlignItems(ui.Center).Role(ui.RoleProgress).
+func StepDots(n, current int) ui.Element {
+	return ui.Row().Style(s.Gap(6), s.Justify(s.Center), s.Align(s.Center)).Role(ui.RoleProgress).
 		Range(1, float64(n), float64(current+1)).Label(fmt.Sprintf("%d / %d", current+1, n)).
 		Children(func() {
 			for i := range n {
-				dot := ui.Box(c.Key(i)).Height(6).Radius(3)
+				dot := ui.Box().Style(s.Height(6), s.Radius(3))
 				switch {
 				case i == current:
-					dot.Width(22).Background(t.Accent)
+					dot.Style(s.Width(22), s.Background(s.Palette.Accent))
 				case i < current:
-					dot.Width(6).Background(t.Accent.Alpha(0.45))
+					dot.Style(s.Width(6), s.Background(s.Palette.Accent.Alpha(0.45)))
 				default:
-					dot.Width(6).Background(t.Border)
+					dot.Style(s.Width(6), s.Background(s.Palette.Border))
 				}
 			}
 		})
