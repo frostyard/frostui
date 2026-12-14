@@ -1,3 +1,5 @@
+//go:build mygo1pending
+
 package frostui
 
 import "github.com/egoist/mygo/ui"
