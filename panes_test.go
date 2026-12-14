@@ -438,3 +438,66 @@ func TestPanesKeepAListsPlaceWhenAnotherPaneChanges(t *testing.T) {
 		t.Errorf("the list's pane was made %d times; renaming another pane should leave it", made)
 	}
 }
+
+// Opening a message puts other functions in the reader pane under the same
+// ID and label: its Key tells Panes, which then shows the new bar and
+// content, while the list beside it keeps its place.
+func TestPanesShowANewContentWhenTheKeyChanges(t *testing.T) {
+	var p Panes
+	open := ui.NewSignal("")
+	msgs := make([]string, 150)
+	for i := range msgs {
+		msgs[i] = fmt.Sprintf("Message %03d", i)
+	}
+	var list *ui.ListElement[string, string]
+	made := 0
+	reader := func(id string) (bar, content func()) {
+		if id == "" {
+			return func() { ui.Text("no tools") }, func() { ui.Text("Nothing open") }
+		}
+		return func() { ui.Text(id + " tools") }, func() { ui.Text(id + " body") }
+	}
+	tt := ui.NewTester(func() {
+		p.view(func() []Pane {
+			id := open.Get()
+			bar, content := reader(id)
+			return []Pane{
+				{ID: "list", Label: "Messages", Width: 300, Min: 200, Content: func() {
+					made++
+					list = ui.List(msgs, func(m string) string { return m }, func(m string, _ ui.ListRow) {
+						ui.Text(m)
+					}).Style(style.Grow(1), style.MinHeight(0))
+				}},
+				{ID: "read", Label: "Message", Min: 300, Key: id, Bar: bar, Content: content},
+			}
+		}, func(pn Pane, _ segment) {
+			if pn.Bar != nil {
+				pn.Bar()
+			}
+		}).Style(style.Width(style.Fill), style.Height(style.Fill))
+	}, 800, 400)
+	tt.Frame()
+	list.ScrollToEnd()
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("Nothing open") || !tt.HasText("Message 149") {
+		t.Fatalf("the panes did not start as set: %q", tt.Texts())
+	}
+	for _, id := range []string{"Message 010", "Message 020"} {
+		open.Set(id)
+		tt.Frame()
+		tt.Frame()
+		if !tt.HasText(id+" body") || !tt.HasText(id+" tools") {
+			t.Fatalf("opening %s left the reader as it was: %q", id, tt.Texts())
+		}
+		if tt.HasText("Nothing open") || tt.HasText("Message 010 body") && id != "Message 010" {
+			t.Errorf("the reader still shows the content before %s: %q", id, tt.Texts())
+		}
+		if !tt.HasText("Message 149") || tt.HasText("Message 000") {
+			t.Errorf("opening %s moved the list off Message 149: %q", id, tt.Texts())
+		}
+	}
+	if made != 1 {
+		t.Errorf("the list's pane was made %d times; opening a message should leave it", made)
+	}
+}

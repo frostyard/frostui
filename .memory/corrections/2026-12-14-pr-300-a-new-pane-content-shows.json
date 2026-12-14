@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "panes.go (Pane.Key, Panes.View)",
+  "correction": "Let a pane name what it shows in Pane.Key, so a pane given another Content under the same ID and Label (a reader opening another message) shows it, while the other panes keep their state.",
+  "evidence": "frostyard/frostui#300, from the Reviewer's third review round of the MyGo 1.0 stack (#292, #300) at 568d025: swapping the reader pane's non-nil Content while keeping its ID and Label left the old content on screen, as panes.go compared only whether a Bar or Content was set.",
+  "promoted_to": "panes_test.go"
+}

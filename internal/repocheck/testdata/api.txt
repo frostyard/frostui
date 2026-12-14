@@ -200,6 +200,7 @@ field frostui.Pane.Bar func()
 field frostui.Pane.Collapsible bool
 field frostui.Pane.Content func()
 field frostui.Pane.ID string
+field frostui.Pane.Key string
 field frostui.Pane.Label string
 field frostui.Pane.Max float32
 field frostui.Pane.Min float32

@@ -168,13 +168,16 @@ inside the window, apart, and working.
 nested MyGo splits and runs once; the panes function runs again when what
 it reads changes, and only what changed is made again. The splits are made
 again when the panes' IDs, order or sizing (`Width`, `Min`, `Max`,
-`Collapsible`) change; a pane's bar and content when its `Label` changes or
-it gains or loses a `Bar` or `Content`. The other panes keep their elements
-and state, as a message list keeps its place while the reader pane beside
-it is renamed; a pane's functions cannot be compared, so content that
-changes on its own reads signals. Widths and collapsed panes are kept by
-ID. A `Pane` has an `ID`, a `Label` (the region's name), a `Width`,
-`Min` and `Max`, `Collapsible`, `Bar` and `Content`. The first pane with no
+`Collapsible`) change; a pane's bar and content when its `Key` or `Label`
+changes or it gains or loses a `Bar` or `Content`. The other panes keep
+their elements and state, as a message list keeps its place while the
+reader pane beside it opens another message. A pane's functions cannot be
+compared, so a pane whose `Bar` or `Content` becomes another function (a
+reader pane given the open message's) names what it shows in `Key`, as the
+message's ID; content that changes on its own reads signals instead.
+Widths and collapsed panes are kept by ID. A `Pane` has an `ID`, a `Label`
+(the region's name), a `Width`, `Min` and `Max`, `Collapsible`, `Bar`,
+`Content` and `Key`. The first pane with no
 `Width` takes the room left (the last pane when all have one).
 
 A divider is MyGo's splitter and follows its rules: it resizes the pane on
@@ -953,6 +956,14 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 `Pipeline`'s list is named "Pipeline" instead of "Update run".
 
 ## API changes
+
+2026-12-14: added `Pane.Key string`; nothing removed or changed in
+signature. A change to a pane's `Key` makes its bar and content again from
+its new `Bar` and `Content`, so a pane given other functions under the same
+`ID` and `Label` (a reader pane opening another message) shows them, while
+the other panes keep their state. A pane with no `Key` behaves as before:
+made again only when its `Label` changes or it gains or loses a `Bar` or
+`Content`.
 
 2026-12-14: no signature change. `CommandTable.Bind` and `BindKeys` bind
 each key on its own: whether a window's shortcut or the table's wins a key

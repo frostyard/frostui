@@ -2,6 +2,6 @@
   "date": "2026-12-14",
   "scope": "docs/design/frostui.md (API changes)",
   "correction": "Check every name an API changes list gives against the last release's api.txt and the new one, so a list of what lost a parameter names no declaration that kept its parameters or lost it only from a returned callback.",
-  "evidence": "frostyard/frostui#296 and #299, review round 2 of the MyGo 1.0 stack at 54e8260, item 3: the drop-context group listed Chrome, Panel and ToneColor/ToneFill/ToneLine, which took *ui.Theme and still do, and AboutBody and ShortcutsBody, whose returned callback lost the context. Fixed in part 14 of the stack.",
+  "evidence": "frostyard/frostui#300, from the Reviewer's second review round of the MyGo 1.0 stack (#296, #299) at 54e8260, item 3: the drop-context group listed Chrome, Panel and ToneColor/ToneFill/ToneLine, which took *ui.Theme and still do, and AboutBody and ShortcutsBody, whose returned callback lost the context.",
   "promoted_to": "AGENTS.md"
 }
