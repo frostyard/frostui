@@ -1,8 +1,6 @@
 package frostui
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -93,7 +91,8 @@ func (p *Panes) init() {
 
 // View draws the panes panes returns and gives back the box that holds
 // them; give it a size, as Fill or Grow. It runs once: the panes are made
-// again only when their IDs change.
+// again when what the panes function reads changes, so it should read only
+// what changes the panes. Widths and collapsed panes are kept by ID.
 func (p *Panes) View(panes func() []Pane) ui.Element {
 	return p.view(panes, nil)
 }
@@ -318,15 +317,16 @@ func (p *Panes) view(panes func() []Pane, bar segmentFunc) ui.Element {
 	box := ui.Column().Style(s.Align(s.Stretch), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0))
 	p.room = box.Size()
 	box.Children(func() {
-		// The panes are made again only when the IDs change; their widths,
-		// and which show, are signals the splits follow.
-		ui.DynamicOn(func() string {
-			var ids []string
-			for _, pn := range panes() {
-				ids = append(ids, pn.ID)
-			}
-			return strings.Join(ids, "\x00")
-		}, func(string) {
+		// The panes are made again each time the panes function runs
+		// again, as what it reads changes: a pane can change under the
+		// same ID, and its content cannot be compared. Their widths, and
+		// which show, are signals kept by ID, which the splits follow.
+		rev := 0
+		ui.DynamicOn(func() int {
+			panes()
+			rev++
+			return rev
+		}, func(int) {
 			list := ui.Untrack(panes)
 			if len(list) == 0 {
 				return

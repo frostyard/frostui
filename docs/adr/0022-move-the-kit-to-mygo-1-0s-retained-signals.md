@@ -82,6 +82,11 @@ contrast would suffer.
 - **A named divider.** MyGo's splitter reads "Divider" to assistive
   technology whatever the pane; the 0.x divider named its pane. Its step
   (10 DIPs) and minimum (40 DIPs) are MyGo's, no longer 16 DIPs.
+- **A divider's orientation.** The 0.x console divider read as
+  horizontal. MyGo's split makes its divider with no orientation and
+  offers no hook to set one, and only separators get one inferred, so
+  assistive technology hears no orientation for the console's divider or
+  any pane divider (`TestPaneShellConsoleSplitReadsAsADivider`).
 - **Sticky tree headers.** `ui.Tree` takes no `Header`, and its rows are
   of a private MyGo type, so the source list's section headers are plain
   top rows that scroll with their items, as in Mail's sidebar. The list
@@ -92,9 +97,12 @@ contrast would suffer.
   folders, Left and Right, drag, rename or context menus, and it builds
   every row.
 - **A shortcut that steps aside.** MyGo's conditional shortcut is not
-  exported. A key the command table binds, which no command runs in the
-  focused place, is taken and does nothing, unless the focused element
-  takes the key itself.
+  exported, so the command table binds a key only while it works, and
+  reads that again as each key goes down (`Context.KeysDown`), before
+  the window's shortcuts take it: a disabled key, or one out of its
+  scope where the focus is, goes on to the window's own shortcut of the
+  same key, as in 0.x. A window shortcut made after the table last
+  bound its keys comes before them.
 - **Hidden panes not built.** A collapsed pane stays built, hidden, and
   keeps its state.
 - **Middle clicks on rows.** MyGo's list row has no middle click, so

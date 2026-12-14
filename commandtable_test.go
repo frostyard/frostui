@@ -401,3 +401,55 @@ func TestCommandTableFeedsTheShortcutsDialog(t *testing.T) {
 		}
 	}
 }
+
+// TestAKeyThatDoesNotWorkGoesToTheWindowsOwnShortcut pins that the table
+// takes a key only while it works: a disabled command's key, and a key
+// out of its scope where the focus is, go on to the window's own
+// shortcut of the same key, its fallback; a key that works runs the
+// table's command and not the fallback. BindKeys' keys do the same.
+func TestAKeyThatDoesNotWorkGoesToTheWindowsOwnShortcut(t *testing.T) {
+	ran, fallback := map[string]int{}, 0
+	enabled := false
+	table := NewCommandTable(
+		Command{ID: "export", Title: "Export", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyE}},
+			Enabled: func() (bool, string) { return enabled, "Nothing to export" }, Run: func() { ran["export"]++ }},
+		Command{ID: "next", Title: "Next", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyJ, Scope: OutsideText}},
+			Run: func() { ran["next"]++ }},
+	)
+	field := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		ui.Shortcut(ui.Cmd, ui.KeyE, func() { fallback++ })
+		ui.Shortcut(ui.Cmd, ui.KeyJ, func() { fallback++ })
+		ui.Shortcut(ui.Cmd, ui.KeyL, func() { fallback++ })
+		table.Bind()
+		table.BindKeys([]KeyBinding{{Mods: ui.Cmd, Key: ui.KeyL, Scope: OutsideText}}, func() { ran["keys"]++ })
+		ui.TextInput(field).Label("Field")
+		ui.Button("Button")
+	}, 400, 300)
+	tt.Frame()
+	press := func(k ui.Key, id string, wantRan, wantFallback int) {
+		t.Helper()
+		clear(ran)
+		fallback = 0
+		tt.Key(ui.Cmd, k)
+		if ran[id] != wantRan || fallback != wantFallback {
+			t.Errorf("%s: %s ran %d times (want %d), the window's own shortcut %d (want %d)",
+				KeyBinding{Mods: ui.Cmd, Key: k}, id, ran[id], wantRan, fallback, wantFallback)
+		}
+	}
+	press(ui.KeyE, "export", 0, 1) // disabled
+	enabled = true
+	press(ui.KeyE, "export", 1, 0)
+	enabled = false
+	press(ui.KeyE, "export", 0, 1)
+	if err := tt.Click("Field"); err != nil {
+		t.Fatal(err)
+	}
+	press(ui.KeyJ, "next", 0, 1) // out of its scope in a field
+	press(ui.KeyL, "keys", 0, 1) // BindKeys, likewise
+	if err := tt.Click("Button"); err != nil {
+		t.Fatal(err)
+	}
+	press(ui.KeyJ, "next", 1, 0)
+	press(ui.KeyL, "keys", 1, 0)
+}

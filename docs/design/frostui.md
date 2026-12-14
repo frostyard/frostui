@@ -122,7 +122,8 @@ The console (`ConsoleData`) is a split under the panes, closed by default.
 Ctrl J, the top bar's button and the palette's command toggle it;
 `ConsoleCommand` is the command, added to the palette unless the app's
 commands have its ID (`ConsoleCommandID`). Its separator takes the same
-keys as a pane's, and `ConsoleHeight` is a plain value the app may save.
+keys as a pane's, and the app may save its height with `ConsoleHeight()`
+and restore it with `SetConsoleHeight`.
 `ConsoleView.Title` names the pane ("Activity"), `Offered` limits its levels
 (a level not offered has no toggle and shows no lines) and `EmptyNote` is
 what it says while empty.
@@ -164,8 +165,10 @@ inside the window, apart, and working.
 ### Panes
 
 `panes.go`: `Panes.View(func() []Pane{…})` lays panes side by side in
-nested MyGo splits and runs once; the panes are made again only when their
-IDs change. A `Pane` has an `ID`, a `Label` (the region's name), a `Width`,
+nested MyGo splits and runs once; the panes are made again each time what
+the panes function reads changes, since a pane can change under the same ID
+(its content cannot be compared), so the function should read only what
+changes the panes. Widths and collapsed panes are kept by ID. A `Pane` has an `ID`, a `Label` (the region's name), a `Width`,
 `Min` and `Max`, `Collapsible`, `Bar` and `Content`. The first pane with no
 `Width` takes the room left (the last pane when all have one).
 
@@ -177,10 +180,11 @@ divider "Divider"; the 0.x divider named its pane, which MyGo 1.0's
 splitter cannot (see "What MyGo 1.0 cannot express" in
 [ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md)).
 
-`Panes.Layout` is a `PaneLayout`, a plain struct of widths and collapsed
-panes that the app saves and restores; widths out of bounds are clamped when
-drawn. `Toggle` and `SetCollapsed` hide a `Collapsible` pane and ignore any
-other ID (a pane that starts collapsed is set in `Layout`), and `Shown`
+`Panes.Layout()` returns a `PaneLayout`, a plain struct of widths and
+collapsed panes that the app saves, and `SetLayout` restores one, before or
+after `View`; widths out of bounds are clamped when drawn. `Toggle` and
+`SetCollapsed` hide a `Collapsible` pane and ignore any other ID (a pane
+that starts collapsed is set with `SetLayout`), and `Shown`
 says what shows, tracked. A narrow window first shrinks the panes in proportion to what
 they have above their minimums, then hides `Collapsible` panes, the last
 first and the one the app last showed after them; that is not saved. A
@@ -272,9 +276,16 @@ split first, so its lines can differ in level and count as warnings or
 errors one by one. The writer keeps no partial line between writes (a
 write without a final newline is a line of its own) and does not strip
 the standard logger's timestamp. `ConsoleView` is the pane: filters by level
-(`DefaultLevels` hides debug) and text, follow, copy, clear and close; its
-`Subtitle` follows the title ("every command the app runs, as it runs"
-when empty).
+(`DefaultLevels` hides debug) and text, follow, pause, copy, clear and
+close; its `Subtitle` follows the title ("every command the app runs, as
+it runs" when empty). `IsOpen` and `SetOpen`, `Query` and `SetQuery`, and
+`Levels` and `SetLevels` read and set its state. The list follows the newest line until the user
+scrolls away or presses "Pause following", a toggle that shows pressed,
+with "Paused" beside it, and is announced. Paused, the lines in view stay
+as more come, also while the line cap drops old ones; pressing it again
+or "Show the newest line" resumes at the newest line. MyGo has no call
+that stops a list following its end, so the pane calls the list's
+`HoldPlace` each time the lines change while paused.
 
 ### Dialogs
 
@@ -383,11 +394,14 @@ the palette and to anything else that reads `Command`.
 
 - `Bind()` binds the table's keys at the window, once, in the view. The
   first enabled command takes a key two commands share. A focused element
-  that takes the key itself (an editor's Ctrl K) gets it first; otherwise
-  MyGo 1.0 gives the key to the table even when no command runs there
-  now, as its shortcut that steps aside is not exported, so such a key
-  does nothing rather than go on. `BindKeys(keys, run)` binds keys
-  outside the table by the same rule.
+  that takes the key itself (an editor's Ctrl K) gets it first. A key is
+  bound only while it works: a command binding it runs now (`Enabled`)
+  and its scope lets it work with the focus where it is. MyGo 1.0's
+  shortcut that steps aside is not exported, so the table reads this
+  again as each key goes down (`Context.KeysDown`), and a disabled or
+  out-of-scope key goes on to the window's own shortcut of the same key,
+  its fallback. `BindKeys(keys, run)` binds keys outside the table by
+  the same rule.
 - `Commands()` fills the palette; `Menu(ids...)` returns a function for
   `Frame.Menu`, `ui.MenuButton`, `Element.ContextMenu` and
   `Element.PopoverMenu` ("" is a separator; nest with `m.Submenu`);
@@ -929,6 +943,17 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 
 ## API changes
 
+2026-12-14: no signature change. `ConsoleView` gains a "Pause following"
+toggle: paused, the lines in view stay while more come, until the toggle or
+"Show the newest line" resumes. `CommandTable.Bind` and `BindKeys` bind a
+key only while it works (its command enabled, its scope matching the
+focus), so a disabled or out-of-scope key goes to the window's own
+shortcut for it. `Panes.View` makes the panes again whenever the panes
+function runs again, not only when the IDs change, so a pane that changes
+under its ID shows its new label and content. In a `SourceList` with
+nothing chosen, Home, End and the arrows pass a section header to the
+nearest item as they do with a choice.
+
 2026-12-14: no signature change. The palette's group headings are rows of
 their own and are no longer highlighted with the first command of their
 group. `KeyValuesStyle.FontSize`, the rows, the pipeline steps and the
@@ -946,33 +971,92 @@ took the first Escape when the dialog opened from the keyboard (seen on
 GNOME Wayland), so Escape closes the dialog at once again.
 
 2026-12-14: breaking, the move to MyGo 1.0 (v1.0.0-beta.13), see
-[ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md). Every
-exported function loses its `*ui.Context` parameter, and text parameters
-are generic over `ui.StringValue`. View methods run once:
-`Shell.View(Frame)`, `PaneShell.View(PaneFrame)`,
-`Panes.View(func() []Pane) ui.Element`,
-`SourceList.View(func() []SourceSection[K]) ui.Element`,
-`Palette.View(func() []Command)`, `ConsoleView.View(*Console)`,
-`Dialogs.View()`. `Frame.Nav`, `Frame.Commands`, `Status` and `StatusEnd`,
-and `PaneFrame.Panes`, `InEditor`, `Commands` and `Connection` are
-functions. The `Shell.Selected` field is gone for `Select`, the tracked
-`Selected()` and `SelectedSignal()`. State is shared through signals:
-`DisclosureCard(*ui.Signal[bool], Disclosure)` with `Disclosure.OnToggle`,
-`PillTabs(*ui.Signal[int], []Tab)`, `SwitchRow(title, detail string,
-*ui.Signal[bool])`, `CodeDialog(*ui.Signal[*CodeText], onAction, onCancel)`
-with `CodeText.Title`. `Banner` and `BannerClose` take their actions as
-`func()`, `ToggleTile` takes a `func()`, `AboutBody` and `ShortcutsBody`
-return a `func()`, and `SettingsPage.Body` is a `func()`. `Rev()` is added
-on `Console`, `Jobs`, `Waker` and `CommandTable`, and `Console.SetPost`.
-`Panes.Step` is removed: dividers are MyGo's splitters.
-`PaneShell.ConsoleHeight` and `SetConsoleHeight` are added. Color
-results and parameters (`ToneColor`, `ToneFill`, `ToneLine`,
-`ThemeColors.Fill` and `Line`, `ColorPill`, `DotPill`) are `style.Color`,
-and `Adapt()` returns the `*ui.Theme`. `testdata/api.txt` has every
-signature. Seen, not in a signature: source list section headers scroll
-with their rows; primary buttons and cards take MyGo's accent face and the
-flat panel color instead of the brand gradient; every pane divider reads
-"Divider" and steps 10 DIPs.
+[ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md). Each
+break below names the v0.11.0 form and the new one; `testdata/api.txt` has
+every signature. View functions and methods run once, when the window is
+made, and read what changes from signals or functions.
+
+- **The `*ui.Context` parameter goes**, with nothing else changed, from
+  `AboutBody`, `Adapt` (now `Adapt() *ui.Theme`), `Card`, `CardHeader`,
+  `Chrome`, `CommandRow`, `ConnectingScreen`, `ConnectionStatus`, `Empty`,
+  `Figures`, `Gauge`, `Hero`, `Icon`, `IconButton`, `IconPill`, `IconTile`,
+  `JobCard`, `JobStatus`, `Kbd`, `KeyValues`, `LabeledButton`, `Legend`,
+  `LiveChart`, `Loading`, `PageHeader`, `PaletteField`, `Panel`, `Pill`,
+  `Pipeline`, `PrimaryIconButton`, `Problem`, `QuietIconButton`,
+  `RowDivider`, `Section`, `SectionHeader`, `SegmentBar`, `Shortcut`,
+  `ShortcutsBody`, `ShowActionToast`, `SquareAvatar`, `StepDots`,
+  `StepTile`, `TextSize`, `TileGrid`, `ToneColor`, `ToneFill`, `ToneLine`,
+  `TopToasts`, `VersionChange`, and the methods `CommandTable.Bind`,
+  `CommandTable.BindKeys`, `ConsoleView.View`, `Dialogs.View`,
+  `DiffView.View`, `Info.Show`, `Info.View`, `PaneShell.View`,
+  `Settings.Dialog`, `Settings.View` and `Shell.View`. Callers drop the
+  first argument: `IconButton(c, icon, label)` is `IconButton(icon, label)`.
+- **Body functions lose their context too**: `func(c *ui.Context)` is
+  `func()` in `AboutBody` and `ShortcutsBody` results, `Info.Show`'s body,
+  `Setting.Control`, `SettingsPage.Body` and `CommandTable.Editing`
+  (`func() bool`).
+- **Text functions are generic** over `ui.StringValue`, so they take a
+  string or a tracked `func() string`: `Body`, `Caption`, `Heading`,
+  `Label`, `Mono`, `Muted`, `PrimaryButton`, `Strong`, `Title` and `Toned`
+  (`Muted(c, "x")` is `Muted("x")`).
+- **Colors are `style.Color`** instead of `ui.Color`: every `ThemeColors`
+  field (`Chrome`, `Code`, `GradientFrom`, `GradientTo`, `HoverText`,
+  `Label`, `LineStrong`, `OnGradient`, `Panel`, `PanelFrom`, `PanelTo`,
+  `SelectedFill`, `SelectedText`, `TagText`), `ThemeColors.Fill` and
+  `Line`, `Chrome`, `Panel`, `ToneColor`, `ToneFill`, `ToneLine`, and the
+  color parameter of `ColorPill` and `DotPill`.
+- **Views take functions**: `Panes.View(c, []Pane)` is
+  `Panes.View(func() []Pane)`, `SourceList.View(c, []SourceSection[K])` is
+  `View(func() []SourceSection[K])` and `Palette.View(c, []Command)` is
+  `View(func() []Command)`. `Frame.Nav`, `Commands`, `Status` and
+  `StatusEnd`, and `PaneFrame.Panes`, `Commands`, `Status` and `StatusEnd`,
+  go from slices to functions returning them; `PaneFrame.InEditor` goes
+  from `bool` to `func() bool` and `PaneFrame.Connection` from
+  `*Connection` to `func() Connection`.
+- **State held in a pointer is a signal**: `DisclosureCard(c, *bool, d)
+  bool` is `DisclosureCard(*ui.Signal[bool], d) ui.Element`, with the
+  click reported to the new `Disclosure.OnToggle`; `PillTabs(c, *int,
+  tabs)` is `PillTabs(*ui.Signal[int], tabs)`; `SwitchRow`, `TextRow`,
+  `SelectRow` and `NumberRow` take a `*ui.Signal[bool]`, `[string]`,
+  `[string]` and `[float64]` where they took `*bool`, `*string`, `*string`
+  and `*float64`, and `TextRow` returns the `*ui.TextInputElement` instead
+  of a `ui.Element`. `Setting.Switch`, `Text`, `Choice` and `Number` are
+  signals the same way.
+- **Results that reported a click take a callback**: `Banner(c, tone,
+  icon, text, action, closable bool) (acted, closed bool)` is
+  `Banner(tone, icon, text, action, onAction, onClose func()) ui.Element`
+  (a nil `onClose` draws no close button); `BannerClose(c, tone, icon,
+  text, action, closeLabel) (acted, closed)` is `BannerClose(tone, icon,
+  text, action, closeLabel, onAction, onClose) ui.Element`;
+  `ToggleTile(c, icon, title, sub, on, busy) bool` is `ToggleTile(icon,
+  title, sub, on, busy, onClick func()) ui.Element`; `CodeDialog(c,
+  title, summary, text, action) (acted, canceled bool)`, drawn while the
+  app's state said so, is `CodeDialog(shown *ui.Signal[*CodeText],
+  onAction, onCancel func(*CodeText))`, called once and opened by setting
+  a new `CodeText{Title, Summary, Text, Action}`.
+- **State fields are methods** (signals inside, so reads are tracked):
+  `Panes.Layout` (a `PaneLayout` field) is `Layout() PaneLayout` to save
+  and `SetLayout(PaneLayout)` to restore; `PaneShell.ConsoleHeight` is
+  `ConsoleHeight()` and `SetConsoleHeight(h)`; `ConsoleView.Open`,
+  `Query` and `Levels` are `IsOpen()`/`SetOpen(bool)`,
+  `Query()`/`SetQuery(string)` and `Levels()`/`SetLevels(LevelSet)`;
+  `Shell.Selected` is `Selected()`, `Select(id)` and `SelectedSignal()`;
+  `Info.Open` is `Showing()` and `Close()`, with `Show` as before;
+  `Palette.Open` and `Query` are `Showing()`, `Show()`, `Hide()`, `Query()`
+  and `SetQuery(string)`; `Settings.Open`, `Query` and `Selected` are
+  `Showing()`, `Show(id)`, `Hide()`, `Query()`, `SetQuery(string)`,
+  `Selected()` and `Select(id)`.
+- **Gone with no replacement**: `Panes.Step` (dividers are MyGo's
+  splitters, which step 10 DIPs) and `Palette.Selected` (the highlighted
+  row is the palette's own; the arrows and the pointer move it).
+- **Added**: `Rev()` on `Console`, `Jobs`, `Waker` and `CommandTable`,
+  `Console.SetPost`, `CodeText` and `Disclosure.OnToggle`, besides the
+  methods above.
+
+Seen, not in a signature: source list section headers scroll with their
+rows; primary buttons and cards take MyGo's accent face and the flat panel
+color instead of the brand gradient; every pane divider reads "Divider",
+with no orientation, and steps 10 DIPs.
 
 2026-12-07: the [suite desktop service](suite.md#desktop-integration) adds
 `Role.FileDrop`, `Options.LaunchIDs`, `Options.Scheme` and `Desktop.SetScheme`

@@ -619,11 +619,12 @@ func (s *SourceList[K]) rows() []sourceKey[K] {
 // pastHeader returns the item a key that reached header h from prev
 // goes on to: the nearest item past h in the way the key went, else the
 // nearest the other way, as Home reaching a header at the top goes down
-// to the first item, looking down first when no row shows prev. ok is false when the choice goes back to prev: a
-// header a click, Left or a section closing reached, or no item past it
-// but prev.
+// to the first item, looking down first when no row shows prev (or
+// nothing was chosen, as when Home is the first key after Tab). ok is
+// false when the choice goes back to prev: a header a click, Left or a
+// section closing reached, or no item past it but prev.
 func (s *SourceList[K]) pastHeader(h, prev sourceKey[K], via sourceVia) (to sourceKey[K], row int, ok bool) {
-	if via != viaKey || prev.none || prev.header {
+	if via != viaKey || prev.header {
 		return to, -1, false
 	}
 	rows := s.rows()

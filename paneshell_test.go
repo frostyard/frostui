@@ -317,14 +317,25 @@ func TestPaneShellConsoleSplitResizes(t *testing.T) {
 	}
 }
 
-func TestPaneShellConsoleSplitReadsHorizontal(t *testing.T) {
-	t.Skip("MyGo 1.0's ui.SplitVertical gives its divider the splitter role with no orientation, and SplitElement offers no hook to set one, so assistive technology cannot be told the console's divider is horizontal")
+// TestPaneShellConsoleSplitReadsAsADivider pins what assistive technology
+// reads of the console's divider: a focusable splitter named "Divider"
+// lying across the window, with its place as a value. It reads no
+// orientation: MyGo 1.0's split makes its divider inside ui.split
+// (split.go) with no Orientation and offers no hook to reach it, and the
+// tree infers an orientation for separators only, not splitters (ADR-0022,
+// "What MyGo 1.0 cannot express"). When MyGo tells it, this test fails:
+// then require Horizontal and drop the gap from the ADR.
+func TestPaneShellConsoleSplitReadsAsADivider(t *testing.T) {
 	var s PaneShell
 	s.Console.SetOpen(true)
 	tt := ui.NewTester(func() { s.View(segmentedFrame(NewConsole(16))) }, 1200, 700)
 	tt.Frame()
-	if a := consoleDivider(t, tt); !a.Horizontal {
-		t.Errorf("the console's divider does not read horizontal: %+v", a)
+	a := consoleDivider(t, tt)
+	if !a.Focusable || a.Max <= a.Min || a.Now < a.Min || a.Now > a.Max {
+		t.Errorf("the console's divider: %+v", a)
+	}
+	if a.Horizontal || a.Vertical {
+		t.Errorf("the console's divider now reads an orientation (horizontal %v, vertical %v): require Horizontal and update ADR-0022", a.Horizontal, a.Vertical)
 	}
 }
 

@@ -32,6 +32,7 @@ var kitIconNames = map[string]string{
 	"edit-find":                 "search",
 	"go-bottom":                 "arrow-down-to-line",
 	"go-next":                   "chevron-right",
+	"media-playback-pause":      "pause",
 	"media-skip-forward":        "skip-forward",
 	"network-server":            "server",
 	"object-select":             "check",
