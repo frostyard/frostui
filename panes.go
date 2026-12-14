@@ -45,6 +45,13 @@ type Pane struct {
 	Bar func()
 	// Content draws the pane, which is full height and does not scroll.
 	Content func()
+	// Key names what the pane shows, as the ID of the message a reader
+	// pane has open. A change to it makes the pane's bar and content again
+	// from the new Bar and Content; a pane whose Key, Label and the
+	// presence of its Bar and Content stay keeps its elements and their
+	// state, as Panes.View tells. Give a pane a Key when its Bar or Content
+	// changes to another function, rather than to one that reads signals.
+	Key string
 }
 
 // PaneLayout is what the user changed in a Panes split: the width given to
@@ -96,11 +103,13 @@ func (p *Panes) init() {
 // them; give it a size, as Fill or Grow. It runs once, and the panes
 // function runs again when what it reads changes. Only what changed is made
 // again: the dividers when the panes' IDs, order, Width, Min, Max or
-// Collapsible change, and a pane's bar and content when its Label changes
-// or it gains or loses a Bar or Content. Every other pane keeps its
-// elements and their state, as a list's scroll position; its functions
-// cannot be compared, so content that changes on its own should read
-// signals. Widths and collapsed panes are kept by ID.
+// Collapsible change, and a pane's bar and content when its Key or Label
+// changes or it gains or loses a Bar or Content. Every other pane keeps its
+// elements and their state, as a list's scroll position. Functions cannot
+// be compared, so a pane whose Bar or Content becomes another function
+// shows the new one only when its Key changes too; content that changes
+// on its own should read signals. Widths and collapsed panes are kept by
+// ID.
 func (p *Panes) View(panes func() []Pane) ui.Element {
 	return p.view(panes, nil)
 }
@@ -356,18 +365,19 @@ func paneOrder(panes []Pane) string {
 	return b.String()
 }
 
-// paneLook is what makes a pane's content again when it changes: its label,
-// and whether it has a bar and content. Its functions cannot be compared.
+// paneLook is what makes a pane's content again when it changes: its key
+// and label, and whether it has a bar and content. Its functions cannot be
+// compared.
 type paneLook struct {
 	found, bar, content bool
-	label               string
+	key, label          string
 }
 
 // lookOf finds pane id in panes.
 func lookOf(panes []Pane, id string) (Pane, paneLook) {
 	for _, pn := range panes {
 		if pn.ID == id {
-			return pn, paneLook{found: true, bar: pn.Bar != nil, content: pn.Content != nil, label: pn.Label}
+			return pn, paneLook{found: true, bar: pn.Bar != nil, content: pn.Content != nil, key: pn.Key, label: pn.Label}
 		}
 	}
 	return Pane{}, paneLook{}
@@ -453,8 +463,8 @@ func (p *Panes) edgeKeys(sp *ui.SplitElement, pn Pane, from, to int, panes []Pan
 
 // column draws pane i: its top-bar segment, when bar is set, over its
 // content. Both are made again from the pane as now returns it when its
-// label changes, or it gains or loses a bar or content; otherwise they
-// stay, with their state.
+// key or label changes, or it gains or loses a bar or content; otherwise
+// they stay, with their state.
 func (p *Panes) column(panes []Pane, i int, now func() []Pane, bar segmentFunc) ui.Element {
 	id := panes[i].ID
 	col := ui.Column().Key(id).Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Overflow(s.Clip))

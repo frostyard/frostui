@@ -1,7 +1,0 @@
-{
-  "date": "2026-12-14",
-  "scope": "panes.go (Panes.View)",
-  "correction": "Make again only the panes that changed, so the others keep their state, as a message list its scroll position.",
-  "evidence": "frostyard/frostui#292 and #299, review round 2 of the MyGo 1.0 stack at 54e8260, item 2: with the mailbox list scrolled to Message 149, renaming only the reader pane jumped the list to Message 000 (panes.go:324-335 rebuilt every pane). Fixed in part 14 of the stack.",
-  "promoted_to": "panes_test.go"
-}
