@@ -728,7 +728,7 @@ only the theme.
 For any other theme (MyGo's own, or an app's) it derives what the kit drew
 before: `Chrome` and `Panel` mixed from `Background` toward `Surface`, tone
 fills at 16%, with a pale `SelectedFill` (the accent at 10%, with `Text` as
-`SelectedText`) so that a chosen row's muted text still reads. `Chrome(t)`, `Panel(t)`, `ToneFill` and `ToneLine` read it;
+`SelectedText`) so that a chosen row's text and muted text still read. `Chrome(t)`, `Panel(t)`, `ToneFill` and `ToneLine` read it;
 `ToneColor` maps the tones (`Neutral`, `Accent`, `Success`, `Warning`,
 `Danger`) onto the theme.
 
