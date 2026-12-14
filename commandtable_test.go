@@ -453,3 +453,41 @@ func TestAKeyThatDoesNotWorkGoesToTheWindowsOwnShortcut(t *testing.T) {
 	press(ui.KeyJ, "next", 1, 0)
 	press(ui.KeyL, "keys", 1, 0)
 }
+
+// TestAnotherKeyLeavesWhoWinsAKey checks that a key changing, or a command
+// added, leaves alone who wins another key: a window's own Cmd+E made
+// after the table goes on winning it as an unrelated Cmd+J command is
+// enabled, disabled and added to.
+func TestAnotherKeyLeavesWhoWinsAKey(t *testing.T) {
+	exported, window := 0, 0
+	nextOn := false
+	table := NewCommandTable(
+		Command{ID: "export", Title: "Export", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyE}},
+			Run: func() { exported++ }},
+		Command{ID: "next", Title: "Next", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyJ}},
+			Enabled: func() (bool, string) { return nextOn, "No next" }, Run: func() {}},
+	)
+	tt := ui.NewTester(func() {
+		table.Bind()
+		ui.Shortcut(ui.Cmd, ui.KeyE, func() { window++ })
+		ui.Button("Button")
+	}, 400, 300)
+	tt.Frame()
+	press := func(step string) {
+		t.Helper()
+		exported, window = 0, 0
+		tt.Key(ui.Cmd, ui.KeyE)
+		tt.Frame()
+		if window != 1 || exported != 0 {
+			t.Errorf("after %s: Cmd+E ran the window's own shortcut %d times and the table's %d; the window's, made after the table, should win as before", step, window, exported)
+		}
+	}
+	press("the first frame")
+	nextOn = true
+	press("enabling Cmd+J")
+	nextOn = false
+	press("disabling Cmd+J")
+	table.Add(Command{ID: "find", Title: "Find", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyF}}, Run: func() {}})
+	tt.Frame()
+	press("adding a Cmd+F command")
+}
