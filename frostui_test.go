@@ -786,3 +786,35 @@ func TestPaletteQueryStartsAtTheFirstMatch(t *testing.T) {
 		t.Error("the first match is not highlighted")
 	}
 }
+
+// Enter on a freshly opened destructive confirmation presses Cancel, which
+// it focuses: it never confirms by default. Any other confirmation still
+// focuses its action, so that Enter confirms it.
+func TestEnterNeverConfirmsADestructiveConfirmation(t *testing.T) {
+	for _, destructive := range []bool{true, false} {
+		var d Dialogs
+		confirmed, cancelled := false, false
+		d.Ask(Confirm{Title: "Uninstall Firefox?", Action: "Uninstall", Destructive: destructive,
+			OnConfirm: func() { confirmed = true }, OnCancel: func() { cancelled = true }})
+		tt := ui.NewTester(func() { d.View() }, 800, 600)
+		tt.Frame()
+		focus := "Uninstall"
+		if destructive {
+			focus = "Cancel"
+		}
+		if b, ok := tt.AccessByRole(ui.RoleButton, focus); !ok || !b.Focused {
+			t.Errorf("destructive=%v: %s is not focused: %+v", destructive, focus, b)
+		}
+		tt.Key(0, ui.KeyEnter)
+		tt.Frame()
+		if destructive && (confirmed || !cancelled) {
+			t.Errorf("destructive: Enter confirmed %v, cancelled %v; want a cancel", confirmed, cancelled)
+		}
+		if !destructive && (!confirmed || cancelled) {
+			t.Errorf("not destructive: Enter confirmed %v, cancelled %v; want a confirm", confirmed, cancelled)
+		}
+		if d.Showing() {
+			t.Errorf("destructive=%v: the dialog still shows after Enter", destructive)
+		}
+	}
+}

@@ -118,7 +118,7 @@ func (d *Dialogs) View() {
 				if cancel == "" {
 					cancel = "Cancel"
 				}
-				ui.Button(cancel).OnClick(func() { d.decide(id, false) })
+				cancelButton := ui.Button(cancel).OnClick(func() { d.decide(id, false) })
 				var action ui.Element
 				if req.Destructive {
 					action = ui.Button(req.Action).Style(
@@ -128,7 +128,15 @@ func (d *Dialogs) View() {
 				} else {
 					action = PrimaryButton(req.Action)
 				}
-				action.AutoFocus().OnClick(func() { d.decide(id, true) })
+				action.OnClick(func() { d.decide(id, true) })
+				// Enter presses the focused button. A destructive
+				// confirmation focuses Cancel, so that Enter never destroys
+				// by default; any other focuses its action.
+				if req.Destructive {
+					cancelButton.AutoFocus()
+				} else {
+					action.AutoFocus()
+				}
 			})
 		})
 	})
