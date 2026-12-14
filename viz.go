@@ -120,8 +120,9 @@ func SegmentBar(label string, total float64, parts []Segment, legend func(Segmen
 // ToggleTile is a large tile that shows a thing on or off, as a quick
 // setting: an icon, a title on up to two lines and a line under it, filled
 // with the accent while on. It is 210 wide at the theme's own text size,
-// wider as the text is larger, and at least 112 tall, taller where its
-// text needs it; a title of one long word breaks inside it. onClick runs on a click, Enter or Space unless busy; the app
+// wider as the text is larger but never wider than its row, and at least
+// 112 tall, taller where its text needs it; a title of one long word
+// breaks inside it. onClick runs on a click, Enter or Space unless busy; the app
 // decides what a click does (ask first). busy shows a spinner instead of
 // the icon. It returns the tile.
 func ToggleTile(icon, title, sub string, on, busy bool, onClick func()) ui.Element {
@@ -133,7 +134,7 @@ func ToggleTile(icon, title, sub string, on, busy bool, onClick func()) ui.Eleme
 	}
 	c := ui.Current()
 	width := func() float32 { return scaleText(c.Theme(), 210) }
-	tile := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Width(width), style.MinHeight(112), style.Padding(14), style.Gap(SpaceS), style.Radius(RadiusCard), bg, hover,
+	tile := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Width(width), style.MaxWidth(style.Fill), style.MinHeight(112), style.Padding(14), style.Gap(SpaceS), style.Radius(RadiusCard), bg, hover,
 		style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Start), style.Cursor(style.CursorPointer)).
 		Role(ui.RoleSwitch).Checked(on).Label(title).Description(sub).
 		OnClick(func() {

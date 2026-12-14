@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -112,6 +113,49 @@ func TestToggleTileKeepsALongWordInside(t *testing.T) {
 		}
 		if past >= 0 {
 			t.Errorf("%s: the title's ink crosses the gap to x %.0f", name, past)
+		}
+	}
+}
+
+// In a grid narrower than a tile's width at the text's size, as a 300
+// window with 10 of padding at 150% text, the tile shrinks to the grid and
+// its title stays inside it.
+func TestToggleTileShrinksToANarrowGrid(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
+	}
+	const long = "Developer tools: compilers, debuggers and container tools"
+	for _, scale := range []float32{1, 1.5} {
+		name := fmt.Sprintf("text at %.0f%%", scale*100)
+		tt := ui.NewTesterWith(func() {
+			Adapt()
+			ui.Column().Style(style.Width(style.Fill), style.Padding(10), style.Align(style.Stretch)).Children(func() {
+				TileGrid().Children(func() {
+					ToggleTile("applications-development", long, "Off", false, false, func() {})
+					ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false, func() {})
+				})
+			})
+		}, 300, 500, ui.TesterOptions{Preferences: ui.Preferences{TextScale: scale}})
+		tt.Frame()
+		img := tt.Image()
+		for _, title := range []string{long, "Docker"} {
+			tile := rect(t, tt, title)
+			t.Logf("%s: %q tile %v", name, title, tile)
+			if tile.X < 10 || tile.X+tile.W > 290 {
+				t.Errorf("%s: the tile %q is %v, outside the grid from 10 to 290", name, title, tile)
+			}
+		}
+		tile, sub := rect(t, tt, long), rect(t, tt, "Off")
+		face := pixelAt(img, tile.X+tile.W-6, tile.Y+4)
+		ground := pixelAt(img, 295, tile.Y+4)
+		for y := tile.Y + 14 + 34; y < sub.Y; y++ {
+			for x := float32(0); x < 300; x++ {
+				p := pixelAt(img, x, y)
+				if x >= tile.X+tile.W-14 && x < tile.X+tile.W-1 && colorDistance(p, face) > 60 ||
+					x >= tile.X+tile.W+1 && colorDistance(p, ground) > 30 {
+					t.Fatalf("%s: the title's ink %v at (%.0f, %.0f) is past the tile's padding at %.0f", name, p, x, y, tile.X+tile.W-14)
+				}
+			}
 		}
 	}
 }
