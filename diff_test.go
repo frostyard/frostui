@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -9,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -91,12 +90,12 @@ func TestDiffViewWrapsAndReplacesPatch(t *testing.T) {
 			var view DiffView
 			patch := "--- a/config.go\n+++ b/config.go\n@@ -1,2 +1,2 @@\n package example\n-const greeting = \"hello\"\n+const greeting = \"Hello, world\"\n"
 			view.SetPatch(patch)
-			first := &view.lines[0]
+			first := &view.lines.Peek()[0]
 			view.SetPatch(patch)
-			if &view.lines[0] != first {
+			if &view.lines.Peek()[0] != first {
 				t.Fatal("unchanged patch was reparsed")
 			}
-			tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); view.View(c).Fill() }, 700, 350, ui.TesterOptions{Dark: dark})
+			tt := ui.NewTesterWith(func() { Adapt(); view.View().Style(s.Width(s.Fill), s.Height(s.Fill)) }, 700, 350, ui.TesterOptions{Dark: dark})
 			tt.Frame()
 			if !tt.HasText(`+const greeting = "Hello, world"`) {
 				t.Fatal("added line absent")
