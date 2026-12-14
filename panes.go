@@ -85,7 +85,9 @@ func (p *Panes) init() {
 	p.widths = map[string]*ui.Signal[float32]{}
 	p.collapsed = ui.NewSet[string]()
 	p.prefer = ui.NewSignal("")
-	p.built = ui.NewSignal(0)
+	// built is bookkeeping written as the panes are made, inside the
+	// region that makes them: it opts in with MyGo's OwnedWrite.
+	p.built = ui.NewSignal(0).OwnedWrite()
 	p.cols = map[string]ui.Reader[ui.Size]{}
 }
 
