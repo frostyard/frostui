@@ -147,6 +147,8 @@ func PillTabs(c *ui.Context, selected *int, tabs []Tab) ui.Element {
 // it on a card, and the text on them left as it is, so the pills on a
 // chosen row of a table still show. Draw the table under it with
 // ui.Themed, and take the cells' colors from t.
+// In MyGo 0.11, the chosen row of an unfocused List or Table is gray by
+// default, and setting [ui.ListState.KeepAccent] keeps the soft tint.
 func SoftSelection(t *ui.Theme) *ui.Theme {
 	tt := *t
 	tint := Panel(t).Mix(t.Accent, 0.2)
