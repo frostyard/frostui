@@ -3,6 +3,7 @@ package frostui
 import (
 	"context"
 	"fmt"
+	"image"
 	"runtime"
 	"strings"
 	"testing"
@@ -398,9 +399,17 @@ func abs(v int) int {
 	return v
 }
 
-// pixel is the color of the frame at x, y.
+// pixel is the color of the frame at x, y. Each call draws a new copy of
+// the whole frame, so a loop over many pixels takes the frame once with
+// tt.Image and reads it with pixelAt: a copy per pixel runs the js/wasm
+// tests out of memory.
 func pixel(tt *ui.Tester, x, y float32) mygostyle.Color {
-	p := tt.Image().RGBAAt(int(x), int(y))
+	return pixelAt(tt.Image(), x, y)
+}
+
+// pixelAt is the color of img at x, y.
+func pixelAt(img *image.RGBA, x, y float32) mygostyle.Color {
+	p := img.RGBAAt(int(x), int(y))
 	// A literal: it is only compared, never given to a style attribute.
 	return mygostyle.Color{R: p.R, G: p.G, B: p.B, A: p.A}
 }
@@ -430,9 +439,10 @@ func onAccentFace(tt *ui.Tester, th *ui.Theme, b ui.Rect) string {
 // its face: a label's ink, light on a dark face or dark on a light one.
 func labelInk(tt *ui.Tester, b ui.Rect, face mygostyle.Color) mygostyle.Color {
 	best, far := face, -1
+	img := tt.Image()
 	for y := b.Y + 4; y < b.Y+b.H-4; y++ {
 		for x := b.X + 4; x < b.X+b.W-4; x++ {
-			if p := pixel(tt, x, y); colorDistance(p, face) > far {
+			if p := pixelAt(img, x, y); colorDistance(p, face) > far {
 				best, far = p, colorDistance(p, face)
 			}
 		}
