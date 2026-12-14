@@ -810,9 +810,9 @@ func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
 // closed, down open.
 func chevron(r ui.TreeRow, color func() style.Color) {
 	ui.Show(r.Expanded, func() {
-		Icon("pan-down").Style(style.FontSize(11), style.TextColor(color))
+		Icon("pan-down").Style(textSize(11), style.TextColor(color))
 	}, func() {
-		Icon("go-next").Style(style.FontSize(11), style.TextColor(color))
+		Icon("go-next").Style(textSize(11), style.TextColor(color))
 	})
 }
 

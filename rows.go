@@ -76,7 +76,7 @@ func VersionChange(from, to string) ui.Element {
 			Mono(from).Style(style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		}
 		if from != "" && to != "" {
-			ui.Text("→").Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
+			ui.Text("→").Style(textSize(12.5), style.TextColor(style.Palette.TextMuted))
 		}
 		if to != "" {
 			Mono(to).Style(style.SingleLine(true))
@@ -106,13 +106,13 @@ func CommandRow(it CommandItem) ui.Element {
 		IconTile(it.Icon, Neutral, 32)
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.Gap(3)).Children(func() {
 			ui.Row().Style(style.Gap(SpaceS), style.Align(style.Center)).Children(func() {
-				ui.Text(it.Title).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Shrink(1))
+				ui.Text(it.Title).Style(textSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Shrink(1))
 				if it.Admin {
 					IconPill("changes-prevent", "admin", Neutral).
 						Tooltip("Asks for administrator authentication")
 				}
 			})
-			Mono(it.Command).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable()
+			Mono(it.Command).Style(textSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable()
 		})
 		ui.Row().Style(style.Width(132), style.Gap(6), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.Status != nil {
@@ -163,9 +163,9 @@ func StepTile(s Tile) ui.Element {
 		Icon(s.Icon).Style(style.TextColor(iconColor))
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.Gap(2)).Children(func() {
 			Caption(s.Caption).Style(style.SingleLine(true))
-			Mono(s.Value).Style(style.FontSize(13), style.SingleLine(true)).Selectable()
+			Mono(s.Value).Style(textSize(13), style.SingleLine(true)).Selectable()
 			if s.Detail != "" {
-				Mono(s.Detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable().Tooltip(s.DetailTooltip)
+				Mono(s.Detail).Style(textSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable().Tooltip(s.DetailTooltip)
 			}
 		})
 		if s.Pill != "" {

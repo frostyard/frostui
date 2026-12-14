@@ -561,3 +561,26 @@ func TestDialogActionsUseThePrimaryButton(t *testing.T) {
 		}
 	}
 }
+
+// KeyValues' values follow the desktop's text size while they show, as
+// every kit text does: a style's FontSize is given at the usual size.
+func TestKeyValuesFollowTheTextSize(t *testing.T) {
+	var c *ui.Context
+	tt := ui.NewTester(func() {
+		c = ui.Current()
+		KeyValues([]KeyValue{{Key: "ID", Value: "org.example.App", Mono: true}, {Key: "Origin", Value: "flathub"}},
+			KeyValuesStyle{FontSize: 12.5})
+	}, 600, 300)
+	tt.Frame()
+	mono, plain := rect(t, tt, "org.example.App"), rect(t, tt, "flathub")
+	big := *ui.LightTheme()
+	big.FontSize *= 2
+	c.SetTheme(&big)
+	tt.Frame()
+	if got := rect(t, tt, "org.example.App"); got.H < mono.H*1.6 {
+		t.Errorf("the monospaced value is %v high at twice the text size, %v before", got.H, mono.H)
+	}
+	if got := rect(t, tt, "flathub"); got.H < plain.H*1.6 {
+		t.Errorf("the value is %v high at twice the text size, %v before", got.H, plain.H)
+	}
+}

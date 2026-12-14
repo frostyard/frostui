@@ -3,6 +3,7 @@ package frostui
 import (
 	"context"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -407,10 +408,13 @@ func (p *Palette) RunPending() {
 
 // paletteRow is one row the palette shows: a command or a source's item.
 type paletteRow struct {
-	key           [2]string
-	source        string
-	heading       string
-	header        bool
+	key     [2]string
+	source  string
+	heading string
+	header  bool
+	// head marks a section heading the list shows before its rows
+	// (ui.List's Header): never chosen, and the keys pass over it.
+	head          bool
 	title, detail string
 	icon          string
 	keys          []string
@@ -497,6 +501,19 @@ func (p *Palette) rows(cmds []Command, query string) (rows []paletteRow, waiting
 	return rows, waiting
 }
 
+// withHeadings returns rows with a heading row before each row that
+// starts a section.
+func withHeadings(rows []paletteRow) []paletteRow {
+	out := make([]paletteRow, 0, len(rows))
+	for i, r := range rows {
+		if r.header {
+			out = append(out, paletteRow{key: [2]string{"\x00heading", strconv.Itoa(i)}, source: r.source, heading: r.heading, head: true})
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
 // placeholder is the field's text: for the source shown alone, or for
 // all.
 func (p *Palette) placeholder() (label, text string) {
@@ -520,7 +537,9 @@ func (p *Palette) placeholder() (label, text string) {
 
 // paletteView is what the palette shows now.
 type paletteView struct {
-	rows    []paletteRow
+	rows []paletteRow
+	// list is rows with their section headings, as the list shows them.
+	list    []paletteRow
 	waiting bool
 }
 
@@ -576,9 +595,10 @@ func (p *Palette) View(cmds func() []Command) {
 			list = cmds()
 		}
 		rows, waiting := p.rows(list, p.query.Get())
-		return paletteView{rows, waiting}
+		return paletteView{rows, withHeadings(rows), waiting}
 	}, nil)
 	rows := func() []paletteRow { return view.Get().rows }
+	list := func() []paletteRow { return view.Get().list }
 	// The choice follows its row as results come, and goes to the first
 	// row when its row goes or nothing is chosen.
 	ui.Watch(func() [2]string {
@@ -598,7 +618,7 @@ func (p *Palette) View(cmds func() []Command) {
 		}
 	})
 	chosen := func() (int, []paletteRow) {
-		rs, cur := rows(), p.sel.Peek()
+		rs, cur := list(), p.sel.Peek()
 		for i, r := range rs {
 			if r.key == cur {
 				return i, rs
@@ -608,8 +628,11 @@ func (p *Palette) View(cmds func() []Command) {
 	}
 	move := func(by int) {
 		i, rs := chosen()
-		j := min(max(i+by, 0), len(rs)-1)
-		if j < 0 || j == i {
+		j := i + by
+		for j >= 0 && j < len(rs) && rs[j].head {
+			j += by
+		}
+		if j < 0 || j >= len(rs) || j == i {
 			return
 		}
 		p.sel.Set(rs[j].key)
@@ -638,7 +661,13 @@ func (p *Palette) View(cmds func() []Command) {
 		}
 		ui.Box().Style(s.Height(SpaceS))
 		ui.Show(func() bool { return len(rows()) > 0 }, func() {
-			p.list = ui.List(rows, func(r paletteRow) [2]string { return r.key }, func(r paletteRow, lr ui.ListRow) {
+			p.list = ui.List(list, func(r paletteRow) [2]string { return r.key }, func(r paletteRow, lr ui.ListRow) {
+				if r.head {
+					// The heading's own row, which the list keeps at the
+					// top while its section scrolls under it.
+					Label(r.heading).Style(s.Padding(8, 10, 4, 10), s.Background(s.Palette.Background))
+					return
+				}
 				ui.Effect(func() {
 					if lr.Selected() {
 						field.ActiveDescendant(lr.Element())
@@ -648,9 +677,6 @@ func (p *Palette) View(cmds func() []Command) {
 				// as the press goes down.
 				lr.Element().OnClick(func() { p.choose(r, ui.Current().Modifiers()) })
 				ui.Column().Style(s.Align(s.Stretch)).Children(func() {
-					if r.header {
-						Label(r.heading).Style(s.Padding(8, 10, 4, 10))
-					}
 					row := ui.Row().Style(s.Gap(SpaceM), s.Padding(8, 10), s.Align(s.Center), s.Cursor(s.CursorPointer))
 					if r.disabled {
 						row.Style(s.Opacity(0.5))
@@ -671,8 +697,11 @@ func (p *Palette) View(cmds func() []Command) {
 						}
 					})
 				})
-			}).Select(p.sel).KeepFocus().
+			}).Header(func(r paletteRow) bool { return r.head }).Select(p.sel).KeepFocus().
 				RowLabel(func(r paletteRow) string {
+					if r.head {
+						return r.heading
+					}
 					label := r.title
 					if r.detail != "" {
 						label += ", " + r.detail
