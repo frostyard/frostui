@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "brand.go (railTheme, railItem): the chosen item of the rail in Shell, PaneShell and Settings",
+  "correction": "Draw the rail's chosen item in the selected fill over the chrome with the selected text and a 1px accent rule on its leading edge, with the focus and without, as the 0.x kit did and the theme spec asks. On MyGo 1.0 a sidebar draws its chosen item on the solid accent with the accent's text while it has the focus; railTheme had set the accent's text to the dark selected text, so in a Frostyard Shell the chosen title read at 1.70:1 light and dark (1.11:1 and 1.41:1 with high contrast). Without the focus the item was MyGo's gray pressed face, where the badge read at 6.00:1 against 7:1 with high contrast in light. For a theme other than Frostyard (Settings in MyGo's own themes) the text on the fill moves as on a list's chosen row (readableOn): the solid accent with white had read at 4.83:1 against 7:1 with high contrast, and a light theme with the text #737373 at 3.50:1 on the gray face.",
+  "evidence": "Side finding while fixing frostyard/frostui#302 (MyGo 1.0 port, head 57456c4): Shell with Overview and Updates (badge 12) in the rail, Updates clicked, measured with and without the focus. Main (MyGo 0.11.1) does not have it: railItem there uses selectedRow, the pale fill with the selected text whatever the focus, 7.14:1 light and 11.58:1 dark.",
+  "promoted_to": "rail_chosen_test.go (TestRailChosenItemReadsWithAndWithoutFocus, TestSettingsRailChosenItemReadsInOtherThemes)"
+}

@@ -717,7 +717,8 @@ changes.
 `ui.Theme` has no field for several of the kit's roles, so `ThemeColors`
 holds them: `Chrome` for the bars, rail, console and source lists, `Panel`
 for cards, `SelectedFill` and
-`SelectedText` for the selected row, `HoverText`, the 0.x primary
+`SelectedText` for the selected row (a list's chosen row and the rail's
+chosen item, with the focus or without), `HoverText`, the 0.x primary
 gradient and `OnGradient` and the card gradient `PanelFrom` and `PanelTo`
 (kept for apps; the kit no longer draws them), `Label`, `TagText`, `Code`, `LineStrong`, and a
 fill and a line per tone. `ColorsOf(t)` finds them by the theme's `Dark`
