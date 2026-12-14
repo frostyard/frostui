@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package main
 
 import (
@@ -38,10 +36,14 @@ type demo struct {
 	// so the pipeline shows how it ended.
 	lastRun []*frostui.Job
 
-	openConsoleOnError, stopOnFailure bool
+	// The settings: switches hold signals, which a SwitchRow edits.
+	openConsoleOnError, stopOnFailure *ui.Signal[bool]
 	// closeToTray is the example's close-to-tray setting, off until the
 	// user turns it on (frostui.Tray.CloseToTray).
-	closeToTray bool
+	closeToTray *ui.Signal[bool]
+	// rev changes when the accounts or the last run change: the pages
+	// read it, with the jobs' Rev, to show them anew.
+	rev *ui.Signal[uint64]
 
 	fetch fetchFunc
 	quit  func()
@@ -71,16 +73,19 @@ var pageKeys = []ui.Key{ui.Key1, ui.Key2, ui.Key3}
 func newDemo(post func(func()), fetch fetchFunc) *demo {
 	con := frostui.NewConsole(4000)
 	con.SetNotify(frostui.NewWaker(post, 60*time.Millisecond).Wake)
-	d := &demo{console: con, jobs: frostui.NewJobs(post, con), fetch: fetch, openConsoleOnError: true}
+	d := &demo{console: con, jobs: frostui.NewJobs(post, con), fetch: fetch,
+		openConsoleOnError: ui.NewSignal(true), stopOnFailure: ui.NewSignal(false), closeToTray: ui.NewSignal(false),
+		rev: ui.NewSignal[uint64](0)}
 	d.shell.Brand = frostui.Brand{Name: "Command center", Tagline: "A frostui example", Logo: ui.MustParseSVG([]byte(logoSVG))}
-	d.shell.Selected = "overview"
+	d.shell.Select("overview")
 	d.shell.Dialogs = &d.dialogs
 	d.shell.Console.Subtitle = "every job the example runs, as it runs"
 	d.jobs.OnIdle = func(batch []*frostui.Job) {
 		d.lastRun = batch
+		d.changed()
 		for _, j := range batch {
-			if j.State == frostui.JobFailed && d.openConsoleOnError {
-				d.shell.Console.Open = true
+			if j.State == frostui.JobFailed && d.openConsoleOnError.Peek() {
+				d.shell.Console.SetOpen(true)
 			}
 		}
 	}
@@ -92,6 +97,13 @@ func newDemo(post func(func()), fetch fetchFunc) *demo {
 	con.Add(frostui.LevelInfo, "app", "Command center started")
 	return d
 }
+
+// changed tells the pages that the accounts or the last run changed.
+func (d *demo) changed() { d.rev.Set(d.rev.Peek() + 1) }
+
+// version is what the pages show anew on: the accounts, the last run
+// and the jobs. Reading it tracks all three.
+func (d *demo) version() [2]uint64 { return [2]uint64{d.rev.Get(), d.jobs.Rev()} }
 
 // sync queues one job per folder of each account, after the jobs that
 // already wait.
@@ -115,9 +127,10 @@ func (d *demo) sync(accts ...*account) {
 					case err == nil:
 						a.Messages += got
 						a.Synced = time.Now()
-					case d.stopOnFailure && !errors.Is(err, context.Canceled):
+					case d.stopOnFailure.Peek() && !errors.Is(err, context.Canceled):
 						d.jobs.CancelAll()
 					}
+					d.changed()
 				},
 			})
 		}
@@ -138,37 +151,47 @@ func (d *demo) job(a *account, folder string) *frostui.Job {
 	return nil
 }
 
-func (d *demo) view(c *ui.Context) {
-	d.updateTray()
+// view is the window's content. It runs once: what changes reads
+// signals in funcs the shell calls, and the pages show anew on version.
+func (d *demo) view() {
 	for i, key := range pageKeys {
 		id := pages[i].ID
-		c.OnWindowShortcut(ui.Alt, key, func() { d.shell.Selected = id })
+		ui.Shortcut(ui.Alt, key, func() { d.shell.Select(id) })
 	}
-	c.OnWindowShortcut(ui.Cmd, ui.KeyR, func() { d.sync(d.accounts...) })
-	frostui.TopToasts(c, "Close")
-	d.shell.View(c, frostui.Frame{
-		Nav:        []frostui.NavSection{{Title: "Mail", Items: d.nav()}},
-		Actions:    func() { d.actions(c) },
+	ui.Shortcut(ui.Cmd, ui.KeyR, func() { d.sync(d.accounts...) })
+	ui.Watch(d.trayState, func(st, _ trayState) { d.applyTray(st) })
+	frostui.TopToasts("Close")
+	d.shell.View(frostui.Frame{
+		Nav:        func() []frostui.NavSection { return []frostui.NavSection{{Title: "Mail", Items: d.nav()}} },
+		Actions:    d.actions,
 		Menu:       d.menu,
-		RailFooter: func() { frostui.JobCard(c, d.jobs) },
+		RailFooter: func() { frostui.JobCard(d.jobs) },
 		Content: func() {
-			switch d.shell.Selected {
-			case "accounts":
-				d.accountsPage(c)
-			case "settings":
-				d.settingsPage(c)
-			default:
-				d.overviewPage(c)
-			}
+			ui.DynamicOn(d.shell.Selected, func(page string) {
+				ui.Dynamic(func() {
+					d.version()
+					switch page {
+					case "accounts":
+						d.accountsPage()
+					case "settings":
+						d.settingsPage()
+					default:
+						d.overviewPage()
+					}
+				})
+			})
 		},
-		Commands:    d.commands(),
-		Status:      d.status(),
-		StatusEnd:   []frostui.StatusItem{{Icon: "help-about", Text: "frostui example", Progress: -1}},
+		Commands: d.commands,
+		Status:   d.status,
+		StatusEnd: func() []frostui.StatusItem {
+			return []frostui.StatusItem{{Icon: "help-about", Text: "frostui example", Progress: -1}}
+		},
 		ConsoleData: d.console,
 	})
 }
 
 func (d *demo) nav() []frostui.NavItem {
+	d.version()
 	items := append([]frostui.NavItem(nil), pages...)
 	never := 0
 	for _, a := range d.accounts {
@@ -187,15 +210,26 @@ func (d *demo) trayItems() []frostui.TrayItem {
 	return []frostui.TrayItem{{ID: "sync", Label: "Sync all accounts", Click: func() { d.sync(d.accounts...) }}}
 }
 
-// updateTray gives the tray icon the status bar's text and a dot while
-// the last sync has failures. The Tray changes nothing when neither
-// changed, so this runs at every build pass.
-func (d *demo) updateTray() {
+// trayState is what the tray icon shows: the status bar's text, and a
+// dot while the last sync has failures.
+type trayState struct {
+	line string
+	dot  bool
+}
+
+func (d *demo) trayState() trayState {
+	d.version()
+	return trayState{line: d.status()[0].Text, dot: d.failed() > 0 && !d.jobs.Busy()}
+}
+
+// applyTray gives the tray icon st. The view watches trayState; main
+// calls it once the icon exists.
+func (d *demo) applyTray(st trayState) {
 	if d.tray == nil {
 		return
 	}
-	d.tray.SetStatus(d.status()[0].Text)
-	d.tray.SetDot(d.failed() > 0 && !d.jobs.Busy())
+	d.tray.SetStatus(st.line)
+	d.tray.SetDot(st.dot)
 }
 
 // failed counts the folders that failed in the last run.
@@ -209,27 +243,27 @@ func (d *demo) failed() int {
 	return n
 }
 
-func (d *demo) actions(c *ui.Context) {
-	if frostui.IconButton(c, "view-refresh", "Sync all (Ctrl R)").Disabled(d.jobs.Busy()).Clicked() {
+func (d *demo) actions() {
+	frostui.IconButton("view-refresh", "Sync all (Ctrl R)").Disabled(d.jobs.Busy).OnClick(func() {
 		d.sync(d.accounts...)
-	}
+	})
 }
 
 func (d *demo) menu(m *ui.Menu) {
-	if m.Item("Command palette").Shortcut(ui.Cmd, ui.KeyK).Chosen() {
+	m.Item("Command palette").Shortcut(ui.Cmd, ui.KeyK).OnClick(func() {
 		d.shell.Palette.Show()
-	}
-	if m.Item("Keyboard shortcuts").Chosen() {
+	})
+	m.Item("Keyboard shortcuts").OnClick(func() {
 		d.showShortcuts()
-	}
-	if m.Item("About Command center").Chosen() {
+	})
+	m.Item("About Command center").OnClick(func() {
 		d.showAbout()
-	}
+	})
 	if d.quit != nil {
 		m.Separator()
-		if m.Item("Quit").Shortcut(ui.Cmd, ui.KeyQ).Chosen() {
+		m.Item("Quit").Shortcut(ui.Cmd, ui.KeyQ).OnClick(func() {
 			d.quit()
-		}
+		})
 	}
 }
 
@@ -245,7 +279,7 @@ func (d *demo) commands() []frostui.Command {
 	for i, p := range pages {
 		id := p.ID
 		cmds = append(cmds, frostui.Command{ID: "go-" + id, Title: "Go to " + p.Title, Group: "Go to", Icon: p.Icon,
-			Keys: []string{"Alt", fmt.Sprint(i + 1)}, Run: func() { d.shell.Selected = id }})
+			Keys: []string{"Alt", fmt.Sprint(i + 1)}, Run: func() { d.shell.Select(id) }})
 	}
 	return append(cmds,
 		frostui.Command{ID: "keys", Title: "Keyboard shortcuts", Group: "Help", Icon: "input-keyboard", Run: d.showShortcuts},
@@ -292,7 +326,7 @@ func (d *demo) status() []frostui.StatusItem {
 	return []frostui.StatusItem{{Icon: "network-transmit-receive", Text: text, Progress: -1}}
 }
 
-func (d *demo) overviewPage(c *ui.Context) {
+func (d *demo) overviewPage() {
 	messages, synced := 0, 0
 	for _, a := range d.accounts {
 		messages += a.Messages
@@ -301,27 +335,26 @@ func (d *demo) overviewPage(c *ui.Context) {
 		}
 	}
 	warnings, errs := d.console.Counts()
-	frostui.PageHeader(c, "Overview", fmt.Sprintf("%d accounts · %d messages", len(d.accounts), messages), func() {
-		if frostui.LabeledButton(c, "view-refresh", "Sync all", true).Disabled(d.jobs.Busy()).Clicked() {
+	frostui.PageHeader("Overview", fmt.Sprintf("%d accounts · %d messages", len(d.accounts), messages), func() {
+		frostui.LabeledButton("view-refresh", "Sync all", true).Disabled(d.jobs.Busy()).OnClick(func() {
 			d.sync(d.accounts...)
-		}
+		})
 	})
 	failed := d.failed()
 	if failed > 0 && !d.jobs.Busy() {
-		if acted, _ := frostui.Banner(c, frostui.Warning, "dialog-warning",
-			fmt.Sprintf("%d folders failed to sync. The console has the error.", failed), "Open the console", false); acted {
-			d.shell.Console.Open = true
-		}
+		frostui.Banner(frostui.Warning, "dialog-warning",
+			fmt.Sprintf("%d folders failed to sync. The console has the error.", failed), "Open the console",
+			func() { d.shell.Console.SetOpen(true) }, nil)
 	}
-	frostui.Figures(c, []frostui.Figure{
+	frostui.Figures([]frostui.Figure{
 		{Label: "Accounts", Value: fmt.Sprint(len(d.accounts)), Note: fmt.Sprintf("%d synced", synced), Tone: frostui.Success,
-			OnClick: func() { d.shell.Selected = "accounts" }},
+			OnClick: func() { d.shell.Select("accounts") }},
 		{Label: "Messages", Value: fmt.Sprint(messages)},
 		{Label: "Jobs run", Value: fmt.Sprint(len(d.jobs.History()))},
 		{Label: "Problems", Value: fmt.Sprint(warnings + errs), Note: "in the console", Tone: frostui.Warning,
-			OnClick: func() { d.shell.Console.Open = true }},
+			OnClick: func() { d.shell.Console.SetOpen(true) }},
 	})
-	frostui.Card(c).Children(func() {
+	frostui.Card().Children(func() {
 		sub := "Not run yet"
 		if cur := d.jobs.Current(); cur != nil {
 			done, total := d.jobs.Batch()
@@ -329,7 +362,7 @@ func (d *demo) overviewPage(c *ui.Context) {
 		} else if s := frostui.RunSummary(d.lastRun); s != "" {
 			sub = s
 		}
-		frostui.CardHeader(c, "Sync run", sub, nil)
+		frostui.CardHeader("Sync run", sub, nil)
 		var stages []frostui.Stage
 		for _, a := range d.accounts {
 			st := frostui.Stage{Title: a.Name, Icon: "mail-unread"}
@@ -345,23 +378,23 @@ func (d *demo) overviewPage(c *ui.Context) {
 			}
 			stages = append(stages, st)
 		}
-		frostui.Pipeline(c, stages).Label("Sync run")
+		frostui.Pipeline(stages).Label("Sync run")
 	})
 }
 
-func (d *demo) accountsPage(c *ui.Context) {
-	frostui.PageHeader(c, "Accounts", "Each folder syncs as a job of its own", nil)
-	frostui.Card(c).Children(func() {
+func (d *demo) accountsPage() {
+	frostui.PageHeader("Accounts", "Each folder syncs as a job of its own", nil)
+	frostui.Card().Children(func() {
 		for i, a := range d.accounts {
 			if i > 0 {
-				frostui.RowDivider(c.Key(fmt.Sprint("div", i)))
+				frostui.RowDivider()
 			}
-			d.accountRow(c.Key(a.Name), a)
+			d.accountRow(a)
 		}
 	})
 }
 
-func (d *demo) accountRow(c *ui.Context, a *account) {
+func (d *demo) accountRow(a *account) {
 	pending, failed := false, ""
 	for _, folder := range a.Folders {
 		if j := d.job(a, folder); j != nil {
@@ -371,7 +404,7 @@ func (d *demo) accountRow(c *ui.Context, a *account) {
 			}
 		}
 	}
-	frostui.CommandRow(c, frostui.CommandItem{
+	frostui.CommandRow(frostui.CommandItem{
 		Icon: "network-server", Title: a.Name, Command: a.Server,
 		Status: func() {
 			s := frostui.RowStatus{Label: "Sync " + a.Name}
@@ -385,23 +418,23 @@ func (d *demo) accountRow(c *ui.Context, a *account) {
 			default:
 				s.State, s.Text = frostui.StepReady, "Never synced"
 			}
-			frostui.JobStatus(c, s)
+			frostui.JobStatus(s)
 		},
 		Action: func() {
-			if ui.Button(c, "Sync").Label("Sync " + a.Name).Disabled(pending).Clicked() {
+			ui.Button("Sync").Label("Sync " + a.Name).Disabled(pending).OnClick(func() {
 				d.sync(a)
-			}
+			})
 		},
 	})
 }
 
-func (d *demo) settingsPage(c *ui.Context) {
-	frostui.PageHeader(c, "Settings", "Kept for this session only", nil)
-	frostui.Card(c).Children(func() {
-		frostui.SwitchRow(c.Key("console"), "Open the console on a failure", "", &d.openConsoleOnError)
-		frostui.RowDivider(c)
-		frostui.SwitchRow(c.Key("stop"), "Stop at the first failure", "Drop the folders that wait when one fails", &d.stopOnFailure)
-		frostui.RowDivider(c)
-		frostui.SwitchRow(c.Key("tray"), "Close to the tray", "Off: closing the window quits. On: it hides while a panel shows the tray icon", &d.closeToTray)
+func (d *demo) settingsPage() {
+	frostui.PageHeader("Settings", "Kept for this session only", nil)
+	frostui.Card().Children(func() {
+		frostui.SwitchRow("Open the console on a failure", "", d.openConsoleOnError)
+		frostui.RowDivider()
+		frostui.SwitchRow("Stop at the first failure", "Drop the folders that wait when one fails", d.stopOnFailure)
+		frostui.RowDivider()
+		frostui.SwitchRow("Close to the tray", "Off: closing the window quits. On: it hides while a panel shows the tray icon", d.closeToTray)
 	})
 }

@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package main
 
 import (
@@ -42,7 +40,7 @@ func TestThreePaneSnapshot(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		loop := frostuitest.NewLoop()
 		d := newDemo(loop.Post)
-		d.shell.Console.Open = true
+		d.shell.Console.SetOpen(true)
 		tt := ui.NewTesterWith(d.view, 1280, 800, ui.TesterOptions{Dark: dark})
 		tt.Frame()
 		if err := tt.Click("Delete"); err != nil {
@@ -80,15 +78,15 @@ func TestThreePaneUndoPutsTheMessageBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(d.messages) != 2 {
-		t.Fatalf("%d messages after the delete", len(d.messages))
+	if len(d.messages.Peek()) != 2 {
+		t.Fatalf("%d messages after the delete", len(d.messages.Peek()))
 	}
 	if err := tt.Click("Undo"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(d.messages) != 3 || d.messages[0].From != "Ada Lovelace" {
-		t.Errorf("after Undo: %+v", d.messages)
+	if len(d.messages.Peek()) != 3 || d.messages.Peek()[0].From != "Ada Lovelace" {
+		t.Errorf("after Undo: %+v", d.messages.Peek())
 	}
 }
 
@@ -99,14 +97,14 @@ func TestThreePaneDeleteEndsWhenTheToastDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(undoTime + time.Second)
-	if len(d.messages) != 2 || len(d.console.Lines(nil, "Deleted The analytical engine")) != 1 {
-		t.Errorf("messages %d, lines %v", len(d.messages), d.console.Lines(nil, "Deleted"))
+	if len(d.messages.Peek()) != 2 || len(d.console.Lines(nil, "Deleted The analytical engine")) != 1 {
+		t.Errorf("messages %d, lines %v", len(d.messages.Peek()), d.console.Lines(nil, "Deleted"))
 	}
 }
 
 func TestThreePaneConnects(t *testing.T) {
 	d, tt := newTester(t)
-	d.conn.State = frostui.Connecting
+	d.setConnection(frostui.Connecting, "")
 	tt.Frame()
 	hasAll(t, tt, "Connecting to exampled…", "Retry", "Details")
 	if err := tt.Click("Retry"); err != nil {
@@ -118,10 +116,10 @@ func TestThreePaneConnects(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.conn.State != frostui.Reconnecting {
-		t.Errorf("state %v after the click", d.conn.State)
+	if d.conn.Peek().State != frostui.Reconnecting {
+		t.Errorf("state %v after the click", d.conn.Peek().State)
 	}
-	if a, ok := tt.Access("Connection: Local"); !ok || a.Description != "Reconnecting to exampled… The socket closed." {
+	if a, ok := tt.AccessNamed("Connection: Local"); !ok || a.Description != "Reconnecting to exampled… The socket closed." {
 		t.Errorf("access %+v, %v", a, ok)
 	}
 }
@@ -151,10 +149,10 @@ func TestTableBindsTheDeleteKey(t *testing.T) {
 	d.connected()
 	tt := ui.NewTester(d.view, 1200, 760)
 	tt.Frame()
-	n := len(d.messages)
+	n := len(d.messages.Peek())
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
-	if len(d.messages) != n-1 {
-		t.Errorf("Delete left %d messages of %d", len(d.messages), n)
+	if len(d.messages.Peek()) != n-1 {
+		t.Errorf("Delete left %d messages of %d", len(d.messages.Peek()), n)
 	}
 }

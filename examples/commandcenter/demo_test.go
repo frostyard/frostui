@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package main
 
 import (
@@ -58,7 +56,7 @@ func midSync(t *testing.T) *demo {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	d := newDemo(loop.Post, fakeFetch("Lists/Inbox", release))
-	d.shell.Console.Open = true
+	d.shell.Console.SetOpen(true)
 	d.sync(d.accounts...)
 	loop.RunUntil(t, func() bool {
 		cur := d.jobs.Current()
@@ -79,8 +77,7 @@ func TestCommandCenterSnapshot(t *testing.T) {
 	setIcons()
 	t.Cleanup(func() { frostui.SetIcons(nil) })
 	for _, dark := range []bool{false, true} {
-		// A ListState belongs to one window, so each Tester draws its own
-		// example.
+		// Each Tester draws its own example, as a window would.
 		d := midSync(t)
 		tt := ui.NewTesterWith(d.view, 1280, 800, ui.TesterOptions{Dark: dark})
 		hasAll(t, tt, "Command center", "Overview", "Accounts", "Settings", "Sync run", "Job 6 of 6",
@@ -148,13 +145,13 @@ func TestCommandCenterRunsItsCommands(t *testing.T) {
 		t.Errorf("the console kept %d lines after Clear", n)
 	}
 
-	d.stopOnFailure = true
+	d.stopOnFailure.Set(true)
 	d.sync(d.accounts[1])
 	loop.RunUntil(t, func() bool { return !d.jobs.Busy() })
 	if s := frostui.RunSummary(d.lastRun); s != "1 done · 1 failed" {
 		t.Errorf("Work's run = %q", s)
 	}
-	if !d.shell.Console.Open {
+	if !d.shell.Console.IsOpen() {
 		t.Error("a failure did not open the console")
 	}
 }
@@ -164,7 +161,7 @@ func TestCommandCenterRunsItsCommands(t *testing.T) {
 func TestStopAtTheFirstFailureDropsTheRest(t *testing.T) {
 	loop := frostuitest.NewLoop()
 	d := newDemo(loop.Post, fakeFetch("", nil))
-	d.stopOnFailure = true
+	d.stopOnFailure.Set(true)
 	d.accounts[1].Folders = []string{"Spam", "Inbox"}
 	d.sync(d.accounts[1], d.accounts[2])
 	loop.RunUntil(t, func() bool { return !d.jobs.Busy() })
@@ -210,8 +207,8 @@ func TestTheTrayFollowsTheSync(t *testing.T) {
 	if !ok || sw.Checked {
 		t.Fatalf("Close to the tray switch = %+v, %v; want it shown and off", sw, ok)
 	}
-	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
-	if !d.closeToTray {
+	tt.ClickAt(sw.Bounds.Center())
+	if !d.closeToTray.Peek() {
 		t.Error("the Close to the tray switch did not turn the setting on")
 	}
 }
