@@ -27,10 +27,13 @@ func panelFace() s.Attr {
 
 // railTheme is t for a rail's items, whose chosen item MyGo draws with the
 // accent's text color: the selected text, so that its icon and title read
-// on the selected fill.
+// on the selected fill. Another theme keeps its accent's own text, which
+// reads on MyGo's solid accent.
 func railTheme(t *ui.Theme) *ui.Theme {
 	r := *t
-	r.AccentText = ColorsOf(t).SelectedText
+	if k, ok := frostyardColors(t); ok {
+		r.AccentText = k.SelectedText
+	}
 	return &r
 }
 
@@ -86,13 +89,23 @@ func ghostStyle() s.Attr {
 
 // choiceTheme is t for a list whose chosen row MyGo paints with the accent
 // and the accent's text: the selected fill, over the chrome, and the
-// selected text.
+// selected text. For a theme other than Frostyard, whose muted text is
+// held to no tint, the muted text moves toward the text until it reads on
+// the fill as it does on the background: at least 4.5:1, and 7:1 when it
+// had that, as under high contrast (WCAG 2). The brand's muted text holds
+// its own on its fill (docs/specs/frostyard-theme.md).
 func choiceTheme(t *ui.Theme) *ui.Theme {
 	k := ColorsOf(t)
 	r := *t
 	r.Accent = k.SelectedFill.Over(k.Chrome)
 	r.InactiveAccent = r.Accent
 	r.AccentText = k.SelectedText
+	if _, ok := frostyardColors(t); !ok {
+		want := min(max(contrast(t.TextMuted, t.Background, t.Background), 4.5), 7)
+		for i := 1; i <= 10 && contrast(r.TextMuted, r.Accent, r.Accent) < want; i++ {
+			r.TextMuted = t.TextMuted.Mix(t.Text, float32(i)/10)
+		}
+	}
 	return &r
 }
 

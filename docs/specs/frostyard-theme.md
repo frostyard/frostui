@@ -69,7 +69,10 @@ desktop's preferences and `SoftSelection` leave as they are, and by its
 theme it derives the colors the kit drew before ADR-0011: `Chrome` is
 `Background` mixed 55% toward `Surface`, `Panel` 70%; a tone's fill is the
 tone at 16% (`Border` at 60% for `Neutral`) and its line the tone at 35%;
-the rest fall back to the theme's own fields.
+`SelectedFill` is the accent at 10% and `SelectedText` is `Text`, and on a
+list's chosen row `TextMuted` moves toward `Text` until it holds 4.5:1 on
+that fill, or 7:1 where it held that on `Background`, as under high
+contrast; the rest fall back to the theme's own fields.
 
 ### High contrast
 

@@ -982,8 +982,13 @@ func (s *SourceList[K]) item(k sourceKey[K], r ui.TreeRow) {
 				}, func() {
 					if tone == Accent {
 						// In the window's accent: the tree's theme has the
-						// selected fill for it.
-						outlinedPill(count, s.accent.Get, func() style.Color { return ToneLine(c.Theme(), tone) }, nil)
+						// selected fill for it, and the outline too.
+						line := func() style.Color {
+							th := *c.Theme()
+							th.Accent = s.accent.Get()
+							return ToneLine(&th, tone)
+						}
+						outlinedPill(count, s.accent.Get, line, nil)
 						return
 					}
 					Pill(count, tone)

@@ -1201,3 +1201,43 @@ func TestSourceListKeysPassAHeaderWithNothingChosen(t *testing.T) {
 		})
 	}
 }
+
+// TestSourceListAccentCountKeepsItsOutlineInOtherThemes draws a source
+// list in MyGo's own themes with the desktop's accent: the accent count
+// of a row not chosen keeps the outline of the window's accent, not one
+// of the pale selected fill the tree's theme has for its accent.
+func TestSourceListAccentCountKeepsItsOutlineInOtherThemes(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
+	}
+	for _, dark := range []bool{false, true} {
+		prefs := ui.Preferences{Accent: s.Hex("#e01b24")}
+		l := mailList()
+		set := false
+		tt := ui.NewTesterWith(func() {
+			if !set {
+				set = true
+				base := ui.LightTheme()
+				if dark {
+					base = ui.DarkTheme()
+				}
+				ui.Current().SetTheme(base.WithPreferences(prefs))
+			}
+			ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+				l.View(mailSections).Style(s.Grow(1))
+			})
+		}, 700, 640, ui.TesterOptions{Dark: dark, Preferences: prefs})
+		if err := tt.Click("Flagged"); err != nil {
+			t.Fatal(err)
+		}
+		r := rect(t, tt, "12")
+		ground := pixel(tt, r.X+r.W+12, r.Y+r.H/2)
+		far := 0
+		for x := r.X - 9; x < r.X-1; x++ {
+			far = max(far, colorDistance(pixel(tt, x, r.Y+r.H/2), ground))
+		}
+		if far < 40 {
+			t.Errorf("dark %v: the accent count's outline is %d from the row's ground %v; want the window's accent", dark, far, ground)
+		}
+	}
+}

@@ -12,34 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// luminance is a color's relative luminance, as WCAG 2 defines it.
-func luminance(c style.Color) float64 {
-	ch := func(v uint8) float64 {
-		s := float64(v) / 255
-		if s <= 0.03928 {
-			return s / 12.92
-		}
-		return math.Pow((s+0.055)/1.055, 2.4)
-	}
-	return 0.2126*ch(c.R) + 0.7152*ch(c.G) + 0.0722*ch(c.B)
-}
-
-// contrast is the WCAG 2 contrast ratio of fg drawn on bg, each composited
-// over the opaque base first when it is translucent.
-func contrast(fg, bg, base style.Color) float64 {
-	if bg.A < 255 {
-		bg = bg.Over(base)
-	}
-	if fg.A < 255 {
-		fg = fg.Over(bg)
-	}
-	a, b := luminance(fg), luminance(bg)
-	if a < b {
-		a, b = b, a
-	}
-	return (a + 0.05) / (b + 0.05)
-}
-
 // pair is a foreground that must stand out from a ground: 7:1 for text
 // under the kit's high contrast, 4.5:1 for text otherwise, and 3:1 for the
 // focus ring, which is no text (WCAG 2).
