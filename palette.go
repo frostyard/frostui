@@ -600,8 +600,11 @@ func (p *Palette) View(cmds func() []Command) {
 	rows := func() []paletteRow { return view.Get().rows }
 	list := func() []paletteRow { return view.Get().list }
 	// The choice follows its row as results come, and goes to the first
-	// row when its row goes or nothing is chosen.
-	ui.Watch(func() [2]string {
+	// row when its row goes or nothing is chosen. The apply runs on every
+	// run of the compute (no equal): typing clears the choice, and when
+	// the first row stays the same the compute's value does not change,
+	// yet the cleared choice must go back to it for Enter to run it.
+	ui.WatchFunc(func() [2]string {
 		rs, cur := rows(), p.sel.Get()
 		for _, r := range rs {
 			if r.key == cur {
@@ -616,7 +619,7 @@ func (p *Palette) View(cmds func() []Command) {
 		if p.sel.Peek() != k {
 			p.sel.Set(k)
 		}
-	})
+	}, nil)
 	chosen := func() (int, []paletteRow) {
 		rs, cur := list(), p.sel.Peek()
 		for i, r := range rs {
