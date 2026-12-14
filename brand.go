@@ -89,10 +89,9 @@ func ghostStyle() s.Attr {
 
 // choiceTheme is t for a list whose chosen row MyGo paints with the accent
 // and the accent's text: the selected fill, over the chrome, and the
-// selected text. For a theme other than Frostyard, whose muted text is
-// held to no tint, the muted text moves toward the text until it reads on
-// the fill as it does on the background: at least 4.5:1, and 7:1 when it
-// had that, as under high contrast (WCAG 2). The brand's muted text holds
+// selected text. For a theme other than Frostyard, whose text is held to
+// no tint, the text and the muted text are moved until they read on the
+// fill as they do on the background (readableOn). The brand's text holds
 // its own on its fill (docs/specs/frostyard-theme.md).
 func choiceTheme(t *ui.Theme) *ui.Theme {
 	k := ColorsOf(t)
@@ -101,12 +100,32 @@ func choiceTheme(t *ui.Theme) *ui.Theme {
 	r.InactiveAccent = r.Accent
 	r.AccentText = k.SelectedText
 	if _, ok := frostyardColors(t); !ok {
-		want := min(max(contrast(t.TextMuted, t.Background, t.Background), 4.5), 7)
-		for i := 1; i <= 10 && contrast(r.TextMuted, r.Accent, r.Accent) < want; i++ {
-			r.TextMuted = t.TextMuted.Mix(t.Text, float32(i)/10)
-		}
+		r.Text = readableOn(t.Text, t.Text, t.Background, r.Accent)
+		r.AccentText = r.Text
+		r.TextMuted = readableOn(t.TextMuted, r.Text, t.Background, r.Accent)
 	}
 	return &r
+}
+
+// readableOn is fg for text on fill: moved toward via, then past it toward
+// black or white, whichever stands out more on fill, until it reads on fill
+// as fg does on background, at least 4.5:1 and at most 7:1 asked, as under
+// high contrast (WCAG 2).
+func readableOn(fg, via, background, fill s.Color) s.Color {
+	want := min(max(contrast(fg, background, background), 4.5), 7)
+	end := s.Hex("#000000")
+	if white := s.Hex("#ffffff"); contrast(white, fill, fill) > contrast(end, fill, fill) {
+		end = white
+	}
+	c := fg
+	for i := 1; i <= 20 && contrast(c, fill, fill) < want; i++ {
+		if i <= 10 {
+			c = fg.Mix(via, float32(i)/10)
+		} else {
+			c = via.Mix(end, float32(i-10)/10)
+		}
+	}
+	return c
 }
 
 // railLabel heads a group of a rail's items: the brand's uppercase label,
