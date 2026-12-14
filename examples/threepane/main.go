@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 // Threepane opens frostui's frame without the rail with a small mail
 // reader for content: three panes under a top bar whose segments follow
 // them, a console called Activity (Ctrl J), the connection in the status
@@ -36,7 +34,7 @@ func main() {
 	d := newDemo(p.post)
 	d.quit = mygo.App.Quit
 	// The first connection takes a moment, to show the connecting screen.
-	d.conn.State = frostui.Connecting
+	d.setConnection(frostui.Connecting, "")
 	time.AfterFunc(1500*time.Millisecond, func() { p.post(d.connected) })
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{

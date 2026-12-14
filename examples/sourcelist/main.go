@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 // Sourcelist opens a pretend notes app built from frostui's shared
 // pieces: a source list of folders and notes (drag a note onto a folder,
 // F2 renames, right-click for a menu), one command table behind the keys,

@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 // Commandcenter opens frostui's command-center shell with a small mail
 // sync for content: a top bar with the command palette (Ctrl K), a rail of
 // pages with the running job, the console (Ctrl J) and a status bar. "Sync
@@ -61,7 +59,8 @@ func main() {
 			return
 		}
 		d.tray = tray
-		win.OnClose(func(e *mygo.CloseEvent) { tray.CloseToTray(e, d.closeToTray) })
+		win.Update(func() { d.applyTray(d.trayState()) })
+		win.OnClose(func(e *mygo.CloseEvent) { tray.CloseToTray(e, d.closeToTray.Peek()) })
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

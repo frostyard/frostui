@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package main
 
 import (
@@ -15,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/frostyard/frostui"
@@ -76,19 +75,19 @@ func TestPinnedHeaderExplainsItsRule(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Pinned header in %q", tt.Texts())
 	}
-	tt.Move(at.X+at.W/2, at.Y+at.H/2)
+	tt.MoveTo(at.Center())
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	hasAll(t, tt, tip)
 }
 
-func clickRole(t *testing.T, tt *ui.Tester, role ui.Role, name string) {
+func clickRole(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	t.Helper()
 	a, ok := tt.AccessByRole(role, name)
 	if !ok {
 		t.Fatalf("no element of role %v named %q", role, name)
 	}
-	tt.ClickAt(a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+	tt.ClickAt(a.Bounds.Center())
 }
 
 func TestEditorKeepsCtrlKAndThePaletteOpensElsewhere(t *testing.T) {
@@ -96,21 +95,21 @@ func TestEditorKeepsCtrlKAndThePaletteOpensElsewhere(t *testing.T) {
 	tt := ui.NewTester(d.view, 1000, 680)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !d.palette.Open {
+	if !d.palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette outside the editor")
 	}
 	tt.Key(0, ui.KeyEscape)
 	clickRole(t, tt, ui.RoleTextField, "Note")
-	before := d.current.body
+	before := d.current.body.Peek()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if d.palette.Open {
+	if d.palette.Showing() {
 		t.Fatal("Ctrl K opened the palette in the editor")
 	}
-	if d.current.body == before {
+	if d.current.body.Peek() == before {
 		t.Error("the editor did not take Ctrl K")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !d.palette.Open {
+	if !d.palette.Showing() {
 		t.Error("Ctrl+Shift+P did not open the palette in the editor")
 	}
 }
@@ -313,11 +312,11 @@ func TestExampleLinkLongErrorStaysReadableInNarrowWindow(t *testing.T) {
 		// Measure ordinary body text independently, at the footer's content
 		// width. Find returns clipped bounds, so matching the full paragraph's
 		// height also checks that no lines were cut off at the window's edge.
-		reference := ui.NewTester(func(c *ui.Context) {
-			frostui.Adapt(c)
-			ui.Column(c).Fill().Padding(0, frostui.SpaceL).AlignItems(ui.Stretch).Children(func() {
-				frostui.Body(c, "One line")
-				frostui.Body(c, want)
+		reference := ui.NewTester(func() {
+			frostui.Adapt()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, frostui.SpaceL), style.Align(style.Stretch)).Children(func() {
+				frostui.Body("One line")
+				frostui.Body(want)
 			})
 		}, width, height)
 		single, ok := reference.Find("One line")
@@ -461,12 +460,12 @@ func TestNotesMoveAndRenameInTheTree(t *testing.T) {
 	if !ok || !ok2 {
 		t.Fatalf("texts: %q", tt.Texts())
 	}
-	sx, sy, dx, dy := src.X+src.W/2, src.Y+src.H/2, dst.X+dst.W/2, dst.Y+dst.H/2
-	tt.Press(sx, sy)
-	tt.Move(sx+8, sy+8)
-	tt.Move(dx, dy)
+	from, to := src.Center(), dst.Center()
+	tt.PressButton(from, 0, 1)
+	tt.MoveTo(ui.Point{X: from.X + 8, Y: from.Y + 8})
+	tt.MoveTo(to)
 	tt.Frame()
-	tt.Release(dx, dy)
+	tt.ReleaseButton(to, 0)
 	tt.Frame()
 	if n := d.notes[1]; n.folder != "Journal" {
 		t.Errorf("Reading list is in %q", n.folder)
