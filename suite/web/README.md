@@ -323,7 +323,7 @@ applyScheme(document.documentElement, null); // back to the system's scheme
 6. **Runtime dependencies are `@fontsource-variable/inter`, Base UI and
    react-resizable-panels.**
    Only `./controls` imports the exact pins `@base-ui/react@1.9.0` and
-   `react-resizable-panels@4.27.0`. React, lucide-react and react-dom are
+   `react-resizable-panels@4.27.2`. React, lucide-react and react-dom are
    optional peers of this package.
 7. **Every app bundles its own copy.** lodge serves each app's web build
    from disk, and no daemon serves a shared stylesheet
