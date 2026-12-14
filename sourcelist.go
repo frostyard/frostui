@@ -538,9 +538,8 @@ func (s *SourceList[K]) View(c *ui.Context, sections []SourceSection[K]) ui.Elem
 		}
 	}
 	st.Prefix = func(r ui.OutlineRow) { s.cur = r }
-	// The list paints its chosen row in the accent, with the accent's text:
-	// in this scope they are the selected fill and text. The rows draw
-	// their icons and the chosen row's rule with t, the window's theme.
+	// The focused list paints its chosen row with the selected fill and
+	// text. An unfocused list uses MyGo's gray selection.
 	var out ui.Element
 	ui.Themed(c, choiceTheme(t)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Background(ui.Transparent).Children(func() {
 		out = ui.Outline(c, st, roots, s.children, func(k sourceKey[K]) {
@@ -627,6 +626,7 @@ func (s *SourceList[K]) item(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
 	}
 	st := &s.state
 	chosen := s.row >= 0 && s.row < st.Rows() && st.Item(s.row) == k
+	emphasized := chosen && st.List.Emphasized(c)
 	depth := r.Depth
 	if sec := s.section(k.section); sec != nil && sec.Title != "" {
 		depth--
@@ -662,7 +662,7 @@ func (s *SourceList[K]) item(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
 		content.BorderWidth(0, 0, 0, 1).BorderColor(t.Accent)
 	}
 	muted := t.TextMuted
-	if chosen {
+	if emphasized {
 		muted = ColorsOf(t).SelectedText
 	}
 	content.Children(func() {
@@ -680,7 +680,7 @@ func (s *SourceList[K]) item(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
 			})
 		}
 		icon := Icon(c, row.Icon)
-		if !chosen {
+		if !emphasized {
 			icon.TextColor(t.Accent)
 		}
 		if s.renaming && s.renameKey == k {
@@ -698,12 +698,12 @@ func (s *SourceList[K]) item(c *ui.Context, t *ui.Theme, k sourceKey[K]) {
 		}
 		if row.Alert != "" {
 			alert := Icon(c, "dialog-warning").Label(row.Alert).Tooltip(row.Alert)
-			if !chosen {
+			if !emphasized {
 				alert.TextColor(t.Warning)
 			}
 		}
 		if row.Count != "" {
-			if chosen {
+			if emphasized {
 				selectedPill(c, row.Count, t).Shrink(0)
 			} else {
 				Pill(c, row.Count, row.CountTone)

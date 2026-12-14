@@ -194,7 +194,7 @@ func pipelineStepView(cx *core.Scope, step PipelineStep) core.Node {
 	lines := []core.Node{core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: SpaceXS}, Children: []core.Node{
 		mark,
 		core.Text{Content: step.State.Words(), Style: ui.TypeCaption, StyleFunc: ui.Colored(ink)},
-		core.Text{Content: step.Title, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)})},
+		core.Text{Content: step.Title, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 	}}}
 	if step.Detail != "" {
 		lines = append(lines, core.Text{Content: step.Detail, MaxLines: 2, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)})

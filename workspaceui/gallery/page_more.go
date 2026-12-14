@@ -77,7 +77,7 @@ func morePage(cx *core.Scope) core.Node {
 				ui.Button{Text: "Open the palette", Variant: ui.ButtonSecondary, OnPress: func() { palette.Set(true) }})),
 		ui.Toasts{Toaster: toaster, Placement: ui.ToastBottomEnd, StyleFunc: workspaceui.DialogPanel(cx)},
 		ui.CommandDialog{Open: palette.Get, OnOpenChange: func(on bool, _ base.Reason) { palette.Set(on) }, Style: core.Style{Background: workspaceui.ColorsOf(cx).Panel()}, Command: ui.Command{
-			Placeholder: "Search or run a command", SearchLabel: "Commands", Empty: "No matching command", OnSelect: func(string) { palette.Set(false) },
+			Placeholder: "Search or run a command", SearchLabel: "Commands", EmptyText: "No matching command", OnSelect: func(string) { palette.Set(false) },
 			Items: func() []base.CommandItem {
 				return []base.CommandItem{
 					{ID: "compose", Label: "New message", Group: "Mail", Shortcut: "mod+n", Icon: lucide.SquarePen()},

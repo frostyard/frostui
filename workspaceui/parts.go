@@ -33,7 +33,7 @@ func (n NavLabel) iconColor(accent func() core.Color) func() core.Color {
 func (n NavLabel) Render(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	name := ui.Text(n.Text, 13, ui.Regular, colors.Text)
-	name.MaxLines, name.Style.FlexGrow, name.Style.FlexShrink = 1, 1, 1
+	name.MaxLines, name.Style.FlexGrow, name.Style.FlexShrink = 1, 1, core.Shrink(1)
 	name.Style.MinWidth = core.Pt(0)
 	parts := []core.Node{ui.Icon(n.Icon, 16, n.iconColor(colors.Accent)), name}
 	if n.Count > 0 {
@@ -45,7 +45,7 @@ func (n NavLabel) Render(cx *core.Scope) core.Node {
 		count.TestID = "nav-count"
 		parts = append(parts, count)
 	}
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: parts}
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: parts}
 }
 
 // SummaryRow is the content of a row of a list of things with a sender or
@@ -85,7 +85,7 @@ func (r SummaryRow) Render(cx *core.Scope) core.Node {
 		scale = 1
 	}
 	cut := func(t core.Text) core.Text {
-		t.MaxLines, t.Style.FlexGrow, t.Style.FlexShrink, t.Style.MinWidth = 1, 1, 1, core.Pt(0)
+		t.MaxLines, t.Style.FlexGrow, t.Style.FlexShrink, t.Style.MinWidth = 1, 1, core.Shrink(1), core.Pt(0)
 		return t
 	}
 	when := ui.Tabular(ui.Text(r.When, 12*scale, ui.Regular, colors.Muted))
@@ -103,7 +103,7 @@ func (r SummaryRow) Render(cx *core.Scope) core.Node {
 	return core.View{TestID: "summary-row", Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 8, Padding: core.All(8), Width: core.Pct(100)}, Children: []core.Node{
 		core.View{Style: core.Style{Width: core.Pt(8), Height: core.Pt(32), JustifyContent: core.JustifyCenter}, Children: []core.Node{dot}},
 		ui.Avatar{Name: r.Name, Image: r.Image, Size: 32},
-		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: lines},
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: lines},
 	}}
 }
 
@@ -139,7 +139,7 @@ func (b Banner) Render(cx *core.Scope) core.Node {
 	if tone >= toneCount {
 		tone = Neutral
 	}
-	text := core.Text{Content: b.Text, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)})}
+	text := core.Text{Content: b.Text, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}
 	children := []core.Node{ui.Icon(b.Icon, 16, ink[tone]), text}
 	if b.Action != "" {
 		children = append(children, ui.Button{Text: b.Action, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, OnPress: b.OnAction})
@@ -214,8 +214,8 @@ func (c ConnectionItem) Render(cx *core.Scope) core.Node {
 	if tone >= toneCount {
 		tone = Neutral
 	}
-	text := core.Text{ContentFunc: c.Text, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Muted)}
-	return core.View{TestID: "connection", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(8, 12), FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+	text := core.Text{ContentFunc: c.Text, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Muted)}
+	return core.View{TestID: "connection", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(8, 12), FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 		core.View{Style: core.Style{Width: core.Pt(8), Height: core.Pt(8), CornerRadius: 4}, StyleFunc: ui.Filled(ink[tone])},
 		text,
 	}}
@@ -261,7 +261,7 @@ func (f SearchField) Render(cx *core.Scope) core.Node {
 	}, Children: []core.Node{
 		ui.Icon(lucide.Search, 14, colors.Muted),
 		core.Input{Ref: f.Ref, Label: f.Placeholder, Placeholder: f.Placeholder, Value: f.Value, OnChange: change, OnSubmit: f.OnSubmit,
-			Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), FontSize: 13, BorderWidth: 0}, StyleFunc: func() core.Style {
+			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: 13, BorderWidth: 0}, StyleFunc: func() core.Style {
 				return core.Style{Background: core.Transparent, Color: colors.Text(), PlaceholderColor: colors.Muted()}
 			}},
 		end,
