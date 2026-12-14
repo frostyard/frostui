@@ -66,7 +66,7 @@ func kitFiles(t *testing.T, root string) []kitFile {
 			}
 			return nil
 		}
-		if strings.HasSuffix(rel, ".go") && !pendingPath(path) {
+		if strings.HasSuffix(rel, ".go") {
 			files = append(files, kitFile{rel: rel, path: path})
 		}
 		return nil
