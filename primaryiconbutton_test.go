@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -7,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,16 +24,16 @@ func TestPrimaryIconButton(t *testing.T) {
 			t.Run(fmt.Sprintf("dark=%v/high=%v", dark, high), func(t *testing.T) {
 				var th *ui.Theme
 				clicks := 0
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					th = Adapt(c)
-					ui.Column(c).Fill().Background(th.Background).Padding(20).Gap(20).AlignItems(ui.Start).Children(func() {
-						if PrimaryIconButton(c, "window-close", "Close item").Width(72).Height(44).Clicked() {
+				tt := ui.NewTesterWith(func() {
+					th = Adapt()
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(th.Background), s.Padding(20), s.Gap(20), s.Align(s.Start)).Children(func() {
+						PrimaryIconButton("window-close", "Close item").Style(s.Width(72), s.Height(44)).OnClick(func() {
 							clicks++
-						}
-						if PrimaryIconButton(c, "window-close", "Unavailable").Size(72, 44).Disabled(true).Clicked() {
+						})
+						PrimaryIconButton("window-close", "Unavailable").Style(s.Width(72), s.Height(44)).Disabled(true).OnClick(func() {
 							clicks++
-						}
-						PrimaryButton(c, "").Label("Face reference").Size(72, 44)
+						})
+						PrimaryButton("").Label("Face reference").Style(s.Width(72), s.Height(44))
 					})
 				}, 240, 240, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{HighContrast: high}})
 				tt.Frame()
@@ -51,25 +50,31 @@ func TestPrimaryIconButton(t *testing.T) {
 				if !off.Disabled {
 					t.Error("disabled semantics missing")
 				}
-				k := ColorsOf(th)
 				lead, trail := faceEnds(tt, b)
 				refLead, refTrail := faceEnds(tt, ref.Bounds)
-				checkFace := func(state string) {
+				// The face is MyGo's primary face, the accent, as
+				// PrimaryButton's; the brand gradient is gone. MyGo's
+				// hover and press change the face: each must differ
+				// visibly from the state before it.
+				checkFace := func(state string, prev s.Color) s.Color {
 					t.Helper()
 					l, r := faceEnds(tt, b)
-					if colorDistance(l, refLead) > 2 || colorDistance(r, refTrail) > 2 {
-						t.Errorf("%s: face differs from PrimaryButton: %v, %v", state, l, r)
+					if colorDistance(l, r) > 2 {
+						t.Errorf("%s: face is not one fill: %v, %v", state, l, r)
 					}
-					// High contrast brings the gradient ends closer together;
-					// the wide-button helper's fixed distance threshold does not
-					// apply to this compact target. Check direction and the actual
-					// PrimaryButton paint instead.
-					if l == r || colorDistance(l, k.GradientFrom) >= colorDistance(l, k.GradientTo) ||
-						colorDistance(r, k.GradientTo) >= colorDistance(r, k.GradientFrom) {
-						t.Errorf("%s: gradient direction: %v, %v", state, l, r)
+					if state == "rest" {
+						if colorDistance(l, refLead) > 2 || colorDistance(r, refTrail) > 2 {
+							t.Errorf("%s: face differs from PrimaryButton: %v, %v", state, l, r)
+						}
+						if why := onAccentFace(tt, th, b); why != "" {
+							t.Errorf("%s: %s", state, why)
+						}
+					} else if colorDistance(l, prev) < 5 {
+						t.Errorf("%s: face %v does not differ visibly from %v", state, l, prev)
 					}
+					return l
 				}
-				checkFace("rest")
+				restFace := checkFace("rest", s.Color{})
 				// Every pixel outside the central icon matches a blank PrimaryButton:
 				// no visible label, border or alternative fill can hide behind semantics.
 				for y := float32(0); y < b.H; y++ {
@@ -82,9 +87,9 @@ func TestPrimaryIconButton(t *testing.T) {
 						}
 					}
 				}
-				checkInk := func(r ui.Rect, want ui.Color) ui.Color {
+				checkInk := func(r ui.Rect, want s.Color) s.Color {
 					t.Helper()
-					ink, distance := ui.Color{}, 1000
+					ink, distance := s.Color{}, 1000
 					for y := r.Y + r.H/2 - 7; y < r.Y+r.H/2+7; y++ {
 						for x := r.X + r.W/2 - 7; x < r.X+r.W/2+7; x++ {
 							p := pixel(tt, x, y)
@@ -94,29 +99,29 @@ func TestPrimaryIconButton(t *testing.T) {
 						}
 					}
 					if distance > 12 {
-						t.Errorf("rendered icon ink %v, want near on-gradient %v", ink, want)
+						t.Errorf("rendered icon ink %v, want near the accent text %v", ink, want)
 					}
 					return ink
 				}
-				ink := checkInk(b, k.OnGradient)
+				ink := checkInk(b, th.AccentText)
 				min := 4.5
 				if high {
 					min = 7
 				}
-				for _, bg := range []ui.Color{lead, trail} {
+				for _, bg := range []s.Color{lead, trail} {
 					if ratio := contrast(ink, bg, th.Background); ratio < min {
 						t.Errorf("rendered contrast %.2f:1, want %.1f:1", ratio, min)
 					}
 				}
 				offLead, offTrail := faceEnds(tt, off.Bounds)
-				for _, p := range [][2]ui.Color{{lead, offLead}, {trail, offTrail}} {
+				for _, p := range [][2]s.Color{{lead, offLead}, {trail, offTrail}} {
 					if want := p[0].Alpha(0.5).Over(th.Background); colorDistance(p[1], want) > 6 {
 						t.Errorf("disabled face %v, want %v", p[1], want)
 					}
 				}
-				// A blank reference supplies the gradient beneath the icon without ink.
+				// A blank reference supplies the face beneath the icon without ink.
 				centerFace := pixel(tt, ref.Bounds.X+ref.Bounds.W/2, ref.Bounds.Y+ref.Bounds.H/2).Alpha(0.5).Over(th.Background)
-				checkInk(off.Bounds, k.OnGradient.Alpha(0.5).Over(centerFace))
+				checkInk(off.Bounds, th.AccentText.Alpha(0.5).Over(centerFace))
 				labelCount := func() int {
 					n := 0
 					for _, text := range tt.Texts() {
@@ -127,20 +132,20 @@ func TestPrimaryIconButton(t *testing.T) {
 					return n
 				}
 				before := labelCount()
-				x, y := b.X+b.W/2, b.Y+b.H/2
-				tt.Move(x, y)
-				checkFace("hover")
+				at := ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2}
+				tt.MoveTo(at)
+				hoverFace := checkFace("hover", restFace)
 				tt.Advance(time.Second)
 				if labelCount() <= before {
 					t.Error("label not displayed as tooltip after simulated delay")
 				}
-				tt.Press(x, y)
-				checkFace("pressed")
-				tt.Release(x, y)
+				tt.Press(at, 0)
+				checkFace("pressed", hoverFace)
+				tt.Release(at)
 				if clicks != 1 {
 					t.Errorf("pointer activation: %d clicks", clicks)
 				}
-				tt.Move(220, 220)
+				tt.MoveTo(ui.Point{X: 220, Y: 220})
 				tt.Key(0, ui.KeyTab)
 				if !tt.Focused("Face reference") {
 					t.Error("Tab failed to skip disabled button")
@@ -157,7 +162,7 @@ func TestPrimaryIconButton(t *testing.T) {
 				if clicks != 3 {
 					t.Errorf("Enter/Space activation: %d clicks, want 3", clicks)
 				}
-				tt.ClickAt(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.ClickAt(off.Bounds.Center())
 				if clicks != 3 {
 					t.Errorf("disabled activation: %d clicks", clicks)
 				}

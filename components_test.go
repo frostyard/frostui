@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -10,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/frostyard/frostui/frostuitest"
@@ -76,8 +75,8 @@ func TestSquareAvatarShowsInitials(t *testing.T) {
 			t.Errorf("Initials(%q) = %q, want %q", in, got, want)
 		}
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() { SquareAvatar(c, "Mission Center", 40) })
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() { SquareAvatar("Mission Center", 40) })
 	}, 200, 100)
 	if r, ok := tt.Find("MC"); !ok || r.W > 40 {
 		t.Errorf("avatar text %v %v: %q", r, ok, tt.Texts())
@@ -85,10 +84,10 @@ func TestSquareAvatarShowsInitials(t *testing.T) {
 }
 
 func TestPillsShowTheirText(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(SpaceS).Children(func() {
-			ColorPill(c, "Cask", ui.RGB(120, 60, 200))
-			DotPill(c, "Update", c.Theme().Accent).Tooltip("Update to 2.0")
+	tt := ui.NewTester(func() {
+		ui.Row().Style(mygostyle.Gap(SpaceS)).Children(func() {
+			ColorPill("Cask", mygostyle.RGB(120, 60, 200))
+			DotPill("Update", mygostyle.Palette.Accent).Tooltip("Update to 2.0")
 		})
 	}, 300, 100)
 	for _, want := range []string{"Cask", "Update"} {
@@ -99,10 +98,10 @@ func TestPillsShowTheirText(t *testing.T) {
 }
 
 func TestPillTabsChooseATab(t *testing.T) {
-	sel := 0
+	sel := ui.NewSignal(0)
 	tabs := []Tab{{Title: "Installed", Icon: "package-x-generic"}, {Title: "Bundles", Icon: "view-list-bullet"}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() { PillTabs(c, &sel, tabs) })
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() { PillTabs(sel, tabs) })
 	}, 400, 100)
 	if _, ok := tt.AccessByRole(ui.RoleTab, "Bundles"); !ok {
 		t.Fatalf("no Bundles tab: %q", tt.Texts())
@@ -110,8 +109,8 @@ func TestPillTabsChooseATab(t *testing.T) {
 	if err := tt.Click("Bundles"); err != nil {
 		t.Fatal(err)
 	}
-	if sel != 1 {
-		t.Errorf("selected = %d after clicking Bundles", sel)
+	if sel.Peek() != 1 {
+		t.Errorf("selected = %d after clicking Bundles", sel.Peek())
 	}
 }
 
@@ -130,8 +129,8 @@ func TestSoftSelectionTintsOnlyTheChoice(t *testing.T) {
 
 func TestKeyValuesStyleSetsTheKeyColumn(t *testing.T) {
 	valueX := func(style ...KeyValuesStyle) float32 {
-		tt := ui.NewTester(func(c *ui.Context) {
-			KeyValues(c, []KeyValue{{Key: "ID", Value: "org.example.App", Mono: true}, {Key: "Origin", Value: "flathub"}}, style...)
+		tt := ui.NewTester(func() {
+			KeyValues([]KeyValue{{Key: "ID", Value: "org.example.App", Mono: true}, {Key: "Origin", Value: "flathub"}}, style...)
 		}, 400, 200)
 		r, ok := tt.Find("flathub")
 		if !ok {
@@ -146,9 +145,9 @@ func TestKeyValuesStyleSetsTheKeyColumn(t *testing.T) {
 }
 
 func TestSectionHeaderLinesUp(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		SectionHeader(c, SectionHead{Icon: "computer", Title: "System", Note: "From snosi-health", Aside: "2 hidden", Quiet: true})
-		Section(c, "", "Apps", "", func() { Body(c, "content") })
+	tt := ui.NewTester(func() {
+		SectionHeader(SectionHead{Icon: "computer", Title: "System", Note: "From snosi-health", Aside: "2 hidden", Quiet: true})
+		Section("", "Apps", "", func() { Body("content") })
 	}, 600, 200)
 	for _, want := range []string{"System", "From snosi-health", "2 hidden", "Apps", "content"} {
 		if !tt.HasText(want) {
@@ -180,8 +179,8 @@ func TestJobStatusShowsEachState(t *testing.T) {
 		{name: "nothing", status: RowStatus{}, none: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Row(c).Gap(6).Children(func() { JobStatus(c, tc.status) })
+			tt := ui.NewTester(func() {
+				ui.Row().Style(mygostyle.Gap(6)).Children(func() { JobStatus(tc.status) })
 			}, 300, 80)
 			for _, want := range tc.texts {
 				if !tt.HasText(want) {
@@ -189,7 +188,7 @@ func TestJobStatusShowsEachState(t *testing.T) {
 				}
 			}
 			if tc.access != "" {
-				if _, ok := tt.Access(tc.access); !ok {
+				if _, ok := tt.AccessNamed(tc.access); !ok {
 					t.Errorf("nothing is named %q: %q", tc.access, tt.Texts())
 				}
 			}
@@ -202,8 +201,8 @@ func TestJobStatusShowsEachState(t *testing.T) {
 
 func TestVersionChangeShowsTheArrowBetweenTwo(t *testing.T) {
 	draw := func(from, to string) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			ui.Row(c).Children(func() { VersionChange(c, from, to) })
+		return ui.NewTester(func() {
+			ui.Row().Children(func() { VersionChange(from, to) })
 		}, 300, 60)
 	}
 	if tt := draw("1.0", "2.0"); !tt.HasText("1.0") || !tt.HasText("→") || !tt.HasText("2.0") {
@@ -216,14 +215,14 @@ func TestVersionChangeShowsTheArrowBetweenTwo(t *testing.T) {
 
 func TestCommandRowRunsItsAction(t *testing.T) {
 	clicks := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		CommandRow(c, CommandItem{
+	tt := ui.NewTester(func() {
+		CommandRow(CommandItem{
 			Icon: "user-trash", Title: "Clean up Homebrew", Command: "brew cleanup --prune=all", Admin: true,
-			Status: func() { JobStatus(c, RowStatus{State: StepDone, Text: "Cleaned"}) },
+			Status: func() { JobStatus(RowStatus{State: StepDone, Text: "Cleaned"}) },
 			Action: func() {
-				if ui.Button(c, "Clean").Label("Clean: Clean up Homebrew").Clicked() {
+				ui.Button("Clean").Label("Clean: Clean up Homebrew").OnClick(func() {
 					clicks++
-				}
+				})
 			},
 		})
 	}, 700, 80)
@@ -238,10 +237,10 @@ func TestCommandRowRunsItsAction(t *testing.T) {
 }
 
 func TestStepTileShowsItsValue(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		StepTile(c, Tile{Icon: "object-select", Caption: "Booted · running now", Value: "2026.11.05", Detail: "sha256:0a1b2c3d",
+	tt := ui.NewTester(func() {
+		StepTile(Tile{Icon: "object-select", Caption: "Booted · running now", Value: "2026.11.05", Detail: "sha256:0a1b2c3d",
 			DetailTooltip: "sha256:0a1b2c3d4e5f", Pill: "pinned", PillIcon: "changes-prevent", Current: true})
-		StepTile(c, Tile{Icon: "document-revert", Caption: "Rollback", Value: "none", Dim: true})
+		StepTile(Tile{Icon: "document-revert", Caption: "Rollback", Value: "none", Dim: true})
 	}, 500, 200)
 	for _, want := range []string{"Booted · running now", "2026.11.05", "sha256:0a1b2c3d", "pinned", "Rollback", "none"} {
 		if !tt.HasText(want) {
@@ -251,14 +250,12 @@ func TestStepTileShowsItsValue(t *testing.T) {
 }
 
 func TestSwitchRowReportsAChange(t *testing.T) {
-	model, changes := false, 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		on := model
-		if SwitchRow(c, "Send problem reports", "Off: nothing is sent", &on).Changed() {
-			model = on
+	model, changes := ui.NewSignal(false), 0
+	tt := ui.NewTester(func() {
+		SwitchRow("Send problem reports", "Off: nothing is sent", model).OnChange(func() {
 			changes++
-		}
-		SwitchRow(c, "Plain", "", new(bool))
+		})
+		SwitchRow("Plain", "", ui.NewSignal(false))
 	}, 400, 120)
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "Send problem reports")
 	if !ok || sw.Checked {
@@ -267,22 +264,21 @@ func TestSwitchRowReportsAChange(t *testing.T) {
 	if !tt.HasText("Off: nothing is sent") || !tt.HasText("Plain") {
 		t.Errorf("texts %q", tt.Texts())
 	}
-	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
-	if !model || changes != 1 {
-		t.Errorf("model %v after %d changes", model, changes)
+	tt.ClickAt(sw.Bounds.Center())
+	if !model.Peek() || changes != 1 {
+		t.Errorf("model %v after %d changes", model.Peek(), changes)
 	}
 }
 
 func TestDisclosureCardOpensInTheFrameOfTheClick(t *testing.T) {
-	open, toggles := false, 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		if DisclosureCard(c.Key("disk"), &open, Disclosure{
+	open, toggles := ui.NewSignal(false), 0
+	tt := ui.NewTester(func() {
+		DisclosureCard(open, Disclosure{
 			Icon: "dialog-warning", Title: "Disk almost full", Subtitle: "sda1 · today",
-			Trailing: func() { Pill(c, "3×", Warning) },
-			Body:     func() { Body(c, "Free some space") },
-		}) {
-			toggles++
-		}
+			Trailing: func() { Pill("3×", Warning) },
+			Body:     func() { Body("Free some space") },
+			OnToggle: func(bool) { toggles++ },
+		})
 	}, 600, 300)
 	if tt.HasText("Free some space") || !tt.HasText("3×") {
 		t.Fatalf("closed card: %q", tt.Texts())
@@ -290,26 +286,26 @@ func TestDisclosureCardOpensInTheFrameOfTheClick(t *testing.T) {
 	if err := tt.Click("Disk almost full"); err != nil {
 		t.Fatal(err)
 	}
-	if !open || toggles != 1 || !tt.HasText("Free some space") {
-		t.Errorf("open %v, toggles %d, texts %q", open, toggles, tt.Texts())
+	if !open.Peek() || toggles != 1 || !tt.HasText("Free some space") {
+		t.Errorf("open %v, toggles %d, texts %q", open.Peek(), toggles, tt.Texts())
 	}
-	if head, ok := tt.Access("Disk almost full"); !ok || !head.Expanded {
+	if head, ok := tt.AccessNamed("Disk almost full"); !ok || !head.Expanded {
 		t.Errorf("head %+v", head)
 	}
 }
 
 func TestTileGridWraps(t *testing.T) {
 	names := []string{"first", "second", "third"}
-	tt := ui.NewTester(func(c *ui.Context) {
-		TileGrid(c).Children(func() {
+	tt := ui.NewTester(func() {
+		TileGrid().Children(func() {
 			for i, name := range names {
-				ui.Box(c.Key(i)).Size(150, 40).Label(name).Role(ui.RoleImage)
+				ui.Box().Key(i).Style(mygostyle.Width(150), mygostyle.Height(40)).Label(name).Role(ui.RoleImage)
 			}
 		})
 	}, 400, 200)
 	var at []ui.Rect
 	for _, name := range names {
-		info, ok := tt.Access(name)
+		info, ok := tt.AccessNamed(name)
 		if !ok {
 			t.Fatalf("no %s tile", name)
 		}
@@ -321,20 +317,10 @@ func TestTileGridWraps(t *testing.T) {
 }
 
 func TestCodeDialogReportsActionAndCancel(t *testing.T) {
-	open, acted, canceled := true, 0, 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		if !open {
-			return
-		}
-		a, x := CodeDialog(c, "Report this problem?", "This is the exact report.", "kind: crash\n  code: 1", "Send")
-		if a {
-			acted++
-			open = false
-		}
-		if x {
-			canceled++
-			open = false
-		}
+	report := &CodeText{Title: "Report this problem?", Summary: "This is the exact report.", Text: "kind: crash\n  code: 1", Action: "Send"}
+	shown, acted, canceled := ui.NewSignal(report), 0, 0
+	tt := ui.NewTester(func() {
+		CodeDialog(shown, func(*CodeText) { acted++ }, func(*CodeText) { canceled++ })
 	}, 900, 700)
 	if !tt.HasText("Report this problem?") || !tt.HasText("This is the exact report.") {
 		t.Fatalf("dialog: %q", tt.Texts())
@@ -342,22 +328,22 @@ func TestCodeDialogReportsActionAndCancel(t *testing.T) {
 	if err := tt.Click("Send"); err != nil {
 		t.Fatal(err)
 	}
-	if acted != 1 || canceled != 0 || open {
-		t.Errorf("acted %d canceled %d open %v", acted, canceled, open)
+	if acted != 1 || canceled != 0 || shown.Peek() != nil {
+		t.Errorf("acted %d canceled %d open %v", acted, canceled, shown.Peek() != nil)
 	}
-	open = true
+	shown.Set(report)
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if canceled != 1 || open {
-		t.Errorf("Escape: canceled %d, open %v", canceled, open)
+	if canceled != 1 || shown.Peek() != nil {
+		t.Errorf("Escape: canceled %d, open %v", canceled, shown.Peek() != nil)
 	}
 }
 
 func TestHeroAndStepDots(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		StepDots(c, 5, 1)
-		Hero(c, HeroIcon{Name: "network-offline", Tone: Warning}, "No internet", "Connect later.")
-		Hero(c, HeroIcon{Busy: true}, "Checking", "")
+	tt := ui.NewTester(func() {
+		StepDots(5, 1)
+		Hero(HeroIcon{Name: "network-offline", Tone: Warning}, "No internet", "Connect later.")
+		Hero(HeroIcon{Busy: true}, "Checking", "")
 	}, 600, 500)
 	if _, ok := tt.AccessByRole(ui.RoleProgress, "2 / 5"); !ok {
 		t.Errorf("no step indicator at 2 / 5: %q", tt.Texts())
@@ -374,13 +360,14 @@ func TestHeroAndStepDots(t *testing.T) {
 
 func TestTopToastsCloseWithTheirButton(t *testing.T) {
 	added := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		if !added {
 			c.AddToast(ui.Toast{Title: "The configuration has an error", Type: "error", Timeout: -1})
 			added = true
 		}
-		TopToasts(c, "Close")
-		Body(c, "page")
+		TopToasts("Close")
+		Body("page")
 	}, 800, 400)
 	r, ok := tt.Find("The configuration has an error")
 	if !ok || r.Y > 100 {
@@ -396,7 +383,7 @@ func TestTopToastsCloseWithTheirButton(t *testing.T) {
 }
 
 // colorDistance is the largest difference of two colors' channels.
-func colorDistance(a, b ui.Color) int {
+func colorDistance(a, b mygostyle.Color) int {
 	d := 0
 	for _, p := range [][2]uint8{{a.R, b.R}, {a.G, b.G}, {a.B, b.B}} {
 		d = max(d, abs(int(p[0])-int(p[1])))
@@ -412,84 +399,81 @@ func abs(v int) int {
 }
 
 // pixel is the color of the frame at x, y.
-func pixel(tt *ui.Tester, x, y float32) ui.Color {
+func pixel(tt *ui.Tester, x, y float32) mygostyle.Color {
 	p := tt.Image().RGBAAt(int(x), int(y))
-	return ui.Color{R: p.R, G: p.G, B: p.B, A: p.A}
+	// A literal: it is only compared, never given to a style attribute.
+	return mygostyle.Color{R: p.R, G: p.G, B: p.B, A: p.A}
 }
 
 // faceEnds returns a button's face near its leading and its trailing edge,
 // halfway down, inside its border and its corners.
-func faceEnds(tt *ui.Tester, b ui.Rect) (lead, trail ui.Color) {
+func faceEnds(tt *ui.Tester, b ui.Rect) (lead, trail mygostyle.Color) {
 	y := b.Y + b.H/2
 	return pixel(tt, b.X+4, y), pixel(tt, b.X+b.W-5, y)
 }
 
-// onBrandGradient reports why the face of b is not the brand gradient
-// from k.GradientFrom to k.GradientTo at 135 degrees, or "" when it is:
-// its leading edge nearer GradientFrom, its trailing edge nearer
-// GradientTo, and the two far apart.
-func onBrandGradient(tt *ui.Tester, k ThemeColors, b ui.Rect) string {
+// onAccentFace reports why the face of b is not MyGo's primary face, the
+// theme's accent from edge to edge, or "" when it is. The brand gradient
+// the kit drew before MyGo 1.0 is gone (ADR-0011's layer on top of MyGo).
+func onAccentFace(tt *ui.Tester, th *ui.Theme, b ui.Rect) string {
 	lead, trail := faceEnds(tt, b)
 	switch {
-	case colorDistance(lead, k.GradientFrom) >= colorDistance(lead, k.GradientTo):
-		return fmt.Sprintf("leading edge %v is not nearer %v than %v", lead, k.GradientFrom, k.GradientTo)
-	case colorDistance(trail, k.GradientTo) >= colorDistance(trail, k.GradientFrom):
-		return fmt.Sprintf("trailing edge %v is not nearer %v than %v", trail, k.GradientTo, k.GradientFrom)
-	case colorDistance(lead, trail) < 24:
-		return fmt.Sprintf("edges %v and %v are too close for a gradient", lead, trail)
+	case colorDistance(lead, th.Accent) > 6:
+		return fmt.Sprintf("leading edge %v is not the accent %v", lead, th.Accent)
+	case colorDistance(trail, th.Accent) > 6:
+		return fmt.Sprintf("trailing edge %v is not the accent %v", trail, th.Accent)
 	}
 	return ""
 }
 
-// darkest is the pixel of r with the lowest luminance: a label's ink.
-func darkest(tt *ui.Tester, r ui.Rect) ui.Color {
-	best, lum := ui.Color{}, 2.0
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			if p := pixel(tt, x, y); luminance(p) < lum {
-				best, lum = p, luminance(p)
+// labelInk is the pixel of b, inside its border and its corners, farthest from
+// its face: a label's ink, light on a dark face or dark on a light one.
+func labelInk(tt *ui.Tester, b ui.Rect, face mygostyle.Color) mygostyle.Color {
+	best, far := face, -1
+	for y := b.Y + 4; y < b.Y+b.H-4; y++ {
+		for x := b.X + 4; x < b.X+b.W-4; x++ {
+			if p := pixel(tt, x, y); colorDistance(p, face) > far {
+				best, far = p, colorDistance(p, face)
 			}
 		}
 	}
 	return best
 }
 
-// TestPrimaryButtonDrawsTheBrandFace draws PrimaryButton, enabled and
-// disabled, in the dark and the light Frostyard theme. Its face is the
-// brand gradient and its label is in the on-gradient text, which in the
-// light theme differs from the accent's text MyGo's PrimaryButton uses.
+// TestPrimaryButtonDrawsTheAccentFace draws PrimaryButton, enabled and
+// disabled, in the dark and the light Frostyard theme. Its face is MyGo's
+// primary face, the accent, and its label is in the accent's text.
 // Disabled, face and label show at half their opacity over the window,
 // and a click on it reports nothing.
-func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
+func TestPrimaryButtonDrawsTheAccentFace(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		var th *ui.Theme
 		clicks := 0
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			th = Adapt(c)
-			ui.Column(c).Fill().Background(th.Background).Padding(20).Gap(20).AlignItems(ui.Start).Children(func() {
-				if PrimaryButton(c, "Save changes").Width(180).Clicked() {
+		tt := ui.NewTesterWith(func() {
+			th = Adapt()
+			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(th.Background), mygostyle.Padding(20), mygostyle.Gap(20), mygostyle.Align(mygostyle.Start)).Children(func() {
+				PrimaryButton("Save changes").Style(mygostyle.Width(180)).OnClick(func() {
 					clicks++
-				}
-				if PrimaryButton(c, "Apply update").Width(180).Disabled(true).Clicked() {
+				})
+				PrimaryButton("Apply update").Style(mygostyle.Width(180)).Disabled(true).OnClick(func() {
 					clicks++
-				}
+				})
 			})
 		}, 400, 200, ui.TesterOptions{Dark: dark})
 		tt.Frame()
-		k := ColorsOf(th)
 		on, ok := tt.AccessByRole(ui.RoleButton, "Save changes")
 		off, ok2 := tt.AccessByRole(ui.RoleButton, "Apply update")
 		if !ok || !ok2 {
 			t.Fatalf("dark=%v: buttons missing: %q", dark, tt.Texts())
 		}
-		if why := onBrandGradient(tt, k, on.Bounds); why != "" {
+		if why := onAccentFace(tt, th, on.Bounds); why != "" {
 			t.Errorf("dark=%v: enabled face: %s", dark, why)
 		}
 		// Disabled: each point of the face is half the enabled face's
 		// over the window's background.
 		onLead, onTrail := faceEnds(tt, on.Bounds)
 		offLead, offTrail := faceEnds(tt, off.Bounds)
-		for _, p := range [][2]ui.Color{{onLead, offLead}, {onTrail, offTrail}} {
+		for _, p := range [][2]mygostyle.Color{{onLead, offLead}, {onTrail, offTrail}} {
 			want := p[0].Alpha(0.5).Over(th.Background)
 			if colorDistance(p[1], want) > 6 {
 				t.Errorf("dark=%v: disabled face %v, want %v (half of %v over %v)", dark, p[1], want, p[0], th.Background)
@@ -502,16 +486,14 @@ func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
 		if runtime.GOOS == "js" {
 			t.Logf("dark=%v: js/wasm paints no glyphs: no label ink to check", dark)
 		} else {
-			label, _ := tt.Find("Save changes")
-			ink := darkest(tt, label)
-			if colorDistance(ink, k.OnGradient) > 48 {
-				t.Errorf("dark=%v: label ink %v, want the on-gradient text %v", dark, ink, k.OnGradient)
+			ink := labelInk(tt, on.Bounds, onLead)
+			if colorDistance(ink, th.AccentText) > 48 {
+				t.Errorf("dark=%v: label ink %v, want the accent's text %v", dark, ink, th.AccentText)
 			}
 			// MyGo dims each paint of a disabled element: the label is
-			// half its ink over the dimmed face beside it.
-			offLabel, _ := tt.Find("Apply update")
-			offInk := darkest(tt, offLabel)
-			offFace := pixel(tt, offLabel.X-3, offLabel.Y+offLabel.H/2)
+			// half its ink over the dimmed face around it.
+			offFace := offLead
+			offInk := labelInk(tt, off.Bounds, offFace)
 			if want := ink.Alpha(0.5).Over(offFace); colorDistance(offInk, want) > 24 || colorDistance(offInk, ink) < 12 {
 				t.Errorf("dark=%v: disabled label ink %v, want near %v (half of %v over the dimmed face %v)", dark, offInk, want, ink, offFace)
 			}
@@ -529,43 +511,43 @@ func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
 
 // TestDialogActionsUseThePrimaryButton draws the kit's dialogs in the
 // Frostyard theme: the action of a confirmation and of CodeDialog is on
-// the brand gradient, and a destructive confirmation's is not.
+// the accent, MyGo's primary face, and a destructive confirmation's is not.
 func TestDialogActionsUseThePrimaryButton(t *testing.T) {
 	for _, tc := range []struct {
 		name, action string
 		brand        bool
-		view         func(c *ui.Context)
+		view         func()
 	}{
-		{"confirmation", "Turn on", true, func(c *ui.Context) {
+		{"confirmation", "Turn on", true, func() {
 			d := Dialogs{}
 			d.Ask(Confirm{Title: "Turn on sync?", Action: "Turn on"})
-			d.View(c)
+			d.View()
 		}},
-		{"destructive confirmation", "Delete", false, func(c *ui.Context) {
+		{"destructive confirmation", "Delete", false, func() {
 			d := Dialogs{}
 			d.Ask(Confirm{Title: "Delete it?", Action: "Delete", Destructive: true})
-			d.View(c)
+			d.View()
 		}},
-		{"code dialog", "Send", true, func(c *ui.Context) {
-			CodeDialog(c, "Report this problem?", "", "kind: crash", "Send")
+		{"code dialog", "Send", true, func() {
+			CodeDialog(ui.NewSignal(&CodeText{Title: "Report this problem?", Text: "kind: crash", Action: "Send"}), nil, nil)
 		}},
 	} {
 		var th *ui.Theme
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			th = Adapt(c)
-			tc.view(c)
+		tt := ui.NewTesterWith(func() {
+			th = Adapt()
+			tc.view()
 		}, 900, 700, ui.TesterOptions{Dark: true})
 		tt.Frame()
 		b, ok := tt.AccessByRole(ui.RoleButton, tc.action)
 		if !ok {
 			t.Fatalf("%s: no %s button: %q", tc.name, tc.action, tt.Texts())
 		}
-		why := onBrandGradient(tt, ColorsOf(th), b.Bounds)
+		why := onAccentFace(tt, th, b.Bounds)
 		if tc.brand && why != "" {
 			t.Errorf("%s: action face: %s", tc.name, why)
 		}
 		if !tc.brand && why == "" {
-			t.Errorf("%s: the action is on the brand gradient, want the danger fill", tc.name)
+			t.Errorf("%s: the action is on the accent, want the danger fill", tc.name)
 		}
 	}
 }
