@@ -34,6 +34,7 @@ Docs are split by the question they answer:
 - [0019 — Take Windows from Frostmail's Wails client, before Frostmail moves onto the kit](adr/0019-take-windows-from-frostmails-wails-client.md)
 - [0020 — Hear Linux's quit from the system through the session portal](adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md)
 - [0021 — Hear a Windows press from the notice its web view's parent gets](adr/0021-hear-a-windows-press-from-its-parents-notice.md)
+- [0022 — Move the kit to MyGo 1.0's retained signals](adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md)
 
 ### Org-wide decisions
 

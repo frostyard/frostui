@@ -126,8 +126,8 @@ it again in that module's directory.
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.
 - `go run ./examples/commandcenter`, `go run ./examples/threepane` and
-  `go run ./examples/sourcelist` — the example windows (need GTK 3 and
-  libepoxy on Linux).
+  `go run ./examples/sourcelist` — the example windows (need GTK 4.14 or
+  later on Linux).
 
 ## Skills (follow these for common tasks)
 
@@ -213,24 +213,26 @@ its skills there (core ADR-0026); start a repo-local one from
   `Settings`, `DiffView`, `Tray`) belong to the UI thread; only `Console.Add`, `Addf`, `Writer`,
   `Progress.Set`, `Progress.Log`, `Waker.Wake`, `PaletteQuery.Context` and
   `Opener` are safe from any goroutine. Workers hand results back through
-  the post function the app gives `NewJobs` (MyGo's `Window.Update`), which
-  rebuilds the view on every call: coalesce bursts (`Waker`).
-- **MyGo's rules.** MyGo resets the theme every build pass, so `Adapt` runs
-  first in every frame (`Shell.View` does it). State (`ListState`, dialog
-  and palette state, parsed SVGs) lives in structs, never in a view
-  function; a `ListState` belongs to one window. Never create a `ui.Handle`
-  in a view or with `ui.Local`: its first `Bind` registers it with the
-  window, nothing takes it out until the window closes, and every build
-  pass walks them all, so a handle made per build, or per mount (a row
-  scrolling back into view, a section opening), leaks. Keep handles in
-  structs, one per control: a handle stays registered until the window
-  closes even when the kit drops it, so use a bounded set of stable handle
-  identities, never one handle per item of a set that can grow or churn
-  without limit (`internal/repocheck.TestKitMakesNoHandleInAView`, with
-  fixtures). Never load a UI library in an `init` function or a
-  package-level variable.
-  After a MyGo bump, read its source in `GOMODCACHE` (the theme reset,
-  `Window.Update`, the Tester, `Handle` and its registration) before
+  the post function the app gives `NewJobs` (MyGo's `Window.Update`); a
+  model's tracked `Rev` moves when a post lands. Coalesce bursts (`Waker`).
+- **MyGo's rules.** A view runs once and follows signals: `Adapt` runs once
+  at the top of the root view (`Shell.View` does it), parts that change
+  are funcs or signals, and a part rebuilt by `ui.Dynamic` is made anew
+  with all it holds. State (signals, `ScrollState`, dialog and palette
+  state, parsed SVGs) lives in structs, never in a rebuilt part; a list a
+  `Dynamic` rebuilds keeps its scroll only through a `ScrollState` made
+  outside it (`.TrackScroll`). Never make a watch, memo, effect, `Show`,
+  `For`, `Dynamic` or `Shortcut` in a handler (an `OnClick`, a `Post`,
+  `After` or `Update` function, a goroutine): it has no view to go with
+  and runs until the window closes
+  (`internal/repocheck.TestKitMakesNoScopeInAHandler`, with fixtures).
+  A state style (`s.Hover`, `s.Pressed`, `s.Focused`, `s.Disabled`) takes
+  only constants: MyGo panics on a function or signal there. Take MyGo's
+  own behavior and look where it has them, and keep a custom layer only
+  for keyboard use, screen readers or the 7:1 high-contrast floor. Never
+  load a UI library in an `init` function or a package-level variable.
+  After a MyGo bump, read its source in `GOMODCACHE` (signals and their
+  equality, `Dynamic`, `Window.Update`, the Tester's hit test) before
   merging.
 - **Dependency API adoption.** Use the pinned MyGo API explicitly. Do not
   probe for future dependency methods with type assertions: a later bump must
