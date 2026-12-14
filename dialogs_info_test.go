@@ -149,6 +149,21 @@ func TestInfoNilBodyKeepsExistingBehavior(t *testing.T) {
 			if !info.Showing() || len(tt.Texts()) != 0 {
 				t.Fatalf("nil body must draw nothing without closing: open=%v, texts=%q", info.Showing(), tt.Texts())
 			}
+			// Nothing is drawn: no empty dialog holds the window.
+			if a, ok := tt.AccessByRole(ui.RoleDialog, ""); ok {
+				t.Fatalf("nil body opened an empty dialog: %+v", a)
+			}
+			// A body given later opens the dialog, which Escape closes.
+			info.Show("Later", func() { Body("Now a body") })
+			tt.Frame()
+			if !tt.HasText("Now a body") {
+				t.Fatalf("a body after a nil one did not show: %q", tt.Texts())
+			}
+			tt.Key(0, ui.KeyEscape)
+			tt.Frame()
+			if info.Showing() || tt.HasText("Now a body") {
+				t.Fatalf("Escape did not close the dialog: open=%v, texts=%q", info.Showing(), tt.Texts())
+			}
 		})
 	}
 }
