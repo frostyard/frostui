@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "frostyard.go (ColorsOf), brand.go (choiceTheme), sourcelist.go (accent count outline)",
+  "correction": "For a theme other than Frostyard, derive a pale selected fill (the accent at 10%) with the text on it, and on a list's chosen row move the muted text toward the text until it holds 4.5:1 on that fill (7:1 where it held that on the background, as under high contrast). The fallback had left the selected fill the solid accent, so the palette's chosen-row detail was 1.19:1 light and 1.88:1 dark (1.76:1 and 2.72:1 with high contrast) in MyGo's own themes with the accent #e01b24. The source list's accent count keeps the window's accent outline.",
+  "evidence": "frostyard/frostui#302 review at d6ed900: Palette.View with ui.LightTheme()/DarkTheme().WithPreferences and accent #e01b24, Notes source, 'gar' choosing 'Garden plan / Projects'. Fixed in #302, which carries this record.",
+  "promoted_to": "palette_row_test.go, sourcelist_test.go (TestSourceListAccentCountKeepsItsOutlineInOtherThemes)"
+}
