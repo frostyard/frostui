@@ -311,7 +311,8 @@ type KeyValuesStyle struct {
 	// Gap is the space between the lines: 6 when zero.
 	Gap float32
 	// FontSize is the size of the values: 13 when zero. A monospaced value
-	// is half a point smaller.
+	// is half a point smaller. Like every kit size, it is given at the
+	// platform's usual text size and follows the desktop's (TextSize).
 	FontSize float32
 }
 
@@ -335,9 +336,9 @@ func KeyValues(rows []KeyValue, style ...KeyValuesStyle) ui.Element {
 			ui.Row().Style(s.Gap(SpaceM), s.Align(s.Start)).Children(func() {
 				Muted(kv.Key).Style(s.Width(st.KeyWidth), s.NoShrink(true))
 				if kv.Mono {
-					ui.Text(kv.Value).Style(s.Font("monospace"), s.FontSize(st.FontSize-0.5), s.Grow(1), s.MinWidth(0)).Selectable()
+					ui.Text(kv.Value).Style(s.Font("monospace"), textSize(st.FontSize-0.5), s.Grow(1), s.MinWidth(0)).Selectable()
 				} else {
-					ui.Text(kv.Value).Style(s.FontSize(st.FontSize), s.Grow(1), s.MinWidth(0)).Selectable()
+					ui.Text(kv.Value).Style(textSize(st.FontSize), s.Grow(1), s.MinWidth(0)).Selectable()
 				}
 			})
 		}
