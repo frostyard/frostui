@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,10 +45,10 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, tc := range []struct {
 			name    string
-			body    func(*ui.Context)
+			body    func()
 			visible []string
 		}{
-			{name: "empty", body: func(*ui.Context) {}},
+			{name: "empty", body: func() {}},
 			{name: "single", body: ShortcutsBody([]ShortcutEntry{{Group: "General", Title: "One command", Keys: []string{"Ctrl", "K"}}}),
 				visible: []string{"General", "One command", "Ctrl", "K"}},
 			{name: "about", body: AboutBody(About{Name: "Example", Version: "v1.0.0", Summary: "A short summary.", License: "MIT"}),
@@ -56,9 +57,9 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/dark=%v", tc.name, dark), func(t *testing.T) {
 				// Measure the body's natural height independently. This uses the
 				// current text engine on native and js/wasm, not native font metrics.
-				reference := ui.NewTesterWith(func(c *ui.Context) {
-					Adapt(c)
-					ui.Column(c).Width(460).Gap(SpaceM).AlignItems(ui.Stretch).Label("Reference body").Children(func() { tc.body(c) })
+				reference := ui.NewTesterWith(func() {
+					Adapt()
+					ui.Column().Style(s.Width(460), s.Gap(SpaceM), s.Align(s.Stretch)).Label("Reference body").Children(func() { tc.body() })
 				}, width, height, ui.TesterOptions{Dark: dark})
 				body, ok := reference.Find("Reference body")
 				if !ok {
@@ -66,7 +67,7 @@ func TestInfoSmallBodiesStayContentSized(t *testing.T) {
 				}
 				var info Info
 				info.Show("Info size test", tc.body)
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{Dark: dark})
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, width, height, ui.TesterOptions{Dark: dark})
 				dialog := infoVisible(t, tt, "Info size test", width, height)
 				close := infoVisible(t, tt, "Close", width, height)
 				infoSameHeight(t, "content-sized dialog", dialog.H, close.H+SpaceM+body.H)
@@ -88,28 +89,28 @@ func TestInfoBodyChildrenWithGrowAndPercentStayContentSized(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		height float32
-		probe  func(*ui.Context)
+		probe  func()
 	}{
-		{name: "grow", height: 24, probe: func(c *ui.Context) {
-			ui.Column(c).Grow(1).Label("Probe").Children(func() {
-				ui.Box(c).Height(24)
+		{name: "grow", height: 24, probe: func() {
+			ui.Column().Style(s.Grow(1)).Label("Probe").Children(func() {
+				ui.Box().Style(s.Height(24))
 			})
 		}},
-		{name: "percent", height: 36, probe: func(c *ui.Context) {
+		{name: "percent", height: 36, probe: func() {
 			// Prevent flex shrink from hiding a resolved percentage.
-			ui.Column(c).HeightPercent(100).Shrink(0).Label("Probe").Children(func() {
-				ui.Box(c).Height(36)
+			ui.Column().Style(s.Height(s.Percent(100)), s.NoShrink(true)).Label("Probe").Children(func() {
+				ui.Box().Style(s.Height(36))
 			})
 		}},
 	} {
 		for _, dark := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/dark=%v", tc.name, dark), func(t *testing.T) {
 				var info Info
-				info.Show("Info child sizing", func(c *ui.Context) {
-					tc.probe(c)
-					ui.Box(c).Height(height).Label("Overflow marker")
+				info.Show("Info child sizing", func() {
+					tc.probe()
+					ui.Box().Style(s.Height(height)).Label("Overflow marker")
 				})
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height, ui.TesterOptions{Dark: dark})
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, width, height, ui.TesterOptions{Dark: dark})
 				probe, ok := tt.Find("Probe")
 				if !ok || math.Abs(float64(probe.H-tc.height)) > 0.01 {
 					t.Fatalf("probe height = %v, want %v (found=%v)", probe.H, tc.height, ok)
@@ -131,7 +132,7 @@ func TestInfoNilBodyKeepsExistingBehavior(t *testing.T) {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
 			var info Info
 			info.Show("Nil body", nil)
-			tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, 640, 480, ui.TesterOptions{Dark: dark})
+			tt := ui.NewTesterWith(func() { Adapt(); info.View() }, 640, 480, ui.TesterOptions{Dark: dark})
 			if !info.Open || len(tt.Texts()) != 0 {
 				t.Fatalf("nil body must draw nothing without closing: open=%v, texts=%q", info.Open, tt.Texts())
 			}
@@ -146,7 +147,7 @@ func TestInfoLongBodyScrollsAndResizes(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d/dark=%v", initial[0], initial[1], dark), func(t *testing.T) {
 				var info Info
 				info.Show("Long info", ShortcutsBody(entries))
-				tt := ui.NewTesterWith(func(c *ui.Context) { Adapt(c); info.View(c) }, initial[0], initial[1], ui.TesterOptions{Dark: dark})
+				tt := ui.NewTesterWith(func() { Adapt(); info.View() }, initial[0], initial[1], ui.TesterOptions{Dark: dark})
 				// Include both supplied viewport sizes and a width below 460.
 				// Every resize uses this same Info and Tester.
 				var distance float32
@@ -209,18 +210,18 @@ func TestInfoDismissalAndFocus(t *testing.T) {
 		for _, dismissal := range []string{"Close", "Escape", "backdrop"} {
 			t.Run(fmt.Sprintf("%s/dark=%v", dismissal, dark), func(t *testing.T) {
 				var info Info
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					Adapt(c)
-					ui.Column(c).Children(func() {
-						if ui.Button(c, "Open info").Clicked() {
-							info.Show("Focus info", func(c *ui.Context) {
-								ui.Button(c, "First action")
-								ui.Button(c, "Last action")
+				tt := ui.NewTesterWith(func() {
+					Adapt()
+					ui.Column().Children(func() {
+						ui.Button("Open info").OnClick(func() {
+							info.Show("Focus info", func() {
+								ui.Button("First action")
+								ui.Button("Last action")
 							})
-						}
-						ui.Button(c, "Behind dialog")
+						})
+						ui.Button("Behind dialog")
 					})
-					info.View(c)
+					info.View()
 				}, width, height, ui.TesterOptions{Dark: dark})
 				if err := tt.Click("Open info"); err != nil {
 					t.Fatal(err)
@@ -278,14 +279,14 @@ func TestInfoBodyScrollsWithLongTitleInShortViewport(t *testing.T) {
 	const firstLabel, lastLabel = "Dialog body", "End of body"
 	const middleRows = 20
 	var info Info
-	info.Show(title, func(c *ui.Context) {
-		ui.Text(c, firstLabel)
+	info.Show(title, func() {
+		ui.Text(firstLabel)
 		for n := range middleRows {
-			ui.Text(c, fmt.Sprintf("Body row %d", n))
+			ui.Textf("Body row %d", n)
 		}
-		ui.Text(c, lastLabel)
+		ui.Text(lastLabel)
 	})
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); info.View(c) }, width, tall)
+	tt := ui.NewTester(func() { Adapt(); info.View() }, width, tall)
 	dialog := infoVisible(t, tt, title, width, tall)
 	close := infoVisible(t, tt, "Close", width, tall)
 	first := infoVisible(t, tt, firstLabel, width, tall)
@@ -327,8 +328,8 @@ func TestInfoCloseWithLongTitleInNarrowViewport(t *testing.T) {
 	const width, height = 240, 480
 	const title = "Keyboard shortcuts for navigating between windows, switching workspaces, and managing open documents"
 	var info Info
-	info.Show(title, func(c *ui.Context) { ui.Text(c, "Dialog body") })
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); info.View(c) }, width, height)
+	info.Show(title, func() { ui.Text("Dialog body") })
+	tt := ui.NewTester(func() { Adapt(); info.View() }, width, height)
 	infoVisible(t, tt, "Close", width, height)
 	if err := tt.Click("Close"); err != nil || info.Open {
 		t.Fatalf("Close with a long title: err=%v, open=%v", err, info.Open)

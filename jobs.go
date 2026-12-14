@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func sprintf(format string, args ...any) string {
@@ -70,6 +72,7 @@ type Job struct {
 // Progress is how a running job reports, from its goroutine.
 type Progress struct {
 	job     *Job
+	queue   *Jobs
 	post    func(func())
 	log     func(Level, string)
 	mu      sync.Mutex
@@ -79,9 +82,9 @@ type Progress struct {
 }
 
 // Set reports the fraction done (0..1, or -1 when unknown) and a status
-// line. Calls are coalesced: a post rebuilds the whole view, and a job may
-// report every output line, so at most one post waits at a time and it
-// applies the latest value.
+// line. Calls are coalesced: a job may report every output line, so at
+// most one post waits at a time and it applies the latest value, which
+// redraws what reads the queue.
 func (p *Progress) Set(fraction float64, status string) {
 	if p == nil {
 		return
@@ -100,6 +103,9 @@ func (p *Progress) Set(fraction float64, status string) {
 		job.Fraction, job.Status = p.value, p.text
 		p.pending = false
 		p.mu.Unlock()
+		if p.queue != nil {
+			p.queue.changed()
+		}
 	})
 }
 
@@ -114,6 +120,12 @@ func (p *Progress) Log(level Level, format string, args ...any) {
 // Jobs runs jobs one at a time, in the order they were queued, so that two
 // changes never race (one password prompt at a time, one write to a device
 // at a time). Every method is for the UI thread.
+//
+// The queue is reactive, as MyGo 1.0 draws: its getters (Busy, Current,
+// Queued, History, Batch, BatchJobs, BatchFraction, Find, Pending,
+// Stopping, CanStop, Rev) read a signal that every change of the queue or
+// of a job's fields sets, so a binding, memo, ui.Dynamic or ui.DynamicOn
+// that calls them follows the queue without a post of the app's own.
 type Jobs struct {
 	post    func(func())
 	console *Console
@@ -132,13 +144,38 @@ type Jobs struct {
 	// OnIdle, when set, runs on the UI thread when the last queued job ends.
 	OnIdle func(batch []*Job)
 	batch  []*Job
+
+	rev *ui.Signal[uint64]
 }
+
+// signal returns the queue's change counter, made on first use.
+func (q *Jobs) signal() *ui.Signal[uint64] {
+	if q.rev == nil {
+		q.rev = ui.NewSignal[uint64](0)
+	}
+	return q.rev
+}
+
+// changed tells what reads the queue that it changed.
+func (q *Jobs) changed() {
+	sig := q.signal()
+	sig.Set(sig.Peek() + 1)
+}
+
+// Rev is a counter that grows at every change of the queue and of its
+// jobs: a key for ui.DynamicOn, or a signal to follow in a memo. Reading
+// it subscribes the reader, as every getter of the queue does.
+func (q *Jobs) Rev() uint64 { return q.signal().Get() }
 
 // NewJobs returns a queue that hands work back to the UI thread with post
 // (MyGo's Window.Update) and logs each job's start and end to console,
 // which may be nil.
 func NewJobs(post func(func()), console *Console) *Jobs {
-	return &Jobs{post: post, console: console}
+	q := &Jobs{post: post, console: console, rev: ui.NewSignal[uint64](0)}
+	if console != nil {
+		console.SetPost(post)
+	}
+	return q
 }
 
 // Enqueue adds jobs at the end of the queue and starts the first when
@@ -152,33 +189,35 @@ func (q *Jobs) Enqueue(jobs ...*Job) {
 		q.batch = append(q.batch, j)
 	}
 	q.next()
+	q.changed()
 }
 
 // Busy reports whether a job runs or waits.
-func (q *Jobs) Busy() bool { return q.current != nil || len(q.queue) > 0 }
+func (q *Jobs) Busy() bool { q.Rev(); return q.current != nil || len(q.queue) > 0 }
 
 // Current is the running job, or nil.
-func (q *Jobs) Current() *Job { return q.current }
+func (q *Jobs) Current() *Job { q.Rev(); return q.current }
 
 // Queued are the jobs waiting, in order.
-func (q *Jobs) Queued() []*Job { return append([]*Job(nil), q.queue...) }
+func (q *Jobs) Queued() []*Job { q.Rev(); return append([]*Job(nil), q.queue...) }
 
 // History are the ended jobs, newest last, at most 200.
-func (q *Jobs) History() []*Job { return append([]*Job(nil), q.history...) }
+func (q *Jobs) History() []*Job { q.Rev(); return append([]*Job(nil), q.history...) }
 
 // Batch returns how many jobs of the current batch ended and how many it
 // has: a batch is every job queued since the queue was last idle.
-func (q *Jobs) Batch() (done, total int) { return q.batchDone, q.batchTotal }
+func (q *Jobs) Batch() (done, total int) { q.Rev(); return q.batchDone, q.batchTotal }
 
 // BatchJobs returns the jobs of the current batch in the order they were
 // queued: those that ended, the running one and those that wait. It is
 // empty while the queue is idle, so a view that shows a run after it ended
 // keeps its own copy.
-func (q *Jobs) BatchJobs() []*Job { return append([]*Job(nil), q.batch...) }
+func (q *Jobs) BatchJobs() []*Job { q.Rev(); return append([]*Job(nil), q.batch...) }
 
 // BatchFraction is the share of the batch done, counting the running job's
 // own fraction.
 func (q *Jobs) BatchFraction() float64 {
+	q.Rev()
 	if q.batchTotal == 0 {
 		return 0
 	}
@@ -196,6 +235,7 @@ func (q *Jobs) BatchFraction() float64 {
 // Unstoppable job of the same source and key runs does not hide that
 // running job.
 func (q *Jobs) Find(source, key string) *Job {
+	q.Rev()
 	for i := len(q.queue) - 1; i >= 0; i-- {
 		if j := q.queue[i]; j.Source == source && j.Key == key {
 			return j
@@ -217,6 +257,7 @@ func (q *Jobs) Find(source, key string) *Job {
 // Pending reports whether a job of source and key waits or runs, whatever
 // became of newer jobs of the same source and key.
 func (q *Jobs) Pending(source, key string) bool {
+	q.Rev()
 	if j := q.current; j != nil && j.Source == source && j.Key == key {
 		return true
 	}
@@ -245,15 +286,16 @@ func (q *Jobs) CancelAll() {
 	if q.current != nil && q.current.Unstoppable {
 		q.stopping = true
 	}
+	q.changed()
 }
 
 // Stopping reports whether a stop was asked while an Unstoppable job runs:
 // it finishes first.
-func (q *Jobs) Stopping() bool { return q.stopping && q.current != nil }
+func (q *Jobs) Stopping() bool { q.Rev(); return q.stopping && q.current != nil }
 
 // CanStop reports whether CancelAll would stop the running job, false when
 // nothing runs or the running job is Unstoppable.
-func (q *Jobs) CanStop() bool { return q.current != nil && !q.current.Unstoppable }
+func (q *Jobs) CanStop() bool { q.Rev(); return q.current != nil && !q.current.Unstoppable }
 
 func (q *Jobs) next() {
 	if q.current != nil {
@@ -276,7 +318,7 @@ func (q *Jobs) next() {
 	q.logf(LevelInfo, j.Source, "» %s", j.Title)
 	ctx, cancel := context.WithCancel(context.Background())
 	q.cancel = cancel
-	p := &Progress{job: j, post: q.post}
+	p := &Progress{job: j, queue: q, post: q.post}
 	if q.console != nil {
 		con, source := q.console, j.Source
 		p.log = func(l Level, s string) { con.Add(l, source, s) }
@@ -301,6 +343,7 @@ func (q *Jobs) next() {
 			q.current, q.cancel, q.stopping = nil, nil, false
 			q.finish(j, err)
 			q.next()
+			q.changed()
 		})
 	}()
 }

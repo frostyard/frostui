@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,23 +21,23 @@ func hasAll(t *testing.T, tt *ui.Tester, texts ...string) {
 
 func TestCardsHeadersAndStates(t *testing.T) {
 	acted, closed, figure := 0, 0, 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Gap(SpaceS).AlignItems(ui.Stretch).Children(func() {
-			PageHeader(c, "Updates", "3 ready", func() { ui.Button(c, "Check now") })
-			Card(c).Children(func() {
-				CardHeader(c, "System image", "Staged with bootc", func() { Pill(c, "staged", Accent) })
-				Loading(c, "Checking for updates")
-				Problem(c, "brew outdated failed: exit 1")
-				Empty(c, "object-select", "Up to date", "Nothing waits.")
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(SpaceS), style.Align(style.Stretch)).Children(func() {
+			PageHeader("Updates", "3 ready", func() { ui.Button("Check now") })
+			Card().Children(func() {
+				CardHeader("System image", "Staged with bootc", func() { Pill("staged", Accent) })
+				Loading("Checking for updates")
+				Problem("brew outdated failed: exit 1")
+				Empty("object-select", "Up to date", "Nothing waits.")
 			})
-			a, x := Banner(c, Warning, "changes-prevent", "A tap is not trusted.", "Trust tap", true)
+			a, x := Banner(Warning, "changes-prevent", "A tap is not trusted.", "Trust tap", true)
 			if a {
 				acted++
 			}
 			if x {
 				closed++
 			}
-			Figures(c, []Figure{
+			Figures([]Figure{
 				{Label: "Updates", Value: "12", Note: "across 5 sources", Tone: Accent, OnClick: func() { figure++ }},
 				{Label: "Free space", Value: "288 GB"},
 			})
@@ -58,22 +59,22 @@ func TestCardsHeadersAndStates(t *testing.T) {
 
 func TestChartsAndGauges(t *testing.T) {
 	clicks := 0
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Gap(SpaceS).AlignItems(ui.Stretch).Children(func() {
-			LiveChart(c, "Processor and memory", 120,
+	tt := ui.NewTesterWith(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(SpaceS), style.Align(style.Stretch)).Children(func() {
+			LiveChart("Processor and memory", 120,
 				Series{Name: "CPU", Values: []float64{5, 40, 120, -3}, Tone: Accent},
 				Series{Name: "Memory", Values: []float64{50}, Tone: Warning}) // too short: skipped
-			Legend(c, Accent, "CPU 12%")
-			Gauge(c, 288, 512, "288 GB", "free", Success, 160)
-			Gauge(c, 1, 0, "?", "no total", Neutral, 80)
-			SegmentBar(c, "Disk", 100, []Segment{{Label: "Home", Value: 60, Tone: Accent}, {Label: "Empty", Value: 0}}, func(s Segment) string {
+			Legend(Accent, "CPU 12%")
+			Gauge(288, 512, "288 GB", "free", Success, 160)
+			Gauge(1, 0, "?", "no total", Neutral, 80)
+			SegmentBar("Disk", 100, []Segment{{Label: "Home", Value: 60, Tone: Accent}, {Label: "Empty", Value: 0}}, func(s Segment) string {
 				return s.Label + " part"
 			})
-			SegmentBar(c, "Nothing", 0, nil, nil)
-			if ToggleTile(c, "application-x-addon", "Docker", "On · 28.5", true, false) {
+			SegmentBar("Nothing", 0, nil, nil)
+			if ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false) {
 				clicks++
 			}
-			if ToggleTile(c, "application-x-addon", "Incus", "Working…", false, true) {
+			if ToggleTile("application-x-addon", "Incus", "Working…", false, true) {
 				clicks += 10
 			}
 		})
@@ -104,7 +105,7 @@ func TestPipelineShowsEveryStepState(t *testing.T) {
 		{Title: "Features", Icon: "application-x-addon"},
 		{Title: "Firmware", Icon: "drive-harddisk", Empty: "Waits for you"},
 	}
-	tt := ui.NewTester(func(c *ui.Context) { Pipeline(c, stages) }, 1300, 500)
+	tt := ui.NewTester(func() { Pipeline(stages) }, 1300, 500)
 	hasAll(t, tt, "System image", "1m 03s", "Firefox", "9s", "Bazaar", "Inkscape", "gh", "bluefin-cli", "go",
 		"Nothing to do", "Waits for you")
 	for _, label := range []string{"Firefox, running", "Bazaar, queued", "Inkscape, ready", "gh, failed", "bluefin-cli, held", "go, skipped", "Snow Linux, done"} {
@@ -116,7 +117,7 @@ func TestPipelineShowsEveryStepState(t *testing.T) {
 
 func TestJobCardShowsTheBatch(t *testing.T) {
 	q := NewJobs(func(func()) {}, nil)
-	tt := ui.NewTester(func(c *ui.Context) { JobCard(c, q) }, 400, 200)
+	tt := ui.NewTester(func() { JobCard(q) }, 400, 200)
 	if len(tt.Texts()) != 0 {
 		t.Errorf("an idle queue drew %q", tt.Texts())
 	}
@@ -133,7 +134,7 @@ func TestJobCardShowsTheBatch(t *testing.T) {
 
 func TestDialogsShowShortcutsAndAbout(t *testing.T) {
 	var info Info
-	tt := ui.NewTester(func(c *ui.Context) { info.View(c) }, 900, 700)
+	tt := ui.NewTester(func() { info.View() }, 900, 700)
 	if len(tt.Texts()) != 0 {
 		t.Errorf("a closed dialog drew %q", tt.Texts())
 	}
@@ -172,9 +173,11 @@ func TestSetAppIDNamesTheProgram(t *testing.T) {
 
 func TestPipelineTakesTheCallersName(t *testing.T) {
 	stages := []Stage{{Title: "Inbox", Icon: "mail-unread", Steps: []Step{{Title: "Fetch", State: StepRunning}}}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Pipeline(c.Key("default"), stages)
-		Pipeline(c.Key("named"), stages).Label("Sync run")
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): Pipeline no longer takes a context: give the key to the element it makes with .Key
+		Pipeline(stages)
+		// TODO(mygo 1.0): Pipeline no longer takes a context: give the key to the element it makes with .Key
+		Pipeline(stages).Label("Sync run")
 	}, 900, 400)
 	for _, name := range []string{"Pipeline", "Sync run"} {
 		if _, ok := tt.AccessByRole(ui.RoleList, name); !ok {

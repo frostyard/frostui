@@ -25,9 +25,9 @@ func noteSource(names []string, asked *[]string, ran *string) PaletteSource {
 }
 
 func paletteTester(p *Palette, cmds []Command) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		Title(c, "Page")
-		p.View(c, cmds)
+	return ui.NewTester(func() {
+		Title("Page")
+		p.View(cmds)
 	}, 1000, 700)
 }
 

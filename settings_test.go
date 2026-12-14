@@ -3,6 +3,7 @@ package frostui
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,21 +32,22 @@ func (a *settingsApp) pages() []SettingsPage {
 		}},
 		{ID: "accounts", Title: "Accounts", Icon: "network-server", Keywords: "imap smtp", Groups: []SettingsGroup{
 			{Title: "Server", Settings: []Setting{
-				{Title: "Reset", Control: func(c *ui.Context) {
-					if ui.Button(c, "Reset now").Clicked() {
+				{Title: "Reset", Control: func() {
+					// TODO(mygo 1.0): this handler changes a.clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.Button("Reset now").OnClick(func() {
 						a.clicked++
-					}
+					})
 				}},
 				{Title: "Locked", Switch: &a.sync, Disabled: true},
 			}, Values: []KeyValue{{Key: "Host", Value: "mail.example.org"}}},
-		}, Body: func(c *ui.Context) { Body(c, "A list of accounts") }},
+		}, Body: func() { Body("A list of accounts") }},
 	}
 }
 
 func settingsTester(a *settingsApp) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		a.s.View(c, a.pages())
+	return ui.NewTester(func() {
+		Adapt()
+		a.s.View(a.pages())
 	}, 900, 620)
 }
 
@@ -80,7 +82,7 @@ func TestSettingsShowsTheFirstPageAndChangesPage(t *testing.T) {
 func TestSettingsControlsChangeTheirValues(t *testing.T) {
 	a := &settingsApp{theme: "Light", size: 12}
 	tt := settingsTester(a)
-	clickRole := func(role ui.Role, name string) {
+	clickRole := func(role ui.AccessRole, name string) {
 		t.Helper()
 		a, ok := tt.AccessByRole(role, name)
 		if !ok {
@@ -174,10 +176,10 @@ func TestSettingsSearchFindsAcrossPages(t *testing.T) {
 
 func TestSettingsDialogOpensOnAPageAndCloses(t *testing.T) {
 	a := &settingsApp{theme: "Light"}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		Title(c, "Page")
-		a.s.Dialog(c, "Preferences", a.pages())
+	tt := ui.NewTester(func() {
+		Adapt()
+		Title("Page")
+		a.s.Dialog("Preferences", a.pages())
 	}, 1000, 700)
 	if tt.HasText("Preferences") {
 		t.Fatal("a closed dialog shows")
@@ -212,11 +214,14 @@ func TestSettingsDialogOpensOnAPageAndCloses(t *testing.T) {
 
 func TestSettingRowsLabelTheirControls(t *testing.T) {
 	choice, text, number := "a", "x", 2.0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Gap(SpaceS).Children(func() {
-			SelectRow(c.Key(1), "Pick", "One of these", &choice, []string{"a", "b"})
-			TextRow(c.Key(2), "Name", "", &text)
-			NumberRow(c.Key(3), "Count", "", &number, 0, 9, 1)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Gap(SpaceS)).Children(func() {
+			// TODO(mygo 1.0): SelectRow no longer takes a context: give the key to the element it makes with .Key
+			SelectRow("Pick", "One of these", &choice, []string{"a", "b"})
+			// TODO(mygo 1.0): TextRow no longer takes a context: give the key to the element it makes with .Key
+			TextRow("Name", "", &text)
+			// TODO(mygo 1.0): NumberRow no longer takes a context: give the key to the element it makes with .Key
+			NumberRow("Count", "", &number, 0, 9, 1)
 		})
 	}, 700, 300)
 	for _, want := range []string{"Pick", "One of these", "Name", "Count"} {
@@ -237,7 +242,7 @@ func TestSettingsSearchKeepsAFieldsStateAsTheQueryChanges(t *testing.T) {
 		{Title: "Charlie field", Text: &charlie},
 	}}}}}
 	s := Settings{Search: true, Query: "field"}
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); s.View(c, pages) }, 900, 620)
+	tt := ui.NewTester(func() { Adapt(); s.View(pages) }, 900, 620)
 	tt.Frame()
 	f, ok := tt.AccessByRole(ui.RoleTextField, "Bravo field")
 	if !ok {
@@ -268,7 +273,7 @@ func TestSettingsTellsSameTitlesApart(t *testing.T) {
 	}}}
 	var s Settings
 	// A Tester panics on two keys alike under one parent.
-	tt := ui.NewTester(func(c *ui.Context) { Adapt(c); s.View(c, pages) }, 900, 620)
+	tt := ui.NewTester(func() { Adapt(); s.View(pages) }, 900, 620)
 	tt.Frame()
 	if !tt.HasText("Same") {
 		t.Errorf("%q", tt.Texts())

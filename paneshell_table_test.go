@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,8 +30,8 @@ func TestPaneShellTableOwnsTheKeys(t *testing.T) {
 	table := NewCommandTable(Command{ID: "mine", Title: "My command", Group: "App",
 		Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyU}}, Run: func() { ran++ }})
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{Table: table, ConsoleData: con, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{Table: table, ConsoleData: con, Content: func() { Title("Page") }})
 	}, 1000, 600)
 	tt.Frame()
 	noKeyBoundTwice(t, table)
@@ -67,7 +68,7 @@ func TestPaneShellTableCommandTakesTheKeyFromTheShell(t *testing.T) {
 	ran := 0
 	table := NewCommandTable(Command{ID: "mine", Title: "Mine",
 		Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyK}}, Run: func() { ran++ }})
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{Table: table}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table}) }, 800, 500)
 	tt.Frame()
 	noKeyBoundTwice(t, table)
 	tt.Key(ui.Cmd, ui.KeyK)
@@ -82,21 +83,31 @@ func TestPaneShellTableCommandTakesTheKeyFromTheShell(t *testing.T) {
 
 func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 	var s PaneShell
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var editor ui.Handle
 	var text, field string
 	var claimed []ui.Key
 	table := NewCommandTable()
-	table.Editing = func(c *ui.Context) bool { return c.FocusWithin(editor) }
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{Table: table, Content: func() {
-			ui.TextArea(c, &text).Label("Editor").Height(200).Bind(&editor).OnTextKey(func(k ui.TextKey) bool {
+	table.Editing = func() bool {
+		c := ui.Current()
+		// TODO(mygo 1.0): c.FocusWithin(h) is gone: el.FocusWithin() in a binding, on the ui.Element itself
+		return c.FocusWithin(editor)
+	}
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{Table: table, Content: func() {
+			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Bind reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.TextArea(&text).OnTextKey(func(k ui.TextKey) bool {
 				if k.Mods == ui.Cmd && k.Key == ui.KeyK {
 					claimed = append(claimed, k.Key)
 					return true
 				}
 				return false
-			})
-			ui.TextInput(c, &field).Label("Filter")
+			}).Label("Editor").Style(style.Height(200)).Bind()
+
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep field in a *ui.Signal and pass it
+			ui.TextInput(&field).Label("Filter")
 		}})
 	}, 1000, 600)
 	tt.Frame()
@@ -124,7 +135,7 @@ func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 func TestPaneShellTableDoesNotReadInEditor(t *testing.T) {
 	var s PaneShell
 	table := NewCommandTable()
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{Table: table, InEditor: true}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, InEditor: true}) }, 800, 500)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
 	if !s.Palette.Open {
@@ -137,8 +148,8 @@ func TestPaneShellWithoutATableBindsItsOwnKeys(t *testing.T) {
 	s.Console.Title = "Activity"
 	con := NewConsole(16)
 	inEditor := true
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{InEditor: inEditor, ConsoleData: con, Commands: []Command{{ID: "a", Title: "A command", Group: "App"}}})
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{InEditor: inEditor, ConsoleData: con, Commands: []Command{{ID: "a", Title: "A command", Group: "App"}}})
 	}, 1000, 600)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
@@ -169,7 +180,7 @@ func TestPaneShellTableTakesAnAppsConsoleCommandOnce(t *testing.T) {
 	own := s.ConsoleCommand()
 	own.Group, own.Bindings = "App", nil
 	f := PaneFrame{Table: table, ConsoleData: con, Commands: []Command{own}}
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, f) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(f) }, 800, 500)
 	tt.Frame()
 	n := 0
 	for _, cmd := range s.commands(f) {
@@ -195,7 +206,7 @@ func TestPaneShellLeavesAConsoleCommandTheAppAddedToTheTable(t *testing.T) {
 	own := s.ConsoleCommand()
 	own.Group = "Mine"
 	table.Add(own)
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{Table: table, ConsoleData: NewConsole(16)}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, ConsoleData: NewConsole(16)}) }, 800, 500)
 	tt.Frame()
 	if cmd, _ := table.Command(ConsoleCommandID); cmd.Group != "Mine" {
 		t.Errorf("the shell replaced the app's command: %+v", cmd)
@@ -207,7 +218,7 @@ func TestPaneShellTableWithdrawsTheConsoleWhileConnecting(t *testing.T) {
 	table := NewCommandTable()
 	con := NewConsole(16)
 	conn := Connection{Daemon: "exampled", State: Connecting}
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{Table: table, ConsoleData: con, Connection: &conn}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, ConsoleData: con, Connection: &conn}) }, 800, 500)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)
 	if s.Console.Open {
@@ -226,7 +237,7 @@ func TestShellTableAddsThePaletteCommandOnce(t *testing.T) {
 	ran := 0
 	table := NewCommandTable(Command{ID: "mine", Title: "Mine",
 		Bindings: []KeyBinding{{Mods: ui.Cmd | ui.Shift, Key: ui.KeyP}}, Run: func() { ran++ }})
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, Frame{Table: table, Content: func() { Title(c, "Page") }}) }, 1000, 600)
+	tt := ui.NewTester(func() { s.View(Frame{Table: table, Content: func() { Title("Page") }}) }, 1000, 600)
 	tt.Frame()
 	noKeyBoundTwice(t, table)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
@@ -246,7 +257,7 @@ func TestBindPassesAKeyToTheNextEnabledCommand(t *testing.T) {
 		Command{ID: "a", Title: "A", Bindings: key, Enabled: func() (bool, string) { return false, "" }, Run: func() { first++ }},
 		Command{ID: "b", Title: "B", Bindings: key, Run: func() { second++ }},
 	)
-	tt := ui.NewTester(func(c *ui.Context) { table.Bind(c); Title(c, "Page") }, 400, 300)
+	tt := ui.NewTester(func() { table.Bind(); Title("Page") }, 400, 300)
 	tt.Key(ui.Cmd, ui.KeyG)
 	if first != 0 || second != 1 {
 		t.Errorf("runs = %d, %d, want the enabled command alone", first, second)
@@ -257,8 +268,8 @@ func TestShellTableOwnsCtrlJ(t *testing.T) {
 	var s Shell
 	con := NewConsole(16)
 	table := NewCommandTable()
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Table: table, ConsoleData: con, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Table: table, ConsoleData: con, Content: func() { Title("Page") }})
 	}, 1000, 600)
 	tt.Frame()
 	noKeyBoundTwice(t, table)
@@ -282,8 +293,8 @@ func TestShellLeavesCtrlJToATableCommand(t *testing.T) {
 		Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyJ}},
 		Enabled:  func() (bool, string) { return enabled, "" }, Run: func() { ran++ }})
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Table: table, ConsoleData: con, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Table: table, ConsoleData: con, Content: func() { Title("Page") }})
 	}, 1000, 600)
 	tt.Frame()
 	noKeyBoundTwice(t, table)
@@ -304,8 +315,8 @@ func TestShellLeavesCtrlJToATableCommand(t *testing.T) {
 func TestShellWithoutATableKeepsCtrlJ(t *testing.T) {
 	var s Shell
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{ConsoleData: con, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{ConsoleData: con, Content: func() { Title("Page") }})
 	}, 1000, 600)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)

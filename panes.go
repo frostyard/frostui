@@ -1,16 +1,16 @@
 package frostui
 
-import "github.com/egoist/mygo/ui"
+import (
+	"strings"
 
-// The sizes of panes and of the separators between them, in DIPs.
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// The sizes of panes, in DIPs.
 const (
 	paneDefaultWidth = 240
 	paneMinWidth     = 40
-	paneStep         = 16
-	// gripThickness is how wide a separator takes the pointer. It draws a
-	// line 1 DIP thick and takes only that much room: the rest lies over
-	// the panes on either side.
-	gripThickness = 7
 )
 
 // Pane is one pane of a Panes split.
@@ -18,9 +18,9 @@ type Pane struct {
 	// ID names the pane in PaneLayout and in Panes' methods. It must be
 	// unique among the panes.
 	ID string
-	// Label names the pane and its separator for assistive technology,
-	// which sees the pane as a region. Empty leaves the pane unnamed and
-	// calls the separator "Divider".
+	// Label names the pane for assistive technology, which sees the pane
+	// as a region. Empty leaves the pane unnamed. The separators are
+	// MyGo's splitters, which assistive technology calls "Divider".
 	Label string
 	// Width is the pane's width until the user or a restored PaneLayout
 	// gives it another. The first pane whose Width is 0 takes the room
@@ -33,8 +33,7 @@ type Pane struct {
 	// Collapsible lets the pane hide, through Panes.Toggle and
 	// Panes.SetCollapsed; a window too narrow for every pane's Min hides
 	// such panes too, the last first. The pane that takes the room left
-	// never hides. A hidden pane is not built, so keep what it must remember
-	// in the app's state.
+	// never hides. A hidden pane stays built, hidden, and keeps its state.
 	Collapsible bool
 	// Bar draws the pane's segment of a PaneShell's top bar, which is as
 	// wide as the pane; nil leaves the segment empty. Panes.View does not
@@ -56,64 +55,152 @@ type PaneLayout struct {
 	Collapsed map[string]bool    `json:"collapsed,omitempty"`
 }
 
-// Panes lays out panes side by side, with a separator between each two that
-// the user drags, or moves with the arrow keys, Home and End once it has the
-// focus. A double click puts its pane back at its Width. A separator
+// Panes lays out panes side by side in MyGo splits, with a divider between
+// each two that the user drags, or moves with the arrow keys once it has
+// the focus. A double click puts its pane back at its Width. A divider
 // resizes the pane on its far side from the pane that takes the room left.
-// Keep one Panes in the app's state and call View every frame.
+// The zero value is ready; keep one Panes in the app's state and call View
+// once, in the view.
 type Panes struct {
-	// Layout is the state an app saves and restores.
-	Layout PaneLayout
-	// Step is how far an arrow key moves a separator, in DIPs; 0 is 16.
-	Step float32
-
-	hidden map[string]bool // the panes the last frame did not show
-	// collapsible holds the IDs of the panes that can hide, as of the last
-	// frame; nil before the first.
-	collapsible map[string]bool
-	prefer      string  // the pane the app showed last, hidden for room last
-	total       float32 // the width of the last layout
-	window      float32 // the window's width in the last build
+	widths    map[string]*ui.Signal[float32]
+	collapsed *ui.Set[string]
+	// prefer is the pane the app showed last, hidden for room last.
+	prefer *ui.Signal[string]
+	// saved holds the widths SetLayout gave panes no view has made yet.
+	saved map[string]float32
+	// panes is what View was given, nil before it ran.
+	panes func() []Pane
+	// room follows the width of the row that holds the panes.
+	room ui.Reader[ui.Size]
+	// built changes once a View has made its panes, which the bar's
+	// segments read to find the columns after them.
+	built *ui.Signal[int]
+	cols  map[string]ui.Reader[ui.Size]
 }
 
-// View draws panes and returns the row that holds them; give it a size,
-// as Fill or Grow.
-func (p *Panes) View(c *ui.Context, panes []Pane) ui.Element {
-	return p.view(c, panes, nil)
+func (p *Panes) init() {
+	if p.collapsed != nil {
+		return
+	}
+	p.widths = map[string]*ui.Signal[float32]{}
+	p.collapsed = ui.NewSet[string]()
+	p.prefer = ui.NewSignal("")
+	p.built = ui.NewSignal(0)
+	p.cols = map[string]ui.Reader[ui.Size]{}
+}
+
+// View draws the panes panes returns and gives back the box that holds
+// them; give it a size, as Fill or Grow. It runs once: the panes are made
+// again only when their IDs change.
+func (p *Panes) View(panes func() []Pane) ui.Element {
+	return p.view(panes, nil)
+}
+
+// Layout returns the state an app saves: the widths the user gave the
+// panes, within their bounds, and the panes collapsed.
+func (p *Panes) Layout() PaneLayout {
+	p.init()
+	var l PaneLayout
+	for _, pn := range p.list() {
+		if w, ok := p.widths[pn.ID]; ok {
+			if v := clampPane(pn, w.Peek()); v != defaultPane(pn) {
+				if l.Widths == nil {
+					l.Widths = map[string]float32{}
+				}
+				l.Widths[pn.ID] = v
+			}
+		}
+	}
+	for id, w := range p.saved {
+		if _, ok := p.widths[id]; !ok {
+			if l.Widths == nil {
+				l.Widths = map[string]float32{}
+			}
+			l.Widths[id] = w
+		}
+	}
+	for _, id := range p.collapsed.PeekKeys() {
+		if l.Collapsed == nil {
+			l.Collapsed = map[string]bool{}
+		}
+		l.Collapsed[id] = true
+	}
+	return l
+}
+
+// SetLayout restores a layout Layout returned: it sets the widths of the
+// panes and which are collapsed, now or as View makes them.
+func (p *Panes) SetLayout(l PaneLayout) {
+	p.init()
+	p.saved = map[string]float32{}
+	for id, w := range l.Widths {
+		if sig, ok := p.widths[id]; ok {
+			sig.Set(w)
+		} else {
+			p.saved[id] = w
+		}
+	}
+	var ids []string
+	for id, on := range l.Collapsed {
+		if on {
+			ids = append(ids, id)
+		}
+	}
+	p.collapsed.Replace(ids...)
 }
 
 // Shown reports whether the pane shows: it is not collapsed, and the last
-// frame had room for it. Before the first frame no pane is known to be
-// able to hide, so every ID shows.
-func (p *Panes) Shown(id string) bool { return !p.hidden[id] }
+// frame had room for it. Before View runs every ID shows. It is tracked.
+func (p *Panes) Shown(id string) bool {
+	p.init()
+	panes := p.list()
+	for i, ok := range p.shown(panes) {
+		if panes[i].ID == id {
+			return ok
+		}
+	}
+	return true
+}
 
 // SetCollapsed hides or shows a Collapsible pane. A pane shown this way is
 // the last to hide for want of room. It ignores an ID that cannot hide: one
-// not Collapsible, the pane that takes the room left, one no frame drew,
-// and so every ID before the first frame. To start with a pane collapsed,
-// set it in Layout.
+// not Collapsible, the pane that takes the room left, one View was not
+// given, and so every ID before View ran. To start with a pane collapsed,
+// use SetLayout.
 func (p *Panes) SetCollapsed(id string, collapsed bool) {
-	if !p.collapsible[id] {
+	p.init()
+	panes := ui.Untrack(p.list)
+	flex := flexPane(panes)
+	can := false
+	for i, pn := range panes {
+		if pn.ID == id && pn.Collapsible && i != flex {
+			can = true
+		}
+	}
+	if !can {
 		return
 	}
+	p.collapsed.Set(id, collapsed)
 	if collapsed {
-		if p.Layout.Collapsed == nil {
-			p.Layout.Collapsed = map[string]bool{}
-		}
-		p.Layout.Collapsed[id] = true
-		p.hidden[id] = true
-		if p.prefer == id {
-			p.prefer = ""
+		if p.prefer.Peek() == id {
+			p.prefer.Set("")
 		}
 		return
 	}
-	delete(p.Layout.Collapsed, id)
-	delete(p.hidden, id)
-	p.prefer = id
+	p.prefer.Set(id)
 }
 
 // Toggle hides a pane that shows and shows one that does not.
-func (p *Panes) Toggle(id string) { p.SetCollapsed(id, p.Shown(id)) }
+func (p *Panes) Toggle(id string) {
+	p.SetCollapsed(id, ui.Untrack(func() bool { return p.Shown(id) }))
+}
+
+func (p *Panes) list() []Pane {
+	if p.panes == nil {
+		return nil
+	}
+	return p.panes()
+}
 
 // flexPane is the index of the pane that takes the room left.
 func flexPane(panes []Pane) int {
@@ -132,9 +219,13 @@ func paneMin(pn Pane) float32 {
 	return paneMinWidth
 }
 
-// paneWanted is the width the pane has when there is room for it.
-func (p *Panes) paneWanted(pn Pane) float32 {
-	w := p.Layout.Widths[pn.ID]
+// defaultPane is the width a pane has until the user gives it another.
+func defaultPane(pn Pane) float32 {
+	return clampPane(pn, 0)
+}
+
+// clampPane is w, or the pane's default when w is 0, within its bounds.
+func clampPane(pn Pane, w float32) float32 {
 	if w <= 0 {
 		w = pn.Width
 	}
@@ -147,53 +238,42 @@ func (p *Panes) paneWanted(pn Pane) float32 {
 	return max(w, paneMin(pn))
 }
 
-// arrange decides which panes show and how wide each is, in total DIPs, or
-// with total 0 as if there were room for all.
-func (p *Panes) arrange(panes []Pane, flex int, total float32) (widths []float32, shown []bool) {
-	shown = make([]bool, len(panes))
+// width returns the signal that holds the pane's width, made with what
+// SetLayout gave it or its default.
+func (p *Panes) width(pn Pane) *ui.Signal[float32] {
+	if w, ok := p.widths[pn.ID]; ok {
+		return w
+	}
+	w := ui.NewSignal(clampPane(pn, p.saved[pn.ID]))
+	delete(p.saved, pn.ID)
+	p.widths[pn.ID] = w
+	return w
+}
+
+// shown tells which panes show: not collapsed, and with room for them in
+// the row as last laid out. It is tracked.
+func (p *Panes) shown(panes []Pane) []bool {
+	shown := make([]bool, len(panes))
+	if len(panes) == 0 {
+		return shown
+	}
+	flex := flexPane(panes)
 	for i, pn := range panes {
-		shown[i] = i == flex || !pn.Collapsible || !p.Layout.Collapsed[pn.ID]
+		shown[i] = i == flex || !pn.Collapsible || !p.collapsed.Has(pn.ID)
+	}
+	var total float32
+	if p.room != nil {
+		total = p.room.Get().Width
 	}
 	if total > 0 {
-		p.squeeze(panes, flex, total, shown)
+		squeeze(panes, flex, total, p.prefer.Get(), shown)
 	}
-	widths = make([]float32, len(panes))
-	var fixed, slack, lines float32
-	for i, pn := range panes {
-		if !shown[i] {
-			continue
-		}
-		lines++
-		if i == flex {
-			continue
-		}
-		widths[i] = p.paneWanted(pn)
-		fixed += widths[i]
-		slack += widths[i] - paneMin(pn)
-	}
-	lines--
-	if total <= 0 {
-		return widths, shown
-	}
-	// Too narrow for the widths wanted: the panes give way in proportion
-	// to what they have above their minimums.
-	if excess := fixed + lines + paneMin(panes[flex]) - total; excess > 0 && slack > 0 {
-		k := min(excess/slack, 1)
-		fixed = 0
-		for i, pn := range panes {
-			if shown[i] && i != flex {
-				widths[i] -= (widths[i] - paneMin(pn)) * k
-				fixed += widths[i]
-			}
-		}
-	}
-	widths[flex] = max(total-fixed-lines, paneMin(panes[flex]))
-	return widths, shown
+	return shown
 }
 
 // squeeze hides collapsible panes, the last first and the one the app
 // showed last after them, until the minimums of those left fit in total.
-func (p *Panes) squeeze(panes []Pane, flex int, total float32, shown []bool) {
+func squeeze(panes []Pane, flex int, total float32, prefer string, shown []bool) {
 	fits := func() bool {
 		var need, lines float32
 		for i, pn := range panes {
@@ -206,7 +286,7 @@ func (p *Panes) squeeze(panes []Pane, flex int, total float32, shown []bool) {
 	}
 	hide := func(preferred bool) {
 		for i := len(panes) - 1; i >= 0 && !fits(); i-- {
-			if shown[i] && i != flex && panes[i].Collapsible && (panes[i].ID == p.prefer) == preferred {
+			if shown[i] && i != flex && panes[i].Collapsible && (panes[i].ID == prefer) == preferred {
 				shown[i] = false
 			}
 		}
@@ -215,200 +295,152 @@ func (p *Panes) squeeze(panes []Pane, flex int, total float32, shown []bool) {
 	hide(true)
 }
 
-// segmentFunc draws a pane's top-bar segment, told whether it is the first
-// or the last shown, how wide the pane is, and how much room the panes shown
-// after it take with their separators, toward the bar's end.
-type segmentFunc func(pn Pane, first, last bool, width, after float32)
+// segment tells a pane's top-bar segment where it is: first and last say
+// whether it is the first or the last pane shown, and after is how much
+// room the panes shown after it take with their dividers, toward the bar's
+// end. All three are tracked.
+type segment struct {
+	first, last func() bool
+	after       func() float32
+}
+
+// segmentFunc draws a pane's top-bar segment.
+type segmentFunc func(pn Pane, at segment)
 
 // view draws the panes; bar, when set, draws each one's top-bar segment.
 // The segments are in the panes' columns, so they are always as wide as the
 // panes under them.
-func (p *Panes) view(c *ui.Context, panes []Pane, bar segmentFunc) ui.Element {
-	row := ui.Row(c).AlignItems(ui.Stretch).Clip()
-	if len(panes) == 0 {
-		return row
+func (p *Panes) view(panes func() []Pane, bar segmentFunc) ui.Element {
+	p.init()
+	p.panes = panes
+	box := ui.Column().Style(s.Align(s.Stretch), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0))
+	p.room = box.Size()
+	box.Children(func() {
+		// The panes are made again only when the IDs change; their widths,
+		// and which show, are signals the splits follow.
+		ui.DynamicOn(func() string {
+			var ids []string
+			for _, pn := range panes() {
+				ids = append(ids, pn.ID)
+			}
+			return strings.Join(ids, "\x00")
+		}, func(string) {
+			list := ui.Untrack(panes)
+			if len(list) == 0 {
+				return
+			}
+			p.cols = map[string]ui.Reader[ui.Size]{}
+			p.chain(list, flexPane(list), 0, len(list)-1, bar)
+			p.built.Set(ui.Untrack(p.built.Get) + 1)
+		})
+	})
+	return box
+}
+
+// chain lays out panes lo to hi, which hold the flexible pane: a split
+// for the pane at either end, nested around the rest.
+func (p *Panes) chain(panes []Pane, flex, lo, hi int, bar segmentFunc) {
+	fill := []s.Attr{s.Width(s.Fill), s.Height(s.Fill)}
+	switch {
+	case lo < flex:
+		pn := panes[lo]
+		rest := func() { p.chain(panes, flex, lo+1, hi, bar) }
+		lim := ui.SplitLimits{FirstMin: paneMin(pn), FirstMax: pn.Max, SecondMin: paneMin(panes[flex])}
+		ui.Split(p.width(pn), func() { p.column(panes, lo, bar) }, rest).
+			Reset(defaultPane(pn)).Limits(lim).
+			Collapsed(func() bool { return !p.Shown(pn.ID) }).
+			Style(fill...)
+	case hi > flex:
+		pn := panes[hi]
+		rest := func() { p.chain(panes, flex, lo, hi-1, bar) }
+		lim := ui.SplitLimits{SecondMin: paneMin(pn), SecondMax: pn.Max, FirstMin: paneMin(panes[flex])}
+		ui.Split(p.width(pn), rest, func() { p.column(panes, hi, bar) }).Second().
+			Reset(defaultPane(pn)).Limits(lim).
+			Collapsed(func() bool { return !p.Shown(pn.ID) }).
+			Style(fill...)
+	default:
+		p.column(panes, flex, bar)
 	}
-	// The room is what the last frame laid out: when it changed, or the
-	// window did, one more frame makes the widths match the new room.
-	total := row.LayoutBounds().W
-	window, _ := c.Size()
-	if total != p.total || window != p.window {
-		p.total, p.window = total, window
-		c.AnimationFrame()
-	}
-	flex := flexPane(panes)
-	widths, shown := p.arrange(panes, flex, total)
-	p.hidden = map[string]bool{}
-	p.collapsible = map[string]bool{}
-	for i, pn := range panes {
-		if pn.Collapsible && i != flex {
-			p.collapsible[pn.ID] = true
+}
+
+// column draws pane i: its top-bar segment, when bar is set, over its
+// content.
+func (p *Panes) column(panes []Pane, i int, bar segmentFunc) {
+	pn := panes[i]
+	col := ui.Column().Key(pn.ID).Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Overflow(s.Clip))
+	p.cols[pn.ID] = col.Size()
+	col.Children(func() {
+		if bar != nil {
+			bar(pn, p.segmentOf(i))
 		}
-	}
-	first, last := -1, -1
-	for i, pn := range panes {
-		if !shown[i] {
-			p.hidden[pn.ID] = true
+		body := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch), s.Overflow(s.Clip))
+		if pn.Label != "" {
+			body.Role(ui.RoleRegion).Label(pn.Label)
+		}
+		if pn.Content != nil {
+			body.Children(pn.Content)
+		}
+	})
+}
+
+// lastShown returns the width of the last pane shown, as last laid out,
+// and whether it is the only one shown. It is tracked.
+func (p *Panes) lastShown() (width float32, alone bool) {
+	p.init()
+	p.built.Get()
+	panes := p.list()
+	sh := p.shown(panes)
+	n := 0
+	for i := len(panes) - 1; i >= 0; i-- {
+		if !sh[i] {
 			continue
 		}
-		if first < 0 {
-			first = i
+		if n == 0 {
+			if r, ok := p.cols[panes[i].ID]; ok {
+				width = r.Get().Width
+			}
 		}
-		last = i
+		n++
 	}
-	// after[i] is the room the panes shown after pane i take, each with the
-	// 1 DIP of its separator, worked out in this frame as the widths are.
-	var after []float32
-	if bar != nil {
-		after = make([]float32, len(panes))
-		var sum float32
-		for i := len(panes) - 1; i >= 0; i-- {
-			after[i] = sum
-			if shown[i] {
-				sum += widths[i] + 1
-			}
-		}
-	}
-	row.Children(func() {
-		prev := -1
-		for i, pn := range panes {
-			if !shown[i] {
-				continue
-			}
-			if prev >= 0 {
-				p.separator(c, panes, widths, flex, total, prev, i)
-			}
-			prev = i
-			col := ui.Column(c.Key(pn.ID)).AlignItems(ui.Stretch).Clip()
-			if i == flex {
-				col.Grow(1).Shrink(1).Basis(0).MinWidth(paneMin(pn))
-			} else {
-				col.Width(widths[i]).Shrink(1).MinWidth(paneMin(pn))
-			}
-			col.Children(func() {
-				if bar != nil {
-					bar(pn, i == first, i == last, widths[i], after[i])
-				}
-				body := ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Clip()
-				if pn.Label != "" {
-					body.Role(ui.RoleRegion).Label(pn.Label)
-				}
-				if pn.Content != nil {
-					body.Children(pn.Content)
-				}
-			})
-		}
-	})
-	return row
+	return width, n == 1
 }
 
-// separator draws the line between the shown panes left and right, which
-// resizes the one on its far side from the pane that takes the room left.
-func (p *Panes) separator(c *ui.Context, panes []Pane, widths []float32, flex int, total float32, left, right int) {
-	target, sign := right, float32(-1)
-	if left < flex {
-		target, sign = left, 1
-	}
-	if c.Direction() == ui.RightToLeft {
-		sign = -sign
-	}
-	pn := panes[target]
-	lo, now := paneMin(pn), widths[target]
-	hi := now
-	if total > 0 {
-		hi = now + max(widths[flex]-paneMin(panes[flex]), 0)
-	}
-	if pn.Max > 0 {
-		hi = min(hi, pn.Max)
-	}
-	hi = max(hi, now)
-	label := pn.Label
-	if label == "" {
-		label = "Divider"
-	}
-	step := p.Step
-	if step <= 0 {
-		step = paneStep
-	}
-	id := pn.ID
-	drawGrip(c.Key([2]any{"separator", id}), grip{
-		vertical: true, label: label, lo: lo, hi: hi, now: now, step: step, sign: sign,
-		set: func(v float32) {
-			if p.Layout.Widths == nil {
-				p.Layout.Widths = map[string]float32{}
+// segmentOf tells pane i's segment where it is, as the panes show now.
+func (p *Panes) segmentOf(i int) segment {
+	shownAt := func() []bool { return p.shown(p.list()) }
+	return segment{
+		first: func() bool {
+			sh := shownAt()
+			for j := 0; j < i && j < len(sh); j++ {
+				if sh[j] {
+					return false
+				}
 			}
-			p.Layout.Widths[id] = v
+			return true
 		},
-		reset: func() { delete(p.Layout.Widths, id) },
-	})
-}
-
-// grip is a line between two areas that the user moves to resize one: the
-// value is that area's size.
-type grip struct {
-	// vertical is a line running up and down, between areas side by side.
-	vertical bool
-	label    string
-	// lo, hi and now are the value's range and the value as shown; step
-	// is how far an arrow key moves the line.
-	lo, hi, now, step float32
-	// sign is +1 when moving the line right or down grows the value, -1
-	// when it shrinks it.
-	sign float32
-	set  func(v float32)
-	// reset puts the value back at its default, on a double click.
-	reset func()
-}
-
-// drawGrip draws g, a separator for assistive technology, with its value.
-// It takes one DIP of room and the pointer a few DIPs either side, above
-// the areas beside it.
-func drawGrip(c *ui.Context, g grip) ui.Element {
-	t := c.Theme()
-	const overhang = (gripThickness - 1) / 2
-	e := ui.Box(c).Shrink(0).Focusable().Role(ui.RoleSeparator).Label(g.label).
-		Range(float64(g.lo), float64(g.hi), float64(g.now)).Step(float64(g.step)).ZIndex(1)
-	back, forth := ui.KeyUp, ui.KeyDown
-	if g.vertical {
-		e.Width(gripThickness).MarginX(-overhang).Orientation(ui.Vertical).Cursor(ui.CursorResizeEW)
-		back, forth = ui.KeyLeft, ui.KeyRight
-	} else {
-		e.Height(gripThickness).MarginY(-overhang).Orientation(ui.Horizontal).Cursor(ui.CursorResizeNS)
+		last: func() bool {
+			sh := shownAt()
+			for j := i + 1; j < len(sh); j++ {
+				if sh[j] {
+					return false
+				}
+			}
+			return true
+		},
+		after: func() float32 {
+			p.built.Get()
+			panes := p.list()
+			sh := p.shown(panes)
+			var sum float32
+			for j := i + 1; j < len(panes) && j < len(sh); j++ {
+				if !sh[j] {
+					continue
+				}
+				if r, ok := p.cols[panes[j].ID]; ok {
+					sum += r.Get().Width + 1
+				}
+			}
+			return sum
+		},
 	}
-	set := func(v float32) { g.set(min(max(v, g.lo), g.hi)) }
-	dx, dy, held := e.Dragged()
-	move := dy
-	if g.vertical {
-		move = dx
-	}
-	if held && move != 0 {
-		set(g.now + g.sign*move)
-	}
-	if e.Shortcut(0, back) {
-		set(g.now - g.sign*g.step)
-	}
-	if e.Shortcut(0, forth) {
-		set(g.now + g.sign*g.step)
-	}
-	if e.Shortcut(0, ui.KeyHome) {
-		set(g.lo)
-	}
-	if e.Shortcut(0, ui.KeyEnd) {
-		set(g.hi)
-	}
-	if g.reset != nil && e.DoubleClicked() {
-		g.reset()
-	}
-	color := t.Border
-	if held || e.Hovered() || e.Focused() {
-		color = t.Accent
-	}
-	e.Draw(func(p *ui.Painter, r ui.Rect) {
-		if g.vertical {
-			p.Fill(ui.Rect{X: r.X + overhang, Y: r.Y, W: 1, H: r.H}, color, 0)
-		} else {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y + overhang, W: r.W, H: 1}, color, 0)
-		}
-	})
-	return e
 }

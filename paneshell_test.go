@@ -5,24 +5,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // shellPanes are three panes, each with a segment of the top bar.
-func shellPanes(c *ui.Context) []Pane {
+func shellPanes() []Pane {
 	pane := func(id, label string, width, minimum float32) Pane {
 		return Pane{ID: id, Label: label, Width: width, Min: minimum, Collapsible: id == "side",
-			Bar:     func() { ui.Text(c, id+" bar") },
-			Content: func() { ui.Text(c, id+" body") }}
+			Bar:     func() { ui.Text(id + " bar") },
+			Content: func() { ui.Text(id + " body") }}
 	}
 	return []Pane{pane("side", "Sidebar", 200, 160), pane("list", "List", 300, 200), pane("read", "Reader", 0, 300)}
 }
 
-func segmentedFrame(c *ui.Context, con *Console) PaneFrame {
+func segmentedFrame(con *Console) PaneFrame {
 	return PaneFrame{
 		SidebarPane: "side",
-		Panes:       shellPanes(c),
-		End:         func() { IconButton(c, "view-refresh", "App item") },
+		Panes:       shellPanes(),
+		End:         func() { IconButton("view-refresh", "App item") },
 		Menu:        func(m *ui.Menu) { m.Item("About") },
 		Connection:  &Connection{Daemon: "exampled"},
 		Status:      []StatusItem{{Text: "Synced", Progress: -1}},
@@ -43,7 +44,7 @@ func rect(t *testing.T, tt *ui.Tester, s string) ui.Rect {
 func TestPaneShellSegmentsFollowThePanes(t *testing.T) {
 	var s PaneShell
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, con)) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(con)) }, 1200, 700)
 	tt.Frame()
 	aligned := func(id string) {
 		t.Helper()
@@ -70,7 +71,7 @@ func TestPaneShellSegmentsFollowThePanes(t *testing.T) {
 func TestPaneShellBarOrder(t *testing.T) {
 	var s PaneShell
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, con)) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(con)) }, 1200, 700)
 	tt.Frame()
 	order := []string{"Sidebar", "side bar", "list bar", "read bar", "Search or run a command", "App item", "Activity (Ctrl J)", "Main menu"}
 	s.Console.Title = "Activity"
@@ -88,14 +89,14 @@ func TestPaneShellBarOrder(t *testing.T) {
 func TestPaneShellKeepsClearOfTheWindowControls(t *testing.T) {
 	for _, segmented := range []bool{true, false} {
 		var s PaneShell
-		view := func(c *ui.Context) {
+		view := func() {
 			f := PaneFrame{SidebarPane: "side", Menu: func(m *ui.Menu) { m.Item("About") }}
 			if segmented {
-				f.Panes = shellPanes(c)
+				f.Panes = shellPanes()
 			} else {
 				f.Content = func() {}
 			}
-			s.View(c, f)
+			s.View(f)
 		}
 		tt := ui.NewTester(view, 1200, 700)
 		tt.SetTitleBar(ui.TitleBar{Height: TopBarHeight, Left: 70, Right: 110})
@@ -111,7 +112,7 @@ func TestPaneShellKeepsClearOfTheWindowControls(t *testing.T) {
 
 func TestPaneShellSidebarToggleStaysAtTheFarLeft(t *testing.T) {
 	var s PaneShell
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, NewConsole(16))) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(NewConsole(16))) }, 1200, 700)
 	tt.Frame()
 	a, ok := tt.AccessByRole(ui.RoleToggleButton, "Sidebar")
 	if !ok || !a.Checked {
@@ -143,13 +144,13 @@ func TestPaneShellSidebarToggleStaysAtTheFarLeft(t *testing.T) {
 func TestPaneShellSimpleBarCentersThePalette(t *testing.T) {
 	var s PaneShell
 	var side Panes
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{
 			SidebarPane: "left", SidebarPanes: &side,
-			Start:   func() { ui.Text(c, "Brand") },
-			End:     func() { IconButton(c, "list-add", "New") },
+			Start:   func() { ui.Text("Brand") },
+			End:     func() { IconButton("list-add", "New") },
 			Menu:    func(m *ui.Menu) { m.Item("About") },
-			Content: func() { side.View(c, shellPanesNoBar(c)).Grow(1) },
+			Content: func() { side.View(shellPanesNoBar()).Style(style.Grow(1)) },
 		})
 	}, 1200, 700)
 	tt.Frame()
@@ -171,18 +172,18 @@ func TestPaneShellSimpleBarCentersThePalette(t *testing.T) {
 	}
 }
 
-func shellPanesNoBar(c *ui.Context) []Pane {
+func shellPanesNoBar() []Pane {
 	return []Pane{
-		{ID: "left", Width: 200, Collapsible: true, Content: func() { ui.Text(c, "left body") }},
-		{ID: "work", Content: func() { ui.Text(c, "work body") }},
+		{ID: "left", Width: 200, Collapsible: true, Content: func() { ui.Text("left body") }},
+		{ID: "work", Content: func() { ui.Text("work body") }},
 	}
 }
 
 func TestPaneShellContentIsFullHeightAndUnscrolled(t *testing.T) {
 	var s PaneShell
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{
-			Content:    func() { ui.Box(c).Grow(1).Label("the content") },
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{
+			Content:    func() { ui.Box().Style(style.Grow(1)).Label("the content") },
 			Connection: &Connection{},
 		})
 	}, 1000, 600)
@@ -198,7 +199,7 @@ func TestPaneShellContentIsFullHeightAndUnscrolled(t *testing.T) {
 
 func TestPaneShellStatusBarStartsWithTheConnection(t *testing.T) {
 	var s PaneShell
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, NewConsole(16))) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(NewConsole(16))) }, 1200, 700)
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleStatus, ""); !ok {
 		t.Error("no status bar")
@@ -216,7 +217,7 @@ func TestPaneShellConsoleIsClosedAndTogglesThreeWays(t *testing.T) {
 	s.Console.Title = "Activity"
 	con := NewConsole(16)
 	con.Add(LevelInfo, "Work", "Inbox synced")
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, con)) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(con)) }, 1200, 700)
 	tt.Frame()
 	if s.Console.Open || tt.HasText("Inbox synced") {
 		t.Fatalf("the console is open at first: %q", tt.Texts())
@@ -274,7 +275,7 @@ func TestPaneShellConsoleSplitResizes(t *testing.T) {
 	var s PaneShell
 	s.Console.Open = true
 	s.Console.Title = "Activity"
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, segmentedFrame(c, NewConsole(16))) }, 1200, 700)
+	tt := ui.NewTester(func() { s.View(segmentedFrame(NewConsole(16))) }, 1200, 700)
 	tt.Frame()
 	a, ok := tt.AccessByRole(ui.RoleSeparator, "Activity")
 	if !ok || a.Now != consoleDefaultHeight || a.Min != consoleMinHeight || !a.Horizontal || !a.Focusable {
@@ -296,10 +297,12 @@ func TestPaneShellPaletteKeys(t *testing.T) {
 	var s PaneShell
 	insertLink := 0
 	text := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{Content: func() {
-			ui.TextArea(c, &text).Label("Editor").Height(200).OnShortcut(ui.Cmd, ui.KeyK, func() { insertLink++ })
-			ui.TextInput(c, &text).Label("Filter")
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{Content: func() {
+			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
+			ui.TextArea(&text).Label("Editor").Style(style.Height(200)).OnShortcut(ui.Cmd, ui.KeyK, func() { insertLink++ })
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
+			ui.TextInput(&text).Label("Filter")
 		}})
 	}, 1000, 600)
 	tt.Frame()
@@ -325,7 +328,7 @@ func TestPaneShellPaletteKeys(t *testing.T) {
 func TestPaneShellInEditorKeepsCtrlK(t *testing.T) {
 	var s PaneShell
 	inEditor := true
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{InEditor: inEditor}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{InEditor: inEditor}) }, 800, 500)
 	tt.Key(ui.Cmd, ui.KeyK)
 	if s.Palette.Open {
 		t.Fatal("Ctrl K opened the palette inside an editor")
@@ -344,7 +347,7 @@ func TestPaneShellInEditorKeepsCtrlK(t *testing.T) {
 
 func TestPaletteFieldIsAButton(t *testing.T) {
 	var p Palette
-	tt := ui.NewTester(func(c *ui.Context) { PaletteField(c, &p); p.View(c, nil) }, 800, 400)
+	tt := ui.NewTester(func() { PaletteField(&p); p.View(nil) }, 800, 400)
 	a, ok := tt.AccessByRole(ui.RoleButton, "Search or run a command")
 	if !ok || !a.Focusable || a.KeyShortcuts != "Ctrl+K" {
 		t.Fatalf("the field: %+v, %v", a, ok)
@@ -363,10 +366,10 @@ func TestPaneShellConnectingCoversTheWindow(t *testing.T) {
 	var s PaneShell
 	retried := false
 	conn := &Connection{State: Connecting, Daemon: "exampled", OnRetry: func() { retried = true }}
-	tt := ui.NewTester(func(c *ui.Context) {
-		f := segmentedFrame(c, NewConsole(16))
+	tt := ui.NewTester(func() {
+		f := segmentedFrame(NewConsole(16))
 		f.Connection = conn
-		s.View(c, f)
+		s.View(f)
 	}, 1200, 700)
 	tt.Frame()
 	if !tt.HasText("Connecting to exampled…") || tt.HasText("side body") || tt.HasText("Synced") {
@@ -398,11 +401,11 @@ func TestPaneShellConnectingCoversTheWindow(t *testing.T) {
 func TestPaneShellDrawsToastsUnderTheBar(t *testing.T) {
 	var s PaneShell
 	expired := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, PaneFrame{ToastCloseLabel: "Shut", Start: func() {
-			if ui.Button(c, "Raise").Clicked() {
-				ShowActionToast(c, ActionToast{Title: "Moved", Action: "Undo", OnExpire: func() { expired = true }})
-			}
+	tt := ui.NewTester(func() {
+		s.View(PaneFrame{ToastCloseLabel: "Shut", Start: func() {
+			ui.Button("Raise").OnClick(func() {
+				ShowActionToast(ActionToast{Title: "Moved", Action: "Undo", OnExpire: func() { expired = true }})
+			})
 		}})
 	}, 800, 500)
 	tt.Frame()
@@ -426,7 +429,7 @@ func TestPaneShellDrawsDialogsAndInfo(t *testing.T) {
 	var s PaneShell
 	s.Dialogs = &Dialogs{}
 	s.Dialogs.Ask(Confirm{Title: "Sure?", Action: "Yes"})
-	tt := ui.NewTester(func(c *ui.Context) { s.View(c, PaneFrame{}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{}) }, 800, 500)
 	tt.Frame()
 	if !tt.HasText("Sure?") {
 		t.Errorf("%q", tt.Texts())
@@ -437,7 +440,7 @@ func TestConsoleViewTakesATitleAndItsLevels(t *testing.T) {
 	v := ConsoleView{Title: "Activity", Subtitle: "what the service did", EmptyNote: "No activity yet."}
 	v.Offered = 1<<LevelInfo | 1<<LevelWarn | 1<<LevelError | 1<<LevelDebug
 	con := NewConsole(16)
-	tt := ui.NewTester(func(c *ui.Context) { v.View(c, con) }, 1000, 300)
+	tt := ui.NewTester(func() { v.View(con) }, 1000, 300)
 	tt.Frame()
 	if !tt.HasText("Activity") || !tt.HasText("No activity yet.") || tt.HasText("Console") {
 		t.Errorf("%q", tt.Texts())
@@ -468,7 +471,7 @@ func TestConsoleViewTakesATitleAndItsLevels(t *testing.T) {
 
 func TestConsoleViewDefaultsAreUnchanged(t *testing.T) {
 	var v ConsoleView
-	tt := ui.NewTester(func(c *ui.Context) { v.View(c, NewConsole(16)) }, 1000, 300)
+	tt := ui.NewTester(func() { v.View(NewConsole(16)) }, 1000, 300)
 	tt.Frame()
 	for _, want := range []string{"Console", "every command the app runs, as it runs", "Commands and their output show here as they run.", "Output", "Command", "Dry run"} {
 		if !tt.HasText(want) {
@@ -481,8 +484,8 @@ func TestConsoleViewDefaultsAreUnchanged(t *testing.T) {
 }
 
 func TestStatusItemOpensAMenu(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		statusItem(c, StatusItem{Text: "Mode", Progress: -1, Menu: func(m *ui.Menu) { m.Item("Reading") }})
+	tt := ui.NewTester(func() {
+		statusItem(StatusItem{Text: "Mode", Progress: -1, Menu: func(m *ui.Menu) { m.Item("Reading") }})
 	}, 300, 200)
 	if err := tt.Click("Mode"); err != nil {
 		t.Fatal(err)

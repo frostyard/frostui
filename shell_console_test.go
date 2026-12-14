@@ -16,7 +16,7 @@ func TestShellConsoleCommandShowsAndHides(t *testing.T) {
 		t.Fatalf("closed: %+v", cmd)
 	}
 	cmd.Run()
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Fatal("Run did not open the console")
 	}
 	cmd = s.ConsoleCommand()
@@ -24,14 +24,14 @@ func TestShellConsoleCommandShowsAndHides(t *testing.T) {
 		t.Errorf("open: title %q", cmd.Title)
 	}
 	cmd.Run()
-	if s.Console.Open {
+	if s.Console.IsOpen() {
 		t.Error("Run did not close the console")
 	}
 	s.Console.Title = "Activity"
 	if got := s.ConsoleCommand().Title; got != "Show Activity" {
 		t.Errorf("titled, closed: %q", got)
 	}
-	s.Console.Open = true
+	s.Console.SetOpen(true)
 	if got := s.ConsoleCommand().Title; got != "Hide Activity" {
 		t.Errorf("titled, open: %q", got)
 	}
@@ -40,12 +40,12 @@ func TestShellConsoleCommandShowsAndHides(t *testing.T) {
 // shellConsoleTester draws a Shell with a console, and a main menu when
 // menu is set.
 func shellConsoleTester(s *Shell, menu bool) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
+	return ui.NewTester(func() {
 		f := Frame{ConsoleData: NewConsole(16), Content: func() {}}
 		if menu {
 			f.Menu = func(m *ui.Menu) { m.Item("About") }
 		}
-		s.View(c, f)
+		s.View(f)
 	}, 1280, 800)
 }
 
@@ -63,8 +63,8 @@ func TestShellConsoleControlsFlipTheConsole(t *testing.T) {
 			if err := tt.Click(name); err != nil {
 				t.Fatalf("%q: %v", name, err)
 			}
-			if s.Console.Open != want {
-				t.Fatalf("%q: console open %v, want %v", name, s.Console.Open, want)
+			if s.Console.IsOpen() != want {
+				t.Fatalf("%q: console open %v, want %v", name, s.Console.IsOpen(), want)
 			}
 		}
 	}
@@ -72,8 +72,8 @@ func TestShellConsoleControlsFlipTheConsole(t *testing.T) {
 	tt := shellConsoleTester(&s, false)
 	for _, want := range []bool{true, false} {
 		tt.Key(ui.Cmd, ui.KeyJ)
-		if s.Console.Open != want {
-			t.Fatalf("Ctrl J: console open %v, want %v", s.Console.Open, want)
+		if s.Console.IsOpen() != want {
+			t.Fatalf("Ctrl J: console open %v, want %v", s.Console.IsOpen(), want)
 		}
 	}
 }

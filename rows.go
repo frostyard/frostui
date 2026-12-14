@@ -1,6 +1,7 @@
 package frostui
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -28,41 +29,40 @@ type RowStatus struct {
 // JobStatus draws s into the row it is in, at the end of a row of a list,
 // before or instead of the row's button: its parts follow the row's gap.
 // It draws nothing for a note without text.
-func JobStatus(c *ui.Context, s RowStatus) {
-	t := c.Theme()
+func JobStatus(s RowStatus) {
 	label := s.Label
 	if label == "" {
 		label = s.Text
 	}
 	switch s.State {
 	case StepQueued, StepRunning:
-		ui.Spinner(c).Label(label)
+		ui.Spinner().Label(label)
 		if s.Compact {
-			Caption(c, s.Text).SingleLine()
+			Caption(s.Text).Style(style.SingleLine(true))
 		} else {
-			Muted(c, s.Text).SingleLine()
+			Muted(s.Text).Style(style.SingleLine(true))
 		}
 	case StepDone:
 		if s.Compact {
-			IconPill(c, "object-select", s.Text, Success).Tooltip(s.Tooltip)
+			IconPill("object-select", s.Text, Success).Tooltip(s.Tooltip)
 			return
 		}
-		Icon(c, "object-select").TextColor(t.Success)
-		Toned(c, s.Text, Success).SingleLine().Tooltip(s.Tooltip)
+		Icon("object-select").Style(style.TextColor(style.Palette.Success))
+		Toned(s.Text, Success).Style(style.SingleLine(true)).Tooltip(s.Tooltip)
 	case StepFailed:
 		if s.Compact {
-			Icon(c, "dialog-error").TextColor(t.Danger).Label(label).Tooltip(s.Tooltip)
+			Icon("dialog-error").Style(style.TextColor(style.Palette.Danger)).Label(label).Tooltip(s.Tooltip)
 			return
 		}
-		Icon(c, "dialog-error").TextColor(t.Danger)
-		Toned(c, s.Text, Danger).SingleLine().Tooltip(s.Tooltip)
+		Icon("dialog-error").Style(style.TextColor(style.Palette.Danger))
+		Toned(s.Text, Danger).Style(style.SingleLine(true)).Tooltip(s.Tooltip)
 	default:
 		switch {
 		case s.Text == "":
 		case s.Compact:
-			Caption(c, s.Text).SingleLine().Tooltip(s.Tooltip)
+			Caption(s.Text).Style(style.SingleLine(true)).Tooltip(s.Tooltip)
 		default:
-			Muted(c, s.Text).SingleLine().Tooltip(s.Tooltip)
+			Muted(s.Text).Style(style.SingleLine(true)).Tooltip(s.Tooltip)
 		}
 	}
 }
@@ -70,17 +70,16 @@ func JobStatus(c *ui.Context, s RowStatus) {
 // VersionChange shows a change of version, "1.2 → 1.3": the old version
 // muted and the new one, both in monospace. Either may be empty; the arrow
 // shows only between two.
-func VersionChange(c *ui.Context, from, to string) ui.Element {
-	t := c.Theme()
-	return ui.Row(c).Gap(6).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+func VersionChange(from, to string) ui.Element {
+	return ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Justify(style.End)).Children(func() {
 		if from != "" {
-			Mono(c, from).TextColor(t.TextMuted).SingleLine()
+			Mono(from).Style(style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		}
 		if from != "" && to != "" {
-			ui.Text(c, "→").FontSize(12.5).TextColor(t.TextMuted)
+			ui.Text("→").Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
 		}
 		if to != "" {
-			Mono(c, to).SingleLine()
+			Mono(to).Style(style.SingleLine(true))
 		}
 	})
 }
@@ -102,26 +101,25 @@ type CommandItem struct {
 // the title with its command line under it in monospace, the command's
 // state and its button. Rows of a list line their state and buttons up in
 // cells of the same width.
-func CommandRow(c *ui.Context, it CommandItem) ui.Element {
-	t := c.Theme()
-	return ui.Row(c).Gap(SpaceM).Padding(2, 0).AlignItems(ui.Center).Children(func() {
-		IconTile(c, it.Icon, Neutral, 32)
-		ui.Column(c).Grow(1).Basis(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(SpaceS).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, it.Title).FontSize(13.5).FontWeight(600).SingleLine().Shrink(1)
+func CommandRow(it CommandItem) ui.Element {
+	return ui.Row().Style(style.Gap(SpaceM), style.Padding(2, 0), style.Align(style.Center)).Children(func() {
+		IconTile(it.Icon, Neutral, 32)
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.Gap(3)).Children(func() {
+			ui.Row().Style(style.Gap(SpaceS), style.Align(style.Center)).Children(func() {
+				ui.Text(it.Title).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Shrink(1))
 				if it.Admin {
-					IconPill(c, "changes-prevent", "admin", Neutral).
+					IconPill("changes-prevent", "admin", Neutral).
 						Tooltip("Asks for administrator authentication")
 				}
 			})
-			Mono(c, it.Command).FontSize(11.5).TextColor(t.TextMuted).SingleLine().Selectable()
+			Mono(it.Command).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable()
 		})
-		ui.Row(c).Width(132).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Width(132), style.Gap(6), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.Status != nil {
 				it.Status()
 			}
 		})
-		ui.Row(c).Width(72).Justify(ui.End).Children(func() {
+		ui.Row().Style(style.Width(72), style.Justify(style.End)).Children(func() {
 			if it.Action != nil {
 				it.Action()
 			}
@@ -152,48 +150,47 @@ type Tile struct {
 // versions of a system (the next, the running, the previous): an icon, a
 // caption over the value and a smaller line under it. The current one is
 // in the accent, an empty one dimmed.
-func StepTile(c *ui.Context, s Tile) ui.Element {
-	t := c.Theme()
-	bg, border, iconColor := t.Background, t.Border, t.TextMuted
+func StepTile(s Tile) ui.Element {
+	bg, border, iconColor := style.Palette.Background, style.Palette.Border, style.Palette.TextMuted
 	if s.Current {
-		bg, border, iconColor = t.Accent.Alpha(0.14), t.Accent, t.Accent
+		bg, border, iconColor = style.Palette.Accent.Alpha(0.14), style.Palette.Accent, style.Palette.Accent
 	}
-	row := ui.Row(c).Gap(SpaceM).Padding(9, 14).Radius(RadiusChip).Background(bg).Border(1, border).AlignItems(ui.Center)
+	row := ui.Row().Style(style.Gap(SpaceM), style.Padding(9, 14), style.Radius(RadiusChip), style.Background(bg), style.BorderWidth(1), style.BorderColor(border), style.Align(style.Center))
 	if s.Dim {
-		row.Opacity(0.6)
+		row.Style(style.Opacity(0.6))
 	}
 	return row.Children(func() {
-		Icon(c, s.Icon).TextColor(iconColor)
-		ui.Column(c).Grow(1).Basis(0).Gap(2).Children(func() {
-			Caption(c, s.Caption).SingleLine()
-			Mono(c, s.Value).FontSize(13).SingleLine().Selectable()
+		Icon(s.Icon).Style(style.TextColor(iconColor))
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.Gap(2)).Children(func() {
+			Caption(s.Caption).Style(style.SingleLine(true))
+			Mono(s.Value).Style(style.FontSize(13), style.SingleLine(true)).Selectable()
 			if s.Detail != "" {
-				Mono(c, s.Detail).FontSize(11).TextColor(t.TextMuted).SingleLine().Selectable().Tooltip(s.DetailTooltip)
+				Mono(s.Detail).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Selectable().Tooltip(s.DetailTooltip)
 			}
 		})
 		if s.Pill != "" {
-			IconPill(c, s.PillIcon, s.Pill, Neutral)
+			IconPill(s.PillIcon, s.Pill, Neutral)
 		}
 	})
 }
 
 // SwitchRow is a setting: its title, an optional line under it, and a
-// switch at the end, labelled with the title. Without a subtitle the
-// title is plain body text; with one it is bold over the muted subtitle.
-// It returns the switch, for Disabled, Tooltip and Changed. Key it with
-// c.Key, which keys the row.
-func SwitchRow(c *ui.Context, title, subtitle string, on *bool) ui.Element {
+// switch at the end, labelled with the title, which turns on on and off.
+// Without a subtitle the title is plain body text; with one it is bold
+// over the muted subtitle. It returns the switch, for Disabled, Tooltip
+// and OnChange, which runs when the user flips it.
+func SwitchRow(title, subtitle string, on *ui.Signal[bool]) ui.Element {
 	var sw ui.Element
-	ui.Row(c).Gap(SpaceM).AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(style.Gap(SpaceM), style.Align(style.Center)).Children(func() {
 		if subtitle == "" {
-			Body(c, title).Grow(1)
+			Body(title).Style(style.Grow(1))
 		} else {
-			ui.Column(c).Grow(1).Gap(2).Children(func() {
-				Strong(c, title)
-				Muted(c, subtitle)
+			ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
+				Strong(title)
+				Muted(subtitle)
 			})
 		}
-		sw = ui.Switch(c, on).Label(title)
+		sw = ui.Switch(on, "").Label(title)
 	})
 	return sw
 }
@@ -207,54 +204,60 @@ type Disclosure struct {
 	Trailing func()
 	// Body draws the open card's content, under a hairline.
 	Body func()
+	// OnToggle, when set, runs after a click on the head flipped open.
+	OnToggle func(open bool)
 }
 
 // DisclosureCard is a card whose head opens and closes it: an icon, a
 // title over a subtitle, Trailing, and a chevron; open, Body shows under
-// the head. *open says whether it is open; a click on the head flips it,
-// and the card shows the new state in the same frame. It reports the
-// click. Key it with c.Key when it is one of a list.
-func DisclosureCard(c *ui.Context, open *bool, d Disclosure) (toggled bool) {
-	t := c.Theme()
-	border := t.Border
-	if *open {
-		border = t.Border.Mix(t.TextMuted, 0.35)
+// the head. open says whether it is open; a click on the head flips it,
+// then runs OnToggle. Body is made when the card opens and goes when it
+// closes.
+func DisclosureCard(open *ui.Signal[bool], d Disclosure) ui.Element {
+	c := ui.Current()
+	border := func() style.Color {
+		if open.Get() {
+			t := c.Theme()
+			return t.Border.Mix(t.TextMuted, 0.35)
+		}
+		return c.Theme().Border
 	}
-	panelFace(ui.Column(c).Radius(RadiusCard).Border(1, border).AlignItems(ui.Stretch).Clip(), t).Children(func() {
-		head := ui.ButtonBase(c).Padding(12, 16).Gap(SpaceM).AlignItems(ui.Center).
-			Label(d.Title).Description(d.Subtitle).Expanded(*open).Cursor(ui.CursorPointer)
-		if head.Hovered() {
-			head.Background(t.SurfaceHover.Alpha(0.5))
-		}
-		if head.Clicked() {
-			*open = !*open
-			toggled = true
-		}
-		head.Children(func() {
-			Icon(c, d.Icon).FontSize(18).TextColor(t.TextMuted)
-			ui.Column(c).Grow(1).Gap(2).Children(func() {
-				Strong(c, d.Title).SingleLine()
-				Muted(c, d.Subtitle).SingleLine()
+	return ui.Column().Style(style.Radius(RadiusCard), style.BorderWidth(1), style.BorderColor(border), style.Align(style.Stretch), style.Overflow(style.Clip), panelFace()).Children(func() {
+		ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Padding(12, 16), style.Gap(SpaceM), style.Align(style.Center), style.Cursor(style.CursorPointer),
+			style.Hover(style.Background(style.Palette.SurfaceHover.Alpha(0.5)))).
+			Label(d.Title).Description(d.Subtitle).Expanded(open).
+			OnClick(func() {
+				open.Set(!open.Peek())
+				if d.OnToggle != nil {
+					d.OnToggle(open.Peek())
+				}
+			}).
+			Children(func() {
+				Icon(d.Icon).Style(style.FontSize(18), style.TextColor(style.Palette.TextMuted))
+				ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
+					Strong(d.Title).Style(style.SingleLine(true))
+					Muted(d.Subtitle).Style(style.SingleLine(true))
+				})
+				if d.Trailing != nil {
+					d.Trailing()
+				}
+				ui.Show(open, func() {
+					Icon("pan-up").Style(style.TextColor(style.Palette.TextMuted))
+				}, func() {
+					Icon("pan-down").Style(style.TextColor(style.Palette.TextMuted))
+				})
 			})
-			if d.Trailing != nil {
-				d.Trailing()
-			}
-			chevron := "pan-down"
-			if *open {
-				chevron = "pan-up"
-			}
-			Icon(c, chevron).TextColor(t.TextMuted)
-		})
-		if *open && d.Body != nil {
-			RowDivider(c)
-			ui.Column(c).Padding(14, 16).Gap(SpaceM).AlignItems(ui.Stretch).Children(d.Body)
+		if d.Body != nil {
+			ui.Show(open, func() {
+				RowDivider()
+				ui.Column().Style(style.Padding(14, 16), style.Gap(SpaceM), style.Align(style.Stretch)).Children(d.Body)
+			})
 		}
 	})
-	return toggled
 }
 
 // TileGrid lays tiles out in rows that wrap, as ToggleTiles: chain
 // Children to fill it.
-func TileGrid(c *ui.Context) ui.Element {
-	return ui.Row(c).Wrap().Gap(SpaceM).AlignItems(ui.Start)
+func TileGrid() ui.Element {
+	return ui.Row().Style(style.Wrap(true), style.Gap(SpaceM), style.Align(style.Start))
 }

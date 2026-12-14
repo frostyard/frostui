@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -27,9 +28,9 @@ func TestCommandTableKeysRunCommands(t *testing.T) {
 		Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyR}, {Mods: ui.Alt, Key: ui.KeyR}},
 		Enabled:  func() (bool, string) { return enabled, "No message is shown" },
 		Run:      func() { ran["reply"]++ }})
-	tt := ui.NewTester(func(c *ui.Context) {
-		table.Bind(c)
-		Title(c, "Page")
+	tt := ui.NewTester(func() {
+		table.Bind()
+		Title("Page")
 	}, 400, 300)
 	tt.Key(ui.Cmd, ui.KeyN)
 	if ran["new"] != 1 {
@@ -55,7 +56,7 @@ func TestCommandTableFirstCommandTakesASharedKey(t *testing.T) {
 		Command{ID: "a", Title: "A", Bindings: key, Run: func() { first++ }},
 		Command{ID: "b", Title: "B", Bindings: key, Run: func() { second++ }},
 	)
-	tt := ui.NewTester(func(c *ui.Context) { table.Bind(c); Title(c, "Page") }, 400, 300)
+	tt := ui.NewTester(func() { table.Bind(); Title("Page") }, 400, 300)
 	tt.Key(ui.Cmd, ui.KeyG)
 	if first != 1 || second != 0 {
 		t.Errorf("runs = %d, %d, want the first command only", first, second)
@@ -125,6 +126,7 @@ func TestKeyBindingNamesItsKeys(t *testing.T) {
 	}
 }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // editorWindow is a window with a text editor, a one-line field and the
 // shell's frame with a command table.
 type editorWindow struct {
@@ -138,26 +140,35 @@ type editorWindow struct {
 	linked  int
 }
 
-func (w *editorWindow) view(c *ui.Context) {
-	w.shell.View(c, Frame{Table: w.table, Content: func() {
-		ed := ui.TextArea(c, &w.text).Label("Editor").Height(120).Bind(&w.editor).OnTextKey(func(k ui.TextKey) bool {
+func (w *editorWindow) view() {
+	w.shell.View(Frame{Table: w.table, Content: func() {
+		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep w.text in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Bind reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		ed := ui.TextArea(&w.text).OnTextKey(func(k ui.TextKey) bool {
 			if k.Mods == ui.Cmd && (k.Key == ui.KeyK || k.Key == ui.KeyB) {
 				w.claimed = append(w.claimed, k.Key)
 				return true
 			}
 			return false
-		})
+		}).Label("Editor").Style(style.Height(120)).Bind()
+
 		if w.elemKey {
 			ed.OnShortcut(ui.Cmd, ui.KeyL, func() { w.linked++ })
 		}
-		ui.TextInput(c, &w.field).Label("Field")
-		ui.Button(c, "Button")
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep w.field in a *ui.Signal and pass it
+		ui.TextInput(&w.field).Label("Field")
+		ui.Button("Button")
 	}})
 }
 
 func newEditorWindow(ran map[string]int) (*editorWindow, *ui.Tester) {
 	w := &editorWindow{table: keyTable(ran)}
-	w.table.Editing = func(c *ui.Context) bool { return c.FocusWithin(w.editor) }
+	w.table.Editing = func() bool {
+		c := ui.Current()
+		// TODO(mygo 1.0): c.FocusWithin(h) is gone: el.FocusWithin() in a binding, on the ui.Element itself
+		return c.FocusWithin(w.editor)
+	}
 	return w, ui.NewTester(w.view, 1000, 700)
 }
 
@@ -269,8 +280,11 @@ func TestWithoutEditingAnyFieldCountsAsAnEditor(t *testing.T) {
 func TestAShellWithoutATableKeepsItsCtrlK(t *testing.T) {
 	var s Shell
 	text := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Content: func() { ui.TextArea(c, &text).Label("Editor").Height(120) }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Content: func() {
+			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
+			ui.TextArea(&text).Label("Editor").Style(style.Height(120))
+		}})
 	}, 1000, 700)
 	if err := tt.Click("Editor"); err != nil {
 		t.Fatal(err)
@@ -289,8 +303,8 @@ func TestPaletteListsTheTableAndSkipsUnlisted(t *testing.T) {
 		Command{ID: "z", Title: "Reply", Group: "Mail", Enabled: func() (bool, string) { return false, "No message" }, Run: func() { ran += 10 }},
 		Command{ID: "h", Title: "Hidden thing", Group: "Mail", Unlisted: true, Run: func() {}},
 	)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Table: table, Commands: []Command{{ID: "o", Title: "Old command", Group: "Old"}}, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Table: table, Commands: []Command{{ID: "o", Title: "Old command", Group: "Old"}}, Content: func() { Title("Page") }})
 	}, 1280, 800)
 	tt.Key(ui.Cmd, ui.KeyK)
 	for _, want := range []string{"Old command", "Archive", "Reply", "No message"} {
@@ -324,10 +338,10 @@ func TestCommandTableBuildsMenus(t *testing.T) {
 		Command{ID: "flag", Title: "Flagged", Checked: func() bool { return checked }, Run: func() { ran = "flag" }},
 		Command{ID: "gone", Title: "Delete", Enabled: func() (bool, string) { return false, "Read only" }, Run: func() { ran = "gone" }},
 	)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(SpaceM).Children(func() {
-			ui.Text(c, "Row").ContextMenu(table.Menu("reply", "", "flag", "gone", "missing"))
-			ui.MenuButton(c, "More", func(m *ui.Menu) { m.Submenu("Mark", table.Menu("flag")) })
+	tt := ui.NewTester(func() {
+		ui.Row().Style(style.Gap(SpaceM)).Children(func() {
+			ui.Text("Row").ContextMenu(table.Menu("reply", "", "flag", "gone", "missing"))
+			ui.MenuButton("More", func(m *ui.Menu) { m.Submenu("Mark", table.Menu("flag")) })
 		})
 	}, 400, 300)
 	if err := tt.RightClick("Row"); err != nil {
@@ -385,7 +399,7 @@ func TestCommandTableFeedsTheShortcutsDialog(t *testing.T) {
 	if got := table.Tooltip("x"); got != "No keys" {
 		t.Errorf("Tooltip without a key = %q", got)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { ShortcutsBody(table.Shortcuts())(c) }, 500, 400)
+	tt := ui.NewTester(func() { ShortcutsBody(table.Shortcuts())() }, 500, 400)
 	for _, want := range []string{"Mail", "View", "Archive", "Reply", "Next pane", "F6"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())

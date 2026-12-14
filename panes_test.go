@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // threePanes is a sidebar, a list and a reader that takes the room left.
-func threePanes(c *ui.Context) []Pane {
-	text := func(s string) func() { return func() { ui.Text(c, s) } }
+func threePanes() []Pane {
+	text := func(s string) func() { return func() { ui.Text(s) } }
 	return []Pane{
 		{ID: "side", Label: "Sidebar", Width: 200, Min: 160, Max: 320, Collapsible: true, Content: text("side body")},
 		{ID: "list", Label: "List", Width: 300, Min: 200, Max: 500, Content: text("list body")},
@@ -19,7 +20,7 @@ func threePanes(c *ui.Context) []Pane {
 
 // panesTester draws threePanes in a window width wide.
 func panesTester(p *Panes, width int) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) { p.View(c, threePanes(c)).Fill() }, width, 400)
+	return ui.NewTester(func() { p.View(threePanes()).Style(style.Width(style.Fill), style.Height(style.Fill)) }, width, 400)
 }
 
 func x(t *testing.T, tt *ui.Tester, s string) float32 {
@@ -127,11 +128,11 @@ func TestSeparatorMovesWithTheKeyboard(t *testing.T) {
 
 func TestSeparatorAfterTheFlexiblePaneMovesTheWayItPoints(t *testing.T) {
 	var p Panes
-	tt := ui.NewTester(func(c *ui.Context) {
-		p.View(c, []Pane{
-			{ID: "work", Min: 100, Content: func() { ui.Text(c, "work body") }},
-			{ID: "right", Label: "Right", Width: 200, Min: 100, Content: func() { ui.Text(c, "right body") }},
-		}).Fill()
+	tt := ui.NewTester(func() {
+		p.View([]Pane{
+			{ID: "work", Min: 100, Content: func() { ui.Text("work body") }},
+			{ID: "right", Label: "Right", Width: 200, Min: 100, Content: func() { ui.Text("right body") }},
+		}).Style(style.Width(style.Fill), style.Height(style.Fill))
 	}, 800, 300)
 	drag(tt, 599, 100, 549, 100)
 	if got := p.Layout.Widths["right"]; got != 250 {
@@ -196,10 +197,10 @@ func TestPanesCollapseAndShowAgain(t *testing.T) {
 // an ID no frame drew.
 func TestSetCollapsedIgnoresWhatCannotHide(t *testing.T) {
 	var p Panes
-	tt := ui.NewTester(func(c *ui.Context) {
-		panes := threePanes(c)
+	tt := ui.NewTester(func() {
+		panes := threePanes()
 		panes[2].Collapsible = true // the pane that takes the room left
-		p.View(c, panes).Fill()
+		p.View(panes).Style(style.Width(style.Fill), style.Height(style.Fill))
 	}, 1000, 400)
 	tt.Frame()
 	for _, id := range []string{"list", "read", "no-such-pane"} {
@@ -272,12 +273,12 @@ func TestPanesGiveWayWhenNarrow(t *testing.T) {
 // shows one that lacked room.
 func TestPanesShowTheOneTheAppAskedFor(t *testing.T) {
 	var p Panes
-	view := func(c *ui.Context) {
-		p.View(c, []Pane{
-			{ID: "left", Width: 200, Min: 200, Collapsible: true, Content: func() { ui.Text(c, "left body") }},
-			{ID: "mid", Min: 200, Content: func() { ui.Text(c, "mid body") }},
-			{ID: "right", Width: 200, Min: 200, Collapsible: true, Content: func() { ui.Text(c, "right body") }},
-		}).Fill()
+	view := func() {
+		p.View([]Pane{
+			{ID: "left", Width: 200, Min: 200, Collapsible: true, Content: func() { ui.Text("left body") }},
+			{ID: "mid", Min: 200, Content: func() { ui.Text("mid body") }},
+			{ID: "right", Width: 200, Min: 200, Collapsible: true, Content: func() { ui.Text("right body") }},
+		}).Style(style.Width(style.Fill), style.Height(style.Fill))
 	}
 	tt := ui.NewTester(view, 500, 300)
 	tt.Frame()

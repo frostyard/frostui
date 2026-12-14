@@ -418,7 +418,7 @@ func TestDialogsAskInOrderAndRunTheChoice(t *testing.T) {
 	var got []string
 	d.Ask(Confirm{Title: "Turn on Docker?", Action: "Turn on", OnConfirm: func() { got = append(got, "docker") }})
 	d.Ask(Confirm{Title: "Trust the tap?", Action: "Trust", OnCancel: func() { got = append(got, "cancel") }})
-	tt := ui.NewTester(func(c *ui.Context) { d.View(c) }, 800, 600)
+	tt := ui.NewTester(func() { d.View() }, 800, 600)
 	if !tt.HasText("Turn on Docker?") || tt.HasText("Trust the tap?") {
 		t.Fatalf("first dialog not alone: %q", tt.Texts())
 	}
@@ -444,10 +444,10 @@ func TestPaletteRunsTheChosenCommand(t *testing.T) {
 		{ID: "u", Title: "Update everything", Group: "Actions", Run: func() { ran = "u" }},
 		{ID: "x", Title: "Disabled thing", Group: "Actions", Disabled: true, Reason: "nothing to do", Run: func() { ran = "x" }},
 	}
-	view := func(c *ui.Context) {
-		s.View(c, Frame{
+	view := func() {
+		s.View(Frame{
 			Nav:      []NavSection{{Title: "System", Items: []NavItem{{ID: "overview", Title: "Overview", Icon: "view-grid"}}}},
-			Content:  func() { Title(c, "Page") },
+			Content:  func() { Title("Page") },
 			Commands: cmds,
 		})
 	}
@@ -480,13 +480,13 @@ func TestShellShowsRailStatusAndConsole(t *testing.T) {
 	con := NewConsole(32)
 	con.Add(LevelCommand, "brew", "brew outdated --json=v2")
 	clicked := false
-	view := func(c *ui.Context) {
-		s.View(c, Frame{
+	view := func() {
+		s.View(Frame{
 			Nav: []NavSection{{Title: "System", Items: []NavItem{
 				{ID: "overview", Title: "Overview", Icon: "view-grid"},
 				{ID: "updates", Title: "Updates", Icon: "software-update-available", Badge: "12", BadgeTone: Accent},
 			}}},
-			Content:     func() { Title(c, s.Selected) },
+			Content:     func() { Title(s.Selected) },
 			Status:      []StatusItem{{Text: "Example 2026.11.05", Progress: -1}},
 			StatusEnd:   []StatusItem{{Text: "12 updates", Progress: -1, OnClick: func() { clicked = true }}},
 			ConsoleData: con,
@@ -520,11 +520,12 @@ func TestShellShowsRailStatusAndConsole(t *testing.T) {
 
 func TestLabeledButtonBuildsOneButton(t *testing.T) {
 	clicks := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() {
-			if LabeledButton(c, "view-refresh", "Check now", true).Clicked() {
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			LabeledButton("view-refresh", "Check now", true).OnClick(func() {
 				clicks++
-			}
+			})
 		})
 	}, 400, 200)
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Check now"); !ok {
@@ -566,7 +567,7 @@ func TestJobCardStopCancelsTheQueue(t *testing.T) {
 		return ctx.Err()
 	}, Done: done}, &Job{Title: "Updating gh", Run: func(context.Context, *Progress) error { return nil }, Done: done})
 	<-started
-	tt := ui.NewTester(func(c *ui.Context) { JobCard(c, q) }, 400, 200)
+	tt := ui.NewTester(func() { JobCard(q) }, 400, 200)
 	if err := tt.Click("Stop: drop the queued jobs and cancel this one"); err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +605,7 @@ func TestStopLetsAnUnstoppableJobFinishFirst(t *testing.T) {
 	if q.CanStop() {
 		t.Error("CanStop is true for an Unstoppable job")
 	}
-	tt := ui.NewTester(func(c *ui.Context) { JobCard(c, q) }, 500, 200)
+	tt := ui.NewTester(func() { JobCard(q) }, 500, 200)
 	if err := tt.Click("Stop: drop the queued jobs; this one cannot be stopped and finishes first"); err != nil {
 		t.Fatal(err)
 	}
@@ -657,8 +658,8 @@ func TestPaletteCommandShowsInTheNextFrame(t *testing.T) {
 	var s Shell
 	page := "overview"
 	cmds := []Command{{ID: "go", Title: "Go to Updates", Group: "Go to", Run: func() { page = "updates" }}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Content: func() { Title(c, "Page "+page) }, Commands: cmds})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Content: func() { Title("Page " + page) }, Commands: cmds})
 	}, 1280, 800)
 	if err := tt.Click("Search or run a command"); err != nil {
 		t.Fatal(err)
@@ -705,8 +706,8 @@ func TestPaletteReopensAtTheFirstCommand(t *testing.T) {
 	var s Shell
 	ran := ""
 	cmds := longPalette(&ran)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Content: func() { Title(c, "Page") }, Commands: cmds})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Content: func() { Title("Page") }, Commands: cmds})
 	}, 1280, 800)
 	open := func() {
 		t.Helper()
@@ -750,8 +751,8 @@ func TestPaletteQueryStartsAtTheFirstMatch(t *testing.T) {
 	var s Shell
 	ran := ""
 	cmds := longPalette(&ran)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Content: func() { Title(c, "Page") }, Commands: cmds})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Content: func() { Title("Page") }, Commands: cmds})
 	}, 1280, 800)
 	if err := tt.Click("Search or run a command"); err != nil {
 		t.Fatal(err)

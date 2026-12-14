@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -189,7 +190,7 @@ type PaletteSource struct {
 	// Query asks the source for the results of q.Text. The palette calls
 	// it on the UI thread as it opens on the source and each time the
 	// query changes. The source answers with q.Reply, at once or later
-	// from a worker through the window's Update; the palette drops a
+	// from a worker through the window's Post; the palette drops a
 	// reply to a query the user typed past.
 	Query func(q *PaletteQuery)
 }
@@ -220,18 +221,19 @@ func (q *PaletteQuery) Context() context.Context {
 // Stale reports whether the palette no longer waits for this query's
 // results. Call it on the UI thread.
 func (q *PaletteQuery) Stale() bool {
-	return q.p == nil || !q.p.Open || q.p.seq != q.seq
+	return q.p == nil || q.p.open == nil || !q.p.open.Peek() || q.p.seq != q.seq
 }
 
 // Reply gives the source's results for the query, best first, in place
 // of any it gave before (a source may answer in steps), and reports
 // whether the palette took them: it drops those of a stale query. Call it
-// on the UI thread, where the window's Update runs what a worker posts.
+// on the UI thread, where the window's Post runs what a worker posts.
 func (q *PaletteQuery) Reply(items []PaletteItem) bool {
 	if q.Stale() {
 		return false
 	}
 	q.p.results[q.source] = &sourceResults{items: items, done: true}
+	q.p.resultsChanged()
 	return true
 }
 
@@ -269,29 +271,47 @@ type sourceResults struct {
 
 // Palette is the command palette: a dialog with a field that filters the
 // app's commands, and the results of its Sources, which Up, Down and
-// Enter choose and run.
+// Enter choose and run. Its zero value is ready; it belongs to the UI
+// thread. Call View once, in the window's view: the palette shows while
+// Showing reports true, and follows the commands and the sources' results
+// as they change.
 type Palette struct {
-	Open     bool
-	Query    string
-	Selected int
 	// Sources are what the palette finds besides the commands, shown
-	// after them in this order.
+	// after them in this order. Set them before View.
 	Sources []PaletteSource
 
-	list    ui.ListState
-	pending func()
+	open  *ui.Signal[bool]
+	query *ui.Signal[string]
+	// sel is the key of the row chosen, which the choice follows as
+	// results come; the zero key chooses the first row.
+	sel *ui.Signal[[2]string]
+	// shown counts the openings (ShowSource), so that opening again asks
+	// the sources again; rev counts the sources' replies.
+	shown, rev *ui.Signal[uint64]
+	pending    func()
 	// source is the one source shown alone, "" for all of them.
-	source string
-	// asked is the source and query last asked, fresh that nothing was
-	// asked since the palette opened.
-	asked   string
-	fresh   bool
+	source  string
 	seq     uint64
 	cancel  context.CancelFunc
 	results map[string]*sourceResults
-	// selKey is the key of the row chosen, which the choice follows as
-	// results come.
-	selKey any
+	list    *ui.ListElement[paletteRow, [2]string]
+}
+
+// init makes the palette's signals on first use.
+func (p *Palette) init() {
+	if p.open == nil {
+		p.open = ui.NewSignal(false)
+		p.query = ui.NewSignal("")
+		p.sel = ui.NewSignal([2]string{})
+		p.shown = ui.NewSignal[uint64](0)
+		p.rev = ui.NewSignal[uint64](0)
+	}
+}
+
+// resultsChanged tells the palette's view that a source replied.
+func (p *Palette) resultsChanged() {
+	p.init()
+	p.rev.Set(p.rev.Peek() + 1)
 }
 
 // Show opens the palette with an empty query, at its first command,
@@ -302,11 +322,45 @@ func (p *Palette) Show() { p.ShowSource("") }
 // ShowSource opens the palette as Show does, on the source with the ID
 // alone (PaletteCommands for the commands), or on all of them for "".
 func (p *Palette) ShowSource(id string) {
-	p.Open, p.Query = true, ""
-	p.source, p.fresh = id, true
+	p.init()
+	p.source = id
 	p.results = map[string]*sourceResults{}
 	p.drop()
-	p.selectFirst()
+	p.query.Set("")
+	p.sel.Set([2]string{})
+	p.shown.Set(p.shown.Peek() + 1)
+	p.open.Set(true)
+	if p.list != nil {
+		p.list.ScrollTo(0, s.Start)
+	}
+}
+
+// Hide closes the palette without running anything.
+func (p *Palette) Hide() {
+	p.init()
+	p.open.Set(false)
+}
+
+// Showing reports whether the palette shows: a binding reading it
+// follows it.
+func (p *Palette) Showing() bool {
+	p.init()
+	return p.open.Get()
+}
+
+// Query returns the text of the palette's field: a binding reading it
+// follows it.
+func (p *Palette) Query() string {
+	p.init()
+	return p.query.Get()
+}
+
+// SetQuery puts text in the palette's field, as if the user typed it,
+// and chooses the first row.
+func (p *Palette) SetQuery(text string) {
+	p.init()
+	p.query.Set(text)
+	p.sel.Set([2]string{})
 }
 
 // drop makes the query asked last stale: the palette no longer takes its
@@ -331,18 +385,12 @@ func (p *Palette) Command() Command {
 // when it shows all of them.
 func (p *Palette) ShownSource() string { return p.source }
 
-// selectFirst selects the first command and scrolls the list to it, for
-// a list that kept the offset of an earlier query or opening.
-func (p *Palette) selectFirst() {
-	p.Selected, p.selKey = 0, nil
-	p.list.ScrollTo(0, ui.Start)
-}
-
-// RunPending runs the command chosen in the last frame, once the palette
-// closed. The shell calls it before it builds the page, so a command that
-// changes the page or asks a question shows in the same frame.
+// RunPending runs the command chosen, once the palette closed. The
+// palette runs it itself, posted after the close, so that the focus is
+// back where it was before the command moves it; an app may call it
+// sooner, as before it builds what the command changes.
 func (p *Palette) RunPending() {
-	if run := p.pending; run != nil && !p.Open {
+	if run := p.pending; run != nil && (p.open == nil || !p.open.Peek()) {
 		p.pending = nil
 		run()
 	}
@@ -350,9 +398,10 @@ func (p *Palette) RunPending() {
 
 // paletteRow is one row the palette shows: a command or a source's item.
 type paletteRow struct {
-	key           any
+	key           [2]string
 	source        string
 	heading       string
+	header        bool
 	title, detail string
 	icon          string
 	keys          []string
@@ -362,18 +411,14 @@ type paletteRow struct {
 	runWith       func(ui.Modifiers)
 }
 
+// runs reports whether choosing the row runs something.
+func (r paletteRow) runs() bool { return !r.disabled && (r.run != nil || r.runWith != nil) }
+
 // shows reports whether the palette shows the source with the ID.
 func (p *Palette) shows(id string) bool { return p.source == "" || p.source == id }
 
-// ask asks the sources shown for the results of the query, unless it
-// asked them already.
-func (p *Palette) ask() {
-	q := strings.TrimSpace(p.Query)
-	key := p.source + "\x00" + q
-	if !p.fresh && key == p.asked {
-		return
-	}
-	p.fresh, p.asked = false, key
+// ask asks the sources shown for the results of q.
+func (p *Palette) ask(q string) {
 	p.drop()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
@@ -393,11 +438,12 @@ func (p *Palette) ask() {
 		}
 		src.Query(&PaletteQuery{Text: q, Alone: p.source != "", ctx: ctx, p: p, seq: p.seq, source: src.ID})
 	}
+	p.resultsChanged()
 }
 
-// rows lists what the palette shows for the query: the commands, then
-// each source's results; and whether a source still works on it.
-func (p *Palette) rows(cmds []Command) (rows []paletteRow, waiting bool) {
+// rows lists what the palette shows for query: the commands, then each
+// source's results; and whether a source still works on it.
+func (p *Palette) rows(cmds []Command, query string) (rows []paletteRow, waiting bool) {
 	if p.shows(PaletteCommands) {
 		var listed []Command
 		for _, cmd := range cmds {
@@ -405,7 +451,7 @@ func (p *Palette) rows(cmds []Command) (rows []paletteRow, waiting bool) {
 				listed = append(listed, cmd.Resolve())
 			}
 		}
-		for _, cmd := range Filter(listed, p.Query) {
+		for _, cmd := range Filter(listed, query) {
 			rows = append(rows, paletteRow{key: [2]string{PaletteCommands, cmd.ID}, source: PaletteCommands,
 				heading: cmd.Group, title: cmd.Title, icon: cmd.Icon, keys: cmd.Keys,
 				disabled: cmd.Disabled, reason: cmd.Reason, run: cmd.Run})
@@ -436,6 +482,9 @@ func (p *Palette) rows(cmds []Command) (rows []paletteRow, waiting bool) {
 				disabled: it.Disabled, reason: it.Reason, run: it.Run, runWith: it.RunWith})
 		}
 	}
+	for i := range rows {
+		rows[i].header = rows[i].heading != "" && (i == 0 || rows[i-1].heading != rows[i].heading || rows[i-1].source != rows[i].source)
+	}
 	return rows, waiting
 }
 
@@ -460,140 +509,204 @@ func (p *Palette) placeholder() (label, text string) {
 	return "Command", "Type a command or search"
 }
 
-// View draws the palette while it is open, and runs a chosen command
-// after it closes (RunPending, when the shell has not already).
-func (p *Palette) View(c *ui.Context, cmds []Command) {
-	p.RunPending()
-	if !p.Open {
-		if p.cancel != nil {
-			p.drop()
-			p.asked = ""
-		}
+// paletteView is what the palette shows now.
+type paletteView struct {
+	rows    []paletteRow
+	waiting bool
+}
+
+// choose runs r, with the modifier keys mods, after the palette closes.
+func (p *Palette) choose(r paletteRow, mods ui.Modifiers) {
+	if !r.runs() {
 		return
 	}
-	t := c.Theme()
-	p.ask()
-	shown, waiting := p.rows(cmds)
-	if p.selKey != nil {
-		for i, r := range shown {
-			if r.key == p.selKey {
-				p.Selected = i
-				break
-			}
+	if r.runWith != nil {
+		p.pending = func() { r.runWith(mods) }
+	} else {
+		p.pending = r.run
+	}
+	p.open.Set(false)
+	ui.Current().Post(p.RunPending)
+}
+
+// View draws the palette while it shows, from cmds, which it reads as
+// it opens and follows while it shows: call it once, in the window's
+// view. It asks the sources as the palette opens and as the query
+// changes, and runs a command chosen after the palette closes.
+func (p *Palette) View(cmds func() []Command) {
+	p.init()
+	// Ask the sources as the palette opens on them and as the query
+	// changes; drop the question as it closes.
+	type asked struct {
+		open  bool
+		shown uint64
+		query string
+	}
+	ui.Watch(func() asked {
+		if !p.open.Get() {
+			return asked{}
 		}
-	}
-	if p.Selected >= len(shown) {
-		p.Selected = len(shown) - 1
-	}
-	if p.Selected < 0 {
-		p.Selected = 0
-	}
-	if p.Selected < len(shown) {
-		p.selKey = shown[p.Selected].key
-	}
-	choose := func(i int, mods ui.Modifiers) {
-		if i < 0 || i >= len(shown) || shown[i].disabled || shown[i].run == nil && shown[i].runWith == nil {
+		return asked{true, p.shown.Get(), strings.TrimSpace(p.query.Get())}
+	}, func(a, _ asked) {
+		if !a.open {
+			if p.cancel != nil {
+				p.drop()
+			}
 			return
 		}
-		r := shown[i]
-		if r.runWith != nil {
-			p.pending = func() { r.runWith(mods) }
-		} else {
-			p.pending = r.run
+		p.ask(a.query)
+	})
+	view := ui.NewMemoFunc(func() paletteView {
+		if !p.open.Get() {
+			return paletteView{}
 		}
-		p.Open = false
+		p.shown.Get()
+		p.rev.Get()
+		var list []Command
+		if cmds != nil {
+			list = cmds()
+		}
+		rows, waiting := p.rows(list, p.query.Get())
+		return paletteView{rows, waiting}
+	}, nil)
+	rows := func() []paletteRow { return view.Get().rows }
+	// The choice follows its row as results come, and goes to the first
+	// row when its row goes or nothing is chosen.
+	ui.Watch(func() [2]string {
+		rs, cur := rows(), p.sel.Get()
+		for _, r := range rs {
+			if r.key == cur {
+				return cur
+			}
+		}
+		if len(rs) > 0 {
+			return rs[0].key
+		}
+		return [2]string{}
+	}, func(k, _ [2]string) {
+		if p.sel.Peek() != k {
+			p.sel.Set(k)
+		}
+	})
+	chosen := func() (int, []paletteRow) {
+		rs, cur := rows(), p.sel.Peek()
+		for i, r := range rs {
+			if r.key == cur {
+				return i, rs
+			}
+		}
+		return -1, rs
 	}
-	move := func(i int) {
-		p.Selected = i
-		p.selKey = shown[i].key
-		p.list.ScrollIntoView(i)
+	move := func(by int) {
+		i, rs := chosen()
+		j := min(max(i+by, 0), len(rs)-1)
+		if j < 0 || j == i {
+			return
+		}
+		p.sel.Set(rs[j].key)
+		if p.list != nil {
+			p.list.ScrollTo(j, s.Center)
+		}
 	}
-	label, placeholder := p.placeholder()
-	ui.Modal(c, &p.Open, func() {
-		ui.Column(c).Width(620).Height(440).Gap(0).AlignItems(ui.Stretch).Children(func() {
-			field := ui.SearchField(c, &p.Query).Label(label).Placeholder(placeholder).AutoFocus()
-			if field.Changed() {
-				p.selectFirst()
-			}
-			field.OnShortcut(0, ui.KeyDown, func() {
-				if p.Selected < len(shown)-1 {
-					move(p.Selected + 1)
-				}
-			})
-			field.OnShortcut(0, ui.KeyUp, func() {
-				if p.Selected > 0 {
-					move(p.Selected - 1)
-				}
-			})
-			for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt, ui.Alt} {
-				field.OnShortcut(mods, ui.KeyEnter, func() { choose(p.Selected, mods) })
-			}
-			if field.Submitted() {
-				choose(p.Selected, c.Modifiers()&ui.Shift)
-			}
-			ui.Box(c).Height(SpaceS)
-			if len(shown) == 0 {
-				switch {
-				case waiting:
-					Loading(c, "Searching…")
-				case len(p.Sources) == 0 || p.source == PaletteCommands:
-					Empty(c, "edit-find", "No command matches", "")
-				default:
-					Empty(c, "edit-find", "Nothing matches", "")
-				}
-				return
-			}
-			p.list.Key = func(i int) any { return shown[i].key }
-			ui.List(c, &p.list, len(shown), func(i int) {
-				r := shown[i]
-				header := i == 0 || shown[i-1].heading != r.heading || shown[i-1].source != r.source
-				ui.Column(c).AlignItems(ui.Stretch).Children(func() {
-					if header && r.heading != "" {
-						Label(c, r.heading).Padding(8, 10, 4, 10)
+	run := func(mods ui.Modifiers) {
+		if i, rs := chosen(); i >= 0 {
+			p.choose(rs[i], mods)
+		}
+	}
+	ui.Dialog(p.open, func(panel ui.Element) {
+		panel.Style(s.Width(620), s.Height(440), s.Gap(0), s.Align(s.Stretch))
+		// The field names the source shown alone, which ShowSource may
+		// change while the palette shows.
+		label := func() string { p.shown.Get(); l, _ := p.placeholder(); return l }
+		placeholder := func() string { p.shown.Get(); _, t := p.placeholder(); return t }
+		field := ui.SearchField(p.query).Placeholder(placeholder).OnChange(func() { p.sel.Set([2]string{}) }).
+			OnSubmit(func() { run(ui.Current().Modifiers() & ui.Shift) })
+		field.Label(label).AutoFocus().
+			OnShortcut(0, ui.KeyDown, func() { move(1) }).
+			OnShortcut(0, ui.KeyUp, func() { move(-1) })
+		for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt, ui.Alt} {
+			field.OnShortcut(mods, ui.KeyEnter, func() { run(mods) })
+		}
+		ui.Box().Style(s.Height(SpaceS))
+		ui.Show(func() bool { return len(rows()) > 0 }, func() {
+			p.list = ui.List(rows, func(r paletteRow) [2]string { return r.key }, func(r paletteRow, lr ui.ListRow) {
+				ui.Effect(func() {
+					if lr.Selected() {
+						field.ActiveDescendant(lr.Element())
 					}
-					row := ui.ButtonBase(c).Row().Gap(SpaceM).Padding(8, 10).AlignItems(ui.Center).
-						Cursor(ui.CursorPointer)
-					if i == p.Selected {
-						selectedRow(row, t)
-					} else if row.Hovered() {
-						row.TextColor(ColorsOf(t).HoverText)
+				})
+				// A click runs the row, as Enter does; the list chooses it
+				// as the press goes down.
+				lr.Element().OnClick(func() { p.choose(r, ui.Current().Modifiers()) })
+				ui.Column().Style(s.Align(s.Stretch)).Children(func() {
+					if r.header {
+						Label(r.heading).Style(s.Padding(8, 10, 4, 10))
 					}
+					row := ui.Row().Style(s.Gap(SpaceM), s.Padding(8, 10), s.Align(s.Center), s.Cursor(s.CursorPointer))
 					if r.disabled {
-						row.Opacity(0.5)
-					}
-					if row.Clicked() {
-						p.Selected, p.selKey = i, r.key
-						choose(i, row.ClickModifiers())
+						row.Style(s.Opacity(0.5))
 					}
 					row.Children(func() {
-						Icon(c, r.icon).TextColor(t.TextMuted)
+						Icon(r.icon)
 						if r.detail == "" {
-							ui.Text(c, r.title).FontSize(TextSize(c, 13.5)).Grow(1).SingleLine()
+							ui.Text(r.title).Style(textSize(13.5), s.Grow(1), s.SingleLine(true))
 						} else {
-							ui.Text(c, r.title).FontSize(TextSize(c, 13.5)).SingleLine()
-							Muted(c, r.detail).Grow(1).MinWidth(0).SingleLine()
+							ui.Text(r.title).Style(textSize(13.5), s.SingleLine(true))
+							Muted(r.detail).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true))
 						}
 						if r.disabled && r.reason != "" {
-							Caption(c, r.reason)
+							Caption(r.reason)
 						}
 						if len(r.keys) > 0 {
-							Shortcut(c, r.keys...)
+							Shortcut(r.keys...)
 						}
 					})
 				})
-			}).Grow(1)
-			ui.Row(c).Gap(SpaceM).Padding(10, 6, 0, 6).AlignItems(ui.Center).Children(func() {
-				Shortcut(c, "↑", "↓")
-				Caption(c, "Navigate")
-				Shortcut(c, "Enter")
-				Caption(c, "Run")
-				Shortcut(c, "Esc")
-				Caption(c, "Close")
-				if waiting {
-					ui.Spacer(c)
-					ui.Spinner(c).Label("Searching")
-					Caption(c, "Searching…")
+			}).Select(p.sel).KeepFocus().
+				RowLabel(func(r paletteRow) string {
+					label := r.title
+					if r.detail != "" {
+						label += ", " + r.detail
+					}
+					if r.disabled && r.reason != "" {
+						label += ", " + r.reason
+					}
+					return label
+				}).
+				OnActivate(func(r paletteRow) { p.choose(r, ui.Current().Modifiers()) }).
+				Label(label).
+				Style(s.Grow(1))
+		}, func() {
+			ui.DynamicOn(func() int {
+				switch {
+				case view.Get().waiting:
+					return 0
+				case len(p.Sources) == 0 || p.source == PaletteCommands:
+					return 1
 				}
+				return 2
+			}, func(k int) {
+				switch k {
+				case 0:
+					Loading("Searching…")
+				case 1:
+					Empty("edit-find", "No command matches", "")
+				default:
+					Empty("edit-find", "Nothing matches", "")
+				}
+			})
+		})
+		ui.Row().Style(s.Gap(SpaceM), s.Padding(10, 6, 0, 6), s.Align(s.Center)).Children(func() {
+			Shortcut("↑", "↓")
+			Caption("Navigate")
+			Shortcut("Enter")
+			Caption("Run")
+			Shortcut("Esc")
+			Caption("Close")
+			ui.Show(func() bool { return view.Get().waiting && len(rows()) > 0 }, func() {
+				ui.Spacer()
+				ui.Spinner().Label("Searching")
+				Caption("Searching…")
 			})
 		})
 	})

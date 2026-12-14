@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Level is the kind of a console line, which the console's filter and
@@ -54,6 +56,10 @@ type Console struct {
 	cleared  uint64
 	warnings int
 	errors   int
+
+	post    func(func())
+	pending bool               // a post that sets rev waits to run
+	rev     *ui.Signal[uint64] // read and set on the UI thread only
 }
 
 // NewConsole returns a console keeping the newest capacity lines.
@@ -62,6 +68,48 @@ func NewConsole(capacity int) *Console {
 		capacity = 16
 	}
 	return &Console{lines: make([]Line, capacity), now: time.Now}
+}
+
+// SetPost has the console tell the UI thread of new lines through post
+// (ui.Context.Post or MyGo's Window.Update): at most one post waits at a
+// time, and it moves Rev on, which redraws what follows it. NewJobs sets
+// its own post on its console.
+func (c *Console) SetPost(post func(func())) {
+	c.mu.Lock()
+	c.post = post
+	c.mu.Unlock()
+}
+
+// Rev is a counter that grows after lines are added or cleared, once the
+// UI thread has heard of them: a key for ui.DynamicOn, or a signal to
+// follow. It is for the UI thread only, and needs SetPost for added
+// lines.
+func (c *Console) Rev() uint64 { return c.signal().Get() }
+
+func (c *Console) signal() *ui.Signal[uint64] {
+	if c.rev == nil {
+		c.rev = ui.NewSignal[uint64](0)
+	}
+	return c.rev
+}
+
+// wake posts a move of Rev unless one waits.
+func (c *Console) wake() {
+	c.mu.Lock()
+	post := c.post
+	if post == nil || c.pending {
+		c.mu.Unlock()
+		return
+	}
+	c.pending = true
+	c.mu.Unlock()
+	post(func() {
+		c.mu.Lock()
+		c.pending = false
+		c.mu.Unlock()
+		sig := c.signal()
+		sig.Set(sig.Peek() + 1)
+	})
 }
 
 // SetNotify sets the function called after lines are added, from the
@@ -113,6 +161,7 @@ func (c *Console) add(source string, texts []string, levelOf func(i int) Level) 
 	}
 	notify := c.notify
 	c.mu.Unlock()
+	c.wake()
 	if notify != nil {
 		notify()
 	}
@@ -165,6 +214,7 @@ func (c *Console) Clear() {
 	c.start, c.count, c.warnings, c.errors = 0, 0, 0, 0
 	c.cleared = c.seq
 	c.mu.Unlock()
+	c.wake()
 }
 
 // Text renders lines as plain text, one per line, for the clipboard.

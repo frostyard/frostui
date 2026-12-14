@@ -83,7 +83,7 @@ It builds without CGO for Linux, Windows and macOS on amd64 and arm64, and for j
 ## Requirements
 
 - Go 1.27.
-- At run time, what MyGo needs: GTK 3, libepoxy and Pango on Linux, and `libayatana-appindicator3` for a tray icon.
+- At run time, what MyGo 1.0 needs on Linux: GTK 4.14 or later and Pango. Vulkan is optional (without it MyGo draws on the CPU). A tray icon needs no extra library: MyGo serves it on the session bus.
 - For the tests: Pango and cairo, and no display.
 
 ## Install

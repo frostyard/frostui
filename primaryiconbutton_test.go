@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,16 +24,18 @@ func TestPrimaryIconButton(t *testing.T) {
 			t.Run(fmt.Sprintf("dark=%v/high=%v", dark, high), func(t *testing.T) {
 				var th *ui.Theme
 				clicks := 0
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					th = Adapt(c)
-					ui.Column(c).Fill().Background(th.Background).Padding(20).Gap(20).AlignItems(ui.Start).Children(func() {
-						if PrimaryIconButton(c, "window-close", "Close item").Width(72).Height(44).Clicked() {
+				tt := ui.NewTesterWith(func() {
+					th = Adapt()
+					// TODO(mygo 1.0): .Background(th.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(th.Background), s.Padding(20), s.Gap(20), s.Align(s.Start)).Children(func() {
+						// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						PrimaryIconButton("window-close", "Close item").Style(s.Width(72), s.Height(44)).OnClick(func() {
 							clicks++
-						}
-						if PrimaryIconButton(c, "window-close", "Unavailable").Size(72, 44).Disabled(true).Clicked() {
+						})
+						PrimaryIconButton("window-close", "Unavailable").Style(s.Width(72), s.Height(44)).Disabled(true).OnClick(func() {
 							clicks++
-						}
-						PrimaryButton(c, "").Label("Face reference").Size(72, 44)
+						})
+						PrimaryButton("").Label("Face reference").Style(s.Width(72), s.Height(44))
 					})
 				}, 240, 240, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{HighContrast: high}})
 				tt.Frame()
@@ -80,9 +83,9 @@ func TestPrimaryIconButton(t *testing.T) {
 						}
 					}
 				}
-				checkInk := func(r ui.Rect, want ui.Color) ui.Color {
+				checkInk := func(r ui.Rect, want s.Color) s.Color {
 					t.Helper()
-					ink, distance := ui.Color{}, 1000
+					ink, distance := s.Color{}, 1000
 					for y := r.Y + r.H/2 - 7; y < r.Y+r.H/2+7; y++ {
 						for x := r.X + r.W/2 - 7; x < r.X+r.W/2+7; x++ {
 							p := pixel(tt, x, y)
@@ -101,13 +104,13 @@ func TestPrimaryIconButton(t *testing.T) {
 				if high {
 					min = 7
 				}
-				for _, bg := range []ui.Color{lead, trail} {
+				for _, bg := range []s.Color{lead, trail} {
 					if ratio := contrast(ink, bg, th.Background); ratio < min {
 						t.Errorf("rendered contrast %.2f:1, want %.1f:1", ratio, min)
 					}
 				}
 				offLead, offTrail := faceEnds(tt, off.Bounds)
-				for _, p := range [][2]ui.Color{{lead, offLead}, {trail, offTrail}} {
+				for _, p := range [][2]s.Color{{lead, offLead}, {trail, offTrail}} {
 					if want := p[0].Alpha(0.5).Over(th.Background); colorDistance(p[1], want) > 6 {
 						t.Errorf("disabled face %v, want %v", p[1], want)
 					}

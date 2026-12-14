@@ -126,8 +126,8 @@ it again in that module's directory.
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.
 - `go run ./examples/commandcenter`, `go run ./examples/threepane` and
-  `go run ./examples/sourcelist` — the example windows (need GTK 3 and
-  libepoxy on Linux).
+  `go run ./examples/sourcelist` — the example windows (need GTK 4.14 or
+  later on Linux).
 
 ## Skills (follow these for common tasks)
 

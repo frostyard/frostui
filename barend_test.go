@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,15 +30,15 @@ func TestPaneShellBarEndStaysInTheWindow(t *testing.T) {
 		{side: 200, rtl: true, compact: true},
 	} {
 		var s PaneShell
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, PaneFrame{
+		tt := ui.NewTester(func() {
+			s.View(PaneFrame{
 				SidebarPane: "side",
 				Panes: []Pane{
-					{ID: "main", Label: "Main", Bar: func() { ui.Text(c, "main bar") }, Content: func() { ui.Text(c, "main body") }},
+					{ID: "main", Label: "Main", Bar: func() { ui.Text("main bar") }, Content: func() { ui.Text("main body") }},
 					{ID: "side", Label: "Side", Width: tc.side, Min: tc.side, Max: tc.side, Collapsible: true,
-						Bar: func() { ui.Text(c, "side bar") }, Content: func() { ui.Text(c, "side body") }},
+						Bar: func() { ui.Text("side bar") }, Content: func() { ui.Text("side body") }},
 				},
-				End:         func() { IconButton(c, "view-refresh", "App item") },
+				End:         func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
 			})
@@ -70,14 +71,14 @@ func TestPaneShellPlainBarEndStaysInTheWindow(t *testing.T) {
 	}{{width: 800}, {width: 560, compact: true}} {
 		var s PaneShell
 		var side Panes
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, PaneFrame{
+		tt := ui.NewTester(func() {
+			s.View(PaneFrame{
 				SidebarPane: "left", SidebarPanes: &side,
-				Start:       func() { ui.Text(c, "Brand") },
-				End:         func() { IconButton(c, "view-refresh", "App item") },
+				Start:       func() { ui.Text("Brand") },
+				End:         func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
-				Content:     func() { side.View(c, shellPanesNoBar(c)).Grow(1) },
+				Content:     func() { side.View(shellPanesNoBar()).Style(style.Grow(1)) },
 			})
 		}, tc.width, barTestHeight)
 		tt.SetTitleBar(barTestControls)
@@ -99,9 +100,9 @@ func TestShellBarEndStaysInTheWindow(t *testing.T) {
 	}{{width: 900}, {width: 760, compact: true}} {
 		var s Shell
 		s.Brand.Name = "Example"
-		tt := ui.NewTester(func(c *ui.Context) {
-			s.View(c, Frame{
-				Actions:     func() { IconButton(c, "view-refresh", "App item") },
+		tt := ui.NewTester(func() {
+			s.View(Frame{
+				Actions:     func() { IconButton("view-refresh", "App item") },
 				Menu:        func(m *ui.Menu) { m.Item("About") },
 				ConsoleData: NewConsole(16),
 				Content:     func() {},

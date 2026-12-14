@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // luminance is a color's relative luminance, as WCAG 2 defines it.
-func luminance(c ui.Color) float64 {
+func luminance(c style.Color) float64 {
 	ch := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= 0.03928 {
@@ -25,7 +26,7 @@ func luminance(c ui.Color) float64 {
 
 // contrast is the WCAG 2 contrast ratio of fg drawn on bg, each composited
 // over the opaque base first when it is translucent.
-func contrast(fg, bg, base ui.Color) float64 {
+func contrast(fg, bg, base style.Color) float64 {
 	if bg.A < 255 {
 		bg = bg.Over(base)
 	}
@@ -44,9 +45,9 @@ func contrast(fg, bg, base ui.Color) float64 {
 // focus ring, which is no text (WCAG 2).
 type pair struct {
 	name     string
-	fg, bg   ui.Color
+	fg, bg   style.Color
 	text     bool
-	overBase ui.Color // what a translucent ground lies on
+	overBase style.Color // what a translucent ground lies on
 }
 
 // toneName is tone's name in the spec's list of pairs.
@@ -68,15 +69,15 @@ func toneName(tone Tone) string {
 func frostyardPairs(t *ui.Theme) []pair {
 	k := ColorsOf(t)
 	var ps []pair
-	add := func(name string, fg, bg, base ui.Color) {
+	add := func(name string, fg, bg, base style.Color) {
 		ps = append(ps, pair{name, fg, bg, true, base})
 	}
-	addRing := func(name string, fg, bg, base ui.Color) {
+	addRing := func(name string, fg, bg, base style.Color) {
 		ps = append(ps, pair{name, fg, bg, false, base})
 	}
 	grounds := []struct {
 		name string
-		c    ui.Color
+		c    style.Color
 	}{
 		{"background", t.Background}, {"chrome", k.Chrome}, {"panel", k.Panel},
 		{"panel gradient end", k.PanelTo}, {"surface", t.Surface},
@@ -88,7 +89,7 @@ func frostyardPairs(t *ui.Theme) []pair {
 	}
 	for _, base := range []struct {
 		name string
-		c    ui.Color
+		c    style.Color
 	}{{"background", t.Background}, {"chrome", k.Chrome}} {
 		add("text on selected fill over "+base.name, t.Text, k.SelectedFill, base.c)
 		add("muted text on selected fill over "+base.name, t.TextMuted, k.SelectedFill, base.c)
@@ -97,7 +98,7 @@ func frostyardPairs(t *ui.Theme) []pair {
 	add("text on selection", t.Text, t.Selection, t.Background)
 	for _, face := range []struct {
 		name string
-		c    ui.Color
+		c    style.Color
 	}{{"accent", t.Accent}, {"accent hover", t.AccentHover}, {"accent pressed", t.AccentPressed}} {
 		add("accent text on "+face.name, t.AccentText, face.c, t.Background)
 	}
@@ -105,7 +106,7 @@ func frostyardPairs(t *ui.Theme) []pair {
 	add("on-gradient text at its end", k.OnGradient, k.GradientTo, t.Background)
 	for _, g := range []struct {
 		name string
-		c    ui.Color
+		c    style.Color
 	}{{"background", t.Background}, {"chrome", k.Chrome}, {"panel", k.Panel}} {
 		add("hover text on "+g.name, k.HoverText, g.c, t.Background)
 		add("label on "+g.name, k.Label, g.c, t.Background)
@@ -211,21 +212,21 @@ func TestColorsOfDerivesOtherThemes(t *testing.T) {
 // kit's high-contrast values, and applies the rest (ADR-0013,
 // frostyard/frostui#32).
 func TestAdaptSetsFrostyard(t *testing.T) {
-	desktopAccent := ui.Hex("#e01b24")
+	desktopAccent := style.Hex("#e01b24")
 	for _, dark := range []bool{true, false} {
 		var got, again *ui.Theme
 		var body float32
 		prefs := ui.Preferences{Accent: desktopAccent, HighContrast: true, TextScale: 1.25}
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			got = Adapt(c)
-			again = Adapt(c)
-			body = TextSize(c, 13.5)
-			Body(c, "Frostyard")
+		tt := ui.NewTesterWith(func() {
+			got = Adapt()
+			again = Adapt()
+			body = TextSize(13.5)
+			Body("Frostyard")
 		}, 400, 200, ui.TesterOptions{Dark: dark, Preferences: prefs})
 		tt.Frame()
 		want := FrostyardTheme(dark)
 		p := prefs
-		p.Accent = ui.Color{}
+		p.Accent = style.Color{}
 		high := frostyardHighContrast(FrostyardTheme(dark).WithPreferences(p))
 		if got == nil || got.Background != want.Background || got.Dark != dark {
 			t.Fatalf("dark=%v: Adapt set %+v", dark, got)
@@ -278,9 +279,9 @@ func TestAdaptAppliesHighContrast(t *testing.T) {
 
 		// (a) Adapt's own theme.
 		var got, again *ui.Theme
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			got = Adapt(c)
-			again = Adapt(c)
+		tt := ui.NewTesterWith(func() {
+			got = Adapt()
+			again = Adapt()
 		}, 400, 200, ui.TesterOptions{Dark: dark, Preferences: p})
 		tt.Frame()
 		if got == nil {
@@ -303,11 +304,12 @@ func TestAdaptAppliesHighContrast(t *testing.T) {
 
 		// (b) A Frostyard theme the app sets itself.
 		var first, second, appSet *ui.Theme
-		tt = ui.NewTesterWith(func(c *ui.Context) {
+		tt = ui.NewTesterWith(func() {
+			c := ui.Current()
 			appSet = FrostyardTheme(dark).WithPreferences(p)
 			c.SetTheme(appSet)
-			first = Adapt(c)
-			second = Adapt(c)
+			first = Adapt()
+			second = Adapt()
 		}, 400, 200, ui.TesterOptions{Dark: dark, Preferences: p})
 		tt.Frame()
 		if first == nil || first == appSet {
@@ -327,8 +329,8 @@ func TestAdaptAppliesHighContrast(t *testing.T) {
 
 		// (c) Without high contrast, nothing changes.
 		var off *ui.Theme
-		tt = ui.NewTesterWith(func(c *ui.Context) {
-			off = Adapt(c)
+		tt = ui.NewTesterWith(func() {
+			off = Adapt()
 		}, 400, 200, ui.TesterOptions{Dark: dark})
 		tt.Frame()
 		if off == nil || off.Text != FrostyardTheme(dark).Text {
@@ -355,7 +357,7 @@ func TestAdaptCompletesPartialHighContrast(t *testing.T) {
 		marked := FrostyardTheme(dark).WithPreferences(p)
 		marked.Text = frostyardHighContrast(marked).Text
 		recolored := frostyardHighContrast(FrostyardTheme(dark).WithPreferences(p)).
-			WithPreferences(ui.Preferences{HighContrast: true, Accent: ui.Hex("#e01b24")})
+			WithPreferences(ui.Preferences{HighContrast: true, Accent: style.Hex("#e01b24")})
 		for _, tc := range []struct {
 			name  string
 			theme *ui.Theme
@@ -364,9 +366,10 @@ func TestAdaptCompletesPartialHighContrast(t *testing.T) {
 				t.Fatalf("dark=%v, %s: the setup already has every high-contrast value", dark, tc.name)
 			}
 			var got *ui.Theme
-			tt := ui.NewTesterWith(func(c *ui.Context) {
+			tt := ui.NewTesterWith(func() {
+				c := ui.Current()
 				c.SetTheme(tc.theme)
-				got = Adapt(c)
+				got = Adapt()
 			}, 400, 200, ui.TesterOptions{Dark: dark, Preferences: p})
 			tt.Frame()
 			if got == nil || !frostyardHighComplete(got) {
@@ -423,11 +426,11 @@ func TestSpecListsHighContrastRatios(t *testing.T) {
 // TestAdaptRegistersInter adds the kit's font to the text system, with
 // its weights: bold text is wider than regular.
 func TestAdaptRegistersInter(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).AlignItems(ui.Start).Children(func() {
-			ui.Text(c, "Frostyard frostui").Font(FontFamily).FontWeight(400).Label("regular")
-			ui.Text(c, "Frostyard frostui").Font(FontFamily).FontWeight(700).Label("bold")
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(style.Align(style.Start)).Children(func() {
+			ui.Text("Frostyard frostui").Style(style.Font(FontFamily), style.FontWeight(400)).Label("regular")
+			ui.Text("Frostyard frostui").Style(style.Font(FontFamily), style.FontWeight(700)).Label("bold")
 		})
 	}, 400, 200)
 	tt.Frame()
@@ -454,9 +457,9 @@ func TestAdaptRegistersInter(t *testing.T) {
 // TestLabelKeepsItsName names a label as written, though it draws it in
 // capitals, so a screen reader reads the word.
 func TestLabelKeepsItsName(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		Label(c, "Mailboxes")
+	tt := ui.NewTester(func() {
+		Adapt()
+		Label("Mailboxes")
 	}, 300, 100)
 	tt.Frame()
 	if _, ok := tt.Find("Mailboxes"); !ok {

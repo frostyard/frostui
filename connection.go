@@ -1,8 +1,11 @@
 package frostui
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// ConnectionState is how an app stands with the daemon it is a client of.
+)
 
-// ConnectionState is how an app stands with the daemon it is a client of.
 type ConnectionState int
 
 const (
@@ -64,14 +67,13 @@ func (conn Connection) summary() string {
 // "Local" or the host. While reconnecting it takes the warning tone, with
 // the reason in its tooltip. PaneFrame.Connection draws it first in the
 // status bar.
-func ConnectionStatus(c *ui.Context, conn Connection) ui.Element {
-	t := c.Theme()
-	dot, color := t.Success, t.TextMuted
+func ConnectionStatus(conn Connection) ui.Element {
+	dot, color := s.Palette.Success, s.Palette.TextMuted
 	switch conn.State {
 	case Connecting:
-		dot = t.TextMuted
+		dot = s.Palette.TextMuted
 	case Reconnecting:
-		dot, color = t.Warning, t.Warning
+		dot, color = s.Palette.Warning, s.Palette.Warning
 	}
 	tooltip := conn.summary()
 	if conn.Reason != "" && conn.State != Connected {
@@ -79,20 +81,19 @@ func ConnectionStatus(c *ui.Context, conn Connection) ui.Element {
 	}
 	var row ui.Element
 	if conn.OnClick != nil {
-		row = ui.ButtonBase(c).Row().Cursor(ui.CursorPointer)
-		if row.Hovered() {
-			color = ColorsOf(t).HoverText
-		}
-		if row.Clicked() {
-			conn.OnClick()
-		}
+		row = ui.ButtonBase().Style(s.Direction(s.Horizontal), s.Cursor(s.CursorPointer),
+			s.Hover(s.Background(s.Palette.SurfaceHover)))
+		row.OnClick(conn.OnClick)
 	} else {
-		row = ui.Row(c)
+		row = ui.Row()
 	}
-	row.Gap(6).Padding(2, 4).Radius(RadiusChip).AlignItems(ui.Center).Label("Connection: " + conn.place()).Tooltip(tooltip)
+	row.Style(s.Gap(6), s.Padding(2, 4), s.Radius(RadiusChip), s.Align(s.Center)).Label("Connection: " + conn.place()).Tooltip(tooltip)
 	return row.Children(func() {
-		ui.Box(c).Size(8, 8).Radius(4).Background(dot)
-		ui.Text(c, conn.place()).FontSize(TextSize(c, 12)).TextColor(color).SingleLine()
+		ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(dot))
+		label := ui.Text(conn.place()).Style(textSize(12), s.SingleLine(true))
+		if conn.OnClick == nil || conn.State == Reconnecting {
+			label.Style(s.TextColor(color))
+		}
 	})
 }
 
@@ -100,38 +101,47 @@ func ConnectionStatus(c *ui.Context, conn Connection) ui.Element {
 // connects to, the reason of the last failure, Retry and Details. It is
 // the window's drag region under a hidden title bar, so draw it as the
 // whole view; a PaneShell draws it for the Connecting state.
-func ConnectingScreen(c *ui.Context, conn Connection) ui.Element {
-	return connectingWindow(c, conn, nil)
+func ConnectingScreen(conn Connection) ui.Element {
+	return connectingWindow(conn, nil)
 }
 
 // connectingWindow is ConnectingScreen with trailing drawn at the end of
 // its title bar's room.
-func connectingWindow(c *ui.Context, conn Connection, trailing func()) ui.Element {
-	t := c.Theme()
+func connectingWindow(conn Connection, trailing func()) ui.Element {
+	c := ui.Current()
 	tb := c.TitleBar()
-	return ui.Column(c).Fill().AlignItems(ui.Stretch).Background(t.Background).Children(func() {
-		ui.Row(c).Height(TopBarHeight).Padding(0, SpaceL+tb.Right, 0, SpaceL+tb.Left).AlignItems(ui.Center).DragWindow().Children(func() {
-			ui.Spacer(c)
+	return ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
+		ui.Row().Style(s.Height(TopBarHeight), titleBarPadding(tb), s.Align(s.Center)).DragWindow().Children(func() {
+			ui.Spacer()
 			if trailing != nil {
 				trailing()
 			}
 		})
-		ui.Column(c).Grow(1).Gap(SpaceM).Padding(SpaceXL).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Spinner(c)
-			ui.Column(c).Gap(SpaceS).AlignItems(ui.Center).MaxWidth(ToastWidth).Role(ui.RoleStatus).Children(func() {
-				ui.Text(c, conn.summary()).FontSize(18).Bold().Wrap().TextAlign(ui.Center)
+		ui.Column().Style(s.Grow(1), s.Gap(SpaceM), s.Padding(SpaceXL), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Spinner()
+			ui.Column().Style(s.Gap(SpaceS), s.Align(s.Center), s.MaxWidth(ToastWidth)).Role(ui.RoleStatus).Children(func() {
+				ui.Text(conn.summary()).Style(textSize(18), s.FontWeight(s.Bold), s.TextAlign(s.Center))
 				if conn.Reason != "" {
-					Muted(c, conn.Reason).Wrap().TextAlign(ui.Center)
+					Muted(conn.Reason).Style(s.Wrap(true), s.TextAlign(s.Center))
 				}
 			})
-			ui.Row(c).Gap(SpaceS).Padding(SpaceS, 0, 0, 0).Children(func() {
-				if conn.OnRetry != nil && LabeledButton(c, "view-refresh", "Retry", true).Clicked() {
-					conn.OnRetry()
+			ui.Row().Style(s.Gap(SpaceS), s.Padding(SpaceS, 0, 0, 0)).Children(func() {
+				if conn.OnRetry != nil {
+					LabeledButton("view-refresh", "Retry", true).OnClick(conn.OnRetry)
 				}
-				if conn.OnDetails != nil && ui.Button(c, "Details").Clicked() {
-					conn.OnDetails()
+				if conn.OnDetails != nil {
+					ui.Button("Details").OnClick(conn.OnDetails)
 				}
 			})
 		})
+	})
+}
+
+// titleBarPadding pads a top bar by SpaceL plus the room the window's
+// title bar buttons take at each end, following it.
+func titleBarPadding(tb ui.Reader[ui.TitleBar]) s.Attr {
+	return s.Dynamic(func() s.Attr {
+		b := tb.Get()
+		return s.Padding(0, SpaceL+b.Right, 0, SpaceL+b.Left)
 	})
 }

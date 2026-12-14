@@ -1,49 +1,51 @@
 package frostui
 
-import "github.com/egoist/mygo/ui"
-
-// The kit's look is frostyard's brand, in a dark theme (Frostyard) and a
-// light one (Frostyard light): ADR-0011. docs/specs/frostyard-theme.md
-// lists every value below, and frostyard_test.go measures their contrast.
-// Under the desktop's high contrast the kit adds a set of its own on top of
-// MyGo's mix, so that every text pair holds 7:1: ADR-0013
-// (frostyard/frostui#32).
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// The kit's look is frostyard's brand, in a dark theme (Frostyard) and a
+	// light one (Frostyard light): ADR-0011. docs/specs/frostyard-theme.md
+	// lists every value below, and frostyard_test.go measures their contrast.
+	// Under the desktop's high contrast the kit adds a set of its own on top of
+	// MyGo's mix, so that every text pair holds 7:1: ADR-0013
+	// (frostyard/frostui#32).
+)
 
 // ThemeColors holds the colors of the kit's roles that ui.Theme has no field
 // for. ColorsOf returns the one that goes with a theme.
 type ThemeColors struct {
 	// Chrome paints the top bar, the rail, pane bars, the status bar, the
 	// console and source lists.
-	Chrome ui.Color
+	Chrome s.Color
 	// Panel paints cards, dialogs, the palette and toasts; a card's face
 	// is the gradient from PanelFrom to PanelTo.
-	Panel, PanelFrom, PanelTo ui.Color
+	Panel, PanelFrom, PanelTo s.Color
 	// SelectedFill and SelectedText are the selected rail item's and
 	// source-list row's face and text; the row takes a 1px accent rule on
 	// its leading edge.
-	SelectedFill, SelectedText ui.Color
-	// HoverText is the text and icon color of a hovered button, row or
-	// link, whose face does not change.
-	HoverText ui.Color
+	SelectedFill, SelectedText s.Color
+	// HoverText is the text color of a toast's action. Hovered controls
+	// take MyGo's hover face instead: a hover state takes only constants.
+	HoverText s.Color
 	// GradientFrom and GradientTo are the primary button's face, at 135
 	// degrees, and OnGradient its text.
-	GradientFrom, GradientTo, OnGradient ui.Color
+	GradientFrom, GradientTo, OnGradient s.Color
 	// Label colors uppercase section titles, TagText a neutral pill's text,
 	// Code the face of fields and the console, and LineStrong the outline
 	// of what floats over the window, as a toast.
-	Label, TagText, Code, LineStrong ui.Color
+	Label, TagText, Code, LineStrong s.Color
 
-	fills, lines [toneCount]ui.Color
+	fills, lines [toneCount]s.Color
 }
 
 // toneCount is the number of tones, Neutral to Danger.
 const toneCount = int(Danger) + 1
 
 // Fill is the soft face behind tone's foreground, as a banner's.
-func (p ThemeColors) Fill(tone Tone) ui.Color { return p.fills[clampTone(tone)] }
+func (p ThemeColors) Fill(tone Tone) s.Color { return p.fills[clampTone(tone)] }
 
 // Line is the 1px outline of a pill or badge in tone.
-func (p ThemeColors) Line(tone Tone) ui.Color { return p.lines[clampTone(tone)] }
+func (p ThemeColors) Line(tone Tone) s.Color { return p.lines[clampTone(tone)] }
 
 func clampTone(tone Tone) Tone {
 	if tone < Neutral || int(tone) >= toneCount {
@@ -75,38 +77,37 @@ func FrostyardTheme(dark bool) *ui.Theme {
 		TooltipDelay:    base.TooltipDelay,
 	}
 	if dark {
-		t.Background = ui.Hex("#06111d")
-		t.Surface = ui.Hex("#0d2a41")
-		t.Border = ui.RGBA(162, 222, 255, 0.18)
-		t.Text = ui.Hex("#edf8ff")
-		t.TextMuted = ui.Hex("#b6d0df")
-		t.Accent = ui.Hex("#47b8ef")
-		t.AccentText = ui.Hex("#02131f")
-		t.Success = ui.Hex("#7edafa")
-		t.Warning = ui.Hex("#e0b15c")
-		t.Danger = ui.Hex("#e07a72")
-		t.Selection = ui.RGBA(71, 184, 239, 0.35)
-		t.Focus = ui.Hex("#47b8ef")
-		t.Scrollbar = ui.RGBA(162, 222, 255, 0.35)
+		t.Background = s.Hex("#06111d")
+		t.Surface = s.Hex("#0d2a41")
+		t.Border = s.RGBA(162, 222, 255, 0.18)
+		t.Text = s.Hex("#edf8ff")
+		t.TextMuted = s.Hex("#b6d0df")
+		t.Accent = s.Hex("#47b8ef")
+		t.AccentText = s.Hex("#02131f")
+		t.Success = s.Hex("#7edafa")
+		t.Warning = s.Hex("#e0b15c")
+		t.Danger = s.Hex("#e07a72")
+		t.Selection = s.RGBA(71, 184, 239, 0.35)
+		t.Focus = s.Hex("#47b8ef")
+		t.Scrollbar = s.RGBA(162, 222, 255, 0.35)
 	} else {
-		t.Background = ui.Hex("#f5f9fc")
-		t.Surface = ui.Hex("#dfeaf2")
-		t.Border = ui.RGBA(6, 17, 29, 0.14)
-		t.Text = ui.Hex("#06111d")
-		t.TextMuted = ui.Hex("#3f5a6b")
-		t.Accent = ui.Hex("#0b6ea6")
-		t.AccentText = ui.Hex("#ffffff")
-		t.Success = ui.Hex("#076377")
-		t.Warning = ui.Hex("#8a5300")
-		t.Danger = ui.Hex("#b0322b")
-		t.Selection = ui.RGBA(11, 110, 166, 0.25)
-		t.Focus = ui.Hex("#0b6ea6")
-		t.Scrollbar = ui.RGBA(6, 17, 29, 0.32)
+		t.Background = s.Hex("#f5f9fc")
+		t.Surface = s.Hex("#dfeaf2")
+		t.Border = s.RGBA(6, 17, 29, 0.14)
+		t.Text = s.Hex("#06111d")
+		t.TextMuted = s.Hex("#3f5a6b")
+		t.Accent = s.Hex("#0b6ea6")
+		t.AccentText = s.Hex("#ffffff")
+		t.Success = s.Hex("#076377")
+		t.Warning = s.Hex("#8a5300")
+		t.Danger = s.Hex("#b0322b")
+		t.Selection = s.RGBA(11, 110, 166, 0.25)
+		t.Focus = s.Hex("#0b6ea6")
+		t.Scrollbar = s.RGBA(6, 17, 29, 0.32)
 	}
-	// The brand changes no face on hover: the kit's own controls shift
-	// their text to the theme colors' HoverText. MyGo's widgets (menus, lists,
-	// buttons drawn with ui.Button) only change their face, so theirs
-	// move a little toward the text, and the accent's too.
+	// On hover every control takes MyGo's hover face, which moves a
+	// little toward the text, and the accent's too. MyGo 1.0 takes only
+	// constants in a hover state, so no control changes its text color.
 	t.SurfaceHover = t.Surface.Mix(t.Text, 0.06)
 	t.SurfacePressed = t.Surface.Mix(t.Text, 0.12)
 	if dark {
@@ -122,63 +123,63 @@ func FrostyardTheme(dark bool) *ui.Theme {
 
 var (
 	frostyardDark = ThemeColors{
-		Chrome:       ui.Hex("#081b2d"),
-		Panel:        ui.Hex("#0d263b"),
-		PanelFrom:    ui.Hex("#0f3048"),
-		PanelTo:      ui.Hex("#091c2d"),
-		SelectedFill: ui.RGBA(71, 184, 239, 0.08),
-		SelectedText: ui.Hex("#aee9ff"),
-		HoverText:    ui.Hex("#aee9ff"),
-		GradientFrom: ui.Hex("#5ac9f7"),
-		GradientTo:   ui.Hex("#1584ca"),
-		OnGradient:   ui.Hex("#02131f"),
-		Label:        ui.Hex("#82b6d0"),
-		TagText:      ui.Hex("#b9e9fb"),
-		Code:         ui.Hex("#061826"),
-		LineStrong:   ui.Hex("#2c6380"),
-		fills: [toneCount]ui.Color{
-			Neutral: ui.RGBA(162, 222, 255, 0.10),
-			Accent:  ui.RGBA(71, 184, 239, 0.08),
-			Success: ui.Hex("#0e3247"),
-			Warning: ui.RGBA(0x33, 0x29, 0x14, 0.2),
-			Danger:  ui.Hex("#3a181e"),
+		Chrome:       s.Hex("#081b2d"),
+		Panel:        s.Hex("#0d263b"),
+		PanelFrom:    s.Hex("#0f3048"),
+		PanelTo:      s.Hex("#091c2d"),
+		SelectedFill: s.RGBA(71, 184, 239, 0.08),
+		SelectedText: s.Hex("#aee9ff"),
+		HoverText:    s.Hex("#aee9ff"),
+		GradientFrom: s.Hex("#5ac9f7"),
+		GradientTo:   s.Hex("#1584ca"),
+		OnGradient:   s.Hex("#02131f"),
+		Label:        s.Hex("#82b6d0"),
+		TagText:      s.Hex("#b9e9fb"),
+		Code:         s.Hex("#061826"),
+		LineStrong:   s.Hex("#2c6380"),
+		fills: [toneCount]s.Color{
+			Neutral: s.RGBA(162, 222, 255, 0.10),
+			Accent:  s.RGBA(71, 184, 239, 0.08),
+			Success: s.Hex("#0e3247"),
+			Warning: s.RGBA(0x33, 0x29, 0x14, 0.2),
+			Danger:  s.Hex("#3a181e"),
 		},
-		lines: [toneCount]ui.Color{
-			Neutral: ui.RGBA(166, 223, 250, 0.22),
-			Accent:  ui.RGBA(71, 184, 239, 0.3),
-			Success: ui.RGBA(71, 184, 239, 0.3),
-			Warning: ui.RGBA(224, 177, 92, 0.33),
-			Danger:  ui.RGBA(224, 122, 114, 0.33),
+		lines: [toneCount]s.Color{
+			Neutral: s.RGBA(166, 223, 250, 0.22),
+			Accent:  s.RGBA(71, 184, 239, 0.3),
+			Success: s.RGBA(71, 184, 239, 0.3),
+			Warning: s.RGBA(224, 177, 92, 0.33),
+			Danger:  s.RGBA(224, 122, 114, 0.33),
 		},
 	}
 	frostyardLight = ThemeColors{
-		Chrome:       ui.Hex("#e8f0f6"),
-		Panel:        ui.Hex("#ffffff"),
-		PanelFrom:    ui.Hex("#ffffff"),
-		PanelTo:      ui.Hex("#eef5fa"),
-		SelectedFill: ui.RGBA(11, 110, 166, 0.10),
-		SelectedText: ui.Hex("#064a72"),
-		HoverText:    ui.Hex("#064a72"),
-		GradientFrom: ui.Hex("#5ac9f7"),
-		GradientTo:   ui.Hex("#1584ca"),
-		OnGradient:   ui.Hex("#02131f"),
-		Label:        ui.Hex("#3b6680"),
-		TagText:      ui.Hex("#24485e"),
-		Code:         ui.Hex("#ffffff"),
-		LineStrong:   ui.Hex("#2c6380"),
-		fills: [toneCount]ui.Color{
-			Neutral: ui.RGBA(6, 17, 29, 0.06),
-			Accent:  ui.RGBA(11, 110, 166, 0.08),
-			Success: ui.Hex("#ddf1f6"),
-			Warning: ui.Hex("#f8ecd6"),
-			Danger:  ui.Hex("#f9e2df"),
+		Chrome:       s.Hex("#e8f0f6"),
+		Panel:        s.Hex("#ffffff"),
+		PanelFrom:    s.Hex("#ffffff"),
+		PanelTo:      s.Hex("#eef5fa"),
+		SelectedFill: s.RGBA(11, 110, 166, 0.10),
+		SelectedText: s.Hex("#064a72"),
+		HoverText:    s.Hex("#064a72"),
+		GradientFrom: s.Hex("#5ac9f7"),
+		GradientTo:   s.Hex("#1584ca"),
+		OnGradient:   s.Hex("#02131f"),
+		Label:        s.Hex("#3b6680"),
+		TagText:      s.Hex("#24485e"),
+		Code:         s.Hex("#ffffff"),
+		LineStrong:   s.Hex("#2c6380"),
+		fills: [toneCount]s.Color{
+			Neutral: s.RGBA(6, 17, 29, 0.06),
+			Accent:  s.RGBA(11, 110, 166, 0.08),
+			Success: s.Hex("#ddf1f6"),
+			Warning: s.Hex("#f8ecd6"),
+			Danger:  s.Hex("#f9e2df"),
 		},
-		lines: [toneCount]ui.Color{
-			Neutral: ui.RGBA(6, 17, 29, 0.22),
-			Accent:  ui.RGBA(11, 110, 166, 0.4),
-			Success: ui.RGBA(7, 99, 119, 0.4),
-			Warning: ui.RGBA(138, 83, 0, 0.4),
-			Danger:  ui.RGBA(176, 50, 43, 0.4),
+		lines: [toneCount]s.Color{
+			Neutral: s.RGBA(6, 17, 29, 0.22),
+			Accent:  s.RGBA(11, 110, 166, 0.4),
+			Success: s.RGBA(7, 99, 119, 0.4),
+			Warning: s.RGBA(138, 83, 0, 0.4),
+			Danger:  s.RGBA(176, 50, 43, 0.4),
 		},
 	}
 )
@@ -190,12 +191,12 @@ var (
 // (ADR-0013).
 func frostyardColors(t *ui.Theme) (ThemeColors, bool) {
 	switch {
-	case t.Dark && t.Background == ui.Hex("#06111d"):
+	case t.Dark && t.Background == s.Hex("#06111d"):
 		if frostyardHigh(t) {
 			return frostyardDarkHigh.colors, true
 		}
 		return frostyardDark, true
-	case !t.Dark && t.Background == ui.Hex("#f5f9fc"):
+	case !t.Dark && t.Background == s.Hex("#f5f9fc"):
 		if frostyardHigh(t) {
 			return frostyardLightHigh.colors, true
 		}
@@ -210,10 +211,10 @@ func frostyardColors(t *ui.Theme) (ThemeColors, bool) {
 // under 7:1, so the kit sets its own values
 // (frostyard/frostui#32, ADR-0013, docs/specs/frostyard-theme.md).
 type frostyardHighSet struct {
-	text, textMuted                    ui.Color
-	accent, accentHover, accentPressed ui.Color
-	accentText, selection              ui.Color
-	success, warning, danger           ui.Color
+	text, textMuted                    s.Color
+	accent, accentHover, accentPressed s.Color
+	accentText, selection              s.Color
+	success, warning, danger           s.Color
 	colors                             ThemeColors
 }
 
@@ -228,21 +229,21 @@ var (
 func frostyardHighValues(dark bool) frostyardHighSet {
 	if dark {
 		h := frostyardHighSet{colors: frostyardDark}
-		h.text, h.textMuted = ui.Hex("#ffffff"), ui.Hex("#cce0ec")
+		h.text, h.textMuted = s.Hex("#ffffff"), s.Hex("#cce0ec")
 		// The hover goes 20% toward the text, as the brand's; the press goes
 		// 10% toward the background, not 20%, so the accent text holds 7:1.
-		h.accent, h.accentHover, h.accentPressed = ui.Hex("#71c8f3"), ui.Hex("#8dd3f5"), ui.Hex("#66b6de")
-		h.success, h.warning, h.danger = ui.Hex("#7edafa"), ui.Hex("#e0b15c"), ui.Hex("#e89e98")
-		h.accentText, h.selection = ui.Hex("#02131f"), ui.RGBA(71, 184, 239, 0.35)
-		h.colors.GradientTo = ui.Hex("#3baae3")
+		h.accent, h.accentHover, h.accentPressed = s.Hex("#71c8f3"), s.Hex("#8dd3f5"), s.Hex("#66b6de")
+		h.success, h.warning, h.danger = s.Hex("#7edafa"), s.Hex("#e0b15c"), s.Hex("#e89e98")
+		h.accentText, h.selection = s.Hex("#02131f"), s.RGBA(71, 184, 239, 0.35)
+		h.colors.GradientTo = s.Hex("#3baae3")
 		return h
 	}
 	h := frostyardHighSet{colors: frostyardLight}
-	h.text, h.textMuted = ui.Hex("#000000"), ui.Hex("#283d4c")
-	h.accent, h.accentHover, h.accentPressed = ui.Hex("#08517b"), ui.Hex("#074569"), ui.Hex("#063956")
-	h.success, h.warning, h.danger = ui.Hex("#065465"), ui.Hex("#704300"), ui.Hex("#862621")
-	h.accentText, h.selection = ui.Hex("#ffffff"), ui.RGBA(11, 110, 166, 0.25)
-	h.colors.Label, h.colors.GradientTo = ui.Hex("#2f5266"), ui.Hex("#3baae3")
+	h.text, h.textMuted = s.Hex("#000000"), s.Hex("#283d4c")
+	h.accent, h.accentHover, h.accentPressed = s.Hex("#08517b"), s.Hex("#074569"), s.Hex("#063956")
+	h.success, h.warning, h.danger = s.Hex("#065465"), s.Hex("#704300"), s.Hex("#862621")
+	h.accentText, h.selection = s.Hex("#ffffff"), s.RGBA(11, 110, 166, 0.25)
+	h.colors.Label, h.colors.GradientTo = s.Hex("#2f5266"), s.Hex("#3baae3")
 	return h
 }
 
@@ -320,4 +321,4 @@ func ColorsOf(t *ui.Theme) ThemeColors {
 }
 
 // ToneLine is the 1px outline of a pill or badge in tone.
-func ToneLine(t *ui.Theme, tone Tone) ui.Color { return ColorsOf(t).Line(tone) }
+func ToneLine(t *ui.Theme, tone Tone) s.Color { return ColorsOf(t).Line(tone) }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,10 +45,10 @@ func mailList() *SourceList[string] {
 }
 
 func listTester(l *SourceList[string], sections []SourceSection[string]) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			l.View(c, sections).Grow(1)
+	return ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			l.View(sections).Style(s.Grow(1))
 		})
 	}, 700, 640)
 }
@@ -374,9 +375,10 @@ func TestSourceListBuildsContextMenus(t *testing.T) {
 	l := mailList()
 	got := ""
 	l.Menu = func(m *ui.Menu, item, section string) {
-		if m.Item("Empty " + item).Chosen() {
+		// TODO(mygo 1.0): this handler changes got, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item("Empty " + item).OnClick(func() {
 			got = section + "/" + item
-		}
+		})
 	}
 	tt := listTester(l, mailSections())
 	if err := tt.RightClick("Spam"); err != nil {
@@ -429,11 +431,11 @@ func TestSourceListTakesDrops(t *testing.T) {
 		got = append(got, dropped{item, m.subject, mods})
 	})
 	sections := mailSections()
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(280).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
-			ui.Box(c).Size(120, 40).Drag(message{"Hello"}).Children(func() { ui.Text(c, "A message") })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(s.Width(280), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
+			ui.Box().Style(s.Width(120), s.Height(40)).Drag(message{"Hello"}).Children(func() { ui.Text("A message") })
 		})
 	}, 700, 640)
 	tint := func(name string) any {
@@ -610,11 +612,12 @@ func TestSourceListRenameEndsWhenTheFocusLeaves(t *testing.T) {
 	l.Rename = func(_, name string) { renamed = append(renamed, name) }
 	other := ""
 	sections := mailSections()
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			ui.TextInput(c, &other).Label("Other")
-			l.View(c, sections).Grow(1)
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep other in a *ui.Signal and pass it
+			ui.TextInput(&other).Label("Other")
+			l.View(sections).Style(s.Grow(1))
 		})
 	}, 700, 640)
 	l.StartRename("work", "Spam")
@@ -636,16 +639,18 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 	}
 	l := mailList()
 	var other string
-	var selected, muted ui.Color
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		selected, muted = ColorsOf(c.Theme()).SelectedText, c.Theme().TextMuted
-		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
-			ui.TextInput(c, &other).Label("Other")
-			l.View(c, mailSections()).Grow(1)
+	var selected, muted s.Color
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Adapt()
+		selected, muted = ColorsOf(c.Theme()).SelectedText, s.Palette.TextMuted
+		ui.Column().Style(s.Width(280), s.Height(600), s.Align(s.Stretch)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep other in a *ui.Signal and pass it
+			ui.TextInput(&other).Label("Other")
+			l.View(mailSections()).Style(s.Grow(1))
 		})
 	}, 700, 640)
-	colorInTag := func(want ui.Color) bool {
+	colorInTag := func(want s.Color) bool {
 		rect, ok := tt.Find("VIP")
 		if !ok {
 			t.Fatal("missing VIP tag")
@@ -654,7 +659,8 @@ func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
 		for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
 			for x := int(rect.X); x < int(rect.X+rect.W); x++ {
 				p := frame.RGBAAt(x, y)
-				if colorDistance(ui.Color{R: p.R, G: p.G, B: p.B}, want) <= 5 {
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				if colorDistance(s.Color{R: p.R, G: p.G, B: p.B}, want) <= 5 {
 					return true
 				}
 			}
@@ -739,9 +745,9 @@ func TestSourceListBuildsOnlyTheRowsInView(t *testing.T) {
 		},
 	}
 	sections := []SourceSection[int]{{ID: "v", Title: "Vault", Items: items}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(400).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
 	}, 700, 420)
 	tt.Frame()
 	rows = 0
@@ -861,9 +867,9 @@ func TestSourceListMiddleClickSurvivesRowsBuiltAgain(t *testing.T) {
 	selected := 0
 	l.OnSelect = func(string) { selected++ }
 	l.OnMiddleClick = func(item string, _ ui.Modifiers) { clicked = append(clicked, item) }
-	tt := ui.NewTester(func(c *ui.Context) {
-		Adapt(c)
-		ui.Column(c).Width(280).Height(400).AlignItems(ui.Stretch).Children(func() { l.View(c, sections).Grow(1) })
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(s.Width(280), s.Height(400), s.Align(s.Stretch)).Children(func() { l.View(sections).Style(s.Grow(1)) })
 	}, 700, 420)
 	if err := tt.Click("Ideas"); err != nil {
 		t.Fatal(err)

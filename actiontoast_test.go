@@ -10,12 +10,12 @@ import (
 // toastTester shows t once, on the first frame.
 func toastTester(toast ActionToast) *ui.Tester {
 	shown := false
-	return ui.NewTester(func(c *ui.Context) {
+	return ui.NewTester(func() {
 		if !shown {
 			shown = true
-			ShowActionToast(c, toast)
+			ShowActionToast(toast)
 		}
-		TopToasts(c, "Close")
+		TopToasts("Close")
 	}, 800, 400)
 }
 
@@ -76,14 +76,14 @@ func TestActionToastCountsDown(t *testing.T) {
 func TestActionToastEachCallShowsItsOwn(t *testing.T) {
 	expired := 0
 	shown := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		if !shown {
 			shown = true
 			for range 2 {
-				ShowActionToast(c, ActionToast{Title: "Sending", Action: "Undo", Timeout: time.Second, OnExpire: func() { expired++ }})
+				ShowActionToast(ActionToast{Title: "Sending", Action: "Undo", Timeout: time.Second, OnExpire: func() { expired++ }})
 			}
 		}
-		TopToasts(c, "Close")
+		TopToasts("Close")
 	}, 800, 400)
 	tt.Advance(2 * time.Second)
 	if expired != 2 {
@@ -95,12 +95,13 @@ func TestActionToastEachCallShowsItsOwn(t *testing.T) {
 // without an action button in TopToasts, as before.
 func TestPlainToastsKeepTheirLook(t *testing.T) {
 	shown := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		if !shown {
 			shown = true
 			c.ToastAction("Saved", "Open", func() {})
 		}
-		TopToasts(c, "Close")
+		TopToasts("Close")
 	}, 800, 400)
 	if !tt.HasText("Saved") || tt.HasText("Open") {
 		t.Errorf("%q", tt.Texts())
