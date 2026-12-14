@@ -72,7 +72,7 @@ dimensions, `Disabled` or `OnClick` as on `IconButton`, which keeps
 its ghost hairline.
 
 `PrimaryIconButton(icon, label)` is an icon-only primary action on
-`PrimaryButton`'s gradient and foreground. Dimensions, activation, focus and
+`PrimaryButton`'s face: MyGo's primary button, the accent with its text. Dimensions, activation, focus and
 `Disabled` chain as on MyGo's button.
 
 Use `Icon("cpu")` for a processor glyph. The [embedded icon set](docs/design/frostui.md#the-kits-icon-set)

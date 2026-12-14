@@ -449,16 +449,24 @@ Alt+Enter, Shift+Enter).
 ### Source list
 
 `sourcelist.go`: `SourceList[K]` is a sidebar of items in a tree on
-`ui.Outline`, which builds only the rows in view (`ui.Tree` builds every
-item), so 10,000 notes cost what 20 do. `View(func() []SourceSection{…})` draws
+MyGo's `ui.Tree`, a list that builds only the rows in view, so 10,000
+notes cost what 20 do. `View(func() []SourceSection{…})` draws
 `SourceSection`s; `Children` and `Row` describe the tree. A row's identity
 is its section and item, so one mailbox can show under Favorites and under
 its account.
 
-- **Sections** are outline branches marked as list headers: never chosen,
-  pinned while their rows scroll, and a click hides their items. A
-  section's `Tooltip`, when set, is what hovering its header shows, as the
-  rule that chooses its items; empty, the header shows none.
+- **Sections** are the tree's top rows: never chosen, and a click hides
+  their items. They scroll with their rows, as in Mail's sidebar; MyGo's
+  sticky headers need a list's `Header`, which a `Tree` does not take, and
+  the kit reads none of MyGo's private types to get them
+  (`internal/repocheck.TestKitReadsNoFieldByReflection`). A choice that
+  lands on a header moves on: the keys that move along the rows (Up, Down,
+  Home, End, Page Up and Down) pass it to the nearest item the way they
+  went, or the other way at an end, and stay put when there is none; a
+  click on the header, Left from an item at the top of a section, or the
+  section closing leave the choice where it was. A section's `Tooltip`,
+  when set, is what hovering its header shows, as the rule that chooses
+  its items; empty, the header shows none.
 - **Rows** (`SourceRow`): icon, title, `Tag`, `Busy` (spinner), `Alert`
   (warning sign with a tooltip), `Count`, `Dim`, and `Tooltip`, what
   hovering the row shows (the alert's own tooltip shows over its sign).
@@ -474,7 +482,7 @@ its account.
   canceled, with the pointer over the same row, without changing
   selection. The list keeps the press in its own fields, and the row's
   `ObserveInput` tells, by MyGo's hit test, that the release is over it,
-  so a header pinned over the row takes it.
+  so a release over the header above the row clicks nothing.
   `OpenGeneration` identifies changes to the expanded items.
 - **Menus and drops:** `Menu` builds a row's context menu; `DropOn[K, T]`
   makes rows take values of type `T`, highlights a row that accepts, and
@@ -487,8 +495,8 @@ its account.
   with no elements of its own, so the name carries the state: "Inbox, 12",
   or the title and `SourceRow.Spoken`.
 
-The rows use `OutlineState.Prefix` only to take the `OutlineRow`, and call
-its `Arrow` inside their own row, so that the whole width takes menus and
+The tree's `Prefix` is empty: the rows take the `TreeRow` and call its
+`Arrow` inside their own row, so that the whole width takes menus and
 drops, and a header's whole title opens and closes it.
 
 ![The source list example](../images/sourcelist.png)
@@ -674,9 +682,10 @@ changes.
 
 `ui.Theme` has no field for several of the kit's roles, so `ThemeColors`
 holds them: `Chrome` for the bars, rail, console and source lists, `Panel`
-and its gradient (`PanelFrom`, `PanelTo`) for cards, `SelectedFill` and
-`SelectedText` for the selected row, `HoverText`, the primary button's
-gradient and `OnGradient`, `Label`, `TagText`, `Code`, `LineStrong`, and a
+for cards, `SelectedFill` and
+`SelectedText` for the selected row, `HoverText`, the 0.x primary
+gradient and `OnGradient` and the card gradient `PanelFrom` and `PanelTo`
+(kept for apps; the kit no longer draws them), `Label`, `TagText`, `Code`, `LineStrong`, and a
 fill and a line per tone. `ColorsOf(t)` finds them by the theme's `Dark`
 and `Background`, which neither the desktop's preferences nor
 `SoftSelection` change, and by its `Text`, which tells the kit's
@@ -708,11 +717,13 @@ from `brand.go`'s helpers:
   pipeline rows), and the theme's `Radius` 4 (buttons, the brand tile,
   avatars and icon tiles). MyGo's own dialogs keep their own corners.
 - **Faces.** Cards, `Figures` and `DisclosureCard` fill with the panel
-  gradient over a hairline. The primary face (`PrimaryButton`,
+  color over a hairline. The primary face (`PrimaryButton`,
   `PrimaryIconButton`, `LabeledButton` with `primary`, the action of a
-  confirmation and of `CodeDialog`, the brand tile, the About and hero
-  logos) is the brand gradient with `OnGradient`. `PrimaryIconButton(
-  icon, label)` draws only an icon on that face. MyGo still handles sizing,
+  confirmation and of `CodeDialog`) is MyGo's `PrimaryButton`: the accent
+  with `AccentText`, and MyGo's own hover and pressed faces. The kit no
+  longer paints the 0.x brand gradient over it, which would need hover
+  and pressed faces of its own (ADR-0022). `PrimaryIconButton(icon, label)` draws only an icon on that
+  face. MyGo still handles sizing,
   activation, focus and disabled semantics. Disabled primary
   buttons show their face and content at half opacity. `IconButton`,
   non-primary `LabeledButton` and the compact palette button are ghosts:
@@ -936,7 +947,10 @@ on `Console`, `Jobs`, `Waker` and `CommandTable`, and `Console.SetPost`.
 results and parameters (`ToneColor`, `ToneFill`, `ToneLine`,
 `ThemeColors.Fill` and `Line`, `ColorPill`, `DotPill`) are `style.Color`,
 and `Adapt()` returns the `*ui.Theme`. `testdata/api.txt` has every
-signature.
+signature. Seen, not in a signature: source list section headers scroll
+with their rows; primary buttons and cards take MyGo's accent face and the
+flat panel color instead of the brand gradient; every pane divider reads
+"Divider" and steps 10 DIPs.
 
 2026-12-07: the [suite desktop service](suite.md#desktop-integration) adds
 `Role.FileDrop`, `Options.LaunchIDs`, `Options.Scheme` and `Desktop.SetScheme`

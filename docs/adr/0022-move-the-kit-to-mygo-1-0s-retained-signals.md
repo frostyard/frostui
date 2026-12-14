@@ -67,6 +67,11 @@ contrast would suffer.
   `ScrollState` outside it (`.TrackScroll`).
 - A watch made in a click handler leaks; the repo guard catches the kit's
   own, apps need the same care.
+- The brand gradient goes from primary buttons and cards: they take
+  MyGo's `PrimaryButton` (the accent, `AccentText`, MyGo's hover and
+  pressed faces) and the flat panel color. A gradient over MyGo's face
+  would need hover and pressed faces of its own, the kind of layer this
+  move drops. `ThemeColors` keeps the gradient fields for apps.
 - The run-time dependencies change: GTK 4.14 or later and Pango instead of
   GTK 3, and no `libayatana-appindicator3`. Vulkan is optional.
 
@@ -77,10 +82,15 @@ contrast would suffer.
 - **A named divider.** MyGo's splitter reads "Divider" to assistive
   technology whatever the pane; the 0.x divider named its pane. Its step
   (10 DIPs) and minimum (40 DIPs) are MyGo's, no longer 16 DIPs.
-- **Tree headers.** `ui.Tree` takes no header row, so the source list
-  makes its section headers unselectable through MyGo's `List` internals
-  found by reflection. A MyGo bump that changes them breaks it; an
-  upstream `Tree` header would replace it.
+- **Sticky tree headers.** `ui.Tree` takes no `Header`, and its rows are
+  of a private MyGo type, so the source list's section headers are plain
+  top rows that scroll with their items, as in Mail's sidebar. The list
+  keeps them from being chosen with public API only: a `Watch` on the
+  choice and an `OnKey` that notes which key moved it. The kit reads no
+  private field (`TestKitReadsNoFieldByReflection`). `ui.Sidebar` was the
+  other public way and was not taken: its items are flat, with no nested
+  folders, Left and Right, drag, rename or context menus, and it builds
+  every row.
 - **A shortcut that steps aside.** MyGo's conditional shortcut is not
   exported. A key the command table binds, which no command runs in the
   focused place, is taken and does nothing, unless the focused element
