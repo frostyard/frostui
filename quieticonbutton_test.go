@@ -71,9 +71,10 @@ func TestQuietIconButton(t *testing.T) {
 						want = want.Alpha(0.5).Over(bg)
 					}
 					ink, distance := s.Color{}, 1000
+					img := tt.Image()
 					for y := b.Y + b.H/2 - 7; y < b.Y+b.H/2+7; y++ {
 						for x := b.X + b.W/2 - 7; x < b.X+b.W/2+7; x++ {
-							p := pixel(tt, x, y)
+							p := pixelAt(img, x, y)
 							if d := colorDistance(p, want); d < distance {
 								ink, distance = p, d
 							}

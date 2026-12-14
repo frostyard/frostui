@@ -77,12 +77,13 @@ func TestPrimaryIconButton(t *testing.T) {
 				restFace := checkFace("rest", s.Color{})
 				// Every pixel outside the central icon matches a blank PrimaryButton:
 				// no visible label, border or alternative fill can hide behind semantics.
+				img := tt.Image()
 				for y := float32(0); y < b.H; y++ {
 					for x := float32(0); x < b.W; x++ {
 						if x >= b.W/2-10 && x < b.W/2+10 && y >= b.H/2-10 && y < b.H/2+10 {
 							continue
 						}
-						if colorDistance(pixel(tt, b.X+x, b.Y+y), pixel(tt, ref.Bounds.X+x, ref.Bounds.Y+y)) > 2 {
+						if colorDistance(pixelAt(img, b.X+x, b.Y+y), pixelAt(img, ref.Bounds.X+x, ref.Bounds.Y+y)) > 2 {
 							t.Fatalf("icon-only face differs from blank PrimaryButton at (%v,%v)", x, y)
 						}
 					}
@@ -90,9 +91,10 @@ func TestPrimaryIconButton(t *testing.T) {
 				checkInk := func(r ui.Rect, want s.Color) s.Color {
 					t.Helper()
 					ink, distance := s.Color{}, 1000
+					img := tt.Image()
 					for y := r.Y + r.H/2 - 7; y < r.Y+r.H/2+7; y++ {
 						for x := r.X + r.W/2 - 7; x < r.X+r.W/2+7; x++ {
-							p := pixel(tt, x, y)
+							p := pixelAt(img, x, y)
 							if d := colorDistance(p, want); d < distance {
 								ink, distance = p, d
 							}
