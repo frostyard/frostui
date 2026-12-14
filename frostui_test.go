@@ -446,9 +446,11 @@ func TestPaletteRunsTheChosenCommand(t *testing.T) {
 	}
 	view := func() {
 		s.View(Frame{
-			Nav:      []NavSection{{Title: "System", Items: []NavItem{{ID: "overview", Title: "Overview", Icon: "view-grid"}}}},
+			Nav: func() []NavSection {
+				return []NavSection{{Title: "System", Items: []NavItem{{ID: "overview", Title: "Overview", Icon: "view-grid"}}}}
+			},
 			Content:  func() { Title("Page") },
-			Commands: cmds,
+			Commands: func() []Command { return cmds },
 		})
 	}
 	tt := ui.NewTester(view, 1280, 800)
@@ -461,7 +463,7 @@ func TestPaletteRunsTheChosenCommand(t *testing.T) {
 	if err := tt.Click("Disabled thing"); err != nil {
 		t.Fatal(err)
 	}
-	if ran != "" || !s.Palette.Open {
+	if ran != "" || !s.Palette.Showing() {
 		t.Fatalf("a disabled command ran (%q) or closed the palette", ran)
 	}
 	if err := tt.Click("Update everything"); err != nil {
@@ -476,19 +478,23 @@ func TestPaletteRunsTheChosenCommand(t *testing.T) {
 func TestShellShowsRailStatusAndConsole(t *testing.T) {
 	var s Shell
 	s.Brand = Brand{Name: "Example", Tagline: "A frostui command center"}
-	s.Selected = "overview"
+	s.Select("overview")
 	con := NewConsole(32)
 	con.Add(LevelCommand, "brew", "brew outdated --json=v2")
 	clicked := false
 	view := func() {
 		s.View(Frame{
-			Nav: []NavSection{{Title: "System", Items: []NavItem{
-				{ID: "overview", Title: "Overview", Icon: "view-grid"},
-				{ID: "updates", Title: "Updates", Icon: "software-update-available", Badge: "12", BadgeTone: Accent},
-			}}},
-			Content:     func() { Title(s.Selected) },
-			Status:      []StatusItem{{Text: "Example 2026.11.05", Progress: -1}},
-			StatusEnd:   []StatusItem{{Text: "12 updates", Progress: -1, OnClick: func() { clicked = true }}},
+			Nav: func() []NavSection {
+				return []NavSection{{Title: "System", Items: []NavItem{
+					{ID: "overview", Title: "Overview", Icon: "view-grid"},
+					{ID: "updates", Title: "Updates", Icon: "software-update-available", Badge: "12", BadgeTone: Accent},
+				}}}
+			},
+			Content: func() { Title(s.Selected()) },
+			Status:  func() []StatusItem { return []StatusItem{{Text: "Example 2026.11.05", Progress: -1}} },
+			StatusEnd: func() []StatusItem {
+				return []StatusItem{{Text: "12 updates", Progress: -1, OnClick: func() { clicked = true }}}
+			},
 			ConsoleData: con,
 		})
 	}
@@ -501,8 +507,8 @@ func TestShellShowsRailStatusAndConsole(t *testing.T) {
 	if err := tt.Click("Updates"); err != nil {
 		t.Fatal(err)
 	}
-	if s.Selected != "updates" {
-		t.Errorf("Selected = %q after clicking Updates", s.Selected)
+	if s.Selected() != "updates" {
+		t.Errorf("Selected = %q after clicking Updates", s.Selected())
 	}
 	if err := tt.Click("12 updates"); err != nil {
 		t.Fatal(err)
@@ -513,7 +519,7 @@ func TestShellShowsRailStatusAndConsole(t *testing.T) {
 	if err := tt.Click("Show or hide the console (Ctrl J)"); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Console.Open || !tt.HasText("$ brew outdated --json=v2") {
+	if !s.Console.IsOpen() || !tt.HasText("$ brew outdated --json=v2") {
 		t.Errorf("console did not open with its line: %q", tt.Texts())
 	}
 }
@@ -522,7 +528,6 @@ func TestLabeledButtonBuildsOneButton(t *testing.T) {
 	clicks := 0
 	tt := ui.NewTester(func() {
 		ui.Row().Children(func() {
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			LabeledButton("view-refresh", "Check now", true).OnClick(func() {
 				clicks++
 			})
@@ -656,10 +661,10 @@ func TestProgressSetIsCoalesced(t *testing.T) {
 
 func TestPaletteCommandShowsInTheNextFrame(t *testing.T) {
 	var s Shell
-	page := "overview"
-	cmds := []Command{{ID: "go", Title: "Go to Updates", Group: "Go to", Run: func() { page = "updates" }}}
+	page := ui.NewSignal("overview")
+	cmds := []Command{{ID: "go", Title: "Go to Updates", Group: "Go to", Run: func() { page.Set("updates") }}}
 	tt := ui.NewTester(func() {
-		s.View(Frame{Content: func() { Title("Page " + page) }, Commands: cmds})
+		s.View(Frame{Content: func() { ui.Dynamic(func() { Title("Page " + page.Get()) }) }, Commands: func() []Command { return cmds }})
 	}, 1280, 800)
 	if err := tt.Click("Search or run a command"); err != nil {
 		t.Fatal(err)
@@ -693,6 +698,12 @@ func paletteTint(tt *ui.Tester, title string) color.RGBA {
 	return tt.Image().RGBAAt(int(r.X+r.W)-2, int(r.Y+r.H/2))
 }
 
+// paletteChosen returns the ID of the palette's chosen row.
+func paletteChosen(p *Palette) string {
+	p.init()
+	return p.sel.Peek()[1]
+}
+
 func longPalette(ran *string) []Command {
 	var cmds []Command
 	for i := range 40 {
@@ -707,14 +718,14 @@ func TestPaletteReopensAtTheFirstCommand(t *testing.T) {
 	ran := ""
 	cmds := longPalette(&ran)
 	tt := ui.NewTester(func() {
-		s.View(Frame{Content: func() { Title("Page") }, Commands: cmds})
+		s.View(Frame{Content: func() { Title("Page") }, Commands: func() []Command { return cmds }})
 	}, 1280, 800)
 	open := func() {
 		t.Helper()
 		if err := tt.Click("Search or run a command"); err != nil {
 			t.Fatal(err)
 		}
-		if !s.Palette.Open {
+		if !s.Palette.Showing() {
 			t.Fatal("the palette did not open")
 		}
 	}
@@ -722,17 +733,17 @@ func TestPaletteReopensAtTheFirstCommand(t *testing.T) {
 	for range 35 {
 		tt.Key(0, ui.KeyDown)
 	}
-	if s.Palette.Selected != 35 || !paletteShows(tt, "Command 35") || paletteShows(tt, "Command 00") {
-		t.Fatalf("Down 35 times: selected %d, shows 35 %v, shows 00 %v", s.Palette.Selected,
+	if paletteChosen(&s.Palette) != "c35" || !paletteShows(tt, "Command 35") || paletteShows(tt, "Command 00") {
+		t.Fatalf("Down 35 times: selected %q, shows 35 %v, shows 00 %v", paletteChosen(&s.Palette),
 			paletteShows(tt, "Command 35"), paletteShows(tt, "Command 00"))
 	}
 	tt.Key(0, ui.KeyEscape)
-	if s.Palette.Open {
+	if s.Palette.Showing() {
 		t.Fatal("Escape did not close the palette")
 	}
 	open()
-	if s.Palette.Selected != 0 {
-		t.Errorf("reopened with %d selected, want 0", s.Palette.Selected)
+	if paletteChosen(&s.Palette) != "c00" {
+		t.Errorf("reopened with %q selected, want c00", paletteChosen(&s.Palette))
 	}
 	if !paletteShows(tt, "Command 00") {
 		t.Fatalf("the reopened palette kept its old scroll: the first command, which Enter runs, is off screen: %q", tt.Texts())
@@ -752,7 +763,7 @@ func TestPaletteQueryStartsAtTheFirstMatch(t *testing.T) {
 	ran := ""
 	cmds := longPalette(&ran)
 	tt := ui.NewTester(func() {
-		s.View(Frame{Content: func() { Title("Page") }, Commands: cmds})
+		s.View(Frame{Content: func() { Title("Page") }, Commands: func() []Command { return cmds }})
 	}, 1280, 800)
 	if err := tt.Click("Search or run a command"); err != nil {
 		t.Fatal(err)
@@ -765,8 +776,8 @@ func TestPaletteQueryStartsAtTheFirstMatch(t *testing.T) {
 	}
 	tt.Type("Command") // every command still matches, in its order
 	tt.Frame()
-	if s.Palette.Selected != 0 {
-		t.Errorf("a new query left %d selected, want 0", s.Palette.Selected)
+	if paletteChosen(&s.Palette) != "c00" {
+		t.Errorf("a new query left %q selected, want c00", paletteChosen(&s.Palette))
 	}
 	if !paletteShows(tt, "Command 00") {
 		t.Fatalf("a new query kept the old scroll: the first match, which Enter runs, is off screen: %q", tt.Texts())

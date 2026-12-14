@@ -30,13 +30,7 @@ func TestCardsHeadersAndStates(t *testing.T) {
 				Problem("brew outdated failed: exit 1")
 				Empty("object-select", "Up to date", "Nothing waits.")
 			})
-			a, x := Banner(Warning, "changes-prevent", "A tap is not trusted.", "Trust tap", true)
-			if a {
-				acted++
-			}
-			if x {
-				closed++
-			}
+			Banner(Warning, "changes-prevent", "A tap is not trusted.", "Trust tap", func() { acted++ }, func() { closed++ })
 			Figures([]Figure{
 				{Label: "Updates", Value: "12", Note: "across 5 sources", Tone: Accent, OnClick: func() { figure++ }},
 				{Label: "Free space", Value: "288 GB"},
@@ -71,12 +65,8 @@ func TestChartsAndGauges(t *testing.T) {
 				return s.Label + " part"
 			})
 			SegmentBar("Nothing", 0, nil, nil)
-			if ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false) {
-				clicks++
-			}
-			if ToggleTile("application-x-addon", "Incus", "Working…", false, true) {
-				clicks += 10
-			}
+			ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false, func() { clicks++ })
+			ToggleTile("application-x-addon", "Incus", "Working…", false, true, func() { clicks += 10 })
 		})
 	}, 900, 1000, ui.TesterOptions{Dark: true})
 	hasAll(t, tt, "CPU 12%", "288 GB", "free", "Home part", "Docker", "Incus")
@@ -128,6 +118,7 @@ func TestJobCardShowsTheBatch(t *testing.T) {
 	tt.Frame()
 	hasAll(t, tt, "Updating Firefox", "Job 1 of 2")
 	q.Current().Status = "Downloading 3 of 5"
+	q.changed() // a field write bumps no signal; Progress.Set does this
 	tt.Frame()
 	hasAll(t, tt, "Downloading 3 of 5")
 }
@@ -144,8 +135,8 @@ func TestDialogsShowShortcutsAndAbout(t *testing.T) {
 	}))
 	tt.Frame()
 	hasAll(t, tt, "Keyboard shortcuts", "Navigation", "Go to Updates", "Alt", "2", "General", "Quit")
-	if err := tt.Click("Close"); err != nil || info.Open {
-		t.Errorf("close: %v, open %v", err, info.Open)
+	if err := tt.Click("Close"); err != nil || info.Showing() {
+		t.Errorf("close: %v, open %v", err, info.Showing())
 	}
 	info.Show("About Example", AboutBody(About{
 		Name: "Example", Version: "v0.12.0", Summary: "A frostui command center.", Logo: "computer",
@@ -174,9 +165,7 @@ func TestSetAppIDNamesTheProgram(t *testing.T) {
 func TestPipelineTakesTheCallersName(t *testing.T) {
 	stages := []Stage{{Title: "Inbox", Icon: "mail-unread", Steps: []Step{{Title: "Fetch", State: StepRunning}}}}
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): Pipeline no longer takes a context: give the key to the element it makes with .Key
 		Pipeline(stages)
-		// TODO(mygo 1.0): Pipeline no longer takes a context: give the key to the element it makes with .Key
 		Pipeline(stages).Label("Sync run")
 	}, 900, 400)
 	for _, name := range []string{"Pipeline", "Sync run"} {

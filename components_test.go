@@ -98,10 +98,10 @@ func TestPillsShowTheirText(t *testing.T) {
 }
 
 func TestPillTabsChooseATab(t *testing.T) {
-	sel := 0
+	sel := ui.NewSignal(0)
 	tabs := []Tab{{Title: "Installed", Icon: "package-x-generic"}, {Title: "Bundles", Icon: "view-list-bullet"}}
 	tt := ui.NewTester(func() {
-		ui.Row().Children(func() { PillTabs(&sel, tabs) })
+		ui.Row().Children(func() { PillTabs(sel, tabs) })
 	}, 400, 100)
 	if _, ok := tt.AccessByRole(ui.RoleTab, "Bundles"); !ok {
 		t.Fatalf("no Bundles tab: %q", tt.Texts())
@@ -109,8 +109,8 @@ func TestPillTabsChooseATab(t *testing.T) {
 	if err := tt.Click("Bundles"); err != nil {
 		t.Fatal(err)
 	}
-	if sel != 1 {
-		t.Errorf("selected = %d after clicking Bundles", sel)
+	if sel.Peek() != 1 {
+		t.Errorf("selected = %d after clicking Bundles", sel.Peek())
 	}
 }
 
@@ -188,7 +188,7 @@ func TestJobStatusShowsEachState(t *testing.T) {
 				}
 			}
 			if tc.access != "" {
-				if _, ok := tt.Access(tc.access); !ok {
+				if _, ok := tt.AccessNamed(tc.access); !ok {
 					t.Errorf("nothing is named %q: %q", tc.access, tt.Texts())
 				}
 			}
@@ -220,7 +220,6 @@ func TestCommandRowRunsItsAction(t *testing.T) {
 			Icon: "user-trash", Title: "Clean up Homebrew", Command: "brew cleanup --prune=all", Admin: true,
 			Status: func() { JobStatus(RowStatus{State: StepDone, Text: "Cleaned"}) },
 			Action: func() {
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button("Clean").Label("Clean: Clean up Homebrew").OnClick(func() {
 					clicks++
 				})
@@ -251,15 +250,12 @@ func TestStepTileShowsItsValue(t *testing.T) {
 }
 
 func TestSwitchRowReportsAChange(t *testing.T) {
-	model, changes := false, 0
+	model, changes := ui.NewSignal(false), 0
 	tt := ui.NewTester(func() {
-		on := model
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if SwitchRow("Send problem reports", "Off: nothing is sent", &on).Changed() {
-			model = on
+		SwitchRow("Send problem reports", "Off: nothing is sent", model).OnChange(func() {
 			changes++
-		}
-		SwitchRow("Plain", "", new(bool))
+		})
+		SwitchRow("Plain", "", ui.NewSignal(false))
 	}, 400, 120)
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "Send problem reports")
 	if !ok || sw.Checked {
@@ -268,23 +264,21 @@ func TestSwitchRowReportsAChange(t *testing.T) {
 	if !tt.HasText("Off: nothing is sent") || !tt.HasText("Plain") {
 		t.Errorf("texts %q", tt.Texts())
 	}
-	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
-	if !model || changes != 1 {
-		t.Errorf("model %v after %d changes", model, changes)
+	tt.ClickAt(sw.Bounds.Center())
+	if !model.Peek() || changes != 1 {
+		t.Errorf("model %v after %d changes", model.Peek(), changes)
 	}
 }
 
 func TestDisclosureCardOpensInTheFrameOfTheClick(t *testing.T) {
-	open, toggles := false, 0
+	open, toggles := ui.NewSignal(false), 0
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): DisclosureCard no longer takes a context: give the key to the element it makes with .Key
-		if DisclosureCard(&open, Disclosure{
+		DisclosureCard(open, Disclosure{
 			Icon: "dialog-warning", Title: "Disk almost full", Subtitle: "sda1 · today",
 			Trailing: func() { Pill("3×", Warning) },
 			Body:     func() { Body("Free some space") },
-		}) {
-			toggles++
-		}
+			OnToggle: func(bool) { toggles++ },
+		})
 	}, 600, 300)
 	if tt.HasText("Free some space") || !tt.HasText("3×") {
 		t.Fatalf("closed card: %q", tt.Texts())
@@ -292,10 +286,10 @@ func TestDisclosureCardOpensInTheFrameOfTheClick(t *testing.T) {
 	if err := tt.Click("Disk almost full"); err != nil {
 		t.Fatal(err)
 	}
-	if !open || toggles != 1 || !tt.HasText("Free some space") {
-		t.Errorf("open %v, toggles %d, texts %q", open, toggles, tt.Texts())
+	if !open.Peek() || toggles != 1 || !tt.HasText("Free some space") {
+		t.Errorf("open %v, toggles %d, texts %q", open.Peek(), toggles, tt.Texts())
 	}
-	if head, ok := tt.Access("Disk almost full"); !ok || !head.Expanded {
+	if head, ok := tt.AccessNamed("Disk almost full"); !ok || !head.Expanded {
 		t.Errorf("head %+v", head)
 	}
 }
@@ -311,7 +305,7 @@ func TestTileGridWraps(t *testing.T) {
 	}, 400, 200)
 	var at []ui.Rect
 	for _, name := range names {
-		info, ok := tt.Access(name)
+		info, ok := tt.AccessNamed(name)
 		if !ok {
 			t.Fatalf("no %s tile", name)
 		}
@@ -323,20 +317,10 @@ func TestTileGridWraps(t *testing.T) {
 }
 
 func TestCodeDialogReportsActionAndCancel(t *testing.T) {
-	open, acted, canceled := true, 0, 0
+	report := &CodeText{Title: "Report this problem?", Summary: "This is the exact report.", Text: "kind: crash\n  code: 1", Action: "Send"}
+	shown, acted, canceled := ui.NewSignal(report), 0, 0
 	tt := ui.NewTester(func() {
-		if !open {
-			return
-		}
-		a, x := CodeDialog("Report this problem?", "This is the exact report.", "kind: crash\n  code: 1", "Send")
-		if a {
-			acted++
-			open = false
-		}
-		if x {
-			canceled++
-			open = false
-		}
+		CodeDialog(shown, func(*CodeText) { acted++ }, func(*CodeText) { canceled++ })
 	}, 900, 700)
 	if !tt.HasText("Report this problem?") || !tt.HasText("This is the exact report.") {
 		t.Fatalf("dialog: %q", tt.Texts())
@@ -344,14 +328,14 @@ func TestCodeDialogReportsActionAndCancel(t *testing.T) {
 	if err := tt.Click("Send"); err != nil {
 		t.Fatal(err)
 	}
-	if acted != 1 || canceled != 0 || open {
-		t.Errorf("acted %d canceled %d open %v", acted, canceled, open)
+	if acted != 1 || canceled != 0 || shown.Peek() != nil {
+		t.Errorf("acted %d canceled %d open %v", acted, canceled, shown.Peek() != nil)
 	}
-	open = true
+	shown.Set(report)
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if canceled != 1 || open {
-		t.Errorf("Escape: canceled %d, open %v", canceled, open)
+	if canceled != 1 || shown.Peek() != nil {
+		t.Errorf("Escape: canceled %d, open %v", canceled, shown.Peek() != nil)
 	}
 }
 
@@ -417,7 +401,7 @@ func abs(v int) int {
 // pixel is the color of the frame at x, y.
 func pixel(tt *ui.Tester, x, y float32) mygostyle.Color {
 	p := tt.Image().RGBAAt(int(x), int(y))
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	// A literal: it is only compared, never given to a style attribute.
 	return mygostyle.Color{R: p.R, G: p.G, B: p.B, A: p.A}
 }
 
@@ -428,51 +412,46 @@ func faceEnds(tt *ui.Tester, b ui.Rect) (lead, trail mygostyle.Color) {
 	return pixel(tt, b.X+4, y), pixel(tt, b.X+b.W-5, y)
 }
 
-// onBrandGradient reports why the face of b is not the brand gradient
-// from k.GradientFrom to k.GradientTo at 135 degrees, or "" when it is:
-// its leading edge nearer GradientFrom, its trailing edge nearer
-// GradientTo, and the two far apart.
-func onBrandGradient(tt *ui.Tester, k ThemeColors, b ui.Rect) string {
+// onAccentFace reports why the face of b is not MyGo's primary face, the
+// theme's accent from edge to edge, or "" when it is. The brand gradient
+// the kit drew before MyGo 1.0 is gone (ADR-0011's layer on top of MyGo).
+func onAccentFace(tt *ui.Tester, th *ui.Theme, b ui.Rect) string {
 	lead, trail := faceEnds(tt, b)
 	switch {
-	case colorDistance(lead, k.GradientFrom) >= colorDistance(lead, k.GradientTo):
-		return fmt.Sprintf("leading edge %v is not nearer %v than %v", lead, k.GradientFrom, k.GradientTo)
-	case colorDistance(trail, k.GradientTo) >= colorDistance(trail, k.GradientFrom):
-		return fmt.Sprintf("trailing edge %v is not nearer %v than %v", trail, k.GradientTo, k.GradientFrom)
-	case colorDistance(lead, trail) < 24:
-		return fmt.Sprintf("edges %v and %v are too close for a gradient", lead, trail)
+	case colorDistance(lead, th.Accent) > 6:
+		return fmt.Sprintf("leading edge %v is not the accent %v", lead, th.Accent)
+	case colorDistance(trail, th.Accent) > 6:
+		return fmt.Sprintf("trailing edge %v is not the accent %v", trail, th.Accent)
 	}
 	return ""
 }
 
-// darkest is the pixel of r with the lowest luminance: a label's ink.
-func darkest(tt *ui.Tester, r ui.Rect) mygostyle.Color {
-	best, lum := mygostyle.Color{}, 2.0
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			if p := pixel(tt, x, y); luminance(p) < lum {
-				best, lum = p, luminance(p)
+// labelInk is the pixel of b, inside its border and its corners, farthest from
+// its face: a label's ink, light on a dark face or dark on a light one.
+func labelInk(tt *ui.Tester, b ui.Rect, face mygostyle.Color) mygostyle.Color {
+	best, far := face, -1
+	for y := b.Y + 4; y < b.Y+b.H-4; y++ {
+		for x := b.X + 4; x < b.X+b.W-4; x++ {
+			if p := pixel(tt, x, y); colorDistance(p, face) > far {
+				best, far = p, colorDistance(p, face)
 			}
 		}
 	}
 	return best
 }
 
-// TestPrimaryButtonDrawsTheBrandFace draws PrimaryButton, enabled and
-// disabled, in the dark and the light Frostyard theme. Its face is the
-// brand gradient and its label is in the on-gradient text, which in the
-// light theme differs from the accent's text MyGo's PrimaryButton uses.
+// TestPrimaryButtonDrawsTheAccentFace draws PrimaryButton, enabled and
+// disabled, in the dark and the light Frostyard theme. Its face is MyGo's
+// primary face, the accent, and its label is in the accent's text.
 // Disabled, face and label show at half their opacity over the window,
 // and a click on it reports nothing.
-func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
+func TestPrimaryButtonDrawsTheAccentFace(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		var th *ui.Theme
 		clicks := 0
 		tt := ui.NewTesterWith(func() {
 			th = Adapt()
-			// TODO(mygo 1.0): .Background(th.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(th.Background), mygostyle.Padding(20), mygostyle.Gap(20), mygostyle.Align(mygostyle.Start)).Children(func() {
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				PrimaryButton("Save changes").Style(mygostyle.Width(180)).OnClick(func() {
 					clicks++
 				})
@@ -482,13 +461,12 @@ func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
 			})
 		}, 400, 200, ui.TesterOptions{Dark: dark})
 		tt.Frame()
-		k := ColorsOf(th)
 		on, ok := tt.AccessByRole(ui.RoleButton, "Save changes")
 		off, ok2 := tt.AccessByRole(ui.RoleButton, "Apply update")
 		if !ok || !ok2 {
 			t.Fatalf("dark=%v: buttons missing: %q", dark, tt.Texts())
 		}
-		if why := onBrandGradient(tt, k, on.Bounds); why != "" {
+		if why := onAccentFace(tt, th, on.Bounds); why != "" {
 			t.Errorf("dark=%v: enabled face: %s", dark, why)
 		}
 		// Disabled: each point of the face is half the enabled face's
@@ -508,16 +486,14 @@ func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
 		if runtime.GOOS == "js" {
 			t.Logf("dark=%v: js/wasm paints no glyphs: no label ink to check", dark)
 		} else {
-			label, _ := tt.Find("Save changes")
-			ink := darkest(tt, label)
-			if colorDistance(ink, k.OnGradient) > 48 {
-				t.Errorf("dark=%v: label ink %v, want the on-gradient text %v", dark, ink, k.OnGradient)
+			ink := labelInk(tt, on.Bounds, onLead)
+			if colorDistance(ink, th.AccentText) > 48 {
+				t.Errorf("dark=%v: label ink %v, want the accent's text %v", dark, ink, th.AccentText)
 			}
 			// MyGo dims each paint of a disabled element: the label is
-			// half its ink over the dimmed face beside it.
-			offLabel, _ := tt.Find("Apply update")
-			offInk := darkest(tt, offLabel)
-			offFace := pixel(tt, offLabel.X-3, offLabel.Y+offLabel.H/2)
+			// half its ink over the dimmed face around it.
+			offFace := offLead
+			offInk := labelInk(tt, off.Bounds, offFace)
 			if want := ink.Alpha(0.5).Over(offFace); colorDistance(offInk, want) > 24 || colorDistance(offInk, ink) < 12 {
 				t.Errorf("dark=%v: disabled label ink %v, want near %v (half of %v over the dimmed face %v)", dark, offInk, want, ink, offFace)
 			}
@@ -535,7 +511,7 @@ func TestPrimaryButtonDrawsTheBrandFace(t *testing.T) {
 
 // TestDialogActionsUseThePrimaryButton draws the kit's dialogs in the
 // Frostyard theme: the action of a confirmation and of CodeDialog is on
-// the brand gradient, and a destructive confirmation's is not.
+// the accent, MyGo's primary face, and a destructive confirmation's is not.
 func TestDialogActionsUseThePrimaryButton(t *testing.T) {
 	for _, tc := range []struct {
 		name, action string
@@ -553,7 +529,7 @@ func TestDialogActionsUseThePrimaryButton(t *testing.T) {
 			d.View()
 		}},
 		{"code dialog", "Send", true, func() {
-			CodeDialog("Report this problem?", "", "kind: crash", "Send")
+			CodeDialog(ui.NewSignal(&CodeText{Title: "Report this problem?", Text: "kind: crash", Action: "Send"}), nil, nil)
 		}},
 	} {
 		var th *ui.Theme
@@ -566,12 +542,12 @@ func TestDialogActionsUseThePrimaryButton(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no %s button: %q", tc.name, tc.action, tt.Texts())
 		}
-		why := onBrandGradient(tt, ColorsOf(th), b.Bounds)
+		why := onAccentFace(tt, th, b.Bounds)
 		if tc.brand && why != "" {
 			t.Errorf("%s: action face: %s", tc.name, why)
 		}
 		if !tc.brand && why == "" {
-			t.Errorf("%s: the action is on the brand gradient, want the danger fill", tc.name)
+			t.Errorf("%s: the action is on the accent, want the danger fill", tc.name)
 		}
 	}
 }

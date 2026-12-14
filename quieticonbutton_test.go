@@ -26,9 +26,7 @@ func TestQuietIconButton(t *testing.T) {
 				clicks := 0
 				tt := ui.NewTesterWith(func() {
 					th = Adapt()
-					// TODO(mygo 1.0): .Background(th.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(th.Background), s.Padding(20), s.Gap(20), s.Align(s.Start)).Children(func() {
-						// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						QuietIconButton("window-close", "Copy item").Style(s.Width(72), s.Height(44)).OnClick(func() {
 							clicks++
 						})
@@ -95,8 +93,8 @@ func TestQuietIconButton(t *testing.T) {
 					}
 				}
 				checkInk("rest", face(b), false)
-				x, y := b.X+b.W/2, b.Y+b.H/2
-				tt.Move(x, y)
+				at := ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2}
+				tt.MoveTo(at)
 				assertColor("hover", face(b), th.SurfaceHover)
 				if colorDistance(face(b), th.Background) < 5 {
 					t.Error("hover has no visible treatment")
@@ -116,17 +114,17 @@ func TestQuietIconButton(t *testing.T) {
 				if labelCount() <= beforeTooltip {
 					t.Error("required label not used as tooltip")
 				}
-				tt.Press(x, y)
+				tt.Press(at, 0)
 				assertColor("pressed", face(b), th.SurfacePressed)
 				if colorDistance(face(b), th.SurfaceHover) < 5 {
 					t.Error("press does not differ visibly from hover")
 				}
 				checkInk("pressed", face(b), false)
-				tt.Release(x, y)
+				tt.Release(at)
 				if clicks != 1 {
 					t.Errorf("pointer activation: clicks=%d", clicks)
 				}
-				tt.Move(220, 220)
+				tt.MoveTo(ui.Point{X: 220, Y: 220})
 				tt.Key(0, ui.KeyTab) // Pointer focus is not keyboard focus; cycle back.
 				tt.Key(0, ui.KeyTab)
 				if !tt.Focused("Copy item") {
@@ -139,11 +137,11 @@ func TestQuietIconButton(t *testing.T) {
 				if clicks != 3 {
 					t.Errorf("Enter and Space activation: clicks=%d, want 3", clicks)
 				}
-				tt.Move(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.MoveTo(off.Bounds.Center())
 				assertColor("disabled hover face", face(off.Bounds), th.Background)
-				tt.Press(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.Press(off.Bounds.Center(), 0)
 				assertColor("disabled pressed face", face(off.Bounds), th.Background)
-				tt.Release(off.Bounds.X+off.Bounds.W/2, off.Bounds.Y+off.Bounds.H/2)
+				tt.Release(off.Bounds.Center())
 				if clicks != 3 {
 					t.Errorf("disabled activation: clicks=%d", clicks)
 				}
