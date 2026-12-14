@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "consoleview.go (ConsoleView header)",
+  "correction": "Keep every console control visible and clickable in the narrowest supported window, with larger text, by laying the header out in a title row and a wrapping filter row.",
+  "evidence": "frostyard/frostui#293 and #299, review of ChairLift on the MyGo 1.0 stack at 7953e1a: in a 1040 DIP window Pause started at x=1087 with no visible bounds, and at 1280 Close did not show, as title, subtitle, level toggles, the 200 DIP filter and five buttons shared one row. Fixed in part 14 of the stack.",
+  "promoted_to": "consoleview_test.go"
+}

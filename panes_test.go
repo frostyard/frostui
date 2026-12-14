@@ -2,6 +2,7 @@ package frostui
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/style"
@@ -389,5 +390,51 @@ func TestPanesFollowAPaneThatChangesUnderItsID(t *testing.T) {
 	}
 	if !tt.HasText("side body") {
 		t.Errorf("the other pane is gone: %q", tt.Texts())
+	}
+}
+
+// A change to one pane leaves the others as they were: a long list in one
+// keeps its place when only another pane is renamed.
+func TestPanesKeepAListsPlaceWhenAnotherPaneChanges(t *testing.T) {
+	var p Panes
+	name := ui.NewSignal("Inbox")
+	msgs := make([]string, 150)
+	for i := range msgs {
+		msgs[i] = fmt.Sprintf("Message %03d", i)
+	}
+	var list *ui.ListElement[string, string]
+	made := 0
+	tt := ui.NewTester(func() {
+		p.View(func() []Pane {
+			reader := name.Get() + " reader"
+			return []Pane{
+				{ID: "list", Label: "Messages", Width: 300, Min: 200, Content: func() {
+					made++
+					list = ui.List(msgs, func(m string) string { return m }, func(m string, _ ui.ListRow) {
+						ui.Text(m)
+					}).Style(style.Grow(1), style.MinHeight(0))
+				}},
+				{ID: "read", Label: reader, Min: 300, Content: func() { ui.Text(reader + " body") }},
+			}
+		}).Style(style.Width(style.Fill), style.Height(style.Fill))
+	}, 800, 400)
+	tt.Frame()
+	list.ScrollToEnd()
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("Message 149") || tt.HasText("Message 000") {
+		t.Fatalf("the list did not scroll to its end: %q", tt.Texts())
+	}
+	name.Set("Archive")
+	tt.Frame()
+	tt.Frame()
+	if _, ok := tt.AccessNamed("Archive reader"); !ok || !tt.HasText("Archive reader body") {
+		t.Fatalf("the renamed pane did not change: %q", tt.Texts())
+	}
+	if !tt.HasText("Message 149") || tt.HasText("Message 000") {
+		t.Errorf("renaming the other pane moved the list off Message 149: %q", tt.Texts())
+	}
+	if made != 1 {
+		t.Errorf("the list's pane was made %d times; renaming another pane should leave it", made)
 	}
 }

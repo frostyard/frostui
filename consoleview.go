@@ -126,51 +126,59 @@ func (v *ConsoleView) View(con *Console) {
 		c.Announce("Following the newest line")
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(themeColor(func(tc ThemeColors) s.Color { return tc.Code })), s.Align(s.Stretch)).Role(ui.RoleRegion).Label(title).Children(func() {
-		ui.Row().Style(s.Gap(SpaceS), s.Padding(SpaceS, SpaceL), s.Align(s.Center)).Children(func() {
-			Icon("utilities-terminal").Style(s.TextColor(s.Palette.TextMuted))
-			ui.Text(title).Style(s.FontWeight(s.Bold), textSize(13))
-			sub := v.Subtitle
-			if sub == "" {
-				sub = "every command the app runs, as it runs"
-			}
-			Muted(sub).Style(s.SingleLine(true))
-			ui.Spacer()
-			ui.ToggleGroup(func() {
-				for l := Level(0); l < levelCount; l++ {
-					if v.Offered != 0 && !v.Offered.Has(l) {
-						continue
+		// Two rows, so that every control shows in a narrow pane and with
+		// larger text: the title, with the buttons at its end, and the
+		// filters under it, which wrap onto another line where they do not
+		// fit. Only the subtitle gives way, cut short.
+		ui.Column().Style(s.Gap(SpaceXS), s.Padding(SpaceS, SpaceL), s.Align(s.Stretch)).Children(func() {
+			ui.Row().Style(s.Gap(SpaceS), s.Align(s.Center)).Children(func() {
+				Icon("utilities-terminal").Style(s.TextColor(s.Palette.TextMuted))
+				ui.Text(title).Style(s.FontWeight(s.Bold), textSize(13), s.NoShrink(true))
+				sub := v.Subtitle
+				if sub == "" {
+					sub = "every command the app runs, as it runs"
+				}
+				Muted(sub).Style(s.SingleLine(true))
+				ui.Spacer()
+				ui.Show(v.paused.Get, func() {
+					Muted("Paused").Style(s.NoShrink(true))
+				})
+				toggleButton("media-playback-pause", "Pause following", v.paused.Get).OnClick(func() {
+					pause(!v.paused.Peek())
+				})
+				IconButton("go-bottom", "Show the newest line").OnClick(func() {
+					pause(false)
+					if list != nil {
+						list.ScrollToEnd()
 					}
-					cur := v.levels.Peek()
-					on := ui.NewSignal(cur.Has(l))
-					ui.Watch(func() bool { lv := v.levels.Get(); return lv.Has(l) }, func(has, _ bool) { on.Set(has) })
-					ui.Toggle(on, LevelNames[l]).OnChange(func() {
-						lv := v.levels.Peek()
-						if lv.Has(l) != on.Peek() {
-							lv.Toggle(l)
-							v.levels.Set(lv)
+				})
+				IconButton("edit-copy", "Copy the lines shown").OnClick(func() {
+					c.WriteClipboard(Text(lines.Peek()))
+					c.Announce(copied)
+				})
+				IconButton("edit-clear-all", clearLabel).OnClick(con.Clear)
+				IconButton("window-close", closeLabel).OnClick(func() { v.open.Set(false) })
+			})
+			ui.Row().Style(s.Gap(SpaceS), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.ToggleGroup(func() {
+					for l := Level(0); l < levelCount; l++ {
+						if v.Offered != 0 && !v.Offered.Has(l) {
+							continue
 						}
-					})
-				}
-			}).Label("Levels")
-			ui.SearchField(v.query).Placeholder("Filter lines").Label("Filter lines").Style(s.Width(200))
-			ui.Show(v.paused.Get, func() {
-				Muted("Paused").Style(s.SingleLine(true))
+						cur := v.levels.Peek()
+						on := ui.NewSignal(cur.Has(l))
+						ui.Watch(func() bool { lv := v.levels.Get(); return lv.Has(l) }, func(has, _ bool) { on.Set(has) })
+						ui.Toggle(on, LevelNames[l]).OnChange(func() {
+							lv := v.levels.Peek()
+							if lv.Has(l) != on.Peek() {
+								lv.Toggle(l)
+								v.levels.Set(lv)
+							}
+						})
+					}
+				}).Label("Levels").Style(s.Wrap(true))
+				ui.SearchField(v.query).Placeholder("Filter lines").Label("Filter lines").Style(s.Width(200))
 			})
-			toggleButton("media-playback-pause", "Pause following", v.paused.Get).OnClick(func() {
-				pause(!v.paused.Peek())
-			})
-			IconButton("go-bottom", "Show the newest line").OnClick(func() {
-				pause(false)
-				if list != nil {
-					list.ScrollToEnd()
-				}
-			})
-			IconButton("edit-copy", "Copy the lines shown").OnClick(func() {
-				c.WriteClipboard(Text(lines.Peek()))
-				c.Announce(copied)
-			})
-			IconButton("edit-clear-all", clearLabel).OnClick(con.Clear)
-			IconButton("window-close", closeLabel).OnClick(func() { v.open.Set(false) })
 		})
 		ui.Box().Style(s.Height(1), s.Background(s.Palette.Border))
 		note := v.EmptyNote

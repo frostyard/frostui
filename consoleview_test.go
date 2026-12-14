@@ -151,3 +151,98 @@ func TestConsoleFollowsUnpaused(t *testing.T) {
 		t.Error("the console does not follow the newest line")
 	}
 }
+
+// consoleControls are the names of the console's controls, as assistive
+// technology reads them, with the console's own title.
+func consoleControls() []string {
+	names := append([]string{}, LevelNames[:]...)
+	return append(names, "Filter lines", "Pause following", "Show the newest line",
+		"Copy the lines shown", "Clear the console", "Close the console")
+}
+
+// TestConsoleControlsAllShowAndTakeClicks pins the console's toolbar to
+// fit: in ChairLift's smallest window, 1040 DIPs wide, with the rail beside
+// the console, at the usual and a larger text size, and in a narrower
+// pane, every control shows whole inside the window and takes a click
+// (Pause, then Close, the last). In ChairLift's usual 1360 DIP window the
+// subtitle shows whole.
+func TestConsoleControlsAllShowAndTakeClicks(t *testing.T) {
+	const sub = "every command ChairLift runs, as it runs"
+	cases := []struct {
+		name          string
+		shell         bool
+		width, height int
+		scale         float32
+	}{
+		{"shell 1040", true, 1040, 640, 1},
+		{"shell 1040, larger text", true, 1040, 640, 1.5},
+		{"shell 1360", true, 1360, 880, 1},
+		{"pane 560", false, 560, 300, 1},
+		{"pane 560, larger text", false, 560, 300, 1.25},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var sh Shell
+			var v *ConsoleView
+			con := NewConsole(50)
+			con.Add(LevelInfo, "", "line one")
+			view := func() {
+				sh.Console.Subtitle = sub
+				sh.Console.SetOpen(true)
+				sh.View(Frame{ConsoleData: con, Content: func() { Title("Page") }})
+			}
+			v = &sh.Console
+			if !tc.shell {
+				view = func() {
+					Adapt()
+					v.Subtitle = sub
+					v.SetOpen(true)
+					v.View(con)
+				}
+			}
+			tt := ui.NewTesterWith(view, float32(tc.width), float32(tc.height),
+				ui.TesterOptions{Preferences: ui.Preferences{TextScale: tc.scale}})
+			tt.Frame()
+			tt.Frame()
+			for _, name := range consoleControls() {
+				a, ok := tt.AccessNamed(name)
+				switch {
+				case !ok:
+					t.Errorf("%q is not there", name)
+				case a.Bounds.W < 12 || a.Bounds.H < 12:
+					t.Errorf("%q does not show: bounds %+v", name, a.Bounds)
+				case a.Bounds.X < 0 || a.Bounds.X+a.Bounds.W > float32(tc.width)+0.5 ||
+					a.Bounds.Y < 0 || a.Bounds.Y+a.Bounds.H > float32(tc.height)+0.5:
+					t.Errorf("%q is cut by the window, %dx%d: bounds %+v", name, tc.width, tc.height, a.Bounds)
+				}
+			}
+			if t.Failed() {
+				return
+			}
+			if tc.width >= 1360 {
+				whole := ui.NewTesterWith(func() { Adapt(); ui.Row().Children(func() { Muted(sub) }) }, 2000, 100,
+					ui.TesterOptions{Preferences: ui.Preferences{TextScale: tc.scale}})
+				whole.Frame()
+				want, _ := whole.AccessNamed(sub)
+				got, ok := tt.AccessNamed(sub)
+				if !ok || got.Bounds.W+0.5 < want.Bounds.W {
+					t.Errorf("the subtitle is cut: %v wide of %v", got.Bounds.W, want.Bounds.W)
+				}
+			}
+			if err := tt.Click("Pause following"); err != nil {
+				t.Fatalf("Pause takes no click: %v", err)
+			}
+			tt.Frame()
+			if !pauseToggle(t, tt).Checked {
+				t.Errorf("a click on Pause did not pause")
+			}
+			if err := tt.Click("Close the console"); err != nil {
+				t.Fatalf("Close takes no click: %v", err)
+			}
+			tt.Frame()
+			if v.IsOpen() {
+				t.Errorf("a click on Close left the console open")
+			}
+		})
+	}
+}
