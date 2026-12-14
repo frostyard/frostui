@@ -265,7 +265,13 @@ func (i *Info) View() {
 				ui.ScrollView().Style(s.Grow(1), s.MaxHeight(titleLimit)).Children(func() {
 					ui.Text(ic.title).Style(textSize(18), s.FontWeight(s.Bold))
 				})
-				IconButton("window-close", "Close").OnClick(i.Close)
+				// Close takes the focus as the dialog opens. As IconButton
+				// it would show its tooltip for that focus when the dialog
+				// opened from the keyboard, and the first Escape would
+				// only hide the tip: the label names it without one.
+				ui.Button("").Style(ghostStyle()).Label("Close").Children(func() {
+					Icon("window-close")
+				}).OnClick(i.Close)
 			})
 			ui.ScrollView().Style(s.MinHeight(0), s.Gap(SpaceM), s.Align(s.Stretch)).Children(ic.body)
 		})
