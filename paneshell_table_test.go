@@ -40,11 +40,11 @@ func TestPaneShellTableOwnsTheKeys(t *testing.T) {
 		t.Errorf("the table's key ran its command %d times", ran)
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Fatal("one Ctrl J did not open the console: it fired twice, or not at all")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette")
 	}
 	for _, want := range []string{"My command", "Hide Activity"} {
@@ -57,7 +57,7 @@ func TestPaneShellTableOwnsTheKeys(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("Ctrl Shift P did not open the palette")
 	}
 	noKeyBoundTwice(t, table)
@@ -72,42 +72,33 @@ func TestPaneShellTableCommandTakesTheKeyFromTheShell(t *testing.T) {
 	tt.Frame()
 	noKeyBoundTwice(t, table)
 	tt.Key(ui.Cmd, ui.KeyK)
-	if ran != 1 || s.Palette.Open {
-		t.Errorf("Ctrl K: the app's command ran %d times, palette %v; the shell must not bind it too", ran, s.Palette.Open)
+	if ran != 1 || s.Palette.Showing() {
+		t.Errorf("Ctrl K: the app's command ran %d times, palette %v; the shell must not bind it too", ran, s.Palette.Showing())
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("the palette kept no key of its own")
 	}
 }
 
 func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 	var s PaneShell
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var editor ui.Handle
-	var text, field string
+	var editor ui.Element
+	text, field := ui.NewSignal(""), ui.NewSignal("")
 	var claimed []ui.Key
 	table := NewCommandTable()
-	table.Editing = func() bool {
-		c := ui.Current()
-		// TODO(mygo 1.0): c.FocusWithin(h) is gone: el.FocusWithin() in a binding, on the ui.Element itself
-		return c.FocusWithin(editor)
-	}
+	table.Editing = func() bool { return editor.FocusWithin() }
 	tt := ui.NewTester(func() {
 		s.View(PaneFrame{Table: table, Content: func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Bind reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			ui.TextArea(&text).OnTextKey(func(k ui.TextKey) bool {
+			ui.TextArea(text).OnTextKey(func(k ui.TextKey) bool {
 				if k.Mods == ui.Cmd && k.Key == ui.KeyK {
 					claimed = append(claimed, k.Key)
 					return true
 				}
 				return false
-			}).Label("Editor").Style(style.Height(200)).Bind()
+			}).Label("Editor").Style(style.Height(200)).Ref(&editor)
 
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep field in a *ui.Signal and pass it
-			ui.TextInput(&field).Label("Filter")
+			ui.TextInput(field).Label("Filter")
 		}})
 	}, 1000, 600)
 	tt.Frame()
@@ -115,11 +106,11 @@ func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if s.Palette.Open || len(claimed) != 1 {
-		t.Fatalf("Ctrl K in the editor: palette %v, the editor saw it %d times", s.Palette.Open, len(claimed))
+	if s.Palette.Showing() || len(claimed) != 1 {
+		t.Fatalf("Ctrl K in the editor: palette %v, the editor saw it %d times", s.Palette.Showing(), len(claimed))
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Fatal("Ctrl Shift P in the editor did not open the palette")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -127,7 +118,7 @@ func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("Ctrl K in a one-line field did not open the palette")
 	}
 }
@@ -135,10 +126,10 @@ func TestPaneShellCtrlKYieldsToAnEditorUnderTheTable(t *testing.T) {
 func TestPaneShellTableDoesNotReadInEditor(t *testing.T) {
 	var s PaneShell
 	table := NewCommandTable()
-	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, InEditor: true}) }, 800, 500)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, InEditor: func() bool { return true }}) }, 800, 500)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("with a table, InEditor kept Ctrl K with no editor focused")
 	}
 }
@@ -147,23 +138,23 @@ func TestPaneShellWithoutATableBindsItsOwnKeys(t *testing.T) {
 	var s PaneShell
 	s.Console.Title = "Activity"
 	con := NewConsole(16)
-	inEditor := true
+	inEditor := ui.NewSignal(true)
 	tt := ui.NewTester(func() {
-		s.View(PaneFrame{InEditor: inEditor, ConsoleData: con, Commands: []Command{{ID: "a", Title: "A command", Group: "App"}}})
+		s.View(PaneFrame{InEditor: inEditor.Get, ConsoleData: con, Commands: func() []Command { return []Command{{ID: "a", Title: "A command", Group: "App"}} }})
 	}, 1000, 600)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if s.Palette.Open {
+	if s.Palette.Showing() {
 		t.Fatal("InEditor did not keep Ctrl K")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Fatal("one Ctrl J did not open the console")
 	}
-	inEditor = false
+	inEditor.Set(false)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette")
 	}
 	for _, want := range []string{"A command", "Hide Activity"} {
@@ -179,11 +170,11 @@ func TestPaneShellTableTakesAnAppsConsoleCommandOnce(t *testing.T) {
 	table := NewCommandTable()
 	own := s.ConsoleCommand()
 	own.Group, own.Bindings = "App", nil
-	f := PaneFrame{Table: table, ConsoleData: con, Commands: []Command{own}}
+	f := PaneFrame{Table: table, ConsoleData: con, Commands: func() []Command { return []Command{own} }}
 	tt := ui.NewTester(func() { s.View(f) }, 800, 500)
 	tt.Frame()
 	n := 0
-	for _, cmd := range s.commands(f) {
+	for _, cmd := range s.commands(f, f.Commands()) {
 		if cmd.ID == ConsoleCommandID {
 			n++
 			if cmd.Group != "App" {
@@ -195,7 +186,7 @@ func TestPaneShellTableTakesAnAppsConsoleCommandOnce(t *testing.T) {
 		t.Errorf("the console's command is listed %d times", n)
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Error("Ctrl J does not work with the app's command")
 	}
 }
@@ -217,17 +208,17 @@ func TestPaneShellTableWithdrawsTheConsoleWhileConnecting(t *testing.T) {
 	var s PaneShell
 	table := NewCommandTable()
 	con := NewConsole(16)
-	conn := Connection{Daemon: "exampled", State: Connecting}
-	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, ConsoleData: con, Connection: &conn}) }, 800, 500)
+	conn := ui.NewSignalFunc(Connection{Daemon: "exampled", State: Connecting}, nil)
+	tt := ui.NewTester(func() { s.View(PaneFrame{Table: table, ConsoleData: con, Connection: conn.Get}) }, 800, 500)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if s.Console.Open {
+	if s.Console.IsOpen() {
 		t.Error("Ctrl J toggled a console the connecting screen covers")
 	}
-	conn.State = Connected
+	conn.Set(Connection{Daemon: "exampled", State: Connected})
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Error("Ctrl J does not work once connected")
 	}
 }
@@ -241,11 +232,11 @@ func TestShellTableAddsThePaletteCommandOnce(t *testing.T) {
 	tt.Frame()
 	noKeyBoundTwice(t, table)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if ran != 1 || s.Palette.Open {
-		t.Errorf("Ctrl Shift P: ran %d, palette %v", ran, s.Palette.Open)
+	if ran != 1 || s.Palette.Showing() {
+		t.Errorf("Ctrl Shift P: ran %d, palette %v", ran, s.Palette.Showing())
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("Ctrl K did not open the palette")
 	}
 }
@@ -277,7 +268,7 @@ func TestShellTableOwnsCtrlJ(t *testing.T) {
 		t.Fatal("the console's command did not join the table")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Fatal("one Ctrl J did not open the console")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
@@ -301,14 +292,14 @@ func TestShellLeavesCtrlJToATableCommand(t *testing.T) {
 	// While the command is disabled the table binds nothing, and a binding
 	// of the shell's would show here.
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if ran != 0 || s.Console.Open {
-		t.Fatalf("Ctrl J with the command disabled: ran %d, console %v; the shell must not bind it", ran, s.Console.Open)
+	if ran != 0 || s.Console.IsOpen() {
+		t.Fatalf("Ctrl J with the command disabled: ran %d, console %v; the shell must not bind it", ran, s.Console.IsOpen())
 	}
 	enabled = true
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if ran != 1 || s.Console.Open {
-		t.Errorf("Ctrl J: the app's command ran %d times, console %v", ran, s.Console.Open)
+	if ran != 1 || s.Console.IsOpen() {
+		t.Errorf("Ctrl J: the app's command ran %d times, console %v", ran, s.Console.IsOpen())
 	}
 }
 
@@ -320,7 +311,7 @@ func TestShellWithoutATableKeepsCtrlJ(t *testing.T) {
 	}, 1000, 600)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyJ)
-	if !s.Console.Open {
+	if !s.Console.IsOpen() {
 		t.Error("Ctrl J did not open the console")
 	}
 }

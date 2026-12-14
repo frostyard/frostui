@@ -80,10 +80,20 @@ func (c *Console) SetPost(post func(func())) {
 	c.mu.Unlock()
 }
 
+// usePost sets post as the console's post unless it has one, so a
+// console a view shows follows lines added without SetPost.
+func (c *Console) usePost(post func(func())) {
+	c.mu.Lock()
+	if c.post == nil {
+		c.post = post
+	}
+	c.mu.Unlock()
+}
+
 // Rev is a counter that grows after lines are added or cleared, once the
 // UI thread has heard of them: a key for ui.DynamicOn, or a signal to
-// follow. It is for the UI thread only, and needs SetPost for added
-// lines.
+// follow. It is for the UI thread only, and needs SetPost, or a
+// ConsoleView showing the console, for added lines.
 func (c *Console) Rev() uint64 { return c.signal().Get() }
 
 func (c *Console) signal() *ui.Signal[uint64] {

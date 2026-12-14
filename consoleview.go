@@ -93,6 +93,7 @@ func (v *ConsoleView) showing() LevelSet {
 func (v *ConsoleView) View(con *Console) {
 	v.signals()
 	c := ui.Current()
+	con.usePost(c.Post)
 	lines := ui.NewMemoFunc(func() []Line {
 		con.Rev()
 		showing := v.showing()

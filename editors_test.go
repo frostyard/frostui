@@ -3,29 +3,24 @@ package frostui
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/richtext"
 )
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // paletteOverEditor draws a shell around build with a table whose Editing
-// is the handle bound to the editor, or nil without one.
-func paletteOverEditor(s *Shell, h *ui.Handle, build func() ui.Element) *ui.Tester {
+// asks the editor's element, kept in h, or nil without one.
+func paletteOverEditor(s *Shell, h *ui.Element, build func() ui.Element) *ui.Tester {
 	table := NewCommandTable()
 	if h != nil {
-		table.Editing = func() bool {
-			c := ui.Current()
-			// TODO(mygo 1.0): c.FocusWithin(h) is gone: el.FocusWithin() in a binding, on the ui.Element itself
-			return c.FocusWithin(*h)
-		}
+		table.Editing = func() bool { return h.FocusWithin() }
 	}
 	return ui.NewTester(func() {
 		s.View(Frame{Table: table, Content: func() {
-			e := build().Height(200).AutoFocus()
+			e := build().Style(style.Height(200)).AutoFocus()
 			if h != nil {
-				// TODO(mygo 1.0): Bind reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-				e.Bind()
+				e.Ref(h)
 			}
 		}})
 	}, 1000, 700)
@@ -34,8 +29,7 @@ func paletteOverEditor(s *Shell, h *ui.Handle, build func() ui.Element) *ui.Test
 func TestCtrlKYieldsToTheRichTextEditor(t *testing.T) {
 	for _, named := range []bool{true, false} {
 		var s Shell
-		// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-		var h ui.Handle
+		var h ui.Element
 		handle := &h
 		if !named {
 			handle = nil
@@ -47,11 +41,11 @@ func TestCtrlKYieldsToTheRichTextEditor(t *testing.T) {
 		})
 		tt.Frame()
 		tt.Key(ui.Cmd, ui.KeyK)
-		if s.Palette.Open || linked != 1 {
-			t.Errorf("named %v: Ctrl K: palette %v, link command ran %d times", named, s.Palette.Open, linked)
+		if s.Palette.Showing() || linked != 1 {
+			t.Errorf("named %v: Ctrl K: palette %v, link command ran %d times", named, s.Palette.Showing(), linked)
 		}
 		tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-		if !s.Palette.Open {
+		if !s.Palette.Showing() {
 			t.Errorf("named %v: Ctrl+Shift+P did not open the palette", named)
 		}
 	}
@@ -60,8 +54,7 @@ func TestCtrlKYieldsToTheRichTextEditor(t *testing.T) {
 func TestCtrlKYieldsToTheCodeEditor(t *testing.T) {
 	for _, named := range []bool{true, false} {
 		var s Shell
-		// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-		var h ui.Handle
+		var h ui.Element
 		handle := &h
 		if !named {
 			handle = nil
@@ -73,11 +66,11 @@ func TestCtrlKYieldsToTheCodeEditor(t *testing.T) {
 		tt.Frame()
 		tt.Key(ui.Cmd, ui.KeyK)
 		tt.Frame()
-		if s.Palette.Open || st.Buffer.String() == "x" {
-			t.Errorf("named %v: Ctrl K: palette %v, buffer %q", named, s.Palette.Open, st.Buffer.String())
+		if s.Palette.Showing() || st.Buffer.String() == "x" {
+			t.Errorf("named %v: Ctrl K: palette %v, buffer %q", named, s.Palette.Showing(), st.Buffer.String())
 		}
 		tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-		if !s.Palette.Open {
+		if !s.Palette.Showing() {
 			t.Errorf("named %v: Ctrl+Shift+P did not open the palette", named)
 		}
 	}

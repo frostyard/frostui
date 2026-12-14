@@ -126,15 +126,14 @@ func TestKeyBindingNamesItsKeys(t *testing.T) {
 	}
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // editorWindow is a window with a text editor, a one-line field and the
 // shell's frame with a command table.
 type editorWindow struct {
 	shell   Shell
 	table   *CommandTable
-	editor  ui.Handle
-	text    string
-	field   string
+	editor  ui.Element
+	text    *ui.Signal[string]
+	field   *ui.Signal[string]
 	claimed []ui.Key
 	elemKey bool
 	linked  int
@@ -142,33 +141,31 @@ type editorWindow struct {
 
 func (w *editorWindow) view() {
 	w.shell.View(Frame{Table: w.table, Content: func() {
-		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep w.text in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Bind reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ed := ui.TextArea(&w.text).OnTextKey(func(k ui.TextKey) bool {
+		ed := ui.TextArea(w.text).OnTextKey(func(k ui.TextKey) bool {
 			if k.Mods == ui.Cmd && (k.Key == ui.KeyK || k.Key == ui.KeyB) {
 				w.claimed = append(w.claimed, k.Key)
 				return true
 			}
 			return false
-		}).Label("Editor").Style(style.Height(120)).Bind()
+		}).Label("Editor").Style(style.Height(120)).Ref(&w.editor)
 
 		if w.elemKey {
 			ed.OnShortcut(ui.Cmd, ui.KeyL, func() { w.linked++ })
 		}
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep w.field in a *ui.Signal and pass it
-		ui.TextInput(&w.field).Label("Field")
+		ui.TextInput(w.field).Label("Field")
 		ui.Button("Button")
 	}})
 }
 
 func newEditorWindow(ran map[string]int) (*editorWindow, *ui.Tester) {
-	w := &editorWindow{table: keyTable(ran)}
-	w.table.Editing = func() bool {
-		c := ui.Current()
-		// TODO(mygo 1.0): c.FocusWithin(h) is gone: el.FocusWithin() in a binding, on the ui.Element itself
-		return c.FocusWithin(w.editor)
-	}
+	return newEditorWindowWith(ran, false)
+}
+
+// newEditorWindowWith is newEditorWindow whose editor, with elemKey, has
+// its own Ctrl+L: the view runs once, so it is set before the first frame.
+func newEditorWindowWith(ran map[string]int, elemKey bool) (*editorWindow, *ui.Tester) {
+	w := &editorWindow{table: keyTable(ran), elemKey: elemKey, text: ui.NewSignal(""), field: ui.NewSignal("")}
+	w.table.Editing = func() bool { return w.editor.FocusWithin() }
 	return w, ui.NewTester(w.view, 1000, 700)
 }
 
@@ -182,14 +179,14 @@ func TestCtrlKYieldsToAFocusedEditor(t *testing.T) {
 		t.Fatal("the editor did not take the focus")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if w.shell.Palette.Open {
+	if w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K opened the palette in the editor")
 	}
 	if len(w.claimed) != 1 || w.claimed[0] != ui.KeyK {
 		t.Fatalf("the editor's own key handler saw %v, want Ctrl K", w.claimed)
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl+Shift+P did not open the palette in the editor")
 	}
 }
@@ -204,7 +201,7 @@ func TestCtrlKOpensThePaletteOutsideEditors(t *testing.T) {
 		t.Fatal("the field did not take the focus")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette from a one-line field")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -212,7 +209,7 @@ func TestCtrlKOpensThePaletteOutsideEditors(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette from a button")
 	}
 }
@@ -248,8 +245,7 @@ func TestKeyScopesFollowTheFocus(t *testing.T) {
 
 func TestAnEditorsOwnShortcutComesBeforeTheWindows(t *testing.T) {
 	ran := map[string]int{}
-	w, tt := newEditorWindow(ran)
-	w.elemKey = true
+	w, tt := newEditorWindowWith(ran, true)
 	w.table.Add(Command{ID: "lines", Title: "Lines", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyL, Scope: Everywhere}}, Run: func() { ran["lines"]++ }})
 	if err := tt.Click("Editor"); err != nil {
 		t.Fatal(err)
@@ -268,29 +264,28 @@ func TestWithoutEditingAnyFieldCountsAsAnEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if w.shell.Palette.Open {
+	if w.shell.Palette.Showing() {
 		t.Error("with no Editing rule, Ctrl K went past a text field")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Error("Ctrl+Shift+P did not open the palette")
 	}
 }
 
 func TestAShellWithoutATableKeepsItsCtrlK(t *testing.T) {
 	var s Shell
-	text := ""
+	text := ui.NewSignal("")
 	tt := ui.NewTester(func() {
 		s.View(Frame{Content: func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
-			ui.TextArea(&text).Label("Editor").Style(style.Height(120))
+			ui.TextArea(text).Label("Editor").Style(style.Height(120))
 		}})
 	}, 1000, 700)
 	if err := tt.Click("Editor"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("the shell without a table no longer opens the palette with Ctrl K")
 	}
 }
@@ -304,7 +299,7 @@ func TestPaletteListsTheTableAndSkipsUnlisted(t *testing.T) {
 		Command{ID: "h", Title: "Hidden thing", Group: "Mail", Unlisted: true, Run: func() {}},
 	)
 	tt := ui.NewTester(func() {
-		s.View(Frame{Table: table, Commands: []Command{{ID: "o", Title: "Old command", Group: "Old"}}, Content: func() { Title("Page") }})
+		s.View(Frame{Table: table, Commands: func() []Command { return []Command{{ID: "o", Title: "Old command", Group: "Old"}} }, Content: func() { Title("Page") }})
 	}, 1280, 800)
 	tt.Key(ui.Cmd, ui.KeyK)
 	for _, want := range []string{"Old command", "Archive", "Reply", "No message"} {
@@ -318,7 +313,7 @@ func TestPaletteListsTheTableAndSkipsUnlisted(t *testing.T) {
 	if err := tt.Click("Reply"); err != nil {
 		t.Fatal(err)
 	}
-	if ran != 0 || !s.Palette.Open {
+	if ran != 0 || !s.Palette.Showing() {
 		t.Fatalf("a command disabled by its rule ran (%d) or closed the palette", ran)
 	}
 	if err := tt.Click("Archive"); err != nil {

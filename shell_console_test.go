@@ -89,7 +89,7 @@ func TestShellMainMenuShowsOnlyWithAMenu(t *testing.T) {
 	}
 	var m Shell
 	tt = shellConsoleTester(&m, true)
-	a, ok := tt.Access("Main menu")
+	a, ok := tt.AccessNamed("Main menu")
 	if !ok || a.Description != "Main menu" {
 		t.Fatalf("main menu: %v, %+v", ok, a)
 	}

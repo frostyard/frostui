@@ -27,8 +27,25 @@ func noteSource(names []string, asked *[]string, ran *string) PaletteSource {
 func paletteTester(p *Palette, cmds []Command) *ui.Tester {
 	return ui.NewTester(func() {
 		Title("Page")
-		p.View(cmds)
+		p.View(func() []Command { return cmds })
 	}, 1000, 700)
+}
+
+// paletteSelected is the index of the chosen row among p's rows, with no
+// commands and an empty query: the zero key chooses row 0, and -1 means
+// the chosen key is no longer shown.
+func paletteSelected(p *Palette) int {
+	k := p.sel.Peek()
+	if k == ([2]string{}) {
+		return 0
+	}
+	rows, _ := p.rows(nil, "")
+	for i, r := range rows {
+		if r.key == k {
+			return i
+		}
+	}
+	return -1
 }
 
 func TestPaletteAsksSourcesLazilyOncePerQuery(t *testing.T) {
@@ -67,8 +84,8 @@ func TestPaletteAsksSourcesLazilyOncePerQuery(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if ran != "Garden plan" || p.Open {
-		t.Errorf("Enter ran %q, open %v", ran, p.Open)
+	if ran != "Garden plan" || p.Showing() {
+		t.Errorf("Enter ran %q, open %v", ran, p.Showing())
 	}
 }
 
@@ -183,13 +200,13 @@ func TestPaletteChoiceFollowsItsItemAsResultsCome(t *testing.T) {
 	fast.Reply([]PaletteItem{{ID: "a", Title: "Fast A"}, {ID: "b", Title: "Fast B"}})
 	tt.Frame()
 	tt.Key(0, ui.KeyDown)
-	if p.Selected != 1 {
-		t.Fatalf("Selected = %d", p.Selected)
+	if got := paletteSelected(p); got != 1 {
+		t.Fatalf("Selected = %d", got)
 	}
 	slow.Reply([]PaletteItem{{ID: "s", Title: "Slow S"}})
 	tt.Frame()
-	if p.Selected != 2 {
-		t.Errorf("Selected = %d, want 2: the choice stays on Fast B as a row comes above it", p.Selected)
+	if got := paletteSelected(p); got != 2 {
+		t.Errorf("Selected = %d, want 2: the choice stays on Fast B as a row comes above it", got)
 	}
 }
 
@@ -231,7 +248,7 @@ func TestPaletteRunWithGetsTheModifiers(t *testing.T) {
 		tt.Key(mods, ui.KeyEnter)
 		tt.HoldModifiers(0)
 		tt.Frame()
-		if p.Open {
+		if p.Showing() {
 			t.Fatalf("mods %v left the palette open", mods)
 		}
 	}
@@ -254,8 +271,8 @@ func TestPaletteDisabledItemDoesNotRun(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if ran || !p.Open {
-		t.Errorf("ran %v, open %v", ran, p.Open)
+	if ran || !p.Showing() {
+		t.Errorf("ran %v, open %v", ran, p.Showing())
 	}
 }
 
