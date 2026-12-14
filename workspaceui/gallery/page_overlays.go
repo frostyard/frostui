@@ -65,7 +65,7 @@ func compactSortSelector(cx *core.Scope) core.Node {
 	}
 
 	colors := ui.ColorsOf(cx)
-	glyph := core.Style{Width: core.Pt(14), Height: core.Pt(14), FlexShrink: 0}
+	glyph := core.Style{Width: core.Pt(14), Height: core.Pt(14), FlexShrink: core.NoShrink}
 	face := core.View{
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, Gap: 6,
 			Padding: core.Symmetric(0, 8), CornerRadius: ui.RadiusControl},
@@ -80,7 +80,7 @@ func compactSortSelector(cx *core.Scope) core.Node {
 				return core.Icon{SVG: lucide.ArrowDownWideNarrow(), Style: glyph, TestID: "compact-selector-icon"}
 			}},
 			core.Text{ContentFunc: label, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, TestID: "compact-selector-caption",
-				Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)})},
+				Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 			core.Icon{SVG: lucide.ChevronDown(), Style: glyph, TestID: "compact-selector-chevron"},
 		},
 	}
@@ -94,7 +94,7 @@ func compactSortSelector(cx *core.Scope) core.Node {
 			}
 		}}
 	// Suppress the tooltip while the menu is open so Escape closes the menu.
-	hint := ui.Tooltip{TextFunc: label, Trigger: menu, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+	hint := ui.Tooltip{TextFunc: label, Trigger: menu, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		Open: func() bool { return !menuOpen.Get() && hintOpen.Get() },
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open || !menuOpen.GetUntracked() {

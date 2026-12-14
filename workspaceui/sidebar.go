@@ -21,13 +21,13 @@ func (b BranchLabel) Render(cx *core.Scope) core.Node {
 		arrow = ui.IconOf(func() *core.SVG { return disclosureChevron(cx, b.Expanded()) }, 14, colors.Text)
 	}
 	label := ui.Text(b.Text, 13, ui.Semibold, colors.Text)
-	label.MaxLines, label.Style.FlexShrink = 1, 1
+	label.MaxLines, label.Style.FlexShrink = 1, core.Shrink(1)
 	label.Style.FlexGrow = 1
 	parts := []core.Node{arrow, ui.Icon(b.Icon, 16, colors.Accent), label}
 	if b.Trailing != nil {
 		parts = append(parts, b.Trailing)
 	}
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, FlexShrink: 1, Gap: 6},
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, FlexShrink: core.Shrink(1), Gap: 6},
 		Children: parts}
 }
 
@@ -54,7 +54,7 @@ func (r ChildLabel) Render(cx *core.Scope) core.Node {
 			core.View{Style: core.Style{Height: core.Pt(1)}, StyleFunc: line},
 		}}
 	label := ui.Text(r.Text, 13, ui.Regular, colors.Text)
-	label.MaxLines, label.Style.FlexShrink = 1, 1
+	label.MaxLines, label.Style.FlexShrink = 1, core.Shrink(1)
 	label.Style.FlexGrow = 1
 	parts := []core.Node{ui.Icon(r.Icon, 14, colors.Muted), label}
 	if r.Depth > 0 {
@@ -63,7 +63,7 @@ func (r ChildLabel) Render(cx *core.Scope) core.Node {
 	if r.Trailing != nil {
 		parts = append(parts, r.Trailing)
 	}
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1}, StyleFunc: func() core.Style {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1)}, StyleFunc: func() core.Style {
 		if r.Depth == 0 {
 			return core.Style{}
 		}

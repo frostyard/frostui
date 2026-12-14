@@ -3,6 +3,7 @@ package frostui
 import (
 	"fmt"
 	"reflect"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -626,6 +627,54 @@ func TestSourceListRenameEndsWhenTheFocusLeaves(t *testing.T) {
 	tt.Frame()
 	if l.Renaming() || !reflect.DeepEqual(renamed, []string{"Junk"}) {
 		t.Errorf("renaming %v, renamed %v", l.Renaming(), renamed)
+	}
+}
+
+func TestSourceListTagUsesTheSelectedTextOnlyWhileEmphasized(t *testing.T) {
+	if runtime.GOOS == "js" {
+		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
+	}
+	l := mailList()
+	var other string
+	var selected, muted ui.Color
+	tt := ui.NewTester(func(c *ui.Context) {
+		Adapt(c)
+		selected, muted = ColorsOf(c.Theme()).SelectedText, c.Theme().TextMuted
+		ui.Column(c).Width(280).Height(600).AlignItems(ui.Stretch).Children(func() {
+			ui.TextInput(c, &other).Label("Other")
+			l.View(c, mailSections()).Grow(1)
+		})
+	}, 700, 640)
+	colorInTag := func(want ui.Color) bool {
+		rect, ok := tt.Find("VIP")
+		if !ok {
+			t.Fatal("missing VIP tag")
+		}
+		frame := tt.Image()
+		for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
+			for x := int(rect.X); x < int(rect.X+rect.W); x++ {
+				p := frame.RGBAAt(x, y)
+				if colorDistance(ui.Color{R: p.R, G: p.G, B: p.B}, want) <= 5 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if err := tt.Click("Flagged"); err != nil {
+		t.Fatal(err)
+	}
+	if !colorInTag(selected) {
+		t.Fatal("focused selection does not use selected text for the tag")
+	}
+	if err := tt.Click("Other"); err != nil {
+		t.Fatal(err)
+	}
+	if item, _, ok := l.Selected(); !ok || item != "Flagged" {
+		t.Fatalf("focus change cleared the selection: %q, %v", item, ok)
+	}
+	if !colorInTag(muted) || colorInTag(selected) {
+		t.Fatal("unfocused selection does not use normal muted tag text")
 	}
 }
 

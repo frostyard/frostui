@@ -65,7 +65,7 @@ func standardWindow(cx *core.Scope, gallery func()) core.Node {
 		return core.Scroll{Style: ui.FillRest, Children: []core.Node{core.View{Style: core.Style{Padding: core.All(16), Gap: 12}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 12}, Children: []core.Node{
 				ui.Avatar{Name: m.from, Size: 40},
-				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, Gap: 2}, Children: []core.Node{
+				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Gap: 2}, Children: []core.Node{
 					core.Text{Content: m.from, Style: ui.TypeLabel.Merge(core.Style{FontWeight: ui.Semibold})},
 					core.Text{Content: "To: Ann Lee", Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}}},
 				ui.Tabular(ui.Text("Tue, Nov 24, 2026 at "+m.when, 12, ui.Regular, colors.Muted))}},
@@ -110,7 +110,7 @@ func standardWindow(cx *core.Scope, gallery func()) core.Node {
 		// A window under 720 wide has one row for its title and its actions:
 		// the title alone, Compose as an icon, and the rest behind More.
 		Header: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
-			title := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+			title := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 				core.Text{Content: "All Inboxes", MaxLines: 1, Style: ui.TypeTitle},
 				core.Text{Content: "3 unread", MaxLines: 1, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}}}
 			if cx.Env().Window().Width < 720 {

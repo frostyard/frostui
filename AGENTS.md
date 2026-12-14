@@ -358,7 +358,7 @@ not repeated here.
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
   `workspaceui/go.mod` directly requires only NSGo
-  (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
+  (`github.com/nsgo-dev/nsgo` v0.5.0), which frostyard does not own.
   `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
   and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
 - Who uses this repository:

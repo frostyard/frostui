@@ -211,7 +211,7 @@ func (s Shell) Render(cx *core.Scope) core.Node {
 		}
 		if compact() {
 			buttons := []core.Node{ui.Button{Label: "Navigation", Icon: lucide.PanelLeft, Variant: ui.ButtonGhost, OnPress: func() { rightOpen.Set(false); auxOpen.Set(false); open.Set(!open.Get()) }}}
-			heading := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: s.Header}
+			heading := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: s.Header}
 			buttons = append(buttons, heading)
 			buttons = append(buttons, actions...)
 			navContent := append([]core.Node{}, s.SidebarHeader...)

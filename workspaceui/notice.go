@@ -39,7 +39,7 @@ func (n Notice) Render(cx *core.Scope) core.Node {
 		return core.Style{Background: ui.Mix(colors.Raised(), accent, 0.085), BorderColor: ui.Mix(colors.Border(), accent, 0.48), Color: colors.Text(), Shadows: ui.FinOf(cx).Glass().Shadows}
 	}, Children: []core.Node{
 		ui.IconOf(icon, 20, tone),
-		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 4}, Children: text},
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 4}, Children: text},
 		ui.IconButton{Label: "Dismiss message", Icon: lucide.X, OnPress: n.OnDismiss},
 	}}
 	return core.Overlay{PointerEvents: core.PointerEventsBoxNone, Style: core.Style{

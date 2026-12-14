@@ -29,7 +29,7 @@ func (s Section) Render(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			ui.IconOf(func() *core.SVG { return disclosureChevron(cx, open.Get()) }, 18, colors.Muted),
-			core.Text{Content: s.Title, Style: ui.TypeHeading.Merge(core.Style{FlexShrink: 1})},
+			core.Text{Content: s.Title, Style: ui.TypeHeading.Merge(core.Style{FlexShrink: core.Shrink(1)})},
 			ui.Badge{TextFunc: func() string { return strconv.Itoa(s.Count()) }},
 		},
 	}
@@ -64,6 +64,6 @@ func InspectorGroup(label string, children ...core.Node) core.Node {
 
 func InspectorRow(label string, value func() string, actions ...core.Node) core.Node {
 	return Stack(core.Text{Content: label, Style: ui.TypeCaption}, Row(append([]core.Node{
-		core.Text{ContentFunc: value, Selectable: core.SelectableOn, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}},
+		core.Text{ContentFunc: value, Selectable: core.SelectableOn, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 	}, actions...)...))
 }
