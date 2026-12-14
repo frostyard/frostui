@@ -357,3 +357,37 @@ func TestPaneWidthsOutOfBoundsAreClamped(t *testing.T) {
 		t.Errorf("reader starts at %v, want the list at its default", got)
 	}
 }
+
+// TestPanesFollowAPaneThatChangesUnderItsID makes the panes again when the
+// panes function reads a change: the same ID with a new label and content.
+func TestPanesFollowAPaneThatChangesUnderItsID(t *testing.T) {
+	var p Panes
+	box := ui.NewSignal("Inbox")
+	tt := ui.NewTester(func() {
+		p.View(func() []Pane {
+			name := box.Get()
+			return []Pane{
+				{ID: "side", Label: "Mailboxes", Width: 200, Min: 160, Content: func() { ui.Text("side body") }},
+				{ID: "read", Label: name + " messages", Min: 300, Content: func() { ui.Text(name + " body") }},
+			}
+		}).Style(style.Width(style.Fill), style.Height(style.Fill))
+	}, 800, 400)
+	tt.Frame()
+	if _, ok := tt.AccessNamed("Inbox messages"); !ok || !tt.HasText("Inbox body") {
+		t.Fatalf("before the change: region %v, texts %q", ok, tt.Texts())
+	}
+	box.Set("Archive")
+	tt.Frame()
+	if _, ok := tt.AccessNamed("Archive messages"); !ok {
+		t.Errorf("the region kept its old name after the pane changed under its ID")
+	}
+	if _, ok := tt.AccessNamed("Inbox messages"); ok {
+		t.Errorf("the old region name is still there")
+	}
+	if !tt.HasText("Archive body") || tt.HasText("Inbox body") {
+		t.Errorf("the pane kept its old content: %q", tt.Texts())
+	}
+	if !tt.HasText("side body") {
+		t.Errorf("the other pane is gone: %q", tt.Texts())
+	}
+}

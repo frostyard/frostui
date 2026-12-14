@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "consoleview.go (ConsoleView)",
+  "correction": "Keep a visible, announced way to pause and resume the console's following, with one line in the list, through bursts and as the line cap drops old lines.",
+  "evidence": "frostyard/frostui#293, review round 1 of the MyGo 1.0 stack at 6a15261, item 4: the port lost v0.11.0's Follow toggle, and the list always followed its end. Fixed in #299.",
+  "promoted_to": "consoleview_test.go"
+}

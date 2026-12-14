@@ -204,6 +204,12 @@ its skills there (core ADR-0026); start a repo-local one from
   `docs/design/frostui.md` ([spec](docs/specs/api-stability.md)). Rewrite
   the file with `go test ./internal/repocheck -run
   TestExportedAPIIsUnchanged -update` in the same commit, never by hand.
+  The entry gives each break its old and new form, and every name it lists
+  is checked against both signatures: the last release's
+  (`git show <tag>:internal/repocheck/testdata/api.txt`) and the new
+  `api.txt`. A list of what changed one way names only the declarations
+  that changed that way, as a parameter dropped from the call, not from a
+  callback it returns.
 - **No app-specific code.** Nothing here names or serves one app: no
   ChairLift, Frostmail or Frostnotes wording in code, comments or default
   strings, no app configuration, no command tracer. A helper any app could

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "docs/design/frostui.md (API changes)",
+  "correction": "Give every break in an API changes entry its old and new form, checked against the last release's api.txt and the new one, and keep the overview on the new forms.",
+  "evidence": "frostyard/frostui#296, review round 1 of the MyGo 1.0 stack at 6a15261, item 7: the entry lacked old and new forms, including Panes.Layout becoming Layout()/SetLayout and ConsoleView.Open/Query/Levels becoming accessors (docs/specs/api-stability.md:37-41), and the overview still restored through Panes.Layout. Fixed in #299.",
+  "promoted_to": "AGENTS.md"
+}

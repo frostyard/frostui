@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "paneshell_test.go and ADR-0022 (console divider orientation)",
+  "correction": "Do not skip a requirement unconditionally: assert what MyGo shows (the console divider reads as a divider, with no orientation) and record the gap, so the test fails when MyGo can express it.",
+  "evidence": "frostyard/frostui#293 and #295, review round 1 of the MyGo 1.0 stack at 6a15261, items 4 and 6: paneshell_test.go:320-328 skipped the console divider orientation check unconditionally. Fixed in #299.",
+  "promoted_to": "paneshell_test.go"
+}
