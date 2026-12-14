@@ -145,6 +145,10 @@ type SourceList[K comparable] struct {
 
 	sections func() []SourceSection[K]
 	tree     *ui.TreeElement[sourceKey[K], sourceKey[K]]
+	// accent is the accent of the theme around the tree, for the rows'
+	// icons and marks: inside the tree's choiceTheme, Palette.Accent and
+	// the context's Theme are the selected fill's.
+	accent *ui.Signal[style.Color]
 	// want is a choice Select made before View ran.
 	want    *sourceKey[K]
 	wantAny bool
@@ -713,6 +717,9 @@ func (s *SourceList[K]) View(sections func() []SourceSection[K]) ui.Element {
 			s.renaming.Set(noRow[K]())
 		}
 	})
+	// A watch computes where it is made, outside the tree's theme.
+	s.accent = ui.NewSignal(ui.Untrack(c.Theme).Accent)
+	ui.Watch(func() style.Color { return c.Theme().Accent }, func(a, _ style.Color) { s.accent.Set(a) })
 	box := ui.Themed(func() *ui.Theme { return choiceTheme(c.Theme()) }).
 		Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch), style.Background(style.Transparent))
 	box.Children(func() {
@@ -890,10 +897,10 @@ func (s *SourceList[K]) item(k sourceKey[K], r ui.TreeRow) {
 	content.Style(style.Dynamic(func() style.Attr {
 		var attrs []style.Attr
 		if over() {
-			attrs = append(attrs, style.Radius(c.Theme().Radius), style.Background(style.Palette.Accent.Alpha(0.22)),
-				style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
+			attrs = append(attrs, style.Radius(c.Theme().Radius), style.Background(s.accent.Get().Alpha(0.22)),
+				style.BorderWidth(1), style.BorderColor(s.accent.Get()))
 		} else if r.Selected() {
-			attrs = append(attrs, style.BorderWidth(style.Pad(0, 0, 0, 1)), style.BorderColor(style.Palette.Accent))
+			attrs = append(attrs, style.BorderWidth(style.Pad(0, 0, 0, 1)), style.BorderColor(s.accent.Get()))
 		}
 		if row().Dim {
 			attrs = append(attrs, style.Opacity(0.55))
@@ -940,7 +947,7 @@ func (s *SourceList[K]) item(k sourceKey[K], r ui.TreeRow) {
 			if emphasized() {
 				return ColorsOf(c.Theme()).SelectedText
 			}
-			return style.Palette.Accent
+			return s.accent.Get()
 		}
 		ui.DynamicOn(func() string { return row().Icon }, func(name string) {
 			Icon(name).Style(style.TextColor(accent))
@@ -973,6 +980,12 @@ func (s *SourceList[K]) item(k sourceKey[K], r ui.TreeRow) {
 				ui.Show(emphasized, func() {
 					selectedPill(count).Style(style.NoShrink(true))
 				}, func() {
+					if tone == Accent {
+						// In the window's accent: the tree's theme has the
+						// selected fill for it.
+						outlinedPill(count, s.accent.Get, func() style.Color { return ToneLine(c.Theme(), tone) }, nil)
+						return
+					}
 					Pill(count, tone)
 				})
 			}
