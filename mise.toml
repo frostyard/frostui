@@ -12,4 +12,4 @@ lockfile = true
 golangci-lint = "2.16.0"
 # The template gate (make verify) runs scripts/check-template.mjs and the Node
 # tests, and make ci runs the js/wasm tests under Node. Node 24 LTS.
-node = "24.22.2"
+node = "24.24.0"
