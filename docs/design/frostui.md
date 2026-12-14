@@ -229,7 +229,10 @@ with an empty query, keeps the commands in order, grouped by first-seen
 group. Up, Down, Enter and Escape work in the field. Opening the palette
 (`Show`) and changing the query select the first command and scroll the
 list back to it, so the command Enter runs is the one shown highlighted,
-never one scrolled off by an earlier opening. A chosen command runs
+never one scrolled off by an earlier opening. Each group's heading is a
+row of its own, the list's section header (MyGo's `List.Header`): it is
+never chosen, Up and Down pass over it, a click on it runs nothing, and it
+stays at the top while its section scrolls. A chosen command runs
 after the palette closes, before the page is built (`RunPending`), so a
 command that changes the page or asks a question shows in the same frame.
 
@@ -924,6 +927,12 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 `Pipeline`'s list is named "Pipeline" instead of "Update run".
 
 ## API changes
+
+2026-12-14: no signature change. The palette's group headings are rows of
+their own and are no longer highlighted with the first command of their
+group. `KeyValuesStyle.FontSize`, the rows, the pipeline steps and the
+source list's disclosure arrows follow the desktop's text size while
+shown, like the other kit texts (`TextSize`).
 
 2026-12-14: no signature change, but a `Confirm` with `Destructive: true`
 opens with Cancel focused instead of its action, so Enter on a freshly
