@@ -283,7 +283,8 @@ one at a time (a destructive action in the danger color, a `Note` with a
 password icon for administrator authentication). A confirmation opens with
 its action focused, so Enter confirms it, except a `Destructive` one, which
 opens with Cancel focused: Enter never destroys by default. `Info` shows content
-dialogs; `ShortcutsBody` and `AboutBody` build the usual two. The dialog
+dialogs, and its Close button, focused as it opens, has no tooltip, so the
+first Escape closes it; `ShortcutsBody` and `AboutBody` build the usual two. The dialog
 stacks a header row (wrapped title and fixed Close button) above a vertical
 scroll container. To leave room for the body in a short window, the title
 uses at most half the available dialog height and scrolls independently if
@@ -938,6 +939,11 @@ shown, like the other kit texts (`TextSize`).
 opens with Cancel focused instead of its action, so Enter on a freshly
 opened one cancels and never calls `OnConfirm` (frostyard/frostui#286).
 Other confirmations still focus their action.
+
+2026-12-14: no signature change. `Info`'s Close button has no tooltip: it
+takes the focus as the dialog opens, and a tooltip shown for that focus
+took the first Escape when the dialog opened from the keyboard (seen on
+GNOME Wayland), so Escape closes the dialog at once again.
 
 2026-12-14: breaking, the move to MyGo 1.0 (v1.0.0-beta.13), see
 [ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md). Every

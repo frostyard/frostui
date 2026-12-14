@@ -5,6 +5,7 @@ import (
 	"math"
 	"runtime"
 	"testing"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -361,5 +362,30 @@ func TestInfoCloseWithLongTitleInNarrowViewport(t *testing.T) {
 	infoVisible(t, tt, "Close", width, height)
 	if err := tt.Click("Close"); err != nil || info.Showing() {
 		t.Fatalf("Close with a long title: err=%v, open=%v", err, info.Showing())
+	}
+}
+
+// An Info opened from the keyboard closes at the first Escape: its Close
+// button takes the focus as it opens, and a tooltip shown for that focus
+// would take the Escape first (seen on GNOME Wayland).
+func TestInfoOpenedFromTheKeyboardClosesAtTheFirstEscape(t *testing.T) {
+	var info Info
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Button("Open").OnClick(func() { info.Show("Keyboard shortcuts", func() { ui.Text("Ctrl+K Command palette") }) })
+		info.View()
+	}, 800, 600)
+	tt.Key(0, ui.KeyTab)
+	tt.Key(0, ui.KeyEnter)
+	if !info.Showing() || !tt.HasText("Ctrl+K Command palette") {
+		t.Fatalf("Enter on Open did not show the dialog: %q", tt.Texts())
+	}
+	// Let a tooltip for the focus come, if any would.
+	for range 5 {
+		tt.Advance(300 * time.Millisecond)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if info.Showing() || tt.HasText("Ctrl+K Command palette") {
+		t.Errorf("the first Escape left the dialog open: %q", tt.Texts())
 	}
 }
