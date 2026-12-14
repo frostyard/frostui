@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "sourcelist.go (SourceList keys)",
+  "correction": "Let Home, End and the arrows pass a section header to the nearest item when nothing is chosen, as they do with a choice.",
+  "evidence": "frostyard/frostui#294, review round 1 of the MyGo 1.0 stack at 6a15261, item 5: sourcelist.go:615-619 rejected header navigation with no row selected, so Tab into the list then Home no longer chose the first mailbox. Fixed in #299.",
+  "promoted_to": "sourcelist_test.go"
+}

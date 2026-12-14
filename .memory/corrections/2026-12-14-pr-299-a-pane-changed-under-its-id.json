@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "panes.go (Panes.View)",
+  "correction": "Make a pane again when its descriptor changes under the same ID, not only when the IDs change, so its label and content follow the panes function.",
+  "evidence": "frostyard/frostui#292, review round 1 of the MyGo 1.0 stack at 6a15261, item 2: panes.go:321-335 keyed rebuilds only by pane IDs, so a pane changed under its ID kept its old content and accessible label. Fixed in #299.",
+  "promoted_to": "panes_test.go"
+}
