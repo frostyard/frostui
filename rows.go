@@ -256,8 +256,8 @@ func DisclosureCard(open *ui.Signal[bool], d Disclosure) ui.Element {
 	})
 }
 
-// TileGrid lays tiles out in rows that wrap, as ToggleTiles: chain
-// Children to fill it.
+// TileGrid lays tiles out in rows that wrap, as ToggleTiles, the tiles of
+// a row as tall as its tallest: chain Children to fill it.
 func TileGrid() ui.Element {
-	return ui.Row().Style(style.Wrap(true), style.Gap(SpaceM), style.Align(style.Start))
+	return ui.Row().Style(style.Wrap(true), style.Gap(SpaceM), style.Align(style.Stretch))
 }

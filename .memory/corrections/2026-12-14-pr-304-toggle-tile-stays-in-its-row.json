@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-14",
+  "scope": "viz.go (ToggleTile) in rows.go's TileGrid: a quick-setting tile's title and width",
+  "correction": "Keep a toggle tile and its title inside the tile's row. A title of one long word gets the tile's inner width (Width(Fill)) so it breaks inside the tile instead of running across its padding and into the gap to the next tile (at 100% text its ink reached x 208 of a 210 tile and the gap to x 221). The tile's preferred width scales with the text (210 at the theme's size, 315 at 150%), but it is bounded by its row (MaxWidth(Fill)), so in a grid narrower than that, such as a 300 window with 10 of side padding at 150% text, the tile is 280 wide instead of spilling 35 past the grid and the window.",
+  "evidence": "Review of frostyard/frostui#304 at 232636d (long-word title past the tile's padding, width not scaled at 150%) and at c9d4358 (315-wide tiles in a 280 grid at 150% text, fitting at 210).",
+  "promoted_to": "toggletile_test.go (TestToggleTileKeepsALongWordInside, TestToggleTileShrinksToANarrowGrid)"
+}
