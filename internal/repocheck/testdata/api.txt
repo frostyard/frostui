@@ -1,11 +1,58 @@
+const frostui.Accent Tone
+const frostui.Danger Tone
+const frostui.FontFamily = "Inter"
+const frostui.Neutral Tone
+const frostui.RadiusCard = 0
+const frostui.RadiusChip = 2
+const frostui.RailWidth = 232
+const frostui.SpaceL = 16
+const frostui.SpaceM = 12
+const frostui.SpaceS = 8
+const frostui.SpaceXL = 24
+const frostui.SpaceXS = 4
+const frostui.Success Tone
+const frostui.TopBarHeight = 52
+const frostui.Warning Tone
 const frostuitest.Timeout = 5 * time.Second
+field frostui.Figure.Label string
+field frostui.Figure.Note string
+field frostui.Figure.OnClick func()
+field frostui.Figure.Tone Tone
+field frostui.Figure.Value string
 field frostui.Icons.Theme string
+field frostui.KeyValue.Key string
+field frostui.KeyValue.Mono bool
+field frostui.KeyValue.Value string
+field frostui.KeyValuesStyle.FontSize float32
+field frostui.KeyValuesStyle.Gap float32
+field frostui.KeyValuesStyle.KeyWidth float32
 field frostui.Opener.Extensions []string
 field frostui.Opener.Folders bool
 field frostui.Opener.Launch func(url string) error
 field frostui.Opener.LaunchFile func(path string) error
 field frostui.Opener.Roots []string
 field frostui.Opener.Schemes []string
+field frostui.SectionHead.Aside string
+field frostui.SectionHead.Icon string
+field frostui.SectionHead.Note string
+field frostui.SectionHead.Quiet bool
+field frostui.SectionHead.Title string
+field frostui.Tab.Icon string
+field frostui.Tab.Title string
+field frostui.ThemeColors.Chrome s.Color
+field frostui.ThemeColors.Code s.Color
+field frostui.ThemeColors.GradientFrom s.Color
+field frostui.ThemeColors.GradientTo s.Color
+field frostui.ThemeColors.HoverText s.Color
+field frostui.ThemeColors.Label s.Color
+field frostui.ThemeColors.LineStrong s.Color
+field frostui.ThemeColors.OnGradient s.Color
+field frostui.ThemeColors.Panel s.Color
+field frostui.ThemeColors.PanelFrom s.Color
+field frostui.ThemeColors.PanelTo s.Color
+field frostui.ThemeColors.SelectedFill s.Color
+field frostui.ThemeColors.SelectedText s.Color
+field frostui.ThemeColors.TagText s.Color
 field frostui.TrayItem.Click func()
 field frostui.TrayItem.Disabled bool
 field frostui.TrayItem.ID string
@@ -16,17 +63,64 @@ field frostui.TrayOptions.Items []TrayItem
 field frostui.TrayOptions.OpenLabel string
 field frostui.TrayOptions.ToolTip string
 field frostui.TrayOptions.Window *mygo.Window
+func frostui.Adapt() *ui.Theme
+func frostui.Banner(Tone, string, string, string, func(), func()) ui.Element
+func frostui.BannerClose(Tone, string, string, string, string, func(), func()) ui.Element
+func frostui.Body[V ui.StringValue](V) ui.Element
+func frostui.Caption[V ui.StringValue](V) ui.Element
+func frostui.Card() ui.Element
+func frostui.CardHeader(string, string, func())
+func frostui.Chrome(*ui.Theme) s.Color
+func frostui.ColorPill(string, s.Color) ui.Element
+func frostui.ColorsOf(*ui.Theme) ThemeColors
 func frostui.DefaultOpenSchemes() []string
 func frostui.DesktopIconTheme() string
+func frostui.DotPill(string, s.Color) ui.Element
+func frostui.Empty(string, string, string) ui.Element
+func frostui.Figures([]Figure) ui.Element
+func frostui.FrostyardTheme(bool) *ui.Theme
+func frostui.Heading[V ui.StringValue](V) ui.Element
 func frostui.Icon(string) ui.Element
+func frostui.IconButton(string, string) ui.Element
+func frostui.IconPill(string, string, Tone) ui.Element
 func frostui.IconSVG(string) *ui.SVG
+func frostui.IconTile(string, Tone, float32) ui.Element
+func frostui.Initials(string) string
+func frostui.Kbd(string) ui.Element
+func frostui.KeyValues([]KeyValue, ...KeyValuesStyle) ui.Element
+func frostui.Label[V ui.StringValue](V) ui.Element
+func frostui.LabeledButton(string, string, bool) ui.Element
 func frostui.LaunchDesktopApp(string) error
+func frostui.Loading(string) ui.Element
+func frostui.Mono[V ui.StringValue](V) ui.Element
+func frostui.Muted[V ui.StringValue](V) ui.Element
 func frostui.NewIcons(map[string][]byte) *Icons
 func frostui.NewTray(TrayOptions) (*Tray, error)
 func frostui.NewWaker(func(func()), time.Duration) *Waker
+func frostui.PageHeader(string, string, func())
+func frostui.Panel(*ui.Theme) s.Color
+func frostui.Pill(string, Tone) ui.Element
+func frostui.PillTabs(*ui.Signal[int], []Tab) ui.Element
+func frostui.PrimaryButton[V ui.StringValue](V) ui.Element
+func frostui.PrimaryIconButton(string, string) ui.Element
+func frostui.Problem(string) ui.Element
+func frostui.QuietIconButton(string, string) ui.Element
+func frostui.RowDivider() ui.Element
 func frostui.SanitizeMailto(string) (string, error)
+func frostui.Section(string, string, string, func())
+func frostui.SectionHeader(SectionHead) ui.Element
 func frostui.SetAppID(string, string) error
 func frostui.SetIcons(*Icons)
+func frostui.Shortcut(...string) ui.Element
+func frostui.SoftSelection(*ui.Theme) *ui.Theme
+func frostui.SquareAvatar(string, float32) ui.Element
+func frostui.Strong[V ui.StringValue](V) ui.Element
+func frostui.TextSize(float32) float32
+func frostui.Title[V ui.StringValue](V) ui.Element
+func frostui.ToneColor(*ui.Theme, Tone) s.Color
+func frostui.ToneFill(*ui.Theme, Tone) s.Color
+func frostui.ToneLine(*ui.Theme, Tone) s.Color
+func frostui.Toned[V ui.StringValue](V, Tone) ui.Element
 func frostui.TrayHosted() bool
 func frostuitest.NewLoop() *Loop
 method (*Icons) frostui.Get(string) *ui.SVG
@@ -47,8 +141,17 @@ method (Opener) frostui.CheckFile(string) (string, error)
 method (Opener) frostui.CheckURL(string) (string, error)
 method (Opener) frostui.OpenFile(string) error
 method (Opener) frostui.OpenURL(string) error
+method (ThemeColors) frostui.Fill(Tone) s.Color
+method (ThemeColors) frostui.Line(Tone) s.Color
+type frostui.Figure struct
 type frostui.Icons struct
+type frostui.KeyValue struct
+type frostui.KeyValuesStyle struct
 type frostui.Opener struct
+type frostui.SectionHead struct
+type frostui.Tab struct
+type frostui.ThemeColors struct
+type frostui.Tone int
 type frostui.Tray struct
 type frostui.TrayItem struct
 type frostui.TrayOptions struct
