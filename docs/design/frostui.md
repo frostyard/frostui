@@ -17,9 +17,9 @@ for Linux, Windows, macOS and js/wasm
 ([ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)).
 
 ```
-app state ──► Shell.View(c, Frame{…}) ──► top bar · rail · page · console · status bar
+app state ──► Shell.View(Frame{…}) ───► top bar · rail · page · console · status bar
                     │                          ▲
-app pages ──► Card, Figures, CommandRow, …     │ Window.Update (post)
+app pages ──► Card, Figures, CommandRow, …     │ Rev() / signals (post)
                                                │
 app changes ──► Jobs.Enqueue(Job) ──► Run on a goroutine ──► Done on the UI thread
                          └──► Console (start, output, end) ──► ConsoleView
@@ -47,12 +47,14 @@ command palette, the app's buttons, a main menu), a left rail of pages with
 counts and a footer, the page area (scrolled, padded, at most 1320 DIPs
 wide), an optional console split under it, and a status bar of clickable
 items. The app keeps one `Shell` in its state and calls
-`Shell.View(c, Frame{…})` from its root view every frame; the `Frame` says
+`Shell.View(Frame{…})` once, from its root view; the `Frame` says
 what goes where: `Nav` (sections of `NavItem`, with a `Badge` and a
 `Shortcut` for the tooltip), `Actions`, `Menu`, `RailFooter` (the running
 job's `JobCard`, a host card), `Content` (the selected page), `Commands`,
-`Status` and `StatusEnd`, and `ConsoleData`. `Shell.Selected` is the rail's
-page; the app reads it to pick `Content` and writes it to navigate.
+`Status` and `StatusEnd`, and `ConsoleData`. `Shell.Selected()` is the
+rail's page, tracked; the app reads it to pick `Content` and calls
+`Shell.Select` to navigate. `Nav`, `Commands`, `Status` and `StatusEnd` are
+functions, read where they are drawn, so a count changes in place.
 
 In a narrow window the brand and the bar's trailing controls (`Actions`,
 the console's button, the main menu) keep their size, and the palette field
@@ -62,7 +64,7 @@ gives way: from 380 DIPs down to 180, then to its compact button
 
 The shell binds Ctrl K (palette) and, with a console, Ctrl J (console), and
 draws the shell's `Dialogs`, its `Info` dialog and the palette over the
-page. An app binds its own shortcuts with `c.OnWindowShortcut` and lists
+page. An app binds its own shortcuts with `ui.Shortcut` and lists
 them with `ShortcutsBody` in `Info`.
 
 **The pattern** an app follows: a rail of the places it has (pages,
@@ -78,9 +80,9 @@ overview, an accounts page of `CommandRow`s and a settings page of
 `paneshell.go`
 ([ADR-0006](../adr/0006-a-frame-without-the-rail.md)): `PaneShell` is the
 window of an app whose content is its own panes. The app keeps one and calls
-`PaneShell.View(c, PaneFrame{…})` every frame, under a hidden title bar as
+`PaneShell.View(PaneFrame{…})` once, under a hidden title bar as
 `Shell` is: the top bar is the drag region and keeps clear of
-`c.TitleBar()`'s room.
+`ui.Current().TitleBar()`'s room.
 
 ![The three-pane example with a delete to undo](../images/threepane.png)
 
@@ -134,7 +136,7 @@ button).
 The sidebar toggle and the trailing controls (`End`, the console's button,
 the main menu) never shrink; the apps' items and the palette field give
 way, so the main menu stays inside the window and clear of
-`c.TitleBar()`'s room at any width
+`ui.Current().TitleBar()`'s room at any width
 ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)):
 
 - Over segments, the panes' `Bar` items under the bar's end give way first.
@@ -151,9 +153,9 @@ way, so the main menu stays inside the window and clear of
   the same control in the same place of the shared order, it keeps the
   shared look better than moving the field to another segment would.
 
-The bar reads the widths of the toggle, the trailing controls and its end
-from the last frame, and asks for one more frame when one changes, as
-`Panes` does with its room. The end of a bar of segments comes after the
+The bar follows the widths of the toggle, the trailing controls and its
+end as tracked sizes, as `Panes` follows its room, so it lays out again
+only when one changes. The end of a bar of segments comes after the
 panes in the order Tab moves the focus and assistive technology reads.
 `TestPaneShellBarEndStaysInTheWindow`, `TestPaneShellPlainBarEndStaysInTheWindow`
 and `TestShellBarEndStaysInTheWindow` (`barend_test.go`) keep the controls
@@ -161,26 +163,30 @@ inside the window, apart, and working.
 
 ### Panes
 
-`panes.go`: `Panes.View(c, []Pane{…})` lays panes side by side. A `Pane` has
-an `ID`, a `Label` (the region's and its separator's name), a `Width`, `Min`
-and `Max`, `Collapsible`, `Bar` and `Content`. The first pane with no `Width`
-takes the room left (the last pane when all have one).
+`panes.go`: `Panes.View(func() []Pane{…})` lays panes side by side in
+nested MyGo splits and runs once; the panes are made again only when their
+IDs change. A `Pane` has an `ID`, a `Label` (the region's name), a `Width`,
+`Min` and `Max`, `Collapsible`, `Bar` and `Content`. The first pane with no
+`Width` takes the room left (the last pane when all have one).
 
-A separator resizes the pane on its far side from the pane that takes the
-room left. It is a `RoleSeparator` with `Range` (the pane's minimum, its
-maximum in the room there is, and its width) and `Step`, and it takes the
-arrows (`Panes.Step`, 16 DIPs, the way they point), Home and End; a double
-click resets its pane. It takes 1 DIP of room and the pointer 3 DIPs either
-side.
+A divider is MyGo's splitter and follows its rules: it resizes the pane on
+its far side from the pane that takes the room left, takes the arrows in
+MyGo's 10 DIP steps once it has the focus, keeps a pane at least 40 DIPs
+wide, and a double click resets its pane. Assistive technology calls every
+divider "Divider"; the 0.x divider named its pane, which MyGo 1.0's
+splitter cannot (see "What MyGo 1.0 cannot express" in
+[ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md)).
 
 `Panes.Layout` is a `PaneLayout`, a plain struct of widths and collapsed
 panes that the app saves and restores; widths out of bounds are clamped when
 drawn. `Toggle` and `SetCollapsed` hide a `Collapsible` pane and ignore any
-other ID, every ID before the first frame (a pane that starts collapsed is
-set in `Layout`), and `Shown` says what shows. A narrow window first shrinks the panes in proportion to what
+other ID (a pane that starts collapsed is set in `Layout`), and `Shown`
+says what shows, tracked. A narrow window first shrinks the panes in proportion to what
 they have above their minimums, then hides `Collapsible` panes, the last
 first and the one the app last showed after them; that is not saved. A
-hidden pane is not built, so what it must remember lives in the app's state.
+hidden pane is a collapsed side of its split: it stays built and keeps its
+state. Collapsing is the split's own, so the kit no longer sets a pane's
+width to hide it (the 0.x path behind egoist/mygo#3212).
 
 ### Connection status
 
@@ -195,7 +201,7 @@ keeps the content.
 
 ### Action toast
 
-`toasts.go`: `ShowActionToast(c, ActionToast{…})` shows a toast with an action
+`toasts.go`: `ShowActionToast(ActionToast{…})` shows a toast with an action
 and, with `Countdown`, the seconds left, for Undo and Undo Send. Exactly one
 of `OnAction` and `OnExpire` runs: `OnExpire` when the toast closes without
 the action, by its time, its close button or `CloseToast`. Each call shows a
@@ -209,8 +215,9 @@ it.
 
 `waker.go`: `NewWaker(post, every)` returns a `Waker` whose `Wake`, safe from
 any goroutine, posts an empty function at most once an interval.
-`Window.Update` rebuilds the view on every call, so give a stream's notify
-function `Wake`: `console.SetNotify(frostui.NewWaker(win.Update, 60*time.Millisecond).Wake)`.
+Each post moves the waker's tracked `Rev`, so a burst of lines redraws
+what follows it once an interval: give a stream's notify function `Wake`:
+`console.SetNotify(frostui.NewWaker(win.Update, 60*time.Millisecond).Wake)`.
 
 ### Command palette
 
@@ -315,7 +322,7 @@ of its own.
   `Empty`, `Loading`, `Problem`, `KeyValues` (with `KeyValuesStyle`), `PillTabs`,
   `SoftSelection`, `RowDivider`, `Kbd`/`Shortcut`, and the text styles
   `Title`, `Heading`, `Strong`, `Body`, `Muted`, `Caption`, `Mono`, `Toned`.
-- `rows.go`: `JobStatus(c, RowStatus{…})` draws a row's state at its end (a
+- `rows.go`: `JobStatus(RowStatus{…})` draws a row's state at its end (a
   spinner while queued or running, a check, an error, or a note; `Compact`
   for dense rows), `VersionChange` ("1.2 → 1.3"), `CommandRow` (icon tile,
   title with an optional "admin" pill, the command line in monospace, a
@@ -368,9 +375,13 @@ as it is read) and `Checked func() bool` (a menu item's check mark);
 and fills `Keys` from the first binding, which bridges a table's command to
 the palette and to anything else that reads `Command`.
 
-- `Bind(c)` binds the keys of the enabled commands at the window, every
-  frame. The first enabled command takes a key two commands share.
-  `BindKeys(c, keys, run)` binds keys outside the table by the same rule.
+- `Bind()` binds the table's keys at the window, once, in the view. The
+  first enabled command takes a key two commands share. A focused element
+  that takes the key itself (an editor's Ctrl K) gets it first; otherwise
+  MyGo 1.0 gives the key to the table even when no command runs there
+  now, as its shortcut that steps aside is not exported, so such a key
+  does nothing rather than go on. `BindKeys(keys, run)` binds keys
+  outside the table by the same rule.
 - `Commands()` fills the palette; `Menu(ids...)` returns a function for
   `Frame.Menu`, `ui.MenuButton`, `Element.ContextMenu` and
   `Element.PopoverMenu` ("" is a separator; nest with `m.Submenu`);
@@ -403,11 +414,11 @@ and the key goes to the editor. `KeyBinding.Scope` says where a key works:
 | `OutsideText` | only where nothing takes text | a key a one-line field should keep |
 | `Everywhere` | wherever the focus is | Ctrl+Shift+P, Ctrl+N |
 
-`c.FocusTakesText()` tells that text is being typed, but not whether into an
-editor or a one-line field, so `CommandTable.Editing` names the editors. It
-is a function of the window's `Context`, usually `c.FocusWithin(handle)` over
-a `ui.Handle` bound to the editor, which reads the focus whatever the build
-order. Left nil, any element that takes text counts, so that a key never
+`ui.Current().FocusTakesText()` tells that text is being typed, but not
+whether into an editor or a one-line field, so `CommandTable.Editing` names
+the editors. It is a function read as the key is pressed, usually
+`editor.FocusWithin()` over the editor's `ui.Element`, kept with
+`.Ref(&editor)`. Left nil, any element that takes text counts, so that a key never
 goes past a field. An element that binds the key itself comes first in
 every scope. A table binds the keys of one window; give each its own. The
 rule is [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md).
@@ -439,7 +450,7 @@ Alt+Enter, Shift+Enter).
 
 `sourcelist.go`: `SourceList[K]` is a sidebar of items in a tree on
 `ui.Outline`, which builds only the rows in view (`ui.Tree` builds every
-item), so 10,000 notes cost what 20 do. `View(c, sections)` draws
+item), so 10,000 notes cost what 20 do. `View(func() []SourceSection{…})` draws
 `SourceSection`s; `Children` and `Row` describe the tree. A row's identity
 is its section and item, so one mailbox can show under Favorites and under
 its account.
@@ -463,7 +474,7 @@ its account.
   canceled, with the pointer over the same row, without changing
   selection. The list keeps the press in its own fields, and the row's
   `ObserveInput` tells, by MyGo's hit test, that the release is over it,
-  so a header pinned over the row takes it; no row makes a `ui.Handle`.
+  so a header pinned over the row takes it.
   `OpenGeneration` identifies changes to the expanded items.
 - **Menus and drops:** `Menu` builds a row's context menu; `DropOn[K, T]`
   makes rows take values of type `T`, highlights a row that accepts, and
@@ -582,7 +593,7 @@ and the mailto rule
 `mygo.NewTray`, with 1 menu shape for every app. It belongs to the UI
 thread: `NewTray(TrayOptions)` runs in `mygo.App.WhenReady`, after the
 window exists, and fails when `Window` is nil, the icon is not a PNG, or the
-platform has no tray (on Linux MyGo needs `libayatana-appindicator3`).
+platform has no tray (on Linux MyGo serves the icon as a StatusNotifierItem on the session bus itself, with no extra library).
 
 - **Menu.** From the top: the status line (`SetStatus`), disabled, and a
   separator, while there is a status; Open (`OpenLabel`, "Open" when
@@ -590,8 +601,8 @@ platform has no tray (on Linux MyGo needs `libayatana-appindicator3`).
   (`SetItems`; each `Click` runs on the UI thread); a separator; Quit
   (MyGo's `RoleQuit`, which runs `App.Quit` and takes the platform's label).
   IDs that start with `frostui.tray.` are the kit's.
-- **Clicks.** The menu is always set. Linux (the panel draws an
-  AppIndicator menu) and macOS open it on a click; the panel's activation
+- **Clicks.** The menu is always set. Linux (the panel draws the
+  StatusNotifierItem's menu) and macOS open it on a click; the panel's activation
   (GNOME: a double click; KDE Plasma: a click) and a Windows click show
   and focus `Window`; a Windows right click opens the menu.
 - **Tooltip.** `ToolTip`, then " — " and the status line. GNOME shows no
@@ -619,15 +630,14 @@ platform has no tray (on Linux MyGo needs `libayatana-appindicator3`).
   on a goroutine, so the deadline covers the connection to the bus too; a
   query that outlives it goes on, and the next checks wait on it rather
   than start more: GNOME has no watcher without
-  the AppIndicator extension, and MyGo's tray then shows nothing with no
+  an extension that hosts StatusNotifierItems, and MyGo's tray then shows nothing with no
   error. `CloseToTray` asks at each close, as a panel can go and come back.
   Elsewhere it reports true.
 - **`Destroy`** removes the icon and the quit listeners; `CloseToTray`
   reports false after it, and later calls do nothing.
 
 A tray keeps nothing alive by itself, and the menu shape is fixed: an app
-that needs another shape calls `mygo.NewTray` itself. A Flatpak app also
-bundles the AppIndicator libraries, which the GNOME runtime lacks, and
+that needs another shape calls `mygo.NewTray` itself. A Flatpak app
 needs `--talk-name=org.kde.StatusNotifierWatcher`, without which the
 sandbox's bus answers that the watcher has no owner. `examples/commandcenter`
 shows a tray with a status, a dot after a failed sync, an item, and a
@@ -640,9 +650,9 @@ The kit draws frostyard's brand, in two themes of its own
 [ADR-0013](../adr/0013-hold-text-to-7-to-1-under-high-contrast.md),
 [spec](../specs/frostyard-theme.md)): **Frostyard**, near-black blue inks
 with a sky accent, and **Frostyard light**, an ice ground with the brand's
-ink as text and a deep sky accent. `Adapt` runs first in every frame
-(`Shell.View` and `PaneShell.View` call it; MyGo resets the theme at each
-build pass): it takes Frostyard when MyGo picked a dark theme for the
+ink as text and a deep sky accent. `Adapt` runs once, at the top of the
+root view (`Shell.View` and `PaneShell.View` call it), and follows the
+desktop from then on: it takes Frostyard when MyGo picked a dark theme for the
 desktop and Frostyard light otherwise, applies the desktop's preferences
 without the accent (text size applies, the accent stays the brand's, also
 in windows without the focus), and sets it. A theme that
@@ -701,14 +711,14 @@ from `brand.go`'s helpers:
   gradient over a hairline. The primary face (`PrimaryButton`,
   `PrimaryIconButton`, `LabeledButton` with `primary`, the action of a
   confirmation and of `CodeDialog`, the brand tile, the About and hero
-  logos) is the brand gradient with `OnGradient`. `PrimaryIconButton(c,
+  logos) is the brand gradient with `OnGradient`. `PrimaryIconButton(
   icon, label)` draws only an icon on that face. MyGo still handles sizing,
   activation, focus and disabled semantics. Disabled primary
   buttons show their face and content at half opacity. `IconButton`,
   non-primary `LabeledButton` and the compact palette button are ghosts:
   a hairline, no face, and the hover text while the pointer is over them;
   `Selected` still gives a toggle the accent's face.
-  `QuietIconButton(c, icon, label)` is an icon-only
+  `QuietIconButton(icon, label)` is an icon-only
   MyGo button without a resting fill or border, unlike the ghost.
   `IconButton`, `QuietIconButton` and `PrimaryIconButton` share the
   [icon-only label contract](#icon-only-button-labels). Quiet hover uses
@@ -761,7 +771,7 @@ attributes them. `kitIconNames` maps the names the kit and its apps draw to
 Lucide's names. The kit's set fills names that neither the app nor the desktop
 theme provides (off Linux, there is no desktop theme lookup).
 
-Use `Icon(c, "cpu")` or `IconSVG("cpu")` for a processor glyph. Both `cpu`
+Use `Icon("cpu")` or `IconSVG("cpu")` for a processor glyph. Both `cpu`
 and `cpu-symbolic` fall back to the same embedded Lucide CPU icon; app icons
 still win, followed by the desktop theme, then the kit.
 
@@ -815,24 +825,29 @@ no display, up to `gtk_init_check`, and check that the name holds.
 - **Threads.** Views and every model (a `Tray` too) belong to the UI thread, except
   `Console.Add`/`Addf`/`Writer`, `Progress.Set`/`Log` and `Waker.Wake`,
   which any goroutine may call. Apps hand work back with MyGo's
-  `Window.Update`. It rebuilds the view on every call, so wake the window
-  from a burst of console lines through a `Waker`.
-- **State outside the view.** `ListState`, `ScrollState`, dialog and
-  palette state and parsed SVGs live in structs (`Shell` holds the
-  palette, console view, dialogs and info dialog), never in a view
-  function. A `ListState` belongs to one window: two Testers drawing one
-  `Shell` panic ("a ListState shown by two Lists"). A `ui.Handle` lives in
-  a struct too: its first `Bind` in a window registers it there until the
-  window closes, and each build pass walks the registrations, so a handle
-  made in a view or with `ui.Local` (again for each row built anew) leaks
-  (`internal/repocheck.TestKitMakesNoHandleInAView`).
+  `Window.Update`. A view runs once and follows signals; each model has a
+  tracked `Rev` (`Jobs`, `Console`, `Waker`, `CommandTable`) that moves
+  when a post lands, so wake the window from a burst of console lines
+  through a `Waker`.
+- **State outside the view.** Signals, `ScrollState`, dialog and palette
+  state and parsed SVGs live in structs (`Shell` holds the palette,
+  console view, dialogs and info dialog), never made anew in a rebuilt
+  part. A list rebuilt by a `Dynamic` keeps its scroll only through a
+  `ScrollState` made outside it and given with `.TrackScroll`. A watch, memo,
+  effect, `Show`, `For`, `Dynamic` or `Shortcut` belongs to the view that
+  made it and goes with it; one made in a handler (an `OnClick`, a
+  `Post`, `After` or `Update` function, a goroutine) has no view to go
+  with and runs until the window closes
+  (`internal/repocheck.TestKitMakesNoScopeInAHandler`, with fixtures).
 - **Lists need a height.** A `ui.List` or `ui.Table` inside an unsized
-  column gets almost none; size it or its column. Rows that hold controls
-  must not set `ListState.Label` (the Tester then targets the row, not the
-  control).
-- **Clickable custom rows are buttons**: `ui.ButtonBase(c)`, for the
-  keyboard and screen readers. Key a kit container from the caller with
-  `c.Key` (`DisclosureCard(c.Key(id), …)`).
+  column gets almost none; size it or its column.
+- **Clickable custom rows are buttons**: `ui.ButtonBase()`, for the
+  keyboard and screen readers. Key a kit element from the caller with
+  `.Key(id)` (`DisclosureCard(open, d).Key(id)`).
+- **States take constants.** MyGo 1.0 takes only constants inside
+  `s.Hover`, `s.Pressed` and the other states, and panics on a function or
+  signal there: a hovered control takes MyGo's hover face
+  (`s.Palette.SurfaceHover`), not a color of the brand's theme.
 - **Platforms.** A freedesktop call goes in a `_linux.go` file with a
   fallback in an `_other.go` file; a platform file exports nothing
   (`TestPlatformFilesExportNothing`).
@@ -858,7 +873,7 @@ no display, up to `gtk_init_check`, and check that the name holds.
   render before and after and compare the PNGs: spinners and wall-clock
   times differ between runs, nothing else.
 - **MyGo.** After a MyGo bump, read its source in `GOMODCACHE` for the
-  theme reset per frame, `Window.Update` semantics and the Tester before
+  signals, `Dynamic`, `Window.Update` semantics and the Tester before
   merging. MyGo loads GTK only in `App.Run`; never load a UI library in an
   `init` function or a package-level variable, or every package that
   imports the kit becomes untestable.
@@ -896,6 +911,32 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 `Pipeline`'s list is named "Pipeline" instead of "Update run".
 
 ## API changes
+
+2026-12-14: breaking, the move to MyGo 1.0 (v1.0.0-beta.13), see
+[ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md). Every
+exported function loses its `*ui.Context` parameter, and text parameters
+are generic over `ui.StringValue`. View methods run once:
+`Shell.View(Frame)`, `PaneShell.View(PaneFrame)`,
+`Panes.View(func() []Pane) ui.Element`,
+`SourceList.View(func() []SourceSection[K]) ui.Element`,
+`Palette.View(func() []Command)`, `ConsoleView.View(*Console)`,
+`Dialogs.View()`. `Frame.Nav`, `Frame.Commands`, `Status` and `StatusEnd`,
+and `PaneFrame.Panes`, `InEditor`, `Commands` and `Connection` are
+functions. The `Shell.Selected` field is gone for `Select`, the tracked
+`Selected()` and `SelectedSignal()`. State is shared through signals:
+`DisclosureCard(*ui.Signal[bool], Disclosure)` with `Disclosure.OnToggle`,
+`PillTabs(*ui.Signal[int], []Tab)`, `SwitchRow(title, detail string,
+*ui.Signal[bool])`, `CodeDialog(*ui.Signal[*CodeText], onAction, onCancel)`
+with `CodeText.Title`. `Banner` and `BannerClose` take their actions as
+`func()`, `ToggleTile` takes a `func()`, `AboutBody` and `ShortcutsBody`
+return a `func()`, and `SettingsPage.Body` is a `func()`. `Rev()` is added
+on `Console`, `Jobs`, `Waker` and `CommandTable`, and `Console.SetPost`.
+`Panes.Step` is removed: dividers are MyGo's splitters.
+`PaneShell.ConsoleHeight` and `SetConsoleHeight` are added. Color
+results and parameters (`ToneColor`, `ToneFill`, `ToneLine`,
+`ThemeColors.Fill` and `Line`, `ColorPill`, `DotPill`) are `style.Color`,
+and `Adapt()` returns the `*ui.Theme`. `testdata/api.txt` has every
+signature.
 
 2026-12-07: the [suite desktop service](suite.md#desktop-integration) adds
 `Role.FileDrop`, `Options.LaunchIDs`, `Options.Scheme` and `Desktop.SetScheme`
