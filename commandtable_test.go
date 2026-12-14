@@ -1,5 +1,3 @@
-//go:build mygo1pending
-
 package frostui
 
 import (
@@ -7,6 +5,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,9 +28,9 @@ func TestCommandTableKeysRunCommands(t *testing.T) {
 		Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyR}, {Mods: ui.Alt, Key: ui.KeyR}},
 		Enabled:  func() (bool, string) { return enabled, "No message is shown" },
 		Run:      func() { ran["reply"]++ }})
-	tt := ui.NewTester(func(c *ui.Context) {
-		table.Bind(c)
-		Title(c, "Page")
+	tt := ui.NewTester(func() {
+		table.Bind()
+		Title("Page")
 	}, 400, 300)
 	tt.Key(ui.Cmd, ui.KeyN)
 	if ran["new"] != 1 {
@@ -57,7 +56,7 @@ func TestCommandTableFirstCommandTakesASharedKey(t *testing.T) {
 		Command{ID: "a", Title: "A", Bindings: key, Run: func() { first++ }},
 		Command{ID: "b", Title: "B", Bindings: key, Run: func() { second++ }},
 	)
-	tt := ui.NewTester(func(c *ui.Context) { table.Bind(c); Title(c, "Page") }, 400, 300)
+	tt := ui.NewTester(func() { table.Bind(); Title("Page") }, 400, 300)
 	tt.Key(ui.Cmd, ui.KeyG)
 	if first != 1 || second != 0 {
 		t.Errorf("runs = %d, %d, want the first command only", first, second)
@@ -132,34 +131,41 @@ func TestKeyBindingNamesItsKeys(t *testing.T) {
 type editorWindow struct {
 	shell   Shell
 	table   *CommandTable
-	editor  ui.Handle
-	text    string
-	field   string
+	editor  ui.Element
+	text    *ui.Signal[string]
+	field   *ui.Signal[string]
 	claimed []ui.Key
 	elemKey bool
 	linked  int
 }
 
-func (w *editorWindow) view(c *ui.Context) {
-	w.shell.View(c, Frame{Table: w.table, Content: func() {
-		ed := ui.TextArea(c, &w.text).Label("Editor").Height(120).Bind(&w.editor).OnTextKey(func(k ui.TextKey) bool {
+func (w *editorWindow) view() {
+	w.shell.View(Frame{Table: w.table, Content: func() {
+		ed := ui.TextArea(w.text).OnTextKey(func(k ui.TextKey) bool {
 			if k.Mods == ui.Cmd && (k.Key == ui.KeyK || k.Key == ui.KeyB) {
 				w.claimed = append(w.claimed, k.Key)
 				return true
 			}
 			return false
-		})
+		}).Label("Editor").Style(style.Height(120)).Ref(&w.editor)
+
 		if w.elemKey {
 			ed.OnShortcut(ui.Cmd, ui.KeyL, func() { w.linked++ })
 		}
-		ui.TextInput(c, &w.field).Label("Field")
-		ui.Button(c, "Button")
+		ui.TextInput(w.field).Label("Field")
+		ui.Button("Button")
 	}})
 }
 
 func newEditorWindow(ran map[string]int) (*editorWindow, *ui.Tester) {
-	w := &editorWindow{table: keyTable(ran)}
-	w.table.Editing = func(c *ui.Context) bool { return c.FocusWithin(w.editor) }
+	return newEditorWindowWith(ran, false)
+}
+
+// newEditorWindowWith is newEditorWindow whose editor, with elemKey, has
+// its own Ctrl+L: the view runs once, so it is set before the first frame.
+func newEditorWindowWith(ran map[string]int, elemKey bool) (*editorWindow, *ui.Tester) {
+	w := &editorWindow{table: keyTable(ran), elemKey: elemKey, text: ui.NewSignal(""), field: ui.NewSignal("")}
+	w.table.Editing = func() bool { return w.editor.FocusWithin() }
 	return w, ui.NewTester(w.view, 1000, 700)
 }
 
@@ -173,14 +179,14 @@ func TestCtrlKYieldsToAFocusedEditor(t *testing.T) {
 		t.Fatal("the editor did not take the focus")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if w.shell.Palette.Open {
+	if w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K opened the palette in the editor")
 	}
 	if len(w.claimed) != 1 || w.claimed[0] != ui.KeyK {
 		t.Fatalf("the editor's own key handler saw %v, want Ctrl K", w.claimed)
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl+Shift+P did not open the palette in the editor")
 	}
 }
@@ -195,7 +201,7 @@ func TestCtrlKOpensThePaletteOutsideEditors(t *testing.T) {
 		t.Fatal("the field did not take the focus")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette from a one-line field")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -203,7 +209,7 @@ func TestCtrlKOpensThePaletteOutsideEditors(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Fatal("Ctrl K did not open the palette from a button")
 	}
 }
@@ -239,8 +245,7 @@ func TestKeyScopesFollowTheFocus(t *testing.T) {
 
 func TestAnEditorsOwnShortcutComesBeforeTheWindows(t *testing.T) {
 	ran := map[string]int{}
-	w, tt := newEditorWindow(ran)
-	w.elemKey = true
+	w, tt := newEditorWindowWith(ran, true)
 	w.table.Add(Command{ID: "lines", Title: "Lines", Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyL, Scope: Everywhere}}, Run: func() { ran["lines"]++ }})
 	if err := tt.Click("Editor"); err != nil {
 		t.Fatal(err)
@@ -259,26 +264,28 @@ func TestWithoutEditingAnyFieldCountsAsAnEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if w.shell.Palette.Open {
+	if w.shell.Palette.Showing() {
 		t.Error("with no Editing rule, Ctrl K went past a text field")
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyP)
-	if !w.shell.Palette.Open {
+	if !w.shell.Palette.Showing() {
 		t.Error("Ctrl+Shift+P did not open the palette")
 	}
 }
 
 func TestAShellWithoutATableKeepsItsCtrlK(t *testing.T) {
 	var s Shell
-	text := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Content: func() { ui.TextArea(c, &text).Label("Editor").Height(120) }})
+	text := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		s.View(Frame{Content: func() {
+			ui.TextArea(text).Label("Editor").Style(style.Height(120))
+		}})
 	}, 1000, 700)
 	if err := tt.Click("Editor"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !s.Palette.Open {
+	if !s.Palette.Showing() {
 		t.Error("the shell without a table no longer opens the palette with Ctrl K")
 	}
 }
@@ -291,8 +298,8 @@ func TestPaletteListsTheTableAndSkipsUnlisted(t *testing.T) {
 		Command{ID: "z", Title: "Reply", Group: "Mail", Enabled: func() (bool, string) { return false, "No message" }, Run: func() { ran += 10 }},
 		Command{ID: "h", Title: "Hidden thing", Group: "Mail", Unlisted: true, Run: func() {}},
 	)
-	tt := ui.NewTester(func(c *ui.Context) {
-		s.View(c, Frame{Table: table, Commands: []Command{{ID: "o", Title: "Old command", Group: "Old"}}, Content: func() { Title(c, "Page") }})
+	tt := ui.NewTester(func() {
+		s.View(Frame{Table: table, Commands: func() []Command { return []Command{{ID: "o", Title: "Old command", Group: "Old"}} }, Content: func() { Title("Page") }})
 	}, 1280, 800)
 	tt.Key(ui.Cmd, ui.KeyK)
 	for _, want := range []string{"Old command", "Archive", "Reply", "No message"} {
@@ -306,7 +313,7 @@ func TestPaletteListsTheTableAndSkipsUnlisted(t *testing.T) {
 	if err := tt.Click("Reply"); err != nil {
 		t.Fatal(err)
 	}
-	if ran != 0 || !s.Palette.Open {
+	if ran != 0 || !s.Palette.Showing() {
 		t.Fatalf("a command disabled by its rule ran (%d) or closed the palette", ran)
 	}
 	if err := tt.Click("Archive"); err != nil {
@@ -326,10 +333,10 @@ func TestCommandTableBuildsMenus(t *testing.T) {
 		Command{ID: "flag", Title: "Flagged", Checked: func() bool { return checked }, Run: func() { ran = "flag" }},
 		Command{ID: "gone", Title: "Delete", Enabled: func() (bool, string) { return false, "Read only" }, Run: func() { ran = "gone" }},
 	)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(SpaceM).Children(func() {
-			ui.Text(c, "Row").ContextMenu(table.Menu("reply", "", "flag", "gone", "missing"))
-			ui.MenuButton(c, "More", func(m *ui.Menu) { m.Submenu("Mark", table.Menu("flag")) })
+	tt := ui.NewTester(func() {
+		ui.Row().Style(style.Gap(SpaceM)).Children(func() {
+			ui.Text("Row").ContextMenu(table.Menu("reply", "", "flag", "gone", "missing"))
+			ui.MenuButton("More", func(m *ui.Menu) { m.Submenu("Mark", table.Menu("flag")) })
 		})
 	}, 400, 300)
 	if err := tt.RightClick("Row"); err != nil {
@@ -387,7 +394,7 @@ func TestCommandTableFeedsTheShortcutsDialog(t *testing.T) {
 	if got := table.Tooltip("x"); got != "No keys" {
 		t.Errorf("Tooltip without a key = %q", got)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { ShortcutsBody(table.Shortcuts())(c) }, 500, 400)
+	tt := ui.NewTester(func() { ShortcutsBody(table.Shortcuts())() }, 500, 400)
 	for _, want := range []string{"Mail", "View", "Archive", "Reply", "Next pane", "F6"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())

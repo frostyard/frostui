@@ -2,6 +2,7 @@ const frostui.Accent Tone
 const frostui.AllLevels = LevelSet(1<<levelCount - 1)
 const frostui.Connected ConnectionState
 const frostui.Connecting ConnectionState
+const frostui.ConsoleCommandID = "frostui.console"
 const frostui.Danger Tone
 const frostui.DefaultLevels = AllLevels &^ (1 << LevelDebug)
 const frostui.Everywhere KeyScope
@@ -61,6 +62,9 @@ field frostui.ActionToast.OnExpire func()
 field frostui.ActionToast.Timeout time.Duration
 field frostui.ActionToast.Title string
 field frostui.ActionToast.Type string
+field frostui.Brand.Logo *ui.SVG
+field frostui.Brand.Name string
+field frostui.Brand.Tagline string
 field frostui.CodeText.Action string
 field frostui.CodeText.Summary string
 field frostui.CodeText.Text string
@@ -101,6 +105,10 @@ field frostui.Connection.OnDetails func()
 field frostui.Connection.OnRetry func()
 field frostui.Connection.Reason string
 field frostui.Connection.State ConnectionState
+field frostui.ConsoleView.EmptyNote string
+field frostui.ConsoleView.Offered LevelSet
+field frostui.ConsoleView.Subtitle string
+field frostui.ConsoleView.Title string
 field frostui.ConsoleWriter.Classify func(text string) Level
 field frostui.Disclosure.Body func()
 field frostui.Disclosure.Icon string
@@ -113,6 +121,16 @@ field frostui.Figure.Note string
 field frostui.Figure.OnClick func()
 field frostui.Figure.Tone Tone
 field frostui.Figure.Value string
+field frostui.Frame.Actions func()
+field frostui.Frame.Commands func() []Command
+field frostui.Frame.ConsoleData *Console
+field frostui.Frame.Content func()
+field frostui.Frame.Menu func(m *ui.Menu)
+field frostui.Frame.Nav func() []NavSection
+field frostui.Frame.RailFooter func()
+field frostui.Frame.Status func() []StatusItem
+field frostui.Frame.StatusEnd func() []StatusItem
+field frostui.Frame.Table *CommandTable
 field frostui.HeroIcon.Busy bool
 field frostui.HeroIcon.Logo *ui.SVG
 field frostui.HeroIcon.Name string
@@ -146,6 +164,14 @@ field frostui.Line.Level Level
 field frostui.Line.Seq uint64
 field frostui.Line.Source string
 field frostui.Line.Text string
+field frostui.NavItem.Badge string
+field frostui.NavItem.BadgeTone Tone
+field frostui.NavItem.ID string
+field frostui.NavItem.Icon string
+field frostui.NavItem.Shortcut string
+field frostui.NavItem.Title string
+field frostui.NavSection.Items []NavItem
+field frostui.NavSection.Title string
 field frostui.Opener.Extensions []string
 field frostui.Opener.Folders bool
 field frostui.Opener.Launch func(url string) error
@@ -178,8 +204,28 @@ field frostui.Pane.Label string
 field frostui.Pane.Max float32
 field frostui.Pane.Min float32
 field frostui.Pane.Width float32
+field frostui.PaneFrame.Commands func() []Command
+field frostui.PaneFrame.Connection func() Connection
+field frostui.PaneFrame.ConsoleData *Console
+field frostui.PaneFrame.Content func()
+field frostui.PaneFrame.End func()
+field frostui.PaneFrame.InEditor func() bool
+field frostui.PaneFrame.Menu func(m *ui.Menu)
+field frostui.PaneFrame.Panes func() []Pane
+field frostui.PaneFrame.SidebarPane string
+field frostui.PaneFrame.SidebarPanes *Panes
+field frostui.PaneFrame.Start func()
+field frostui.PaneFrame.Status func() []StatusItem
+field frostui.PaneFrame.StatusEnd func() []StatusItem
+field frostui.PaneFrame.Table *CommandTable
+field frostui.PaneFrame.ToastCloseLabel string
 field frostui.PaneLayout.Collapsed map[string]bool
 field frostui.PaneLayout.Widths map[string]float32
+field frostui.PaneShell.Console ConsoleView
+field frostui.PaneShell.Dialogs *Dialogs
+field frostui.PaneShell.Info Info
+field frostui.PaneShell.Palette Palette
+field frostui.PaneShell.Panes Panes
 field frostui.RowStatus.Compact bool
 field frostui.RowStatus.Label string
 field frostui.RowStatus.State StepState
@@ -223,6 +269,11 @@ field frostui.SettingsPage.ID string
 field frostui.SettingsPage.Icon string
 field frostui.SettingsPage.Keywords string
 field frostui.SettingsPage.Title string
+field frostui.Shell.Brand Brand
+field frostui.Shell.Console ConsoleView
+field frostui.Shell.Dialogs *Dialogs
+field frostui.Shell.Info Info
+field frostui.Shell.Palette Palette
 field frostui.ShortcutEntry.Group string
 field frostui.ShortcutEntry.Keys []string
 field frostui.ShortcutEntry.Title string
@@ -231,6 +282,13 @@ field frostui.Stage.Icon string
 field frostui.Stage.Note string
 field frostui.Stage.Steps []Step
 field frostui.Stage.Title string
+field frostui.StatusItem.Icon string
+field frostui.StatusItem.Menu func(*ui.Menu)
+field frostui.StatusItem.OnClick func()
+field frostui.StatusItem.Progress float64
+field frostui.StatusItem.Text string
+field frostui.StatusItem.Tone Tone
+field frostui.StatusItem.Tooltip string
 field frostui.Step.Note string
 field frostui.Step.State StepState
 field frostui.Step.Title string
@@ -324,6 +382,7 @@ func frostui.NewWaker(func(func()), time.Duration) *Waker
 func frostui.NumberRow(string, string, *ui.Signal[float64], float64, float64, float64) ui.Element
 func frostui.PageHeader(string, string, func())
 func frostui.PaletteBindings() []KeyBinding
+func frostui.PaletteField(*Palette) ui.Element
 func frostui.Panel(*ui.Theme) s.Color
 func frostui.Pill(string, Tone) ui.Element
 func frostui.PillTabs(*ui.Signal[int], []Tab) ui.Element
@@ -389,6 +448,13 @@ method (*Console) frostui.Seq() uint64
 method (*Console) frostui.SetNotify(func())
 method (*Console) frostui.SetPost(func(func()))
 method (*Console) frostui.Writer(Level, string) *ConsoleWriter
+method (*ConsoleView) frostui.IsOpen() bool
+method (*ConsoleView) frostui.Levels() LevelSet
+method (*ConsoleView) frostui.Query() string
+method (*ConsoleView) frostui.SetLevels(LevelSet)
+method (*ConsoleView) frostui.SetOpen(bool)
+method (*ConsoleView) frostui.SetQuery(string)
+method (*ConsoleView) frostui.View(*Console)
 method (*ConsoleWriter) frostui.Write([]byte) (int, error)
 method (*Dialogs) frostui.Ask(Confirm)
 method (*Dialogs) frostui.Showing() bool
@@ -435,6 +501,10 @@ method (*Palette) frostui.View(func() []Command)
 method (*PaletteQuery) frostui.Context() context.Context
 method (*PaletteQuery) frostui.Reply([]PaletteItem) bool
 method (*PaletteQuery) frostui.Stale() bool
+method (*PaneShell) frostui.ConsoleCommand() Command
+method (*PaneShell) frostui.ConsoleHeight() float32
+method (*PaneShell) frostui.SetConsoleHeight(float32)
+method (*PaneShell) frostui.View(PaneFrame)
 method (*Panes) frostui.Layout() PaneLayout
 method (*Panes) frostui.SetCollapsed(string, bool)
 method (*Panes) frostui.SetLayout(PaneLayout)
@@ -452,6 +522,11 @@ method (*Settings) frostui.SetQuery(string)
 method (*Settings) frostui.Show(string)
 method (*Settings) frostui.Showing() bool
 method (*Settings) frostui.View([]SettingsPage) ui.Element
+method (*Shell) frostui.ConsoleCommand() Command
+method (*Shell) frostui.Select(string)
+method (*Shell) frostui.Selected() string
+method (*Shell) frostui.SelectedSignal() *ui.Signal[string]
+method (*Shell) frostui.View(Frame)
 method (*Tray) frostui.CloseToTray(*mygo.CloseEvent, bool) bool
 method (*Tray) frostui.Destroy()
 method (*Tray) frostui.SetDot(bool)
@@ -471,6 +546,7 @@ method (ThemeColors) frostui.Fill(Tone) s.Color
 method (ThemeColors) frostui.Line(Tone) s.Color
 type frostui.About struct
 type frostui.ActionToast struct
+type frostui.Brand struct
 type frostui.CodeText struct
 type frostui.Command struct
 type frostui.CommandItem struct
@@ -479,11 +555,13 @@ type frostui.Confirm struct
 type frostui.Connection struct
 type frostui.ConnectionState int
 type frostui.Console struct
+type frostui.ConsoleView struct
 type frostui.ConsoleWriter struct
 type frostui.Dialogs struct
 type frostui.DiffView struct
 type frostui.Disclosure struct
 type frostui.Figure struct
+type frostui.Frame struct
 type frostui.HeroIcon struct
 type frostui.Icons struct
 type frostui.Info struct
@@ -497,13 +575,17 @@ type frostui.KeyValuesStyle struct
 type frostui.Level uint8
 type frostui.LevelSet uint16
 type frostui.Line struct
+type frostui.NavItem struct
+type frostui.NavSection struct
 type frostui.Opener struct
 type frostui.Palette struct
 type frostui.PaletteItem struct
 type frostui.PaletteQuery struct
 type frostui.PaletteSource struct
 type frostui.Pane struct
+type frostui.PaneFrame struct
 type frostui.PaneLayout struct
+type frostui.PaneShell struct
 type frostui.Panes struct
 type frostui.Progress struct
 type frostui.RowStatus struct
@@ -514,8 +596,10 @@ type frostui.Setting struct
 type frostui.Settings struct
 type frostui.SettingsGroup struct
 type frostui.SettingsPage struct
+type frostui.Shell struct
 type frostui.ShortcutEntry struct
 type frostui.Stage struct
+type frostui.StatusItem struct
 type frostui.Step struct
 type frostui.StepState int
 type frostui.Tab struct
