@@ -663,60 +663,67 @@ func (p *Palette) View(cmds func() []Command) {
 			field.OnShortcut(mods, ui.KeyEnter, func() { run(mods) })
 		}
 		ui.Box().Style(s.Height(SpaceS))
+		c := ui.Current()
 		ui.Show(func() bool { return len(rows()) > 0 }, func() {
-			p.list = ui.List(list, func(r paletteRow) [2]string { return r.key }, func(r paletteRow, lr ui.ListRow) {
-				if r.head {
-					// The heading's own row, which the list keeps at the
-					// top while its section scrolls under it.
-					Label(r.heading).Style(s.Padding(8, 10, 4, 10), s.Background(s.Palette.Background))
-					return
-				}
-				ui.Effect(func() {
-					if lr.Selected() {
-						field.ActiveDescendant(lr.Element())
+			// The chosen row in the pale selected fill, as in the source
+			// list: on the accent, a row's muted detail could not be read.
+			box := ui.Themed(func() *ui.Theme { return choiceTheme(c.Theme()) }).
+				Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch), s.Background(s.Transparent))
+			box.Children(func() {
+				p.list = ui.List(list, func(r paletteRow) [2]string { return r.key }, func(r paletteRow, lr ui.ListRow) {
+					if r.head {
+						// The heading's own row, which the list keeps at the
+						// top while its section scrolls under it.
+						Label(r.heading).Style(s.Padding(8, 10, 4, 10), s.Background(s.Palette.Background))
+						return
 					}
-				})
-				// A click runs the row, as Enter does; the list chooses it
-				// as the press goes down.
-				lr.Element().OnClick(func() { p.choose(r, ui.Current().Modifiers()) })
-				ui.Column().Style(s.Align(s.Stretch)).Children(func() {
-					row := ui.Row().Style(s.Gap(SpaceM), s.Padding(8, 10), s.Align(s.Center), s.Cursor(s.CursorPointer))
-					if r.disabled {
-						row.Style(s.Opacity(0.5))
-					}
-					row.Children(func() {
-						Icon(r.icon)
-						if r.detail == "" {
-							ui.Text(r.title).Style(textSize(13.5), s.Grow(1), s.SingleLine(true))
-						} else {
-							ui.Text(r.title).Style(textSize(13.5), s.SingleLine(true))
-							Muted(r.detail).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true))
-						}
-						if r.disabled && r.reason != "" {
-							Caption(r.reason)
-						}
-						if len(r.keys) > 0 {
-							Shortcut(r.keys...)
+					ui.Effect(func() {
+						if lr.Selected() {
+							field.ActiveDescendant(lr.Element())
 						}
 					})
-				})
-			}).Header(func(r paletteRow) bool { return r.head }).Select(p.sel).KeepFocus().
-				RowLabel(func(r paletteRow) string {
-					if r.head {
-						return r.heading
-					}
-					label := r.title
-					if r.detail != "" {
-						label += ", " + r.detail
-					}
-					if r.disabled && r.reason != "" {
-						label += ", " + r.reason
-					}
-					return label
-				}).
-				OnActivate(func(r paletteRow) { p.choose(r, ui.Current().Modifiers()) }).
-				Label(label).
-				Style(s.Grow(1))
+					// A click runs the row, as Enter does; the list chooses it
+					// as the press goes down.
+					lr.Element().OnClick(func() { p.choose(r, ui.Current().Modifiers()) })
+					ui.Column().Style(s.Align(s.Stretch)).Children(func() {
+						row := ui.Row().Style(s.Gap(SpaceM), s.Padding(8, 10), s.Align(s.Center), s.Cursor(s.CursorPointer))
+						if r.disabled {
+							row.Style(s.Opacity(0.5))
+						}
+						row.Children(func() {
+							Icon(r.icon)
+							if r.detail == "" {
+								ui.Text(r.title).Style(textSize(13.5), s.Grow(1), s.SingleLine(true))
+							} else {
+								ui.Text(r.title).Style(textSize(13.5), s.SingleLine(true))
+								Muted(r.detail).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true))
+							}
+							if r.disabled && r.reason != "" {
+								Caption(r.reason)
+							}
+							if len(r.keys) > 0 {
+								Shortcut(r.keys...)
+							}
+						})
+					})
+				}).Header(func(r paletteRow) bool { return r.head }).Select(p.sel).KeepFocus().
+					RowLabel(func(r paletteRow) string {
+						if r.head {
+							return r.heading
+						}
+						label := r.title
+						if r.detail != "" {
+							label += ", " + r.detail
+						}
+						if r.disabled && r.reason != "" {
+							label += ", " + r.reason
+						}
+						return label
+					}).
+					OnActivate(func(r paletteRow) { p.choose(r, ui.Current().Modifiers()) }).
+					Label(label).
+					Style(s.Grow(1))
+			})
 		}, func() {
 			ui.DynamicOn(func() int {
 				switch {
