@@ -361,11 +361,17 @@ not repeated here.
   (`github.com/nsgo-dev/nsgo` v0.4.0), which frostyard does not own.
   `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
   and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
-- Who uses this repository: frostyard/chairlift and frostyard/firn
-  (`gui/`), each through its `go.mod`. `workspaceui`:
-  frostyard/frostmail (`cmd/frostmail-nsgo`), through its NSGo client's
-  `go.mod`. frostnotes removed its NSGo client on 2026-11-26 (frostnotes
-  ADR-0050) and requires no frostui module.
+- Who uses this repository:
+  - Go modules: `frostyard/chairlift` uses the root and suite modules in
+    `go.mod`. `frostyard/firn` uses the root module in `gui/go.mod`.
+  - Suite web package (`suite/web`): `frostyard/chairlift`
+    (`cmd/chairlift-wails/_web/package.json`), `frostyard/frostmail`
+    (`cmd/frostmail-wails/frontend/package.json`), `frostyard/frostmarks`
+    (`web/package.json`), `frostyard/frostnotes` (`app/package.json`),
+    `frostyard/lodge` (`shell/package.json`), and `frostyard/porter`
+    (`web/package.json`). Frostnotes removed its NSGo client
+    (frostnotes ADR-0050) and uses the suite web package.
+  - `workspaceui`: no known consumers outside FrostUI.
 
 ## Documentation rules (enforced)
 
