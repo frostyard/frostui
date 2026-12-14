@@ -170,6 +170,16 @@ field frostui.PaletteSource.Limit int
 field frostui.PaletteSource.Placeholder string
 field frostui.PaletteSource.Query func(q *PaletteQuery)
 field frostui.PaletteSource.Title string
+field frostui.Pane.Bar func()
+field frostui.Pane.Collapsible bool
+field frostui.Pane.Content func()
+field frostui.Pane.ID string
+field frostui.Pane.Label string
+field frostui.Pane.Max float32
+field frostui.Pane.Min float32
+field frostui.Pane.Width float32
+field frostui.PaneLayout.Collapsed map[string]bool
+field frostui.PaneLayout.Widths map[string]float32
 field frostui.RowStatus.Compact bool
 field frostui.RowStatus.Label string
 field frostui.RowStatus.State StepState
@@ -425,6 +435,12 @@ method (*Palette) frostui.View(func() []Command)
 method (*PaletteQuery) frostui.Context() context.Context
 method (*PaletteQuery) frostui.Reply([]PaletteItem) bool
 method (*PaletteQuery) frostui.Stale() bool
+method (*Panes) frostui.Layout() PaneLayout
+method (*Panes) frostui.SetCollapsed(string, bool)
+method (*Panes) frostui.SetLayout(PaneLayout)
+method (*Panes) frostui.Shown(string) bool
+method (*Panes) frostui.Toggle(string)
+method (*Panes) frostui.View(func() []Pane) ui.Element
 method (*Progress) frostui.Log(Level, string, ...any)
 method (*Progress) frostui.Set(float64, string)
 method (*Settings) frostui.Dialog(string, []SettingsPage)
@@ -486,6 +502,9 @@ type frostui.Palette struct
 type frostui.PaletteItem struct
 type frostui.PaletteQuery struct
 type frostui.PaletteSource struct
+type frostui.Pane struct
+type frostui.PaneLayout struct
+type frostui.Panes struct
 type frostui.Progress struct
 type frostui.RowStatus struct
 type frostui.SectionHead struct

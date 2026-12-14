@@ -9,6 +9,7 @@ var _ = []any{
 	(*CommandTable).provide,
 	(*CommandTable).withdraw,
 	(*Console).usePost,
+	(*Panes).lastShown,
 	choiceTheme,
 	railLabel,
 	selectedPill,
