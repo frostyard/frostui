@@ -4,11 +4,17 @@ frostui is frostyard's desktop UI kit, a Go library on
 [MyGo](https://github.com/egoist/mygo) (`github.com/egoist/mygo/ui`): the
 command-center shell (top bar with a command palette, left rail, console,
 status bar), a serial job queue, dialogs, cards, rows and visualizations,
-and desktop integration. ChairLift, Frostmail and Frostnotes build their
+and desktop integration. ChairLift and the Firn GUI installer build their
 windows from it. It came out of ChairLift's `internal/frostui`
 ([ADR-0004](docs/adr/0004-extract-the-ui-kit-into-its-own-module.md)). Start
 at [docs/design/frostui.md](docs/design/frostui.md), then
 [docs/README.md](docs/README.md).
+
+[ADR-0024](docs/adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) is the toolkit decision.
+Do not port ChairLift or the Firn GUI installer to Wails. Frostmail stays on
+Wails and owns its web parts. WorkspaceUI is retired from active development;
+retire the suite kit only after Frostmail's web-parts move (delivery item 022)
+merges. Add no new features to either kit. Keep existing code, checks and tags.
 
 The repository holds 2 more Go modules: `workspaceui/`
 (`github.com/frostyard/frostui/workspaceui`), the kit for frostyard's apps
@@ -320,9 +326,8 @@ by hand (`make verify` checks their hashes).
 - **A library, not a product.** No binaries are published: no GoReleaser,
   no packages, no `dev` prerelease. `examples/` holds programs that show
   the kit, never an app.
-- **License.** MIT, as Frostmail and Frostnotes, which import the kit. The
-  kit's code came from ChairLift (GPL-3.0-or-later), whose author relicensed
-  it. Code copied in must be MIT-compatible: never copy from a GPL source.
+- **License.** MIT. The kit's code came from ChairLift (GPL-3.0-or-later),
+  whose author relicensed it. Code copied in must be MIT-compatible: never copy from a GPL source.
   The icons in `icons/` are Lucide's, under ISC: keep `icons/LICENSE` and
   `NOTICE`, and add only MIT, ISC or Apache-2.0 icons, never GPL, LGPL or
   CC-BY-SA ([ADR-0007](docs/adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md)).

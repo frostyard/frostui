@@ -1,6 +1,6 @@
 # 0016 — The suite draws the web look's palette
 
-- **Status:** Accepted
+- **Status:** Accepted; its migration and MyGo retirement superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
 - **Date:** 2026-12-03
 
 ## Context

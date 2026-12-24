@@ -2,7 +2,9 @@
 
 Living document. Rationale: [ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md).
 Contracts: [specs/workspaceui.md](../specs/workspaceui.md).
-Retirement proposal: [ADR-0023](../adr/0023-retire-workspaceui.md) (Proposed).
+Retired from active development by [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md); no new features.
+The module and its gallery remain in the repository.
+Built in: [WorkspaceUI plan](../plans/workspaceui.md).
 
 ## Overview
 

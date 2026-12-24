@@ -1,6 +1,6 @@
 # 0023 — Retire WorkspaceUI
 
-- **Status:** Proposed
+- **Status:** Superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
 - **Date:** 2026-12-24
 
 ## Context

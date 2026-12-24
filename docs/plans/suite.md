@@ -1,5 +1,12 @@
 # Plan: The suite kit for apps on Wails
 
+**Closed to further rollout (2026-12-24).** [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) cancels all
+unfinished steps, including the Frostmail adoption in Phase 7, the macOS
+work in Phase 8, and the ports and other work in Later / ideas. Landed
+work and the original plan remain below for reference. No new suite
+features; retirement follows the merge of delivery item 022 (Frostmail
+taking ownership of its web parts). This does not change existing pins.
+
 This plan builds the suite kit in `suite/`
 ([design](../design/suite.md),
 [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
@@ -406,6 +413,8 @@ the control, its tests and the spec.
 
 ## Phase 7 — Frostmail on the kit (large)
 
+**Status:** Closed without adoption; Frostmail keeps its own Wails shell.
+
 - Frostmail's Wails client moves onto `suite/v0.13.0`, on Linux and
   Windows together, so it never builds on a kit that refuses its mail on
   a platform it ships on
@@ -437,6 +446,8 @@ the control, its tests and the spec.
 | P7-S2 | frostyard/frostmail | **Frostmail's page side moves to the kit, and the adapter goes.** `frontend` takes `./desktop`, `DesktopProvider` and `TitleBar` from the kit, and deletes the moved parts of `src/shell`. `boot.ts`, `role.ts` and the mail command map stay. Its `ask` callers move to the kit's typed `ask`, and the quit reply to the kit's request ID. The P7-S1 adapter is removed.<br>**File drop keeps both of today's modes:**<br>- **native paths:** only when maild is local and the app is outside the Flatpak (`windows.go`, `fileDrop: !g.Remote && !g.Flatpak`). The compose role opts in, and the page takes the kit's file-drop event;<br>- **bytes:** with remote maild, in the Flatpak, or in a browser, the compose window takes the web view's files, and no native interception runs.<br>Each drop is delivered once. A drag inside the page is not a file drop.<br>**Flatpak:** the UI artifact path runs again. | **Gates:** `make wails-ui-check` green.<br>**File drop:** `ComposeDrop.flatpak.test.tsx` and `ComposeDrop.remote.test.tsx` (bytes, no native event) unchanged, and a new `ComposeDrop.native.test.tsx` (paths, through the kit's event, delivered once).<br>**Quit:** `ComposeWindow.quit.test.tsx` answers the kit's request ID, and an old ID is ignored. The P7-S1 quit tests pass with no adapter in the tree.<br>**Real window:** plan 0020 Phase 1's observations, in a development machine under Xvfb: compose opens as a window with Ctrl+N, a popover menu's choice acts, and a double click maximizes. Pictures in the PR body.<br>**Flatpak:** its offline build passes. | M | P7-S1 |
 
 ## Phase 8 — macOS (medium)
+
+**Status:** Closed to further work; no new suite platform work is planned.
 
 - First find out, in a real WKWebView, what Wails can hold. Then build
   macOS' column of the
