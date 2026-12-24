@@ -26,13 +26,9 @@ type pageDesktop struct {
 }
 
 func newPageDesktop(d *Desktop) *pageDesktop {
-	appearance := portalAppearance
-	if windowsChrome {
-		appearance = windowsAppearance
-	}
 	return &pageDesktop{
 		desktop: d, showMenu: windowMenu, showConfirm: confirmNative,
-		appearance: appearance, launch: launchDesktopEntry,
+		appearance: portalAppearance, launch: launchDesktopEntry,
 		openFile: func(options *application.OpenFileDialogOptions) (string, error) {
 			return d.app.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
 		},
@@ -108,9 +104,9 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 	if err != nil {
 		return pageChrome{}, err
 	}
-	chrome := pageChrome{Platform: runtime.GOOS, Layout: buttonLayout{[]string{}, []string{}}}
-	if chrome.Platform == "darwin" {
-		chrome.Platform = "macos"
+	chrome := pageChrome{Platform: "browser", Layout: buttonLayout{[]string{}, []string{}}}
+	if runtime.GOOS == "linux" {
+		chrome.Platform = "linux"
 	}
 	s.desktop.invoke(func() { chrome.Maximized = window.IsMaximised() })
 	if s.decorations != nil {
@@ -124,12 +120,6 @@ func (s *pageDesktop) Chrome(ctx context.Context) (pageChrome, error) {
 			chrome.DoubleClick = &action
 		}
 		chrome.NativeDoubleClick = true
-		chrome.WindowMenu = true
-	}
-	if windowsChrome && s.desktop.options.CSD {
-		chrome.Layout.Right = []string{"minimize", "maximize", "close"}
-		action := "toggleMaximize"
-		chrome.DoubleClick = &action
 		chrome.WindowMenu = true
 	}
 	accent, scheme := s.appearance(ctx)

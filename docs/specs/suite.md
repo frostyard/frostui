@@ -17,7 +17,7 @@ browser adapter that runs independently of this Go module.
 | Module path | `github.com/frostyard/frostui/suite` |
 | Direct requirements | Wails v3.1.0 for the desktop core and bridge. Godbus becomes direct with its first import in suite code. |
 | Tags | `suite/vMAJOR.MINOR.PATCH` |
-| Targets | The desktop and bridge packages use Wails on Linux with cgo, Windows and macOS. The jobs package is platform-independent. |
+| Targets | The desktop and bridge packages target Wails on Linux with cgo ([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)). The jobs package is platform-independent. |
 | API pin | `suite/api.txt`, including `suite/desktop`, `suite/bridge` and `suite/jobs` |
 
 ### Desktop
@@ -56,16 +56,9 @@ and event handlers before the page runs.
 One singleton role can set `KeepSize`. When the app supplies
 `WindowStatePath`, the kit reads and writes `width` and `height` there,
 using Frostmail's file format. A missing, unreadable or invalid size uses the
-role's dimensions. On Windows the file holds size only. On other platforms
-the kit also writes `maximised` when true and restores it with the latest
+role's dimensions. The kit also writes `maximised` when true and restores it with the latest
 valid unmaximized dimensions. The kit stores no position. Resize and maximize
 changes are coalesced, and close flushes them.
-
-On Windows the kit fits the opening size to the primary work area, subject
-to the role's minimum size. With `CSD`, Wails keeps the system resize border,
-the page draws the right caption buttons, and a right click on the title bar
-opens Windows' system menu. WebView2 stores its local files under the app ID
-when the system provides a local cache folder.
 
 App code chooses the state path, development URL and WebKit workarounds.
 The kit reads no environment variables. On Linux, each enabled workaround
@@ -76,9 +69,7 @@ On GTK 4 Linux, the app supplies a PNG `Tray.Icon` and optional menu,
 count and click callbacks. A configured menu callback can return `nil`
 at startup; the kit registers an empty menu so it can be populated later.
 `RefreshTray()` reads the menu and puts a positive count in the tray
-item's title. On Windows, Wails hosts the configured tray and the kit overlays
-the count on the first ready singleton window's taskbar button. The badge stays
-with that window until it closes. A count of zero clears the overlay.
+item's title.
 A click calls the app, or raises its close-to-tray windows
 if no callback was supplied. Closing a role marked `CloseToTray` hides
 it only while a desktop host has registered the app's tray item.
@@ -145,9 +136,8 @@ accepts a command or a path.
 to follow the desktop. An invalid override is an error. The kit keeps
 the current choice in memory; persistence belongs to the app. A change
 notifies all open role windows, and newly opened windows read the same
-override. Reset follows Windows' app scheme or the Linux portal's scheme
-when known, with the page's system media query as a fallback. Windows supplies
-its accent when available. The override does not change the accent.
+override. Reset follows the Linux portal's scheme when known, with the page's
+system media query as a fallback. The override does not change the accent.
 
 `desktop.New` registers the `Desktop` page service alongside any app-owned
 services. Wails supplies the calling window; the service refuses calls
@@ -158,12 +148,12 @@ from the page. `TestDesktopMethodNames` checks the Wails names in
 
 | Named service methods | Behavior |
 | --- | --- |
-| `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes, portal appearance changes and Windows scheme changes notify the affected page to refresh its snapshot. |
+| `Window`, `Chrome` | Run window commands and read chrome for the caller. Window changes, GTK decoration changes, and portal appearance changes notify the affected page to refresh its snapshot. |
 | `AnswerClose` | Allow or refuse the caller's pending close request, with its ID and an optional refusal reason. Stale, duplicate and other windows' request IDs have no effect. |
-| `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. Windows returns null so the page can use `DropdownMenu`. |
+| `PopupMenu` | Open a GTK popover in the caller at a viewport point and return its selected ID, or null on dismissal or without native support. |
 | `Print` | Return false on Linux and on builds without native print support. The page owns the print fallback. |
 | `OpenFile`, `SaveFile` | Show a Wails file chooser attached to the caller. Return the selected path or null on cancellation. |
-| `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Other builds return `cancel` until their native dialogs are implemented. |
+| `Ask`, `Warn` | On GTK 4 Linux, show a modal question or warning attached to the caller. Return `affirm` only on an explicit affirmative choice; the default and Escape return `cancel`. Without native support, the service returns `cancel`. |
 | `Launch` | On GTK 4 Linux, start the exact allow-listed desktop entry via GIO. A refused ID, missing entry, unavailable native support or launch failure is an error. |
 | `SetScheme` | Apply `light` or `dark` to the app's role windows. Pass JSON `null` to reset. Other values are rejected. |
 | `Notify` | On GTK 4 Linux, post a notification with an app-chosen notification ID, title and optional plain-text body. `Notifications.AppID` can choose its desktop app ID; without that callback the kit uses `Options.ID`. The native default action calls `Notifications.Click` with both IDs. Unavailable notification support is an error. |
@@ -366,14 +356,13 @@ with a JSON parser, not a text pattern.
 6. `make suite-check` runs `suite-web-check`, then tidy, vet, the pinned
    lint and `CGO_ENABLED=1 go test -race ./...` in both `SUITE_MODULES`
    modules (`suite` and `suite/gallery`). It also runs the desktop race
-   tests with the `production` tag. `make suite-cross` vets both modules for
-   windows/amd64 and windows/arm64. The `suite` job runs both checks. The
+   tests with the `production` tag. The `suite` job runs this gate. The
    `suite-live` job runs `make suite-live` for the real-window gallery.
-   `make suite-ci` runs all three suite targets locally. The explicit
+   `make suite-ci` runs both suite targets locally. The explicit
    `CGO_ENABLED=1` beats the Makefile's file-wide 0, which makes `-race`
    exit before testing (`TestSuiteRaceTestForcesCGO`).
-7. `make ci` has no recipe and directly lists `ci-legacy`, `suite-check`,
-   `suite-cross` and `suite-live` so Core's B12 coverage check can match
+7. `make ci` has no recipe and directly lists `ci-legacy`, `suite-check`
+   and `suite-live` so Core's B12 coverage check can match
    each prerequisite to a workflow step (`TestMakeCIRuleHasNoRecipe`).
    Each prerequisite runs once in its owning CI job
    (`TestCIJobsRunEveryMakeCIPart`). Both local aggregates serialize their
@@ -382,18 +371,6 @@ with a JSON parser, not a text pattern.
 8. The root's `CGO_ENABLED=0`, js/wasm and cross-build loops and
    `TestCrossTargetsAreListedEverywhere` keep their modules: `suite` is not
    in `MODULES` or `CROSS_TARGETS`.
-9. CI's `suite-windows` and `suite-macos` jobs run the
-   [native gallery gate](../../suite/gallery/README.md#native-builds-and-tests).
-   It reads `SUITE_MODULES` from the Makefile, vets and tests each module,
-   and checks for a production Wails executable and Vite bundle built with
-   frozen installs. Windows uses `CGO_ENABLED=0`. macOS uses
-   `CGO_ENABLED=1`. The jobs use SHA-pinned actions, `permissions: {}`
-   and `persist-credentials: false`. They are the platform exception
-   outside `make ci`
-   ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-   decision 6). Only Linux's real-window gate exercises page policy in a
-   web view.
-
 ## References
 
 - Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)

@@ -61,7 +61,7 @@ the canonical paths; keep content tool-agnostic.
 The Makefile's `MODULES` lists the root, `workspaceui` and
 `workspaceui/gallery`, and every `go` and lint step below runs in each.
 `suite` is deliberately not in it: it has its own targets (`make
-suite-check`, `make suite-cross`, `make suite-ci`), so the root's
+suite-check`, `make suite-ci`), so the root's
 `CGO_ENABLED=0`, js/wasm and cross-build loops keep the older kits' scope.
 A `go` command you run yourself at the root stops at a nested go.mod: run
 it again in that module's directory.
@@ -86,23 +86,20 @@ it again in that module's directory.
 - `make test` — every test, headless (`env -u DISPLAY -u WAYLAND_DISPLAY`,
   `CGO_ENABLED=0`). MyGo's Tester needs Pango and cairo, no display, no GTK.
 - `make verify` — the gate that leaves `git status` unchanged: `go mod tidy
-  -diff`, `go vet`, the gofmt check, the pinned golangci-lint (as linux,
-  windows, darwin and js/wasm), the template gate (`scripts/check-template.mjs`
+  -diff`, `go vet`, the gofmt check, the pinned golangci-lint (on Linux and for js/wasm), the template gate (`scripts/check-template.mjs`
   and `test/*.test.mjs`, Node 22 or later), then `make test`.
 - `make check` — `make fmt`, then `make verify`.
-- `make ci` — the whole gate, with `ci-legacy`, `suite-check`,
-  `suite-cross` and `suite-live` as direct prerequisites. CI runs these
+- `make ci` — the whole gate, with `ci-legacy`, `suite-check`
+  and `suite-live` as direct prerequisites. CI runs these
   targets across separate jobs ([core
   ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
-  and the required-check ruleset names the 6 jobs `verify`, `suite`,
-  `suite-live`, `suite-windows`, `suite-macos` and `suite-windows-live`; the `cross-build`
-  matrix is supplemental, not a required check. The `verify` job runs
+  with `verify`, `suite` and `suite-live` as required jobs; the `cross-build`
+  matrix is supplemental. The `verify` job runs
   `make ci-legacy`: `make verify`, the corrections check against `BASE`,
   `make test-wasm`, `make race` and `make cross` (build and vet every
-  `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the three suite gates.
+  `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the two suite gates.
   The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
-  race tests in the suite modules and a production-tag desktop race run)
-  and `make suite-cross` (vet for windows/amd64 and windows/arm64). The
+  race tests in the suite modules and a production-tag desktop race run). The
   `suite-live` job runs the same `make suite-live` gate as local CI. The
   target captures the real gallery, writes a manifest and runs the offline
   verifier on the pictures and manifest. It uses disposable storage by
@@ -114,20 +111,6 @@ it again in that module's directory.
   also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
   `x11-utils`, `imagemagick` and `fonts-dejavu-core`. See the
   [gallery recipe](suite/gallery/README.md) for local runs and captures.
-- The `suite-windows` and `suite-macos` jobs use the
-  [native gallery gate](suite/gallery/README.md#native-builds-and-tests).
-  It vets and tests every `SUITE_MODULES` module and checks the production
-  gallery executable and frozen Vite bundle. The 2 jobs run on their own
-  systems: `windows-2025-vs2026` (x64, `CGO_ENABLED=0`) runs the Windows
-  tests, and `macos-26` (arm64, cgo) builds and tests macOS, so `make ci`
-  on a Linux host does not run them. They are the platform exception to
-  `make ci` in
-  [ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-  decision 6. `make suite-cross` vets both modules for Windows on Linux.
-  Gallery real-window and CSP checks run in `suite-live` on Linux.
-  The `suite-windows-live` job runs the WebView2 reader in a real Windows
-  window. Its [local script](suite/gallery/live-windows.ps1) is also
-  outside `make ci` under ADR-0015 decision 6.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
   `sourcelist.png` to `docs/images/` to refresh the docs' pictures.
@@ -191,8 +174,9 @@ its skills there (core ADR-0026); start a repo-local one from
   (`workspaceui/gallery`, a module of its own that imports the kit and
   NSGo only) and accepted there before it enters the kit.
 - **Cross-platform builds.** The module builds and vets with
-  `CGO_ENABLED=0` for linux, windows and darwin on amd64 and arm64, and for
-  js/wasm ([ADR-0005](docs/adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)).
+  `CGO_ENABLED=0` for Linux on amd64 and arm64 and for js/wasm
+  ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)). Windows and macOS desktop
+  builds are not supported.
   A freedesktop or Linux-only call goes in a `*_linux.go` file, with a
   fallback in a `*_other.go` file (`//go:build !linux`); the exported
   function stays in the untagged file (`appid.go` + `appid_linux.go` +

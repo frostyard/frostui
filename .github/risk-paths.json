@@ -20,7 +20,7 @@
     {
       "glob": ".gitattributes",
       "level": "L2",
-      "why": "governance: the line endings that keep the native gate's Makefile and script byte-stable"
+      "why": "governance: the Makefile's line endings"
     },
     {
       "glob": "scripts/check-template.mjs",
@@ -248,16 +248,6 @@
       "why": "auth: the fallback keeps GTK window actions and untrusted routes unavailable on builds without proven native policy"
     },
     {
-      "glob": "suite/desktop/desktop_windows.go",
-      "level": "L2",
-      "why": "governance: Win32 and COM calls handle the window's work area, system menu and taskbar overlay"
-    },
-    {
-      "glob": "suite/desktop/*_windows.go",
-      "level": "L2",
-      "why": "auth: the WebView2 reader, page policy and browser options"
-    },
-    {
       "glob": "suite/desktop/native_no_chrome.go",
       "level": "L2",
       "why": "governance: keeps native window menus and tray hosting unavailable on unsupported builds"
@@ -266,11 +256,6 @@
       "glob": "suite/desktop/native_live_linux_test.go",
       "level": "L2",
       "why": "governance: the inert role-window fixture exercises native window, menu and page policy behavior"
-    },
-    {
-      "glob": "suite/desktop/native_live_windows_test.go",
-      "level": "L2",
-      "why": "governance: exercises the Windows WebView2 reader in a real window"
     },
     {
       "glob": "suite/desktop/native_drop*_linux*.go",
@@ -343,24 +328,14 @@
       "why": "governance: the native gallery verification and capture gate"
     },
     {
-      "glob": "suite/gallery/live-windows.ps1",
-      "level": "L2",
-      "why": "governance: builds and runs the Windows live verification gate"
-    },
-    {
       "glob": "suite/gallery/evidence.mjs",
       "level": "L2",
       "why": "governance: the hosted capture evidence contract and artifact identity"
     },
     {
-      "glob": "suite/gallery/native.sh",
-      "level": "L2",
-      "why": "governance: the suite's Windows and macOS verification and build gate"
-    },
-    {
       "glob": "suite/gallery/web/public/assets/monitor.js",
       "level": "L2",
-      "why": "governance: the native gallery gate's content policy violation capture"
+      "why": "governance: the live gallery's content policy violation capture"
     },
     {
       "glob": "suite/imports_test.go",

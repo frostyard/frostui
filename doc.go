@@ -10,8 +10,8 @@
 // the Wayland app ID).
 //
 // It imports only the standard library, MyGo and purego, so any frostyard
-// desktop app can take it, and it builds with CGO_ENABLED=0 for Linux,
-// Windows, macOS and js/wasm. The freedesktop parts (SetAppID,
+// Linux desktop app can take it. It builds with CGO_ENABLED=0 for Linux
+// and js/wasm. The freedesktop parts (SetAppID,
 // DesktopIconTheme, the icon theme of NewIcons, LaunchDesktopApp,
 // TrayHosted) work on Linux and fall back elsewhere, as each one's comment
 // says. The repository's docs/design/frostui.md describes the parts and

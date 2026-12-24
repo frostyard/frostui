@@ -269,56 +269,6 @@ and those PNGs are committed as a deliberate, reviewed change.
 `test/suite-gallery-evidence.test.mjs` pins the contract: a missing scene,
 an old artifact without a manifest, a missing metadata field and a changed
 picture each fail.
-## Native builds and tests
 
-The Windows and macOS CI jobs run `bash suite/gallery/native.sh "$RUNNER_TEMP"`
-from the repository root with the repository's Go and Node pins plus
-Corepack. The jobs pin GitHub's `windows-2025-vs2026` image (amd64) and
-`macos-26` image (arm64). Windows runs the script in Git Bash with
-`CGO_ENABLED=0`; macOS uses `CGO_ENABLED=1` and the Xcode Command Line
-Tools. Each job also pins `SUITE_NATIVE_GOOS` and `SUITE_NATIVE_GOARCH`, and
-the script refuses a host whose `go env GOOS`/`GOARCH` differs. For a local
-run, set the same cgo value and pass a writable output directory; leave the
-target variables unset to use the host's own target.
-
-The output directory must be a writable directory that the script may fill;
-it rejects a path whose own last component is a symlink. An ancestor may be
-one: macOS resolves `/var` to `/private/var`, and Git Bash translates
-Windows paths. Each run creates its own fresh
-`frostui-suite-gallery.XXXXXXXX` directory with `mktemp -d`. Both frozen pnpm
-installs share this run's store at `<run>/store`, and Vite writes to
-`<run>/dist`; nothing is shared with the checkout or kept between runs. The
-script does not remove the run directory: CI leaves it in job temp, and a
-local caller removes that one directory when done.
-
-The script vets and tests every module in `SUITE_MODULES`, then compiles the
-gallery with `go build -mod=readonly -tags production` to `<run>/gallery.exe`
-on Windows or `<run>/gallery` on macOS. It rejects a missing or empty
-`dist/index.html`, a missing or empty `dist/assets/index-*.js` or `.css`
-bundle, and a missing, invalid or wrong-platform executable. The executable
-check reads Go's own build information with `go version -m`: the file must
-be a Go executable whose recorded `GOOS`, `GOARCH` and `CGO_ENABLED` match
-the host and pinned values. It does not launch the GUI. The executable reads
-the built frontend from that directory's `dist` subdirectory when passed
-`-dist <path-to-dist>`.
-
-On Windows, run `gallery.exe -dist <path-to-dist> -probe windows-window`
-to see the page-drawn caption buttons, system appearance and taskbar
-count. Right-click the title bar for the system menu or **File actions**
-for the page menu.
-
-The `suite-windows` job uploads `gallery.exe` as
-`suite-gallery-windows-<SHA>`, using the checkout SHA printed by the job.
-The Windows live reader check runs separately. From the repository root
-in a Windows desktop session, run `pwsh -File suite/gallery/live-windows.ps1`
-to build and run the desktop package's WebView2 fixture. See the
-[suite gate map](../../docs/design/suite.md#versions-and-gates).
-
-The native build jobs compile the application and run Go tests without
-opening a window. Real-window gallery captures and page-policy checks
-run on Linux via `make suite-live`. In the Lodge
-policy the gallery opens a loopback listener and closes it only after
-`app.Run` returns (`defer server.Close()` in `suite/gallery/main.go`); it
-registers no last-window-close hook. On macOS a closed last window therefore
-does not itself close that listener, which stays bound until the app quits.
-The native gate never gets that far because it does not open a window.
+The native gallery is verified on Linux (`make suite-live`); see
+[ADR-0025](../../docs/adr/0025-target-linux-desktops-and-browsers.md).

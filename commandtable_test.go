@@ -2,7 +2,6 @@ package frostui
 
 import (
 	"reflect"
-	"runtime"
 	"testing"
 
 	"github.com/egoist/mygo/style"
@@ -90,7 +89,7 @@ func TestCommandResolveReadsTheEnabledRule(t *testing.T) {
 	if !cmd.Disabled || cmd.Reason != "Nothing selected" {
 		t.Errorf("Resolve = disabled %v, reason %q", cmd.Disabled, cmd.Reason)
 	}
-	if runtime.GOOS != "darwin" && !reflect.DeepEqual(cmd.Keys, []string{"Ctrl", "Shift", "P"}) {
+	if !reflect.DeepEqual(cmd.Keys, []string{"Ctrl", "Shift", "P"}) {
 		t.Errorf("Keys = %v", cmd.Keys)
 	}
 	on := Command{Enabled: func() (bool, string) { return true, "ignored" }}.Resolve()
@@ -104,9 +103,6 @@ func TestCommandResolveReadsTheEnabledRule(t *testing.T) {
 }
 
 func TestKeyBindingNamesItsKeys(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("macOS writes symbols")
-	}
 	for _, tc := range []struct {
 		b    KeyBinding
 		want string
@@ -386,10 +382,8 @@ func TestCommandTableFeedsTheShortcutsDialog(t *testing.T) {
 	if want := []string{"Mail/Archive", "Mail/Reply", "Mail/Reply", "View/Next pane"}; !reflect.DeepEqual(titles, want) {
 		t.Errorf("Shortcuts = %v, want %v", titles, want)
 	}
-	if runtime.GOOS != "darwin" {
-		if got := table.Tooltip("r"); got != "Reply (Ctrl+R)" {
-			t.Errorf("Tooltip = %q", got)
-		}
+	if got := table.Tooltip("r"); got != "Reply (Ctrl+R)" {
+		t.Errorf("Tooltip = %q", got)
 	}
 	if got := table.Tooltip("x"); got != "No keys" {
 		t.Errorf("Tooltip without a key = %q", got)

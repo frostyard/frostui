@@ -7,6 +7,11 @@ work and the original plan remain below for reference. No new suite
 features; retirement follows the merge of delivery item 022 (Frostmail
 taking ownership of its web parts). This does not change existing pins.
 
+[ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md) retired native Windows and macOS support and checks.
+The native targets, fixtures and verification instructions below are a
+historical record, not current requirements. See the
+[current gate map](../design/suite.md#versions-and-gates).
+
 This plan builds the suite kit in `suite/`
 ([design](../design/suite.md),
 [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),

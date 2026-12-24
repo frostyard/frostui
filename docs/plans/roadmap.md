@@ -15,6 +15,9 @@ marked done only when every part of its "Done when" holds by evidence that
 was checked; a part that does not hold, or that nobody checked, keeps the
 phase open, and its state paragraph says which part.
 
+The older build and test targets below are historical. [ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)
+sets the current [platform scope](../design/frostui.md#platforms).
+
 ## Phase 1 — Extract the kit (done)
 
 - Move chairlift's `internal/frostui` at 09e7184 to the module root, with

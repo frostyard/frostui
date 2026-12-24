@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-cross suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
 
 GOCMD ?= go
 
@@ -29,7 +29,7 @@ NODE_MAJOR := $(shell node -p "process.versions.node.split('.')[0]" 2>/dev/null)
 # TestKitCrossCompiles and the cross-build matrix of
 # .github/workflows/ci.yml list the same pairs
 # (TestCrossTargetsAreListedEverywhere).
-CROSS_TARGETS ?= linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 js/wasm
+CROSS_TARGETS ?= linux/amd64 linux/arm64 js/wasm
 
 # Where make snapshot writes the examples' PNGs.
 SNAPSHOT_DIR ?= build/snapshots
@@ -95,7 +95,7 @@ snapshot:
 lint:
 	$(MAKE) --no-print-directory lint-version-check
 	@for module in $(MODULES); do \
-		for target in host windows/amd64 darwin/arm64 js/wasm; do \
+		for target in host js/wasm; do \
 			echo "==> lint: $$module $$target"; \
 			(cd $$module && \
 				if [ "$$target" != host ]; then export GOOS=$${target%/*} GOARCH=$${target#*/}; fi && \
@@ -170,22 +170,6 @@ ci-legacy: verify
 # TestCrossTargetsAreListedEverywhere keeps the root's cross matrix as it is.
 SUITE_MODULES := suite suite/gallery
 
-# The suite's local cross-build targets: the 2 Windows pairs, since Windows
-# and macOS run their own vet and test in CI's suite-windows and suite-macos
-# jobs, the 2 jobs outside make ci under ADR-0015 decision 6.
-SUITE_CROSS_TARGETS ?= windows/amd64 windows/arm64
-
-# Native Windows and macOS jobs vet, test and build on their hosts
-# (ADR-0015 decision 6). A Linux host still vets both modules for Windows.
-suite-cross:
-	@for target in $(SUITE_CROSS_TARGETS); do \
-		goos=$${target%/*}; goarch=$${target#*/}; \
-		for module in $(SUITE_MODULES); do \
-			echo "==> suite-cross: $$goos/$$goarch $$module"; \
-			(cd $$module && GOOS=$$goos GOARCH=$$goarch CGO_ENABLED=0 $(GOCMD) vet ./...) || exit 1; \
-		done; \
-	done
-
 # The web package: a frozen install with mise's Node and the packageManager's
 # pnpm, then Biome, tsc and Vitest, the contrast test included.
 suite-web-check:
@@ -219,12 +203,12 @@ suite-check: suite-web-check
 suite-live:
 	GOCMD="$(GOCMD)" bash suite/gallery/live.sh
 
-suite-ci: suite-check suite-cross suite-live
+suite-ci: suite-check suite-live
 	@echo "==> suite-ci passed"
 
 # List the hosted targets directly so Core's ciCoverageGaps (B12) can
 # match each prerequisite to its workflow step. Keep this rule recipe-free.
-ci: ci-legacy suite-check suite-cross suite-live
+ci: ci-legacy suite-check suite-live
 
 # The records in .memory/corrections/ against BASE: no record removed or
 # renamed, only an empty promoted_to filled, and the old single corrections

@@ -1,4 +1,4 @@
-//go:build !windows && (!linux || !cgo || gtk3 || server)
+//go:build !linux || !cgo || gtk3 || server
 
 package desktop
 

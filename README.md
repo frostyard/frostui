@@ -84,7 +84,11 @@ its ghost hairline.
 Use `Icon("cpu")` for a processor glyph. The [embedded icon set](docs/design/frostui.md#the-kits-icon-set)
 provides `cpu` and `cpu-symbolic` when neither the app nor the desktop theme does.
 
-It builds without CGO for Linux, Windows and macOS on amd64 and arm64, and for js/wasm. The freedesktop parts (app ID, icon theme, launching desktop apps, whether a panel hosts the tray icon) work on Linux and fall back elsewhere.
+The kits target Linux desktops and browsers ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)).
+The root and legacy Go kits build without CGO for Linux on amd64 and arm64,
+and for js/wasm. Native Windows and macOS builds are no longer supported.
+The freedesktop parts (app ID, icon theme, launching desktop apps, whether
+a panel hosts the tray icon) work on Linux and fall back elsewhere.
 
 ## Requirements
 

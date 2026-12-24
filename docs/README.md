@@ -37,6 +37,7 @@ Docs are split by the question they answer:
 - [0022 — Move the kit to MyGo 1.0's retained signals](adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md)
 - [0023 — Retire WorkspaceUI (Superseded by 0024)](adr/0023-retire-workspaceui.md)
 - [0024 — Keep native tools on MyGo and Frostmail on Wails](adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
+- [0025 — Target Linux desktops and browsers](adr/0025-target-linux-desktops-and-browsers.md)
 
 ### Org-wide decisions
 

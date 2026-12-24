@@ -1,6 +1,6 @@
 # 0019 — Take Windows from Frostmail's Wails client, before Frostmail moves onto the kit
 
-- **Status:** Proposed; further rollout superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
+- **Status:** Superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-12-04
 
 ## Context
