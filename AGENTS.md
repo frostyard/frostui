@@ -379,7 +379,9 @@ not repeated here.
     `frostyard/lodge` (`shell/package.json`), and `frostyard/porter`
     (`web/package.json`). Frostnotes removed its NSGo client
     (frostnotes ADR-0050) and uses the suite web package.
-  - `workspaceui`: no known consumers outside FrostUI.
+  - `workspaceui`: no Frostyard production consumer found in the scoped
+    check. `Dwsy/apksim-gui` pins `v0.6.0` but uses a vendored copy; see
+    [ADR-0023](docs/adr/0023-retire-workspaceui.md) for scope and evidence.
 
 ## Documentation rules (enforced)
 

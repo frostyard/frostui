@@ -2,18 +2,19 @@
 
 Living document. Rationale: [ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md).
 Contracts: [specs/workspaceui.md](../specs/workspaceui.md).
+Retirement proposal: [ADR-0023](../adr/0023-retire-workspaceui.md) (Proposed).
 
 ## Overview
 
 `workspaceui/` is a second Go module in this repository,
 `github.com/frostyard/frostui/workspaceui`. It composes
-[NSGo](https://github.com/nsgo-dev/nsgo)'s themed controls into the window
-that frostyard's NSGo apps share. An app supplies destinations, content and
-actions; the kit decides how they are laid out. The MyGo kit at the
-repository's root ([frostui](frostui.md)) and this module share no code.
+[NSGo](https://github.com/nsgo-dev/nsgo)'s themed controls into a window
+for NSGo apps. An app supplies destinations, content and actions; the kit
+lays them out. The MyGo kit at the repository's root ([frostui](frostui.md))
+and this module share no code.
 
 ```
-app (FrostMail, Frostnotes)
+NSGo app
   └─ workspaceui ──► NSGo (core, base, ui, desktop, icons/lucide)
 
 frostui (root module) ──► MyGo        no import in either direction

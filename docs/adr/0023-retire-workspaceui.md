@@ -6,13 +6,16 @@
 ## Context
 
 WorkspaceUI (`github.com/frostyard/frostui/workspaceui`) is FrostUI's kit
-for NSGo apps. The December 24, 2026 check of tracked `go.mod` and
-`package.json` files at the default-branch tips of 32 repositories found
-no Frostyard production consumer. Frostmail removed its NSGo client on
-December 4 in `fb0ab51`.
-FrostUI's gallery uses the local module; it is not a production consumer.
+for NSGo apps. The December 24, 2026 check read tracked `go.mod` and
+`package.json` files at the remote default-branch tips of all 32
+repositories with an `origin` in the development machine's `~/src`
+directory. It found no Frostyard production consumer. Frostmail removed
+its NSGo client on December 4 in `fb0ab51`. FrostUI's gallery uses the
+local module; it is not a production consumer.
 
-The check was not a complete downstream audit. The public repository
+The checkout list set the scope, not repository visibility or archive
+status. The scan does not account for private, archived, or other
+repositories outside that set. Separately, the public repository
 [`Dwsy/apksim-gui`](https://github.com/Dwsy/apksim-gui/blob/dedf4ba/go.mod)
 requires WorkspaceUI `v0.6.0` at `dedf4ba` but replaces it with a vendored
 copy, so that checkout does not need to fetch WorkspaceUI from FrostUI.
@@ -52,4 +55,5 @@ alone is not enough to remove the module.
 
 - Builds on [ADR-0014](0014-hold-the-nsgo-kit-as-a-second-module.md), which
   established the NSGo module and its tag series and remains accepted.
+- Current architecture: [WorkspaceUI design](../design/workspaceui.md).
 - Consumer notice: [WorkspaceUI README](../../workspaceui/README.md).
