@@ -50,6 +50,16 @@ is not approval to port any app.
 
 - Close the unfinished shared-kit rollout and feature work without
   claiming it shipped. Keep the plans, existing code, checks and tags.
+- The retained suite code still follows ADR-0015's package layout and
+  contracts (decisions 1–3), app-neutral code rules (decision 4), paired
+  tag and version rules (decision 5), existing platform behavior and
+  gates (decision 6), and import rules (decision 7). In particular, the
+  maintainer-approved exception for `suite-windows` and `suite-macos`
+  still applies: those jobs run on their native CI hosts, not in Linux
+  `make ci`. This decision adds no exception and removes no check.
+- Keep the existing Windows behavior and reader protections. ADR-0019's
+  decision 4 still requires `suite-windows-live` to pass before a Wails
+  bump or a change to the kit's Windows web-view code can merge.
 - WorkspaceUI users can keep their pins. Before any later removal,
   recheck production and known downstream consumers, verify pinned versions
   resolve, and give known users advance notice. Removing code or changing
@@ -67,11 +77,13 @@ is not approval to port any app.
 
 ## References
 
-- Supersedes [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-  and the rollout that followed it: the native-to-suite migration in
-  [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md) and the further
-  suite rollout in [ADR-0019](0019-take-windows-from-frostmails-wails-client.md).
-  Existing suite palette and reader contracts are unchanged.
+- Supersedes the shared-kit rollout and retirement plan in
+  [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
+  the native-to-suite migration and MyGo retirement in
+  [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md), and the further
+  rollout in [ADR-0019](0019-take-windows-from-frostmails-wails-client.md),
+  including Frostmail's move and new platform work. Existing suite
+  palette and reader contracts are unchanged.
 - Resolves [ADR-0023](0023-retire-workspaceui.md); builds on
   [ADR-0022](0022-move-the-kit-to-mygo-1-0s-retained-signals.md).
 - Shapes: [MyGo kit design](../design/frostui.md),

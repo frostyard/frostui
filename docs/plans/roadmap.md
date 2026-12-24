@@ -1,12 +1,11 @@
 # Plan: Roadmap
 
-This plan takes the kit from ChairLift's `internal/frostui` to a released
-module that ChairLift, Frostmail and Frostnotes import
-([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)).
-[The Frostyard look](frostyard-look.md) is the plan that follows it.
-Since then, two more apps import the module: the Firn GUI installer
-(the `gui/` module of frostyard/firn) and the Pocket client
-(frostyard/pocket).
+This plan records the move from ChairLift's `internal/frostui` to a
+released module that ChairLift, Frostmail and Frostnotes imported at the
+time ([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)).
+[The Frostyard look](frostyard-look.md) is the plan that followed it.
+The Firn GUI installer (the `gui/` module of frostyard/firn) and the
+Pocket client (frostyard/pocket) later adopted the module.
 
 Unless a phase gives a later evidence date, its evidence was checked on
 2026-11-12, against frostui's `main` at 14ef2d6 (tag v0.6.0) and the apps'

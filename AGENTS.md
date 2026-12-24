@@ -326,9 +326,8 @@ by hand (`make verify` checks their hashes).
 - **A library, not a product.** No binaries are published: no GoReleaser,
   no packages, no `dev` prerelease. `examples/` holds programs that show
   the kit, never an app.
-- **License.** MIT, as Frostmail and Frostnotes, which import the kit. The
-  kit's code came from ChairLift (GPL-3.0-or-later), whose author relicensed
-  it. Code copied in must be MIT-compatible: never copy from a GPL source.
+- **License.** MIT. The kit's code came from ChairLift (GPL-3.0-or-later),
+  whose author relicensed it. Code copied in must be MIT-compatible: never copy from a GPL source.
   The icons in `icons/` are Lucide's, under ISC: keep `icons/LICENSE` and
   `NOTICE`, and add only MIT, ISC or Apache-2.0 icons, never GPL, LGPL or
   CC-BY-SA ([ADR-0007](docs/adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md)).

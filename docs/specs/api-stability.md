@@ -3,8 +3,8 @@
 This contract governs what an app that imports `github.com/frostyard/frostui`
 can rely on between versions: the exported API of the packages `frostui` and
 `frostuitest`, and the version tag that a change to it requires. Its
-consumers are the apps (ChairLift, Frostmail, Frostnotes), the maintainer who
-tags releases, and agents that change the kit.
+consumers are apps that import the root module, the maintainer who tags
+releases, and agents that change the kit.
 
 ## Interface
 
