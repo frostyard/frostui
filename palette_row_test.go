@@ -44,7 +44,9 @@ func TestPaletteChosenRowKeepsItsDetailReadable(t *testing.T) {
 	cases = append(cases, paletteCase{"faint", false, false}, paletteCase{"faint", false, true})
 	for _, tc := range cases {
 		name := fmt.Sprintf("%s, dark %v, high contrast %v", tc.theme, tc.dark, tc.high)
-		prefs := ui.Preferences{HighContrast: tc.high}
+		// Text at twice the size: at 1x a thin font (Noto Sans) covers no pixel
+		// of the detail fully, and its ink reads lighter than the color drawn.
+		prefs := ui.Preferences{HighContrast: tc.high, TextScale: 2}
 		if tc.theme != "frostyard" {
 			prefs.Accent = red
 		}
@@ -116,7 +118,7 @@ func TestPaletteChosenRowKeepsItsDetailReadable(t *testing.T) {
 			t.Errorf("%s: the title's ink %v on the chosen row %v is %.2f:1; want at least %.1f:1", name, ink(title, fill), fill, got, want)
 		}
 		words := detail
-		words.W = min(words.W, 70) // "Projects" itself, not the empty rest.
+		words.W = min(words.W, 140) // "Projects" itself, not the empty rest.
 		got = contrast(ink(words, fill), fill, fill)
 		t.Logf("%s: row %v, detail %.2f:1", name, fill, got)
 		if got < want {
