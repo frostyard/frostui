@@ -665,6 +665,7 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), plus the production-tag desktop race tests, on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
+
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
   The `suite` and `suite-live` jobs grant only `contents: read`.
   The `suite` and `suite-live` jobs install

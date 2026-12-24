@@ -1,6 +1,6 @@
 # 0014 — Hold the NSGo kit as a second module, and give it the Frostyard look
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 6's native Windows/macOS title bar rules superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-11-24
 
 ## Context
