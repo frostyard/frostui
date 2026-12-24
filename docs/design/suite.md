@@ -14,6 +14,13 @@ Built in: [plan: the suite kit](../plans/suite.md).
 
 ## Overview
 
+**No new features.** [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
+closes the [rollout plan](../plans/suite.md) and retires the kit after
+delivery item 022 merges. Frostmail stays on Wails
+and takes ownership of the web parts it uses; ChairLift and the Firn GUI
+stay on MyGo. The proposed integrations and future work described below
+are historical, not instructions to port apps or extend the kit.
+
 `suite/` holds the kit that frostyard's apps on Wails v3 share. It has 2
 halves that are released together under 1 tag, `suite/vX.Y.Z`:
 
@@ -382,12 +389,10 @@ its system window menu from the page-drawn title bar.
   A running step or pending guard disables the footer actions. Desktop
   close requests are refused while a step runs, with the app's reason
   (see the quit and close rules).
-  The Firn GUI and ChairLift's first run use it. Firn's kiosk mode stays
-  in Firn: no close, power off, full screen.
+  It was designed with installer and first-run flows in mind. Firn and
+  ChairLift do not port these flows to the suite.
 
-Other shells join when an app's plan needs them. frostnotes' layout has a
-ribbon, 2 sidebars, a tabbed and split workspace and a status bar. It fits
-neither shell, and would need one only if frostnotes gets a desktop window.
+No further shells are planned.
 
 ### Desktop integration
 
@@ -417,8 +422,7 @@ page and that native confirmation cancels on Return and Escape.
 - the quit and close rules:
   - **Who may refuse.** A window may refuse to close only if its role says
     it may. Its page decides, and shows the reason in its own words.
-    ChairLift refuses while a job that cannot stop runs, and the Firn GUI
-    while it installs.
+    For example, a page could refuse while an operation cannot stop.
   - **Each request** carries an ID and its kind: the title bar, the
     compositor, a dependent window closing with its owner, a quit from
     the app, or a quit from the system. A page's answer to an old ID is
@@ -757,13 +761,9 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   offline build again. A change of the Go module regenerates its Go
   sources.
 - **Who uses it:**
-  - Frostmail's Wails client: both halves;
-  - Frostmail's React UI as lodge's web app again, which Frostmail plans
-    on 2026-12-03 in place of its NSGo web build: the look, and
-    `./desktop`'s browser adapter when it moves to the kit;
-  - frostnotes and frostmarks: the look, and `./controls` when each
-    adopts them;
-  - lodge's shell and Porter: the look only.
+  - Frostmail pins the web package until delivery item 022; its Wails
+    shell stays in Frostmail.
+  - Other apps with pins can continue using their pinned versions.
 
 ## References
 

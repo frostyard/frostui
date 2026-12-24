@@ -1,5 +1,10 @@
 # Plan: The NSGo kit and its look
 
+**Closed to further development (2026-12-24).** [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) retires
+WorkspaceUI from active development and closes all unfinished steps,
+including any remaining work in Phases 2.5, 2.6 and 3 and Later / ideas.
+The original plan and evidence stay below for reference. No new features.
+
 This plan orders the work on `workspaceui`
 ([design](../design/workspaceui.md)), the kit for frostyard's NSGo apps:
 its move here, the Frostyard look, and the parts the three apps place.
@@ -222,6 +227,8 @@ the kit should (frostyard/frostmail's plan 0017, Phase 1).
 - A selected fill in the accent while a list holds the focus.
 
 ## Open questions
+
+Closed with the plan; the original question is kept below for reference.
 
 - **The web build under Lodge:** whether the kit's themes or Lodge's own
   tokens decide the colors when the two differ. By Phase 1.
