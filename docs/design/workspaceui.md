@@ -3,7 +3,8 @@
 Living document. Rationale: [ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md).
 Contracts: [specs/workspaceui.md](../specs/workspaceui.md).
 Retired from active development by [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md); no new features.
-The module and its gallery remain in the repository.
+The module and its gallery remain in the repository. The legacy checks
+cover Linux and js/wasm ([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)).
 Built in: [WorkspaceUI plan](../plans/workspaceui.md).
 
 ## Overview

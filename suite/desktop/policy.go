@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,11 +58,7 @@ type pagePlatform struct {
 }
 
 func nativePagePlatform() pagePlatform {
-	origin := "wails://localhost"
-	if runtime.GOOS == "windows" {
-		origin = "http://wails.localhost"
-	}
-	return pagePlatform{origin: origin, proven: nativePolicyProven}
+	return pagePlatform{origin: "wails://localhost", proven: nativePolicyProven}
 }
 
 func prepareRoutes(routes []AppRoute, platform pagePlatform) ([]AppRoute, error) {

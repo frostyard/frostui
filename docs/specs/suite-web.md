@@ -4,8 +4,7 @@ What `suite/web/` exports, and the rules an app that consumes it must keep.
 Its consumers: frostmail, frostnotes, frostmarks, Porter and lodge's shell,
 each of which bundles its own copy at build time.
 
-Rationale: [the suite's Wails kit ADR](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md)
-and [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
+Rationale: [the suite's Wails kit ADR](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md), [ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md) and [lodge ADR-0018](https://github.com/frostyard/lodge/blob/main/docs/adr/0018-a-ui-package-beside-the-client.md). Where
 it fits: [the suite design](../design/suite.md).
 
 **Status:** version 0.8.0, written on 2026-12-03. The
@@ -77,7 +76,7 @@ TypeScript and has no React or Wails runtime imports.
 | `isDesktop()` | Returns true only for the Wails adapter. It returns false in a browser or embedded frame. |
 | `chrome()`, `onChromeChange(listener)` | Read a snapshot and subscribe to changes. The snapshot keeps its identity until the chrome changes, and a listener reads the updated snapshot. The subscription returns an unsubscribe function. |
 | `window(command)` | Accepts `minimize`, `toggleMaximize`, `close` and `windowMenu` (with a viewport point). Each command is a no-op in a browser. |
-| `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser and Windows Wails adapters answer `null` so the app can show `DropdownMenu`. |
+| `popupMenu({ x, y, items })` | Takes a viewport point and a list of items with IDs, labels and optional disabled state. Answers with the selected ID or `null`. The browser adapter answers `null` so the app can show `DropdownMenu`. |
 | `ask(request)`, `warn(request)` | Take a title, optional description and optional confirm and cancel labels. GTK 4 Linux uses its native dialog. Browser confirmation answers `"affirm"` only after the app's callback resolves true, and `"cancel"` when it resolves false or is absent. Cancel is the default and Escape cancels. |
 | `print()` | Ask the native service to print. Use `window.print()` in the browser or when the service reports that it showed no dialog. |
 | `openFile(request?)`, `saveFile(request?)` | Take an optional title and starting directory; save also takes an optional filename. Return the selected path or `null` on cancellation or in a browser. |
@@ -95,6 +94,7 @@ sends it yet.
 
 `Chrome` has a platform, ordered `layout.left` and `layout.right` button
 lists, `maximized` state, a `doubleClick` action and a `windowMenu` flag.
+The legacy non-Linux platform values remain in the type for compatibility.
 The browser snapshot has empty button lists, a null double-click action
 and no window menu. Wails snapshots may also contain the portal's accent
 and the effective scheme. `nativeDoubleClick` means the host handles the title-bar
@@ -112,7 +112,7 @@ refusal. Otherwise, the browser fixture waits for the page's answer.
 The result is available to the fixture without closing the browser.
 
 In `./controls`, `DesktopProvider` prefers an injected `desktop`, then the
-Wails adapter when the top-level runtime initializes, otherwise the
+Wails adapter when the top-level Linux runtime initializes, otherwise the
 browser adapter. `useDesktop()` reads the nearest provider,
 and `useChrome()` reads its current chrome and follows changes, replacing
 its subscription when the adapter changes. For the default browser adapter,
@@ -138,16 +138,13 @@ accent and focus tokens; the set of aliases does not change.
 It wraps a title or toolbar passed as children and reads the current chrome
 from its `DesktopProvider`. It draws the left and right lists in order,
 using physical sides. Maximize becomes Restore while maximized. Each
-caption button sends its window command through the adapter. Windows uses
-flat `WindowControls` caption buttons on the sides specified by the layout.
-When space runs short, the other caption buttons shrink to keep Close visible
-on its specified side. Browser chrome has no caption buttons or window gestures.
+caption button sends its window command through the Linux adapter. Browser
+chrome and legacy non-Linux chrome have no caption buttons or window gestures.
 
-The desktop bar is a window drag surface through the inherited
+The Linux desktop bar is a window drag surface through the inherited
 `--wails-draggable` CSS property in `./controls.css`. A primary double
 click on its passive surface sends the action in `chrome.doubleClick`
-when present. A right click on Windows' passive title bar opens the system
-menu. Window buttons, links, form controls, and focusable or editable
+when present and not handled natively. Window buttons, links, form controls, and focusable or editable
 content stay interactive and outside these gestures. App-defined
 controls can mark a subtree with `data-title-bar-no-drag`.
 
@@ -952,8 +949,8 @@ The shared type roles, at frostmail's sizes: `text-list-sender`,
 | `Splitter` | A focusable `role="separator"` with `orientation`, `label`, `value` (as `aria-valuenow`), `onStart`, `onMove(delta)`, `onEnd`; arrow keys move it 16px |
 | `Menu` | A menu at a point, or a narrow window's sheet (`sheet`): `MenuEntry` rows are an item (`id`, `label`, `icon`, `keys`, `checked`, `disabled`), a separator, or a submenu (`id`, `label`, `icon`, `disabled`, `items`); `onSelect` and `onClose`; the arrow keys move, ArrowRight opens a submenu, ArrowLeft and Escape close one level, Enter chooses, Tab and a press outside close; focus returns to what had it. A row is named by its label alone (`aria-label`), and `aria-keyshortcuts` carries its keys in ARIA's form (`Control+Shift+K`) when each part has a name there. The popup and each submenu are at most the window's height less the edge gaps, and scroll; the highlighted row scrolls into view. It portals onto the body, so react-dom is an optional peer |
 | `Sheet` | A modal frame named by its `title` (`aria-labelledby`), or by `ariaLabel` when it draws no heading (one of the two is required by the type), with `description` (`aria-describedby`), `onClose`, `closeLabel`; Escape, the close button and the overlay close it; focus moves in and returns. Options: `width` (a number of pixels or a CSS length, 480 by default), `className` (classes for the frame), `showClose` (default true), `closeOnOverlay` (default true; a form sets false), `initialFocus` (`"first"` for the first field, a ref, or the frame by default) and `titleClassName` (default `font-semibold text-empty`). `role` is `"dialog"` by default and takes `"alertdialog"`; `portal` (default false) renders it onto the document's body, for a frame inside a scroll or overflow container, and needs react-dom |
-| `WindowControls` | The window's 3 buttons, Minimize, Maximize (Restore when `maximized`) and Close, in a `role="group"` named "Window controls": `maximized`, `onWindow(command)`, `platform` (`"linux"` by default, or `"windows"`) and `className`. A `WindowCommand` is `{ kind: "minimize" }`, `{ kind: "toggleMaximize" }` or `{ kind: "close" }`, kinds that frostmail's and frostnotes' own command types already hold. `"linux"` draws the apps' `IconButton`s (28px, a 4px gap); `"windows"` draws flat buttons 46px wide and the row's height, with no gap and no rounding, and a red Close on hover. The group is not a drag region |
-| `windowPlatform(nav?)` | `"windows"` when `navigator.userAgentData?.platform` or `navigator.userAgent` says Windows, `"linux"` otherwise and when there is no navigator; it never throws |
+| `WindowControls` | Minimize, Maximize (Restore when `maximized`) and Close in a group named "Window controls". Each `IconButton` calls `onWindow(command)` with kind `minimize`, `toggleMaximize` or `close`. `className` extends the row. The deprecated `platform` prop is ignored; the row is not a drag region. |
+| `windowPlatform(nav?)` | Deprecated. Accepts the old argument but always returns `"linux"`. |
 | `Prompt<T>` | A modal frame for a quick switcher, a command palette or a chooser, named by `label` (`role="dialog"`, `aria-modal`): a focused query field (`query`, `onQuery`, `placeholder`), a listbox of `items` (`itemKey`, `renderItem`, `emptyText`) and a footer of `instructions` (`{ keys, text }`). ArrowDown and ArrowUp move the selection, wrapping; Enter or a click calls `onEnter(item, mods)` with the Ctrl, Alt and Shift state (`item` is `undefined` for an empty list); Escape and a press on the dimmed window call `onClose`; Tab stays in the field; focus moves in and returns. The app keeps its commands, data and ranking. `highlight(text, ranges, from?)` draws matched `PromptRange`s in the accent, bold. It portals onto the body, so react-dom is an optional peer |
 | `useNarrow()` | `isNarrow` as a hook, following the window |
 | `cx(...parts)` | Joins the class names that are set |
@@ -974,10 +971,8 @@ The shared type roles, at frostmail's sizes: `text-list-sender`,
    defaults are 0.1.0's behaviour.
 4d. **The default `WindowControls` platform keeps the look of 0.5.0.** `"linux"`
    draws what frostmail and frostnotes drew before: a `flex shrink-0
-   items-center gap-1` row of three 28px `IconButton`s. The `"windows"`
-   platform changes only how the 3 buttons look: the buttons, their names,
-   their order and the commands are the same. Its Close red, `#c42b1c`, is
-   Windows' own colour, not a token.
+   items-center gap-1` row of three 28px `IconButton`s. The legacy platform input
+   no longer changes the look.
 5. **Sharing is at build time.** Each app bundles its own copy; nothing is
    served from a shared path at run time.
 6. **An app adds `@source "../node_modules/@frostyard/frostui/src";` to its

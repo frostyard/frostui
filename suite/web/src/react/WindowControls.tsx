@@ -3,53 +3,42 @@
 // own). From frostnotes' features/chrome/WindowControls.tsx and frostmail's
 // features/toolbar/Toolbar.tsx, which drew the same three IconButtons
 // (docs/specs/ui-package.md, WindowControls).
-//
-// A macOS platform may come later, with its traffic lights at the left; no
-// code is here for it.
 import { Copy, Minus, Square, X } from "lucide-react";
-import { WindowsCaptionButtons } from "../internal/WindowsCaptionButtons.js";
 import { cx } from "./cx.js";
 import { IconButton } from "./IconButton.js";
 
 /** WindowCommand is what a window button asks for; an app's own command type may hold these kinds too. */
 export type WindowCommand = { kind: "minimize" } | { kind: "toggleMaximize" } | { kind: "close" };
 
-/** WindowPlatform is whose title bar buttons are drawn. */
+/** Legacy platform input accepted by WindowControls. */
 export type WindowPlatform = "linux" | "windows";
 
 export interface WindowControlsProps {
   /** The window is maximized, so the second button restores it. */
   maximized: boolean;
   onWindow: (command: WindowCommand) => void;
-  /** "linux" draws the apps' IconButtons; "windows" draws Windows' flat caption buttons. "linux" by default. */
+  /** @deprecated All platforms draw the same IconButtons. */
   platform?: WindowPlatform;
   /** Classes for the group, after the package's own. */
   className?: string;
 }
 
-/** The parts of the browser's navigator that windowPlatform reads. */
+/** Navigator input retained for source compatibility. */
 export interface PlatformHints {
   userAgent?: string;
   userAgentData?: { platform?: string };
 }
 
-/** windowPlatform is "windows" when the navigator says Windows, and "linux" otherwise, or with no navigator. */
-export function windowPlatform(
-  nav: PlatformHints | undefined = typeof navigator === "undefined" ? undefined : navigator,
-): WindowPlatform {
-  const named = `${nav?.userAgentData?.platform ?? ""} ${nav?.userAgent ?? ""}`;
-  return /\bwin(dows|32|64)?\b/i.test(named) ? "windows" : "linux";
+/** @deprecated Always returns "linux". */
+export function windowPlatform(_nav?: PlatformHints): WindowPlatform {
+  return "linux";
 }
 
 /** WindowControls draws Minimize, Maximize or Restore, and Close. */
 export function WindowControls(props: WindowControlsProps) {
-  const { maximized, onWindow, platform = "linux", className } = props;
+  const { maximized, onWindow, className } = props;
   const toggleLabel = maximized ? "Restore" : "Maximize";
   const ToggleIcon = maximized ? Copy : Square;
-
-  if (platform === "windows") {
-    return <WindowsCaptionButtons {...props} />;
-  }
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset draws a border and a legend; this is a row of buttons.

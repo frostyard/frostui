@@ -42,62 +42,14 @@ describe("WindowControls", () => {
     expect(onWindow.mock.calls).toEqual([[{ kind: "minimize" }], [{ kind: "toggleMaximize" }], [{ kind: "close" }]]);
   });
 
-  it("draws the same buttons, in the same order, for Windows", () => {
-    const onWindow = vi.fn();
-    const { rerender } = render(<WindowControls maximized={false} onWindow={onWindow} platform="windows" />);
-    const group = screen.getByRole("group", { name: "Window controls" });
-    expect(names()).toEqual(["Minimize", "Maximize", "Close"]);
-    expect(screen.getByRole("button", { name: "Close" }).title).toBe("Close");
-    rerender(<WindowControls maximized onWindow={onWindow} platform="windows" />);
+  it("ignores the legacy platform prop and keeps the default buttons", () => {
+    render(<WindowControls maximized onWindow={vi.fn()} platform="windows" />);
     expect(names()).toEqual(["Minimize", "Restore", "Close"]);
-    expect(group.hasAttribute("data-tauri-drag-region")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(onWindow.mock.calls).toEqual([[{ kind: "minimize" }], [{ kind: "toggleMaximize" }], [{ kind: "close" }]]);
-  });
-
-  it("draws Windows' buttons flat, 46px wide, the row's height, with a red Close", () => {
-    render(<WindowControls maximized={false} onWindow={vi.fn()} platform="windows" />);
-    const group = screen.getByRole("group", { name: "Window controls" });
-    expect(group.className).toContain("h-full");
-    expect(group.className).not.toContain("gap-");
-    for (const button of screen.getAllByRole("button")) {
-      expect(button.className).toContain("w-[46px]");
-      expect(button.className).toContain("h-full");
-      expect(button.className).toContain("rounded-none");
-    }
-    expect(screen.getByRole("button", { name: "Minimize" }).className).toContain("hover:bg-selection-inactive");
-    expect(screen.getByRole("button", { name: "Close" }).className).toContain("hover:bg-[#c42b1c]");
-    expect(screen.getByRole("button", { name: "Close" }).className).toContain("hover:text-white");
+    for (const button of screen.getAllByRole("button")) expect(button.className).toContain("size-7");
   });
 });
 
-describe("windowPlatform", () => {
-  it("says windows for a Windows user agent", () => {
-    expect(windowPlatform({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" })).toBe(
-      "windows",
-    );
-  });
-
-  it("says linux for a Linux user agent, and for the macOS one it has no code for", () => {
-    expect(windowPlatform({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36" })).toBe("linux");
-    expect(windowPlatform({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Darwin" })).toBe("linux");
-  });
-
-  it("reads userAgentData's platform first", () => {
-    expect(windowPlatform({ userAgent: "", userAgentData: { platform: "Windows" } })).toBe("windows");
-    expect(windowPlatform({ userAgent: "", userAgentData: { platform: "Linux" } })).toBe("linux");
-  });
-
-  it("does not throw with no navigator, and says linux", () => {
-    expect(windowPlatform(undefined)).toBe("linux");
-    expect(windowPlatform({})).toBe("linux");
-    vi.stubGlobal("navigator", undefined);
-    try {
-      expect(windowPlatform()).toBe("linux");
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+it("windowPlatform keeps accepting an optional hint without selecting native chrome", () => {
+  expect(windowPlatform({ userAgentData: { platform: "Windows" } })).toBe("linux");
+  expect(windowPlatform()).toBe("linux");
 });

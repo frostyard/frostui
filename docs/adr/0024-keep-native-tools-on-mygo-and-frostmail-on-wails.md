@@ -1,6 +1,6 @@
 # 0024 — Keep native tools on MyGo and Frostmail on Wails
 
-- **Status:** Accepted
+- **Status:** Accepted; its retention of native Windows/macOS code, behavior and checks superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-12-24
 
 ## Context

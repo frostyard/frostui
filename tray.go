@@ -72,11 +72,8 @@ type trayIcon interface {
 // and Quit. It belongs to the UI thread: make it in mygo.App.WhenReady,
 // and call its methods there or in Window.Update.
 //
-// A click on the icon opens the menu where the platform does so: on
-// Linux, where the panel (AppIndicator) draws it, and on macOS. The
-// panel's activation (GNOME: a double click; KDE Plasma: a click) and a
-// click on Windows show and focus the window; a right click on Windows
-// opens the menu.
+// On Linux the panel (AppIndicator) draws the menu. Activation
+// (GNOME: a double click; KDE Plasma: a click) shows and focuses the window.
 //
 // A tray does not keep the app alive by itself: the app keeps its window
 // open, or hidden by CloseToTray.

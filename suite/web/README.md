@@ -168,14 +168,12 @@ scroll or overflow container. A portal needs react-dom, an optional peer.
 
 `WindowControls` is the window's three buttons for an app that draws its own
 title bar on the desktop. `onWindow` takes the apps' own commands, so an
-app's handler can be passed as it is; `platform` is `"linux"` (the apps'
-`IconButton`s, the default) or `"windows"` (flat caption buttons, 46px wide,
-Close red on hover), and `windowPlatform()` reads it from the navigator:
+app's handler can be passed as it is. The deprecated `platform` prop
+is ignored and `windowPlatform()` always returns `"linux"`.
 
 ```tsx
 <WindowControls
   maximized={maximized}
-  platform={windowPlatform()}
   onWindow={(command) => run(command)} // { kind: "minimize" | "toggleMaximize" | "close" }
 />
 ```

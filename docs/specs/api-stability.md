@@ -6,6 +6,10 @@ can rely on between versions: the exported API of the packages `frostui` and
 consumers are apps that import the root module, the maintainer who tags
 releases, and agents that change the kit.
 
+The supported targets are Linux (amd64 and arm64) and js/wasm
+([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)). The portable signatures and Linux fallbacks
+are unchanged; compiling elsewhere does not imply native desktop support.
+
 ## Interface
 
 The exported API is the list in `internal/repocheck/testdata/api.txt`: one

@@ -2,6 +2,6 @@
 
 package frostui
 
-// trayHosted reports true: macOS and Windows always show the icon, and
-// on js/wasm NewTray fails before a close can ask.
+// There is no freedesktop watcher to query off Linux. On js/wasm,
+// NewTray fails before a close can ask.
 func trayHosted() bool { return true }

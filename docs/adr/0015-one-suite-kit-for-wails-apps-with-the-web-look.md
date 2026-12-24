@@ -1,6 +1,6 @@
 # 0015 — One suite kit for apps on Wails, with the web look, held here
 
-- **Status:** Accepted; its rollout and retirement plan superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
+- **Status:** Accepted; its rollout and retirement plan superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md); decision 6's native Windows/macOS platform and CI rules superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-12-03
 
 ## Context

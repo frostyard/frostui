@@ -494,29 +494,15 @@ func TestNavigationStaysOnAppOrigin(t *testing.T) {
 	}
 }
 
-func TestNavigationUsesProductionAppOrigins(t *testing.T) {
-	for _, fixture := range []struct {
-		name, origin, inside string
-		outside              []string
-	}{
-		{"wails", "wails://localhost", "wails://localhost/page?q=a#b", []string{
-			"wails://wails.localhost/", "wails://localhost:80/", "http://localhost/",
-		}},
-		{"windows", "http://wails.localhost", "http://wails.localhost:80/page?q=a#b", []string{
-			"http://localhost/", "http://wails.localhost:81/", "https://wails.localhost:80/",
-		}},
-	} {
-		t.Run(fixture.name, func(t *testing.T) {
-			p := windowPolicyAtOrigin(t, Options{}, fixture.origin)
-			if !p.allowNavigation(fixture.inside) {
-				t.Errorf("production origin refused its own page %q", fixture.inside)
-			}
-			for _, target := range fixture.outside {
-				if p.allowNavigation(target) {
-					t.Errorf("production origin allowed wrong-origin navigation to %q", target)
-				}
-			}
-		})
+func TestNavigationUsesProductionAppOrigin(t *testing.T) {
+	p := windowPolicyAtOrigin(t, Options{}, nativePagePlatform().origin)
+	if !p.allowNavigation("wails://localhost/page?q=a#b") {
+		t.Error("production origin refused its own page")
+	}
+	for _, target := range []string{"wails://wails.localhost/", "wails://localhost:80/", "http://localhost/"} {
+		if p.allowNavigation(target) {
+			t.Errorf("production origin allowed wrong-origin navigation to %q", target)
+		}
 	}
 }
 

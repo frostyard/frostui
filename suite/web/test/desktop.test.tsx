@@ -26,11 +26,13 @@ vi.mock("../src/desktop/runtime.js", () => ({ loadWailsRuntime: vi.fn() }));
 const serviceName = "github.com/frostyard/frostui/suite/desktop.pageDesktop.";
 const wailsHost = { environment: { OS: "linux" }, invoke: () => {} };
 
-it("popupMenu: answers null on Windows, and the caller shows DropdownMenu", async () => {
-  vi.stubGlobal("_wails", { ...wailsHost, environment: { OS: "windows" } });
+it.each(["windows", "darwin"])("uses the browser adapter in an unsupported Wails host (%s)", async (OS) => {
+  vi.stubGlobal("_wails", { ...wailsHost, environment: { OS } });
   const load = vi.fn(async () => ({ Call: { ByName: vi.fn().mockResolvedValue("copy") } }));
   try {
-    const desktop = createWailsDesktop(createBrowserDesktop(), load);
+    const browser = createBrowserDesktop();
+    const desktop = createWailsDesktop(browser, load);
+    expect(desktop).toBe(browser);
     await expect(desktop.popupMenu({ x: 13, y: 24, items: [{ id: "copy", label: "Copy" }] })).resolves.toBeNull();
     expect(load).not.toHaveBeenCalled();
   } finally {
@@ -463,13 +465,13 @@ it("DesktopProvider: runtime readiness and native changes refresh chrome and HTM
 it("useChrome: follows the provider's changes", () => {
   const browser = createBrowserDesktop().chrome();
   const linux: Chrome = { ...browser, platform: "linux", layout: { left: [], right: ["close"] } };
-  const windows: Chrome = {
+  const otherLayout: Chrome = {
     ...browser,
-    platform: "windows",
+    platform: "linux",
     layout: { left: [], right: ["minimize", "maximize", "close"] },
   };
   const first = chromeSource(browser);
-  const second = chromeSource(windows);
+  const second = chromeSource(otherLayout);
 
   const scene = (desktop: Desktop) => (
     <DesktopProvider desktop={desktop}>
@@ -484,10 +486,10 @@ it("useChrome: follows the provider's changes", () => {
   expect(screen.getByRole("status").textContent).toBe("linux: close");
 
   view.rerender(scene(second.desktop));
-  expect(screen.getByRole("status").textContent).toBe("windows: minimize, maximize, close");
+  expect(screen.getByRole("status").textContent).toBe("linux: minimize, maximize, close");
   expect(first.listeners.size).toBe(0);
   act(() => first.change(browser));
-  expect(screen.getByRole("status").textContent).toBe("windows: minimize, maximize, close");
+  expect(screen.getByRole("status").textContent).toBe("linux: minimize, maximize, close");
 
   act(() => second.change(browser));
   expect(screen.getByRole("status").textContent).toBe("browser: ");

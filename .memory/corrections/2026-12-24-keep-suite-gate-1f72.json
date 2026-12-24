@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-24",
+  "scope": "hosted suite CI gate",
+  "correction": "When retiring a CI target, keep its shared skip, failure-masking and Make override guards on the required jobs that still run.",
+  "evidence": "frostyard/frostui cross-review of a8be5bd6db78bfe38b4951508399b271521df676: the required suite job passed the repository guard with a condition, failure masking, GOCMD override or Make dry-run mode after suite-cross was removed.",
+  "promoted_to": "internal/repocheck/workflows_test.go"
+}

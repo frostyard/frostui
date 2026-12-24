@@ -27,8 +27,8 @@ const closeKinds: ReadonlySet<unknown> = new Set<CloseKind>([
 
 export const runtimeReady = "wails:runtime-config-ready";
 
-function wailsOS() {
-  if (
+export function isWailsWindow() {
+  return (
     typeof window !== "undefined" &&
     window.top === window &&
     "_wails" in window &&
@@ -38,22 +38,14 @@ function wailsOS() {
     typeof window._wails.environment === "object" &&
     window._wails.environment !== null &&
     "OS" in window._wails.environment &&
-    typeof window._wails.environment.OS === "string" &&
+    window._wails.environment.OS === "linux" &&
     "invoke" in window._wails &&
     typeof window._wails.invoke === "function"
-  ) {
-    return window._wails.environment.OS;
-  }
-  return undefined;
-}
-
-export function isWailsWindow() {
-  return wailsOS() !== undefined;
+  );
 }
 
 export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
-  const os = wailsOS();
-  if (os === undefined) return browser;
+  if (!isWailsWindow()) return browser;
   let runtime: ReturnType<typeof loadWailsRuntime> | undefined;
   const getRuntime = () => (runtime ??= load());
   async function call<T>(method: keyof typeof methods, ...args: unknown[]): Promise<T> {
@@ -123,7 +115,7 @@ export function createWailsDesktop(browser: Desktop, load = loadWailsRuntime) {
       return () => window.removeEventListener("frostui:close-request", receive);
     },
     answerClose: (answer) => call<void>("answerClose", answer),
-    popupMenu: async (request) => (os === "windows" ? null : call<string | null>("popupMenu", request)),
+    popupMenu: (request) => call<string | null>("popupMenu", request),
     async print() {
       if (!(await call<boolean>("print"))) await browser.print();
     },

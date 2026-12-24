@@ -4,9 +4,8 @@ Living document. Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-
 [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md),
 [ADR-0017](../adr/0017-build-the-suites-controls-on-shadcn-ui-and-base-ui.md),
 [ADR-0018](../adr/0018-give-every-web-view-a-proxy-that-sends-nothing-on.md),
-[ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md),
 [ADR-0020](../adr/0020-hear-linuxs-quit-from-the-system-through-the-session-portal.md),
-[ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md).
+[ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md).
 Contracts: the web package's [spec](../specs/suite-web.md) moves here from
 lodge, and the Go module's [spec](../specs/suite.md) pins its imports, its
 API and its tag. Each grows with the exports it pins.
@@ -18,8 +17,8 @@ Built in: [plan: the suite kit](../plans/suite.md).
 closes the [rollout plan](../plans/suite.md) and retires the kit after
 delivery item 022 merges. Frostmail stays on Wails
 and takes ownership of the web parts it uses; ChairLift and the Firn GUI
-stay on MyGo. The proposed integrations and future work described below
-are historical, not instructions to port apps or extend the kit.
+stay on MyGo. The supported native desktop is Linux. The web package
+also runs in browsers independently of the native module.
 
 `suite/` holds the kit that frostyard's apps on Wails v3 share. It has 2
 halves that are released together under 1 tag, `suite/vX.Y.Z`:
@@ -31,8 +30,7 @@ halves that are released together under 1 tag, `suite/vX.Y.Z`:
 
 ```
 app's Go program ──► suite (Go) ──► Wails v3 ──► GTK 4 + WebKitGTK 6.0 (Linux)
-       │                │                         WebView2 (Windows)
-       │                │ bound service by name    WKWebView (macOS)
+       │                │ bound service by name
        │                ▼ + streams
        │         app's pages ──► @frostyard/frostui ──► look · controls · shells · ./desktop
        │
@@ -345,15 +343,12 @@ four connection states with the same step list and status bar.
 Every shell starts with [`TitleBar`](../specs/suite-web.md#titlebar) from
 `./controls`, which draws the desktop's facts from `./desktop`'s `chrome`:
 - the window buttons, on the side and in the order that the desktop's
-  decoration layout names. On Windows they are its caption buttons at
-  the right; on macOS, its traffic lights at the left, which the system
-  draws;
+  decoration layout names;
 - a double click acts as the desktop says;
 - the bar is a drag region except over its controls.
 
 In a browser or lodge's frame, the title bar draws no window buttons.
-Linux opens the compositor's window menu on right click. Windows opens
-its system window menu from the page-drawn title bar.
+Linux opens the compositor's window menu on right click.
 
 - [**PaneWorkspace**](../specs/suite-web.md#paneworkspace) places the app
   toolbar in `TitleBar` and the app's sidebar and panes in a horizontal
@@ -476,7 +471,7 @@ The list also holds later steps' calls:
   page prints with `window.print` when it did not;
 - **another desktop app, launched by its ID**: on Linux, a desktop entry's
   ID from the app's own allow-list. A missing app is an error the page
-  shows. Windows and macOS have none until their phase;
+  shows;
 - a notification;
 - **the scheme**: the desktop's, unless the app sets light or dark. The app
   keeps the setting and can reset it to the desktop's. A change reaches
@@ -513,8 +508,8 @@ for a popup menu so the caller can show `DropdownMenu`, and uses the app's
 `ConfirmDialog` for questions and warnings.
 
 `./controls` holds `DesktopProvider` and its `useDesktop` and `useChrome`
-hooks. The provider selects the Wails adapter after the top-level native
-runtime initializes; it otherwise uses the browser adapter. The gallery
+hooks. The provider selects the Wails adapter after the top-level Linux runtime
+initializes; it otherwise uses the browser adapter. The gallery
 can still inject fixture chrome. The Wails adapter loads the host's copy
 of `@wailsio/runtime` on demand; ordinary pages and frames do not fetch it.
 Chrome notifications target the originating role window for window
@@ -522,62 +517,25 @@ changes and all open role windows for appearance changes. A page refreshes
 its snapshot before notifying its listeners. The provider updates the root
 theme only in a top-level Wails window, not in Lodge's frame.
 
-**What each platform does:**
+**Linux integration and fallbacks.** The suite uses GTK 4 for window
+chrome and native popovers, WebKitGTK for text menus and spelling, the
+settings portal for accent and scheme, and StatusNotifierItem and D-Bus
+for the tray and notifications. Native cgo is in `*_linux.go` files;
+platform files export nothing. The page uses `window.print` for print.
+No compositor menu, spelling languages, or portal are required: the page
+keeps the kit's accent and `prefers-color-scheme` without the settings
+portal. Without a tray host, closing the main window quits. Without Inhibit
+portal version 3, the session ends the app without a kit quit vote.
 
-| | Linux | Windows | macOS |
-| --- | --- | --- | --- |
-| Frame | GTK's client-side frame, no system title bar (cgo) | Wails' frameless window with the system's resize border, and its system menu on a right click of the title bar | Wails' hidden title bar, inset |
-| Window buttons | The page's, by the decoration layout | The page's caption buttons | The system's traffic lights |
-| Popup menu | GTK popover menu (cgo) | The page's own: `popupMenu` answers none, and the caller shows `DropdownMenu` | Wails' context menu |
-| A text field's menu | WebKitGTK's | WebView2's, cut to editing and spelling | WKWebView's |
-| Print | The page's `window.print` | The system's print dialog | The page's `window.print` |
-| Accent, scheme | The settings portal (godbus) | The system's, through Wails | The system's, through Wails |
-| Spelling | WebKitGTK's, in the system's languages (cgo) | WebView2's | WKWebView's |
-| Tray, notifications | StatusNotifierItem and D-Bus, through Wails | Wails tray, with the count on the taskbar button | Wails' |
+**Page policy.** `desktop.New` refuses untrusted routes on builds without
+proven native policy. Where policy is still pending on a known role window,
+its untrusted routes wait for that window's installation. The kit's holding
+page has its own CSP and replaces just its own address, without the fragment,
+once its window is admitted. A failed installation does not admit content.
+A sandboxed frame missing scripts or same-origin access cannot do its own
+retry; its parent waits for `installed` before loading it.
 
-Linux's cgo is in `*_linux.go` files. macOS' row uses Wails' options
-first, and its own files only where Wails has none. A platform file
-exports nothing.
-
-- **Linux is built first.**
-- **Windows' column is Frostmail's Wails client's**, with its tests
-  ([ADR-0019](../adr/0019-take-windows-from-frostmails-wails-client.md)).
-  Wails has no API for WebView2's policy. The kit's Windows reader uses
-  reflection to read its three fields and returns an error naming any
-  incompatible field. The reader is exercised by the desktop fixture.
-  [P6-S3](../plans/suite.md#phase-6--windows-from-frostmails-client-medium) brings the first production
-  callers and sets the policy with WebView2's COM calls from pure Go.
-  Windows still refuses untrusted routes. A Wails bump or a change to the
-  reader merges only with the Windows live job green.
-- **macOS comes last.** Its part of the plan starts by finding out which
-  Wails APIs hold the page policy below on WKWebView.
-- **Until then**, the module builds and passes its tests there, with
-  plain fallbacks.
-- **Fail closed:** until a platform's page policy has been shown in a
-  real web view of that platform, `desktop.New` refuses app routes for
-  untrusted content there. The refusal lands with the page policy itself,
-  before any tag ships the desktop module. It lifts on a platform only
-  when all 5 rules (the CSP, navigation, new windows, the opener and the
-  sink) are shown there with the shipped code. If a rule has no Wails API that
-  holds it, the plan stops and is revised.
-  Where a platform puts the policy on a web view after the window has
-  one, as WebView2 does, each window's untrusted routes also wait for
-  that window's web view to have it: before the first install, from a
-  browser process's failure until the replacement has it, and for good
-  after an install fails. A page refused while its window waits gets
-  the kit's holding page, which replaces itself with its own address
-  (without its fragment) once the window's web view has the policy,
-  under a policy of its own that an app's added policy does not touch. A frame that cannot run that recovery (its `sandbox` lacks `allow-scripts` or `allow-same-origin`) is not loaded before admission: its parent page sets its address once the window is `installed`
-  ([P6-S3b](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
-- **Allowed fallbacks:**
-  - no compositor window menu;
-  - no settings portal: the kit's accent and `prefers-color-scheme`;
-  - no tray host: no tray, and closing the main window quits;
-  - no Inhibit portal of version 3: no quit from the system, and the
-    session ends the app as it would without the kit;
-  - no spelling languages.
-
-**Page policy.** The kit holds it, and an app adds to it, never removes
+On GTK 4 Linux builds with cgo, the kit holds the native policy, and an app adds to it, never removes
 from it:
 - **CSP:** every page gets the app's content security policy. It loads
   from app sources. Additional policies constrain the resulting page further.
@@ -589,14 +547,6 @@ from it:
   allow-list check: `http`, `https` and `mailto` by default, plus the
   schemes the app names
   ([ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)).
-  On Windows, the press for Wails' `Browser.OpenURL` comes from the
-  notice a web view's window gets when the primary button goes down in it
-  ([ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md),
-  from [P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)'s
-  probe). [P6-S3c](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)
-  brings it, with a drag check when the page asks, and a new-window request that needs the press too. Until it
-  merges, such a request opens nothing on Windows. A keyboard makes no press, so with
-  none unspent, a keyboard activation opens nothing on either platform.
 - **App routes:** an app mounts its own routes on the kit's asset server
   with their own policy, such as Frostmail's sandboxed mail parts. The
   kit's policy still wraps every other page.
@@ -610,11 +560,6 @@ from it:
   and returns an error when it cannot, except with a development URL. No
   option takes a web view off it. Tests set `Options.SinkObserver` to read
   what each connection asked. The listener owns and closes the connection.
-- **On WebView2,** P6-S3 will answer a request that is not the app's own
-  in the app, with a 403 and no body, since WebView2 sends a
-  refused navigation's request. The app's origin, the empty pages a frame
-  starts as, and `data:` and `blob:` addresses pass.
-
 ### The bridge
 
 `bridge.Register` installs a named Wails stream on the desktop. Each page
@@ -704,45 +649,30 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   root's `CGO_ENABLED=0`, js/wasm and cross-build loops keep their
   modules, and their guards keep their scope.
 - **`make ci` lists the hosted targets directly.** Its prerequisites are
-  `ci-legacy`, `suite-check`, `suite-cross` and `suite-live`. The local
-  `make suite-ci` aggregate runs the three suite targets. Both aggregates
+  `ci-legacy`, `suite-check` and `suite-live`. The local
+  `make suite-ci` aggregate runs both suite targets. Both aggregates
   serialize their prerequisites to protect the shared frozen web install.
   - The `verify` job keeps its name and setup, and runs `make ci-legacy`.
-  - The `cross-build` jobs stay as they are.
+  - The `cross-build` matrix verifies Linux (amd64 and arm64) and js/wasm.
   - Each suite target runs in exactly 1 job with its own setup, so no job
     runs a check it has not prepared (baseline B12).
-  - `TestCIJobsRunEveryMakeCIPart` holds this.
+  - `TestCIJobsRunEveryMakeCIPart` holds this. `TestHostedSuiteCheck` also
+    keeps the `suite` job and its `make suite-check` step unconditional and
+    failure-reporting, with no Make or module scope overrides.
 
   | Local target | What it runs | In `make suite-ci` | CI job |
   | --- | --- | --- | --- |
   | `make suite-web-check` | `pnpm install --frozen-lockfile` with mise's Node and the `packageManager` pnpm, then Biome, tsc and Vitest in `suite/web`, the contrast tests included | yes | `suite` |
   | `make suite-check` | `suite-web-check`, then tidy, vet, the pinned lint and tests (with `-race`) in each module of `SUITE_MODULES` (`suite`, then `suite/gallery`), plus the production-tag desktop race tests, on Linux with cgo | yes | `suite` |
   | `make suite-live` | the gallery in a real GTK 4 window: `xvfb-run`, `dbus-run-session`, openbox, `GDK_BACKEND=x11`; it waits for the page's ready event, never a sleep, and takes its pictures. Its display stack is a local prerequisite, as Node is | yes | `suite-live` |
-  | `make suite-cross` | `go vet` of `SUITE_MODULES` for windows/amd64 and windows/arm64 | yes | `suite` |
-  | [Native gallery gate](../../suite/gallery/README.md#native-builds-and-tests) | vet and test `SUITE_MODULES`, then build and check the production Wails executable and frozen Vite bundle on Windows without cgo | no: the exception of [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md) decision 6 | `suite-windows` |
-  | Same native gate | the same checks on macOS with cgo | no: the same exception | `suite-macos` |
-  | [`suite/gallery/live-windows.ps1`](../../suite/gallery/live-windows.ps1) from the repository root on Windows with Go and Node | builds the [desktop fixture](../../suite/desktop/native_live_windows_test.go) with `go test -c -tags integration,production` and `CGO_ENABLED=0`, then runs `TestTheWebViewIsFound` in a real WebView2 window. It keeps run files under `build/suite-live-windows` | no: the same exception | `suite-windows-live` |
 
   The jobs pin actions by SHA and check out with `persist-credentials: false`.
-  The `suite-windows` and `suite-macos` jobs use `permissions: {}`.
-  The `suite-windows-live` job uses `permissions: {}` and runs the script
-  with PowerShell Core on `windows-2025` with a 20-minute timeout. It
-  runs on pull requests, pushes to `main` and the merge queue.
-  The `suite-windows` job uploads `native.sh`'s production `gallery.exe`
-  after every successful build as `suite-gallery-windows-<SHA>` for 30
-  days. It logs the full SHA from `git rev-parse HEAD` after checkout.
-  That is GitHub's checkout merge commit on a pull request and the
-  pushed commit on `main`.
   The `suite` and `suite-live` jobs grant only `contents: read`.
   The `suite` and `suite-live` jobs install
   GTK 4 and WebKitGTK 6.0 on a pinned Ubuntu runner image, which AGENTS.md
   names. The [gallery recipe](../../suite/gallery/README.md) describes the capture and policy checks. A change of the look commits the changed pictures (Linux only).
-- **Required checks:** `verify`, `suite`, `suite-live`, `suite-windows`
-  and `suite-macos` are required on `main`. The maintainer adds
-  `suite-windows-live` after P6-S2 merges and the job passes on `main`.
-- **Real windows:** hosted Windows and macOS runners build and test. A
-  policy rule on Windows or macOS counts only when it is seen in a real
-  web view, on a runner that opens one or on a real machine.
+- **Required checks:** `verify`, `suite` and `suite-live`.
+- **Real windows:** `suite-live` exercises page policy in WebKitGTK on Linux.
 - **Each lodge web app's re-pin** shows that its built CSS is the same
   before and after.
 

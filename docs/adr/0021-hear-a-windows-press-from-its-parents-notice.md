@@ -1,6 +1,6 @@
 # 0021 — Hear a Windows press from the notice its web view's parent gets
 
-- **Status:** Proposed
+- **Status:** Superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-12-09
 
 ## Context

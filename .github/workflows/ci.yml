@@ -1,5 +1,5 @@
-# Required checks: verify, suite, suite-live, suite-windows, suite-macos and
-# suite-windows-live. Actions use full SHA pins and least privilege (ADR-0021).
+# Required checks: verify, suite, suite-live (ADR-0025).
+# Actions use full SHA pins and least privilege.
 name: CI
 
 on:
@@ -87,7 +87,6 @@ jobs:
       - run: make suite-check
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-      - run: make suite-cross
 
   suite-live:
     runs-on: ubuntu-26.04
@@ -128,112 +127,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Native module checks and a production gallery build on each host
-  # (ADR-0015 decision 6). Runtime gallery checks stay in suite-live.
-  suite-windows:
-    # GitHub's windows-2025-vs2026 image is x64 (amd64).
-    runs-on: windows-2025-vs2026
-    timeout-minutes: 10
-    permissions: {}
-    env:
-      CGO_ENABLED: "0"
-      SUITE_NATIVE_GOOS: windows
-      SUITE_NATIVE_GOARCH: amd64
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Record the checked-out commit
-        id: checkout-sha
-        shell: pwsh
-        run: |
-          $sha = git rev-parse HEAD
-          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') {
-            throw 'Could not read the checked-out commit'
-          }
-          Write-Host "Checked-out commit: $sha"
-          "sha=$sha" >> $env:GITHUB_OUTPUT
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: suite/go.mod
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          install: true
-          install_args: node
-          cache: true
-      - name: Check suite modules and build the gallery
-        shell: bash
-        run: bash suite/gallery/native.sh "$RUNNER_TEMP"
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-      - name: Locate the production gallery executable
-        id: gallery
-        shell: pwsh
-        run: |
-          $binaries = @(Get-Item -Path (Join-Path $env:RUNNER_TEMP 'frostui-suite-gallery.*/gallery.exe'))
-          if ($binaries.Count -ne 1) {
-            throw "Expected one production gallery executable, found $($binaries.Count)"
-          }
-          "path=$($binaries[0].FullName)" >> $env:GITHUB_OUTPUT
-      - name: Upload the production gallery executable
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: suite-gallery-windows-${{ steps.checkout-sha.outputs.sha }}
-          path: ${{ steps.gallery.outputs.path }}
-          if-no-files-found: error
-          retention-days: 30
-
-  suite-windows-live:
-    name: suite-windows-live
-    runs-on: windows-2025
-    timeout-minutes: 20
-    permissions: {}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: suite/go.mod
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          install: true
-          install_args: node
-          cache: true
-      - name: Run the live WebView2 reader test
-        shell: pwsh
-        run: ./suite/gallery/live-windows.ps1
-
-  suite-macos:
-    # GitHub's macos-26 image is arm64 (Apple silicon).
-    runs-on: macos-26
-    timeout-minutes: 10
-    permissions: {}
-    env:
-      CGO_ENABLED: "1"
-      SUITE_NATIVE_GOOS: darwin
-      SUITE_NATIVE_GOARCH: arm64
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: suite/go.mod
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          install: true
-          install_args: node
-          cache: true
-      - name: Check suite modules and build the gallery
-        shell: bash
-        run: bash suite/gallery/native.sh "$RUNNER_TEMP"
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-
-  # Each target on a runner of its own, so a failure names its platform.
-  # internal/repocheck's TestKitCrossCompiles and the Makefile's CROSS_TARGETS
-  # list the same targets.
   cross-build:
     name: cross-build (${{ matrix.target }})
     runs-on: ubuntu-latest
@@ -246,10 +139,6 @@ jobs:
         target:
           - linux/amd64
           - linux/arm64
-          - windows/amd64
-          - windows/arm64
-          - darwin/amd64
-          - darwin/arm64
           - js/wasm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

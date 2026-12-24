@@ -19,7 +19,7 @@ of the look that ADR-0014 decides is not part of this contract until
 | Package | `workspaceui` |
 | Direct requirement | `github.com/nsgo-dev/nsgo` v0.5.0, and no other |
 | Tags | `workspaceui/vMAJOR.MINOR.PATCH` |
-| Targets | linux, windows and darwin on amd64 and arm64, and js/wasm, with `CGO_ENABLED=0` |
+| Targets | Linux on amd64 and arm64, and js/wasm, with `CGO_ENABLED=0` ([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)) |
 
 ### The themes
 

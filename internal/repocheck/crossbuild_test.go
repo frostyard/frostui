@@ -14,15 +14,13 @@ import (
 // (TestCrossTargetsAreListedEverywhere).
 var crossTargets = []string{
 	"linux/amd64", "linux/arm64",
-	"windows/amd64", "windows/arm64",
-	"darwin/amd64", "darwin/arm64",
 	"js/wasm",
 }
 
 // TestKitCrossCompiles builds and vets every package of the module, tests
 // included (go vet type-checks them), for every target with CGO disabled,
 // so a Linux-only call outside a _linux.go file fails here, not on a
-// Windows user's machine.
+// user's machine.
 func TestKitCrossCompiles(t *testing.T) {
 	if testing.Short() {
 		t.Skip("-short: the cross-build check runs in make verify and in the cross-build jobs of CI")

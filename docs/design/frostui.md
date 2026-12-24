@@ -12,8 +12,7 @@ Firn GUI installer (the `gui/` module of frostyard/firn) stay on this kit;
 Frostmail stays on Wails and owns its web UI ([ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)). The kit
 came out of ChairLift's `internal/frostui`
 ([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)). It builds without CGO
-for Linux, Windows, macOS and js/wasm
-([ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)).
+for Linux on amd64 and arm64 and for js/wasm ([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)).
 
 ```
 app state ──► Shell.View(Frame{…}) ───► top bar · rail · page · console · status bar
@@ -642,10 +641,9 @@ platform has no tray (on Linux MyGo serves the icon as a StatusNotifierItem on t
   (`SetItems`; each `Click` runs on the UI thread); a separator; Quit
   (MyGo's `RoleQuit`, which runs `App.Quit` and takes the platform's label).
   IDs that start with `frostui.tray.` are the kit's.
-- **Clicks.** The menu is always set. Linux (the panel draws the
-  StatusNotifierItem's menu) and macOS open it on a click; the panel's activation
-  (GNOME: a double click; KDE Plasma: a click) and a Windows click show
-  and focus `Window`; a Windows right click opens the menu.
+- **Clicks.** The menu is always set. On Linux the panel draws the
+  StatusNotifierItem's menu; the panel's activation (GNOME: a double click;
+  KDE Plasma: a click) shows and focuses `Window`.
 - **Tooltip.** `ToolTip`, then " — " and the status line. GNOME shows no
   tooltip, so the status line carries what the tooltip says.
 - **Dot.** `SetDot(true)` sets a copy of the icon with a disc of the

@@ -1,7 +1,6 @@
 package frostui
 
 import (
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,47 +28,32 @@ const (
 	Everywhere
 )
 
-// KeyBinding is a key that runs a command: the key, its modifiers (ui.Cmd
-// is Ctrl, or Command on macOS) and where it works.
+// KeyBinding is a key that runs a command: the key, its modifiers and where it works.
 type KeyBinding struct {
 	Mods  ui.Modifiers
 	Key   ui.Key
 	Scope KeyScope
 }
 
-// Caps returns the key caps of the binding, as {"Ctrl", "Shift", "P"},
-// for Shortcut and the palette: Ctrl, Alt, Shift and Super (Win on
-// Windows) in that order, and the symbols of macOS there (⌃ ⌥ ⇧ ⌘).
+// Caps returns the key caps of the binding for Shortcut and the palette:
+// Ctrl, Alt, Shift and Super in that order, then the key.
 func (b KeyBinding) Caps() []string {
 	var caps []string
 	mods := [...]struct {
-		m          ui.Modifiers
-		name, symb string
-	}{{ui.Ctrl, "Ctrl", "⌃"}, {ui.Alt, "Alt", "⌥"}, {ui.Shift, "Shift", "⇧"}, {ui.Super, "Super", "⌘"}}
+		m    ui.Modifiers
+		name string
+	}{{ui.Ctrl, "Ctrl"}, {ui.Alt, "Alt"}, {ui.Shift, "Shift"}, {ui.Super, "Super"}}
 	for _, m := range mods {
-		if b.Mods&m.m == 0 {
-			continue
-		}
-		switch {
-		case runtime.GOOS == "darwin":
-			caps = append(caps, m.symb)
-		case m.m == ui.Super && runtime.GOOS == "windows":
-			caps = append(caps, "Win")
-		default:
+		if b.Mods&m.m != 0 {
 			caps = append(caps, m.name)
 		}
 	}
 	return append(caps, keyName(b.Key))
 }
 
-// String returns the binding as a menu or a tooltip writes it: "Ctrl+K",
-// or "⌘K" on macOS.
+// String returns the binding as a menu or tooltip writes it: "Ctrl+K".
 func (b KeyBinding) String() string {
-	sep := "+"
-	if runtime.GOOS == "darwin" {
-		sep = ""
-	}
-	return strings.Join(b.Caps(), sep)
+	return strings.Join(b.Caps(), "+")
 }
 
 // keyName is the cap of a key, as a keyboard prints it.
