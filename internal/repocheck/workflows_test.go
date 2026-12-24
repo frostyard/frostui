@@ -388,6 +388,409 @@ func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
 	}
 }
 
+// makefileVariable returns a simple Makefile assignment's value.
+func makefileVariable(makefile, name string) (string, bool) {
+	for _, line := range strings.Split(makefile, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		rest, ok := strings.CutPrefix(trimmed, name)
+		if !ok {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		switch {
+		case strings.HasPrefix(rest, "?="), strings.HasPrefix(rest, ":="):
+			return strings.TrimSpace(rest[2:]), true
+		case strings.HasPrefix(rest, "+="):
+			return strings.TrimSpace(rest[2:]), true
+		case strings.HasPrefix(rest, "="):
+			return strings.TrimSpace(rest[1:]), true
+		}
+	}
+	return "", false
+}
+
+// envKeysAt reads the keys of an env mapping whose value follows an env:
+// key. It accepts block and flow mappings, quoted keys and space before the
+// colon, and fails closed on any other shape.
+func envKeysAt(lines []string, start, keyIndent int, value string) ([]string, error) {
+	code := yamlComment(value)
+	if code == "" {
+		var keys []string
+		for _, next := range lines[start+1:] {
+			if strings.TrimSpace(next) == "" || strings.HasPrefix(strings.TrimSpace(next), "#") {
+				continue
+			}
+			if len(next)-len(strings.TrimLeft(next, " ")) <= keyIndent {
+				break
+			}
+			entry := strings.TrimSpace(next)
+			key, _, ok := strings.Cut(entry, ":")
+			if !ok || strings.HasPrefix(entry, "- ") {
+				return nil, fmt.Errorf("unsupported env entry %q", entry)
+			}
+			keys = append(keys, yamlKey(key))
+		}
+		return keys, nil
+	}
+	if !strings.HasPrefix(code, "{") || !strings.HasSuffix(code, "}") {
+		return nil, fmt.Errorf("unsupported env shape %q", code)
+	}
+	var keys []string
+	for _, entry := range splitFlowEntries(strings.TrimSpace(code[1 : len(code)-1])) {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		key, _, ok := strings.Cut(entry, ":")
+		if !ok {
+			return nil, fmt.Errorf("unsupported env entry %q", entry)
+		}
+		keys = append(keys, yamlKey(key))
+	}
+	return keys, nil
+}
+
+// jobEnvKeys returns every env key a job sets directly.
+func jobEnvKeys(body string) ([]string, error) {
+	lines := strings.Split(body, "\n")
+	var keys []string
+	for i, line := range lines {
+		if len(line)-len(strings.TrimLeft(line, " ")) != 4 {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || yamlKey(name) != "env" {
+			continue
+		}
+		found, err := envKeysAt(lines, i, 4, value)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, found...)
+	}
+	return keys, nil
+}
+
+// stepEnvKeys returns every env key a step sets.
+func stepEnvKeys(step string) ([]string, error) {
+	lines := strings.Split(step, "\n")
+	var keys []string
+	for i, line := range lines {
+		content, ok := stepEnvKey(line)
+		if !ok {
+			continue
+		}
+		name, value, ok := strings.Cut(content, ":")
+		if !ok || yamlKey(name) != "env" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if strings.HasPrefix(strings.TrimSpace(line), "- ") {
+			indent += 2
+		}
+		found, err := envKeysAt(lines, i, indent, value)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, found...)
+	}
+	return keys, nil
+}
+
+// rejectSuiteCheckEnv rejects env that could suppress or narrow the hosted suite gate.
+func rejectSuiteCheckEnv(keys []string) error {
+	for _, key := range keys {
+		switch yamlKey(key) {
+		case "SUITE_MODULES",
+			"GOCMD", "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES":
+			return fmt.Errorf("must not override %s", key)
+		}
+	}
+	return nil
+}
+
+// workflowEnvKeys returns every env key the workflow sets at top level.
+func workflowEnvKeys(workflow string) ([]string, error) {
+	lines := strings.Split(workflow, "\n")
+	var keys []string
+	for i, line := range lines {
+		if len(line)-len(strings.TrimLeft(line, " ")) != 0 {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || yamlKey(name) != "env" {
+			continue
+		}
+		found, err := envKeysAt(lines, i, 0, value)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, found...)
+	}
+	return keys, nil
+}
+
+func yamlKey(name string) string {
+	return strings.Trim(strings.TrimSpace(name), `"'`)
+}
+
+func jobField(body, key string) (string, bool) {
+	for _, line := range strings.Split(body, "\n") {
+		if len(line)-len(strings.TrimLeft(line, " ")) != 4 {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || yamlKey(name) != key {
+			continue
+		}
+		return strings.TrimSpace(value), true
+	}
+	return "", false
+}
+
+// workflowSteps splits a job body into its step blocks.
+func workflowSteps(body string) []string {
+	var steps []string
+	var current []string
+	inSteps := false
+	for _, line := range strings.Split(body, "\n") {
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if !inSteps {
+			if indent == 4 && yamlComment(strings.TrimSpace(line)) == "steps:" {
+				inSteps = true
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "      - ") {
+			if current != nil {
+				steps = append(steps, strings.Join(current, "\n"))
+			}
+			current = []string{line}
+			continue
+		}
+		if current != nil {
+			current = append(current, line)
+		}
+	}
+	if current != nil {
+		steps = append(steps, strings.Join(current, "\n"))
+	}
+	return steps
+}
+
+// stepValue returns a literal key in one step block.
+func stepValue(step, key string) (string, bool) {
+	for _, line := range strings.Split(step, "\n") {
+		content, ok := stepEnvKey(line)
+		if !ok {
+			continue
+		}
+		name, value, ok := strings.Cut(content, ":")
+		if ok && yamlKey(name) == key {
+			return yamlComment(value), true
+		}
+	}
+	return "", false
+}
+
+// stepEnvKey returns a step key line's content at the step-key indent.
+func stepEnvKey(line string) (string, bool) {
+	switch {
+	case strings.HasPrefix(line, "      - "):
+		return strings.TrimPrefix(line, "      - "), true
+	case strings.HasPrefix(line, "        "):
+		return line[8:], true
+	}
+	return "", false
+}
+
+// yamlComment drops a trailing YAML comment outside quotes.
+func yamlComment(value string) string {
+	var quote byte
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			continue
+		}
+		if c == '#' && (i == 0 || value[i-1] == ' ' || value[i-1] == '\t') {
+			return strings.TrimSpace(value[:i])
+		}
+	}
+	return strings.TrimSpace(value)
+}
+
+// splitFlowEntries splits a flow mapping on commas outside quotes.
+func splitFlowEntries(inner string) []string {
+	var entries []string
+	var current strings.Builder
+	var quote byte
+	for i := 0; i < len(inner); i++ {
+		c := inner[i]
+		if quote != 0 {
+			current.WriteByte(c)
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '\'', '"':
+			quote = c
+			current.WriteByte(c)
+		case ',':
+			entries = append(entries, current.String())
+			current.Reset()
+		default:
+			current.WriteByte(c)
+		}
+	}
+	return append(entries, current.String())
+}
+
+// checkHostedSuiteCheck keeps the required suite job's make suite-check
+// unconditional, failure-reporting and free of overrides that could skip
+// the checks or scope them to fewer modules.
+func checkHostedSuiteCheck(makefile, workflow string) error {
+	modules, ok := makefileVariable(makefile, "SUITE_MODULES")
+	if !ok {
+		return fmt.Errorf("Makefile has no SUITE_MODULES assignment")
+	}
+	for _, want := range []string{"suite", "suite/gallery"} {
+		if !slices.Contains(strings.Fields(modules), want) {
+			return fmt.Errorf("SUITE_MODULES must include %s, got %q", want, modules)
+		}
+	}
+	workflowKeys, err := workflowEnvKeys(workflow)
+	if err != nil {
+		return fmt.Errorf("workflow env: %w", err)
+	}
+	if err := rejectSuiteCheckEnv(workflowKeys); err != nil {
+		return fmt.Errorf("workflow %w", err)
+	}
+	jobs := workflowJobs(workflow)
+	body, ok := jobs["suite"]
+	if !ok {
+		return fmt.Errorf("ci.yml has no suite job")
+	}
+	if condition, ok := jobField(body, "if"); ok {
+		return fmt.Errorf("suite job must not have a condition, got %q", condition)
+	}
+	if _, ok := jobField(body, "continue-on-error"); ok {
+		return fmt.Errorf("suite job must not mask a failure with continue-on-error")
+	}
+	keys, err := jobEnvKeys(body)
+	if err != nil {
+		return fmt.Errorf("suite job env: %w", err)
+	}
+	if err := rejectSuiteCheckEnv(keys); err != nil {
+		return fmt.Errorf("suite job %w", err)
+	}
+	count := 0
+	for _, step := range workflowSteps(body) {
+		targets, err := jobMakeTargets(step)
+		if err != nil {
+			return fmt.Errorf("suite job: %w", err)
+		}
+		if !slices.Contains(targets, "suite-check") {
+			continue
+		}
+		count++
+		if condition, ok := stepValue(step, "if"); ok {
+			return fmt.Errorf("suite-check step must not have a condition, got %q", condition)
+		}
+		if _, ok := stepValue(step, "continue-on-error"); ok {
+			return fmt.Errorf("suite-check step must not mask a failure with continue-on-error")
+		}
+		keys, err := stepEnvKeys(step)
+		if err != nil {
+			return fmt.Errorf("suite-check step env: %w", err)
+		}
+		if err := rejectSuiteCheckEnv(keys); err != nil {
+			return fmt.Errorf("suite-check step %w", err)
+		}
+		run, ok := stepValue(step, "run")
+		if !ok || strings.TrimSpace(run) != "make suite-check" {
+			return fmt.Errorf("suite-check step must run exactly make suite-check, got %q", strings.TrimSpace(run))
+		}
+	}
+	if count != 1 {
+		return fmt.Errorf("suite job must run make suite-check once, got %d", count)
+	}
+	return nil
+}
+
+func TestHostedSuiteCheck(t *testing.T) {
+	if err := checkHostedSuiteCheck(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHostedSuiteCheckFixtures(t *testing.T) {
+	const makefile = "SUITE_MODULES := suite suite/gallery\n"
+	const valid = "jobs:\n  suite:\n    runs-on: ubuntu-26.04\n    steps:\n" +
+		"      - run: make suite-check\n"
+	if err := checkHostedSuiteCheck(makefile, valid); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkHostedSuiteCheck(makefile, "env: { FOO: bar }\n"+valid); err != nil {
+		t.Fatalf("a non-narrowing top-level env was rejected: %v", err)
+	}
+	type fixture struct{ name, makefile, workflow, want string }
+	cases := []fixture{
+		{"no-op step", makefile, strings.Replace(valid, "run: make suite-check", "run: echo make suite-check", 1), "once, got 0"},
+		{"workflow env flow narrows modules", makefile, "env: { SUITE_MODULES: suite }\n" + valid, "workflow must not override SUITE_MODULES"},
+		{"step env flow suppresses checks", makefile, strings.Replace(valid, "      - run: make suite-check", "      - env: { MAKEFLAGS: '-n' }\n        run: make suite-check", 1), "suite-check step must not override MAKEFLAGS"},
+		{"missing gallery module", "SUITE_MODULES := suite\n", valid, "SUITE_MODULES must include suite/gallery"},
+		{"missing suite job", makefile, strings.Replace(valid, "  suite:", "  other:", 1), "no suite job"},
+		{"skipped job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    if: false\n", 1), "suite job must not have a condition"},
+		{"masked job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    continue-on-error: true\n", 1), "suite job must not mask"},
+		{"quoted job condition", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    \"if\" : false\n", 1), "suite job must not have a condition"},
+		{"quoted job masking", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    \"continue-on-error\" : true\n", 1), "suite job must not mask"},
+		{"skipped step", makefile, strings.Replace(valid, "      - run: make suite-check", "      - if: false\n        run: make suite-check", 1), "suite-check step must not have a condition"},
+		{"masked step", makefile, strings.Replace(valid, "      - run: make suite-check", "      - continue-on-error: true\n        run: make suite-check", 1), "suite-check step must not mask"},
+		{"quoted step condition", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"if\" : false\n        run: make suite-check", 1), "suite-check step must not have a condition"},
+		{"quoted step masking", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"continue-on-error\" : true\n        run: make suite-check", 1), "suite-check step must not mask"},
+		{"workflow env quoted module", makefile, "env:\n  \"SUITE_MODULES\" : suite\n" + valid, "workflow must not override SUITE_MODULES"},
+		{"job env quoted key narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env:\n      \"SUITE_MODULES\" : suite\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
+		{"job env flow narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env: { 'SUITE_MODULES': suite }\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
+		{"job env unsupported shape", makefile, strings.Replace(valid, "    steps:\n", "    env: ${{ matrix.env }}\n    steps:\n", 1), "unsupported env shape"},
+		{"quoted step env block narrows modules", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"env\" :\n          'SUITE_MODULES': suite\n        run: make suite-check", 1), "suite-check step must not override SUITE_MODULES"},
+		{"argument narrows modules", makefile, strings.Replace(valid, "run: make suite-check", "run: make suite-check SUITE_MODULES=suite", 1), "must run exactly make suite-check"},
+		{"environment prefix narrows modules", makefile, strings.Replace(valid, "run: make suite-check", "run: SUITE_MODULES=suite make suite-check", 1), "unsupported way to run make"},
+		{"extra target", makefile, strings.Replace(valid, "run: make suite-check", "run: make suite-check verify", 1), "must run exactly make suite-check"},
+		{"duplicate step", makefile, valid + "      - run: make suite-check\n", "once, got 2"},
+	}
+	for _, env := range []struct{ key, value string }{
+		{"GOCMD", "'true'"},
+		{"MAKEFLAGS", "'-n'"},
+		{"GNUMAKEFLAGS", "'SUITE_MODULES=suite'"},
+		{"MAKEOVERRIDES", "'SUITE_MODULES=suite'"},
+	} {
+		cases = append(cases,
+			fixture{"workflow env " + env.key, makefile, "env:\n  " + env.key + ": " + env.value + "\n" + valid, "workflow must not override " + env.key},
+			fixture{"job env " + env.key, makefile, strings.Replace(valid, "    steps:\n", "    env:\n      "+env.key+": "+env.value+"\n    steps:\n", 1), "suite job must not override " + env.key},
+			fixture{"step env " + env.key, makefile, strings.Replace(valid, "      - run: make suite-check", "      - env:\n          "+env.key+": "+env.value+"\n        run: make suite-check", 1), "suite-check step must not override " + env.key},
+		)
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkHostedSuiteCheck(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkHostedSuiteCheck gave %v, want an error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
 var suiteJobPermissions = regexp.MustCompile(`(?m)^    (permissions: \{\}|permissions:(?:\n      [^\n]+)+)$`)
 
 // Check the suite gate map and its job-level permission blocks.

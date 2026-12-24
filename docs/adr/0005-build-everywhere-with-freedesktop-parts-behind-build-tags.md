@@ -1,6 +1,6 @@
 # 0005 — Build everywhere, with the freedesktop parts behind build tags
 
-- **Status:** Accepted; its icon fallback superseded by [0007](0007-embed-a-lucide-icon-set-as-the-last-fallback.md)
+- **Status:** Accepted; its icon fallback superseded by [0007](0007-embed-a-lucide-icon-set-as-the-last-fallback.md); its native Windows/macOS targets superseded by [0025](0025-target-linux-desktops-and-browsers.md)
 - **Date:** 2026-11-10
 
 ## Context

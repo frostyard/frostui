@@ -26,7 +26,11 @@ native Windows or macOS behavior.
 
 Windows and macOS native builds are no longer supported or verified. Shared
 Go code need not be Linux-tagged just to stop supporting those desktops.
-This does not change the toolkit decision, tags or previously published kits.
+This replaces ADR-0024's maintenance rules for retaining native Windows
+and macOS code, behavior and checks, including the native CI exception and
+the Windows live requirement for Wails bumps and Windows web-view changes.
+ADR-0024's toolkit choices, retirement sequence and other maintenance rules
+remain in force, as do existing tags and previously published kits.
 Before merging, remove the `suite-windows`, `suite-windows-live` and
 `suite-macos` required checks; keep `verify`, `suite` and `suite-live`.
 A revert restores code and jobs; the retired check requirements would also
@@ -52,4 +56,5 @@ have to be restored to return to the previous gate.
   [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md) on target support,
   supersedes [ADR-0019](0019-take-windows-from-frostmails-wails-client.md) and
   [ADR-0021](0021-hear-a-windows-press-from-its-parents-notice.md) on native Windows,
-  and leaves [ADR-0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) in force.
+  and supersedes the native Windows/macOS retention rules of
+  [ADR-0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md).

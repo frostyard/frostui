@@ -656,7 +656,9 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   - The `cross-build` matrix verifies Linux (amd64 and arm64) and js/wasm.
   - Each suite target runs in exactly 1 job with its own setup, so no job
     runs a check it has not prepared (baseline B12).
-  - `TestCIJobsRunEveryMakeCIPart` holds this.
+  - `TestCIJobsRunEveryMakeCIPart` holds this. `TestHostedSuiteCheck` also
+    keeps the `suite` job and its `make suite-check` step unconditional and
+    failure-reporting, with no Make or module scope overrides.
 
   | Local target | What it runs | In `make suite-ci` | CI job |
   | --- | --- | --- | --- |

@@ -14,7 +14,9 @@ at [docs/design/frostui.md](docs/design/frostui.md), then
 Do not port ChairLift or the Firn GUI installer to Wails. Frostmail stays on
 Wails and owns its web parts. WorkspaceUI is retired from active development;
 retire the suite kit only after Frostmail's web-parts move (delivery item 022)
-merges. Add no new features to either kit. Keep existing code, checks and tags.
+merges. Add no new features to either kit. Keep existing tags and the
+Linux and browser code and checks; [ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)
+ends native Windows and macOS support.
 
 The repository holds 2 more Go modules: `workspaceui/`
 (`github.com/frostyard/frostui/workspaceui`), the kit for frostyard's apps
