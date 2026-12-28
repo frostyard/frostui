@@ -353,7 +353,7 @@ Alt+Enter, Shift+Enter).
 The kit held more parts, for the MyGo clients that Frostmail and
 Frostnotes have since removed: the frame without the rail (`PaneShell`),
 `Panes`, the connection status, `SourceList`, the settings layout,
-`DiffView`, `Opener` and `Tray`. No app used them any longer, and
+`DiffView`, `Opener` and `Tray`. No maintained app used them any longer, and
 [ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 removed them. Root tags up to v0.12.1 keep the code and this document's
 sections on it. The removed names are under [API changes](#api-changes).
