@@ -15,7 +15,7 @@ Do not port ChairLift or the Firn GUI installer to Wails. Frostmail stays on
 Wails and owns its web parts; its move off the suite kit (delivery item 022)
 has merged. Add no new features to the suite kit, and remove it only by an
 ADR of its own. [ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
-removed WorkspaceUI and the MyGo parts no app used. Keep existing tags and
+removed WorkspaceUI and the MyGo parts no maintained app used. Keep existing tags and
 the Linux and browser code and checks; [ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)
 ends native Windows and macOS support.
 

@@ -17,7 +17,8 @@ What the checks found on December 28, 2026, at the default branches:
   `Settings`, `DiffView`, `Opener`, `Tray` and `SegmentBar` were made for
   the MyGo clients of Frostmail and Frostnotes, which both apps have
   removed. ChairLift (`bc90b30`) and the Firn GUI (`170fbc9`) use none of
-  them, and both build against the kit without them.
+  them, and both build against the kit without them. The archived
+  frostyard/pocket and frostyard/pocketgo pin older versions and use some.
 - **WorkspaceUI.** No frostyard `go.mod` that was checked requires it,
   except in the archived frostyard/pocket and frostyard/pocketgo, which pin
   `v0.5.1`. The Go module proxy serves every published version, `v0.1.0` to
@@ -68,9 +69,9 @@ Every `make verify`, race, js/wasm and cross-build run also ran in
 ## Alternatives considered
 
 - **Keep the code, unused:** each MyGo bump and each gate run goes on
-  paying for code that no app runs.
-- **Mark the parts deprecated first:** the known consumers use none of
-  them, so a deprecation would warn no one known.
+  paying for code that no maintained app runs.
+- **Mark the parts deprecated first:** no maintained consumer uses
+  them, so a deprecation would warn no maintained app.
 - **Remove `suite/` in the same change:** four apps import its web package.
   Their pins would keep working, but a fix to it would then need a branch
   from an old tag.

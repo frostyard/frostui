@@ -632,7 +632,7 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 
 ## API changes
 
-2026-12-28: breaking, the parts no app uses are removed
+2026-12-28: breaking, the parts no maintained app uses are removed
 ([ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)).
 Each name below, with its fields and methods, was in v0.12.1 and has no
 replacement; an app that needs one stays on v0.12.1 or copies the code
