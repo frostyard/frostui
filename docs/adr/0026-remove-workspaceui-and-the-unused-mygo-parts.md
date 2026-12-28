@@ -18,7 +18,7 @@ What the checks found on December 28, 2026, at the default branches:
   the MyGo clients of Frostmail and Frostnotes, which both apps have
   removed. ChairLift (`bc90b30`) and the Firn GUI (`170fbc9`) use none of
   them, and both build against the kit without them. The archived
-  frostyard/pocket and frostyard/pocketgo pin older versions and use some.
+  frostyard/pocketgo pins an older version and uses some.
 - **WorkspaceUI.** No frostyard `go.mod` that was checked requires it,
   except in the archived frostyard/pocket and frostyard/pocketgo, which pin
   `v0.5.1`. The Go module proxy serves every published version, `v0.1.0` to
