@@ -699,6 +699,8 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
 
 ## References
 
+- What was removed around the kit:
+  [ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md).
 - Rationale: [ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0016](../adr/0016-the-suite-draws-the-web-looks-palette.md)
 - The MyGo kit it follows: [design/frostui.md](frostui.md)

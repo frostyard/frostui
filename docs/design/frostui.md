@@ -76,8 +76,7 @@ overview, an accounts page of `CommandRow`s and a settings page of
 ### Narrow bars
 
 The brand and the trailing controls (`Actions`, the console's button, the
-main menu) never shrink; the palette field gives way, so the main menu
-stays inside the window and clear of `ui.Current().TitleBar()`'s room
+main menu) never shrink; the palette field gives way. The end of the bar belongs to the window
 ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)). The
 field shrinks from 380 DIPs down to 180; with less room it is drawn
 compact, an icon button with the field's name ("Search or run a command"),
