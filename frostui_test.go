@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -816,5 +817,27 @@ func TestEnterNeverConfirmsADestructiveConfirmation(t *testing.T) {
 		if d.Showing() {
 			t.Errorf("destructive=%v: the dialog still shows after Enter", destructive)
 		}
+	}
+}
+
+// rect is the bounds of the element named or reading s.
+func rect(t *testing.T, tt *ui.Tester, s string) ui.Rect {
+	t.Helper()
+	r, ok := tt.Find(s)
+	if !ok {
+		t.Fatalf("no %q in %q", s, tt.Texts())
+	}
+	return r
+}
+
+func TestStatusItemOpensAMenu(t *testing.T) {
+	tt := ui.NewTester(func() {
+		statusItem(StatusItem{Text: "Mode", Progress: -1, Menu: func(m *ui.Menu) { m.Item("Reading") }})
+	}, 300, 200)
+	if err := tt.Click("Mode"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(tt.Menu(), "Reading") {
+		t.Fatalf("menu %v", tt.Menu())
 	}
 }

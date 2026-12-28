@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-workspaceui bump-suite gallery gallery-live gallery-pictures gallery-pictures-web
+.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-suite
 
 GOCMD ?= go
 
@@ -6,11 +6,10 @@ GOCMD ?= go
 # platform's libraries at run time with purego.
 CGO_ENABLED = 0
 
-# The Go modules of the repository: the MyGo kit at the root, workspaceui,
-# the NSGo kit (ADR-0014), and its gallery, an app that shows the kit, each
-# with a go.mod of its own. The go command stops at a nested go.mod, so
-# every gate below runs once in each.
-MODULES := . workspaceui workspaceui/gallery
+# The Go modules that every gate below runs in: the MyGo kit at the root.
+# The go command stops at a nested go.mod; the suite's modules have gates of
+# their own (SUITE_MODULES).
+MODULES := .
 
 # Pinned golangci-lint release, read from mise.toml:
 # `mise install` provisions it locally and CI installs it with
@@ -70,8 +69,7 @@ race:
 	done
 
 # Build and vet every package of every module, tests included, for each
-# target. The build writes nothing: a module of one main package, as the
-# gallery, would otherwise leave its binary in its directory.
+# target. The build writes nothing.
 cross:
 	@for target in $(CROSS_TARGETS); do \
 		goos=$${target%/*}; goarch=$${target#*/}; \
@@ -83,8 +81,8 @@ cross:
 	done
 
 # Write the examples' frames, light and dark, as PNGs. Copy
-# $(SNAPSHOT_DIR)/commandcenter.png, threepane.png and sourcelist.png to
-# docs/images/ to refresh the docs' pictures.
+# $(SNAPSHOT_DIR)/commandcenter.png to docs/images/ to refresh the docs'
+# picture.
 snapshot:
 	@mkdir -p $(SNAPSHOT_DIR)
 	$(HEADLESS) FROSTUI_SNAPSHOT_DIR=$(abspath $(SNAPSHOT_DIR)) CGO_ENABLED=$(CGO_ENABLED) $(GOCMD) test -count=1 -run 'Snapshot$$' -v ./examples/...
@@ -166,7 +164,7 @@ ci-legacy: verify
 	@echo "==> ci-legacy passed"
 
 # The suite's Go modules (ADR-0015): the kit and its separate gallery. They are not in MODULES: the root's CGO_ENABLED=0,
-# js/wasm and cross-build loops keep the older kits' scope, and
+# js/wasm and cross-build loops keep the MyGo kit's scope, and
 # TestCrossTargetsAreListedEverywhere keeps the root's cross matrix as it is.
 SUITE_MODULES := suite suite/gallery
 
@@ -222,39 +220,10 @@ corrections-base:
 	fi; \
 	node scripts/check-corrections.mjs --base "$(BASE)"
 
-# The gallery of the NSGo kit (docs/design/workspaceui.md). gallery opens it
-# in a window. gallery-live runs its picture tours in a real GTK 4 window
-# under Xvfb, and gallery-pictures takes the kept pictures again
-# (workspaceui/gallery/comparison/linux). GDK_BACKEND=x11 is what keeps the
-# windows on Xvfb: without it GTK tries Wayland first, and with
-# WAYLAND_DISPLAY unset it still finds a desktop's compositor at the default
-# socket. GTK reads testdata/xdg's settings last of the system's: they stop
-# the caret's blinking.
-GALLERY := workspaceui/gallery
-GALLERY_LIVE = env -u WAYLAND_DISPLAY GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 \
-	XDG_CONFIG_DIRS=/etc/xdg:$(CURDIR)/$(GALLERY)/testdata/xdg \
-	xvfb-run -a -s "-screen 0 1600x1200x24" $(GOCMD) tool nsgo test -target linux
-
-gallery:
-	cd $(GALLERY) && $(GOCMD) run .
-
-gallery-live:
-	@command -v xvfb-run >/dev/null 2>&1 || { echo "make gallery-live needs xvfb-run (the xvfb package)"; exit 1; }
-	cd $(GALLERY) && $(GALLERY_LIVE) .
-
-gallery-pictures:
-	@command -v xvfb-run >/dev/null 2>&1 || { echo "make gallery-pictures needs xvfb-run (the xvfb package)"; exit 1; }
-	cd $(GALLERY) && $(GALLERY_LIVE) -screenshots comparison/linux .
-
-# The same tours in a headless Chromium, for workspaceui/gallery/comparison/web.
-# NSGo finds Chrome, Chromium or Edge, or takes the one NSGO_BROWSER names.
-gallery-pictures-web:
-	cd $(GALLERY) && $(GOCMD) tool nsgo test -target web -screenshots comparison/web .
-
 # Tag the next version of the MyGo kit (svu, .svu.yml) and push the tag. The
 # maintainer runs it; agents never tag or push a tag. The pattern keeps svu
-# to the root's series: without it, svu reads a workspaceui/v* tag as the
-# newest one and stops.
+# to the root's series: without it, svu reads a suite/v* or workspaceui/v*
+# tag as the newest one and stops.
 bump:
 	$(MAKE) --no-print-directory verify
 	@if [ -n "$$(git status --porcelain)" ]; then \
@@ -262,34 +231,6 @@ bump:
 		exit 1; \
 	fi
 	@version=$$(svu next --pattern 'v*') || exit 1; \
-		git tag -a $$version -m "Version $$version"; \
-		echo "Tagged version $$version"; \
-		echo "Pushing tag $$version to origin..."; \
-		git push origin $$version
-
-# Tag the next version of workspaceui, the NSGo kit, and push the tag. Go
-# reads a nested module's versions from tags named <directory>/vX.Y.Z. svu
-# derives the next one from the Conventional Commits that touched
-# workspaceui/ since its last tag. The first tag has none before it: name it,
-# make bump-workspaceui VERSION=workspaceui/v0.1.0. The maintainer runs it;
-# agents never tag or push a tag.
-bump-workspaceui:
-	$(MAKE) --no-print-directory verify
-	@if [ -n "$$(git status --porcelain)" ]; then \
-		echo "Working directory is not clean. Please commit or stash changes before bumping version."; \
-		exit 1; \
-	fi
-	@version="$(VERSION)"; \
-		if [ -z "$$version" ]; then \
-			version=$$(svu next --prefix workspaceui/v --pattern 'workspaceui/v*' --directory workspaceui) || { \
-				echo "svu found no version (no workspaceui/v* tag yet?): name it, make bump-workspaceui VERSION=workspaceui/v0.1.0"; exit 1; }; \
-		fi; \
-		if ! printf '%s\n' "$$version" | grep -Eq '^workspaceui/v[0-9]+\.[0-9]+\.[0-9]+$$'; then \
-			echo "$$version is not workspaceui/vMAJOR.MINOR.PATCH"; exit 1; \
-		fi; \
-		if git rev-parse --verify --quiet "refs/tags/$$version" >/dev/null; then \
-			echo "tag $$version exists"; exit 1; \
-		fi; \
 		git tag -a $$version -m "Version $$version"; \
 		echo "Tagged version $$version"; \
 		echo "Pushing tag $$version to origin..."; \

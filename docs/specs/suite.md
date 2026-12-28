@@ -299,7 +299,7 @@ prefix, such as `github.com/frostyard/frostui/suite-extras`, is another.
 | Later tags | `svu next --config .svu-suite.yml` (svu v3), over the `suite/v*` tags and the commits under `suite/` only |
 | Version parity | the tag's version equals `suite/web/package.json`'s top-level `version` and the version of `suite/web/CHANGELOG.md`'s first release heading |
 | Who tags | the maintainer; agents never run `make bump-suite`, create a tag or push a tag |
-| Root and NSGo series | unchanged: `v*` (make bump) and `workspaceui/v*` (make bump-workspaceui) |
+| Other series | unchanged: `v*` (make bump); the `workspaceui/v*` tags stay, with no new ones |
 
 `make bump-suite` refuses unless every one of these holds, in this order:
 

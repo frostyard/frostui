@@ -77,46 +77,6 @@ func Gauge(value, maxValue float64, center, caption string, tone Tone, size floa
 	})
 }
 
-// Segment is one part of a SegmentBar.
-type Segment struct {
-	Label string
-	Value float64
-	Tone  Tone
-}
-
-// SegmentBar draws parts of a whole side by side in one bar, as where the
-// disk goes, with a legend under it. total is the whole; what the parts
-// leave is drawn empty.
-func SegmentBar(label string, total float64, parts []Segment, legend func(Segment) string) ui.Element {
-	return ui.Column().Style(style.Gap(SpaceS), style.Align(style.Stretch)).Children(func() {
-		ui.Box().Style(style.Height(12)).Label(label).Role(ui.RoleImage).Draw(func(p *ui.Painter, r ui.Rect) {
-			t := p.Theme()
-			p.Fill(r, style.Palette.Border, 6)
-			if total <= 0 {
-				return
-			}
-			x := r.X
-			for _, s := range parts {
-				w := float32(s.Value/total) * r.W
-				if w <= 0 {
-					continue
-				}
-				p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, ToneColor(t, s.Tone), RadiusChip)
-				x += w + 2
-			}
-		})
-		ui.Row().Style(style.Gap(SpaceL), style.Wrap(true)).Children(func() {
-			for _, s := range parts {
-				text := s.Label
-				if legend != nil {
-					text = legend(s)
-				}
-				Legend(s.Tone, text)
-			}
-		})
-	})
-}
-
 // ToggleTile is a large tile that shows a thing on or off, as a quick
 // setting: an icon, a title on up to two lines and a line under it, filled
 // with the accent while on. It is 210 wide at the theme's own text size,

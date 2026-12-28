@@ -78,6 +78,10 @@ end-to-end tests under Xvfb on Linux and on Windows (9f5d030).
 
 ## Phase 5 — The frame and the layout (done)
 
+[ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+later removed `PaneShell`, `Panes`, the connection status and
+`examples/threepane`.
+
 The first half of v0.2.0's shared pieces, for Frostmail and Frostnotes:
 `PaneShell` ([ADR-0006](../adr/0006-a-frame-without-the-rail.md),
 [design](../design/frostui.md#the-frame-without-the-rail)),
@@ -98,6 +102,10 @@ on branch `feat/frame-panes`.
 
 ## Phase 6 — Commands, navigation and settings for v0.2.0 (medium, done)
 
+[ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+later removed the source list, the settings layout, the opener and
+`examples/sourcelist`.
+
 - The second half: a command table, palette sources, a source list, a settings layout and
   an allow-listed opener, for Frostmail's and Frostnotes' desktop apps
   ([design: command table](../design/frostui.md#command-table),
@@ -114,7 +122,7 @@ API changes are recorded in the [design's API changes](../design/frostui.md#api-
 
 **Evidence:** checked on 2026-11-17, on branch `ghanima/5000fd7c` from
 `main` at 95083df: the
-[source-list example](../../examples/sourcelist/demo.go) now includes
+source-list example (`examples/sourcelist/demo.go`) now includes
 **Open Example Link** in the main menu and palette. It calls
 `Opener.OpenURL("https://example.org")` on a worker, keeps pending state
 on the UI thread, guards duplicate opens and posts the persistent result
@@ -136,6 +144,9 @@ and opener policy unchanged.
 
 ## Phase 7 — Native diff viewer
 
+[ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+later removed it.
+
 - Add a reusable read-only unified diff to the [building blocks](../design/frostui.md#building-blocks-rows-and-visualizations),
   additive to the [API](../specs/api-stability.md).
 
@@ -144,6 +155,9 @@ wrapped and selectable text, virtualized rows, and accessible signed changes;
 parser and headless rendering tests pass in `make ci`.
 
 ## Phase 8 — Tray icon (small)
+
+[ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+later removed it, with the tray in `examples/commandcenter`.
 
 - Add 1 tray component that Frostmail, Frostnotes, ChairLift and the
   Pocket client share: a menu of a status line, Open, the app's items and

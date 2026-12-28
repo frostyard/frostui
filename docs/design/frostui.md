@@ -1,6 +1,6 @@
 # frostui: frostyard's desktop UI kit
 
-Living document. Rationale: [ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md), [ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md), [ADR-0006](../adr/0006-a-frame-without-the-rail.md), [ADR-0007](../adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md), [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md), [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), [ADR-0010](../adr/0010-keep-only-a-mailto-links-addressees-subject-and-body.md), [ADR-0012](../adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md), [ADR-0013](../adr/0013-hold-text-to-7-to-1-under-high-contrast.md).
+Living document. Rationale: [ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md), [ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md), [ADR-0006](../adr/0006-a-frame-without-the-rail.md), [ADR-0007](../adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md), [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md), [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), [ADR-0010](../adr/0010-keep-only-a-mailto-links-addressees-subject-and-body.md), [ADR-0012](../adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md), [ADR-0013](../adr/0013-hold-text-to-7-to-1-under-high-contrast.md), [ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md).
 Contracts: [spec: API stability](../specs/api-stability.md).
 Built in: [roadmap](../plans/roadmap.md), [the Frostyard look](../plans/frostyard-look.md).
 
@@ -73,141 +73,20 @@ run. `examples/commandcenter` is the reference: a pretend mail sync with an
 overview, an accounts page of `CommandRow`s and a settings page of
 `SwitchRow`s.
 
-### The frame without the rail
+### Narrow bars
 
-`paneshell.go`
-([ADR-0006](../adr/0006-a-frame-without-the-rail.md)): `PaneShell` is the
-window of an app whose content is its own panes. The app keeps one and calls
-`PaneShell.View(PaneFrame{…})` once, under a hidden title bar as
-`Shell` is: the top bar is the drag region and keeps clear of
-`ui.Current().TitleBar()`'s room.
+The brand and the trailing controls (`Actions`, the console's button, the
+main menu) never shrink; the palette field gives way. The end of the bar belongs to the window
+([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)). The
+field shrinks from 380 DIPs down to 180; with less room it is drawn
+compact, an icon button with the field's name ("Search or run a command"),
+its tooltip ("Command palette (Ctrl K)") and its key for assistive
+technology. A click opens the palette, as Ctrl K does.
 
-![The three-pane example with a delete to undo](../images/threepane.png)
-
-The picture is `examples/threepane` drawn by its snapshot test.
-
-The top bar takes one of two shapes:
-
-- **Segments.** `PaneFrame.Panes` draws panes, and each `Pane.Bar` is the
-  part of the top bar over its pane, in the pane's own column, so it follows
-  the pane's width exactly. A collapsed pane takes its segment with it. The
-  bar's end (the palette field, `End`, the console's button and the main
-  menu) is the window's, not the last pane's
-  ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)): it is
-  drawn once, above the segments and their separators, before the window
-  controls, and the part of a segment under it is padding. It lies over the
-  end of the last segment and, when the last pane is too narrow, over the
-  segments before it.
-- **A bar not split.** Without `Panes`, `Start` follows the toggle, the
-  palette field is in the middle of the window, and `Content` draws the
-  rest: full height, not scrolled, not padded.
-
-Either way the frame owns the order every app shares: `SidebarPane` puts the
-toggle at the far left (of `SidebarPanes`, or the shell's `Panes`);
-`PaletteField`, the same widget everywhere; then `End`, the console's button
-and the main menu (`Menu`) last before the window controls. Right to left
-the order is mirrored, and the end is by the window controls at the left.
-The status bar starts with `Connection`, then `Status`, and ends with
-`StatusEnd`.
-
-Ctrl K opens the palette, except inside a text editor: an element around the
-focus that binds the key hears it first, and `PaneFrame.InEditor` keeps it
-for an editor that cannot. Ctrl Shift P opens it from everywhere. With
-`PaneFrame.Table` the [command table](#command-table) owns the shortcuts
-instead, and `InEditor` is not read.
-
-The console (`ConsoleData`) is a split under the panes, closed by default.
-Ctrl J, the top bar's button and the palette's command toggle it;
-`ConsoleCommand` is the command, added to the palette unless the app's
-commands have its ID (`ConsoleCommandID`). Its separator takes the same
-keys as a pane's, and the app may save its height with `ConsoleHeight()`
-and restore it with `SetConsoleHeight`.
-`ConsoleView.Title` names the pane ("Activity"), `Offered` limits its levels
-(a level not offered has no toggle and shows no lines) and `EmptyNote` is
-what it says while empty.
-
-The shell draws the window's toasts as `TopToasts` does, under the top bar,
-so an app does not call `TopToasts` (`ToastCloseLabel` names their close
-button).
-
-#### Narrow bars
-
-The sidebar toggle and the trailing controls (`End`, the console's button,
-the main menu) never shrink; the apps' items and the palette field give
-way, so the main menu stays inside the window and clear of
-`ui.Current().TitleBar()`'s room at any width
-([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)):
-
-- Over segments, the panes' `Bar` items under the bar's end give way first.
-  The field then fits the room the last segment has beyond the trailing
-  controls, from 300 DIPs down to 160. With less, the field is drawn
-  compact, and when even that end is wider than the last segment, it
-  reaches over the segments before it, whose `Bar` items give way too.
-- In a bar not split, the field shrinks first, staying in the middle, from
-  380 DIPs down to 180; then `Start` gives way (it clips); then the field
-  is drawn compact.
-- The compact field is an icon button with the field's name ("Search or
-  run a command"), its tooltip ("Command palette (Ctrl K)") and its key for
-  assistive technology; a click opens the palette, as Ctrl K does. Being
-  the same control in the same place of the shared order, it keeps the
-  shared look better than moving the field to another segment would.
-
-The bar follows the widths of the toggle, the trailing controls and its
-end as tracked sizes, as `Panes` follows its room, so it lays out again
-only when one changes. The end of a bar of segments comes after the
-panes in the order Tab moves the focus and assistive technology reads.
-`TestPaneShellBarEndStaysInTheWindow`, `TestPaneShellPlainBarEndStaysInTheWindow`
-and `TestShellBarEndStaysInTheWindow` (`barend_test.go`) keep the controls
+The bar follows the widths of the brand and the trailing controls as
+tracked sizes, so it lays out again only when one changes.
+`TestShellBarEndStaysInTheWindow` (`barend_test.go`) keeps the controls
 inside the window, apart, and working.
-
-### Panes
-
-`panes.go`: `Panes.View(func() []Pane{…})` lays panes side by side in
-nested MyGo splits and runs once; the panes function runs again when what
-it reads changes, and only what changed is made again. The splits are made
-again when the panes' IDs, order or sizing (`Width`, `Min`, `Max`,
-`Collapsible`) change; a pane's bar and content when its `Key` or `Label`
-changes or it gains or loses a `Bar` or `Content`. The other panes keep
-their elements and state, as a message list keeps its place while the
-reader pane beside it opens another message. A pane's functions cannot be
-compared, so a pane whose `Bar` or `Content` becomes another function (a
-reader pane given the open message's) names what it shows in `Key`, as the
-message's ID; content that changes on its own reads signals instead.
-Widths and collapsed panes are kept by ID. A `Pane` has an `ID`, a `Label`
-(the region's name), a `Width`, `Min` and `Max`, `Collapsible`, `Bar`,
-`Content` and `Key`. The first pane with no
-`Width` takes the room left (the last pane when all have one).
-
-A divider is MyGo's splitter and follows its rules: it resizes the pane on
-its far side from the pane that takes the room left, takes the arrows in
-MyGo's 10 DIP steps once it has the focus, keeps a pane at least 40 DIPs
-wide, and a double click resets its pane. Assistive technology calls every
-divider "Divider"; the 0.x divider named its pane, which MyGo 1.0's
-splitter cannot (see "What MyGo 1.0 cannot express" in
-[ADR-0022](../adr/0022-move-the-kit-to-mygo-1-0s-retained-signals.md)).
-
-`Panes.Layout()` returns a `PaneLayout`, a plain struct of widths and
-collapsed panes that the app saves, and `SetLayout` restores one, before or
-after `View`; widths out of bounds are clamped when drawn. `Toggle` and
-`SetCollapsed` hide a `Collapsible` pane and ignore any other ID (a pane
-that starts collapsed is set with `SetLayout`), and `Shown`
-says what shows, tracked. A narrow window first shrinks the panes in proportion to what
-they have above their minimums, then hides `Collapsible` panes, the last
-first and the one the app last showed after them; that is not saved. A
-hidden pane is a collapsed side of its split: it stays built and keeps its
-state. Collapsing is the split's own, so the kit no longer sets a pane's
-width to hide it (the 0.x path behind egoist/mygo#3212).
-
-### Connection status
-
-`connection.go`: `Connection` describes an app's link to its daemon.
-`ConnectionStatus` is the status bar's item: a dot with "Local" or the host,
-in the warning tone with the reason in its tooltip while `Reconnecting`, and
-a button when `OnClick` is set. `ConnectingScreen` fills the window with what
-it connects to, the reason, Retry (`OnRetry`) and Details (`OnDetails`), and
-is its own drag region. A `PaneShell` draws it for the `Connecting` state, the
-first try, with the main menu and the palette still there; `Reconnecting`
-keeps the content.
 
 ### Action toast
 
@@ -360,20 +239,10 @@ of its own.
   readers, "2 / 5") and `TopToasts` (at the top of the window, each with a
   close button named by the app).
 - `viz.go`, `pipeline.go`: `LiveChart` (0–100 series, smoothed), `Legend`,
-  `Gauge`, `SegmentBar`, `ToggleTile`, `Pipeline` (stages of steps with
+  `Gauge`, `ToggleTile`, `Pipeline` (stages of steps with
   states; its list is named "Pipeline", and an app chains `Label` to name
   its run), `JobCard` (the rail's running job with a Stop button) and
   `StateOf` (a job's state as a step's).
-
-- `diff.go`: `DiffView` is a native read-only unified diff. Keep it in window
-  state and call `SetPatch` with the response text, then `View` with a height
-  or `Grow`. It parses only changed text, virtualizes rows, wraps long lines
-  and shows old/new line numbers with signed additions and removals. Metadata
-  and binary notices remain literal text. Inside a hunk, an empty line is a
-  blank context line (`diff.suppressBlankEmpty`, `--suppress-blank-empty`);
-  a hunk header whose numbers or range do not fit in an `int` stays literal
-  text. The caller owns loading, empty and error states, file selection, and
-  any file operations.
 
 #### Icon-only button labels
 
@@ -385,8 +254,7 @@ substitute a fallback label or derive one from the icon name.
 
 `TopToasts` uses MyGo's toast close button directly, not one of these
 helpers. Pass a nonempty `closeLabel` for its accessible name and tooltip:
-`TopToasts` passes it through unchanged, while `PaneShell` defaults an
-empty `ToastCloseLabel` to `"Close"`. `LabeledButton` is a text-and-icon
+`TopToasts` passes it through unchanged. `LabeledButton` is a text-and-icon
 helper, not an icon-only variant. Its label supplies both the visible text
 and the accessible name; leaving it empty omits both.
 
@@ -419,15 +287,13 @@ the palette and to anything else that reads `Command`.
   `Element.PopoverMenu` ("" is a separator; nest with `m.Submenu`);
   `MenuItem(m, id)` adds one item; `Shortcuts()` feeds `ShortcutsBody`, a
   line per key; `Tooltip(id)` writes "Reply (Ctrl+R)".
-- `Frame.Table` and `PaneFrame.Table` wire a table into a frame, which
+- `Frame.Table` wires a table into a frame, which
   binds it and lists it in the palette after the frame's `Commands`. The
   frame adds the palette's command (`Palette.Command`, on `PaletteBindings`)
   and the console's (`ConsoleCommand`, Ctrl J) to the table, and binds no
   palette or console key of its own, so a key is never bound twice:
   a command of the app's with the same ID stays, and one that binds the same
-  key keeps it. While `PaneShell`'s connecting screen covers the window the
-  console's command leaves the table. Without a table a frame binds its keys itself,
-  as before (`PaneFrame.InEditor`).
+  key keeps it. Without a table a frame binds its keys itself.
 
 **How a key yields to an editor.** MyGo decides a key in this order: a text
 input takes what it types and edits with (letters, Backspace, the arrows,
@@ -478,209 +344,19 @@ one alone (Ctrl O on notes, Ctrl P on `PaletteCommands`). `PaletteItem.RunWith`
 gets the modifiers held with Enter or the click (Ctrl+Enter, Ctrl+Alt+Enter,
 Alt+Enter, Shift+Enter).
 
-### Source list
+### Removed parts
 
-`sourcelist.go`: `SourceList[K]` is a sidebar of items in a tree on
-MyGo's `ui.Tree`, a list that builds only the rows in view, so 10,000
-notes cost what 20 do. `View(func() []SourceSection{…})` draws
-`SourceSection`s; `Children` and `Row` describe the tree. A row's identity
-is its section and item, so one mailbox can show under Favorites and under
-its account.
+<a id="the-frame-without-the-rail"></a><a id="panes"></a>
+<a id="connection-status"></a><a id="source-list"></a>
+<a id="settings-layout"></a><a id="opener"></a><a id="tray"></a>
 
-- **Sections** are the tree's top rows: never chosen, and a click hides
-  their items. They scroll with their rows, as in Mail's sidebar; MyGo's
-  sticky headers need a list's `Header`, which a `Tree` does not take, and
-  the kit reads none of MyGo's private types to get them
-  (`internal/repocheck.TestKitReadsNoFieldByReflection`). A choice that
-  lands on a header moves on: the keys that move along the rows (Up, Down,
-  Home, End, Page Up and Down) pass it to the nearest item the way they
-  went, or the other way at an end, and stay put when there is none; a
-  click on the header, Left from an item at the top of a section, or the
-  section closing leave the choice where it was. A section's `Tooltip`,
-  when set, is what hovering its header shows, as the rule that chooses
-  its items; empty, the header shows none.
-- **Rows** (`SourceRow`): icon, title, `Tag`, `Busy` (spinner), `Alert`
-  (warning sign with a tooltip), `Count`, `Dim`, and `Tooltip`, what
-  hovering the row shows (the alert's own tooltip shows over its sign).
-- **Selection:** one item, by a click, Up, Down, Home, End and typing;
-  Left and Right close, open and move as in any tree. `Selected`, `Select`
-  (opens the way to the item and scrolls to it), `OnSelect`, and
-  `OnActivate` for Enter and a double click. A choice survives its section
-  closing and is forgotten when its item goes. `OnClick` reports explicit
-  row clicks. When `OnActivate` is nil, Enter, Cmd+Enter, Cmd+Alt+Enter
-  and the second click of a double click also call `OnClick`. With
-  `OnActivate` set, those activation events call only `OnActivate`.
-  `OnMiddleClick` runs when a middle-button press on a row ends, not
-  canceled, with the pointer over the same row, without changing
-  selection. The list keeps the press in its own fields, and the row's
-  `ObserveInput` tells, by MyGo's hit test, that the release is over it,
-  so a release over the header above the row clicks nothing.
-  `OpenGeneration` identifies changes to the expanded items.
-- **Menus and drops:** `Menu` builds a row's context menu; `DropOn[K, T]`
-  makes rows take values of type `T`, highlights a row that accepts, and
-  passes the modifiers held (Ctrl or Alt to copy); `DragItems` makes rows
-  drag.
-- **Rename:** `Rename`, `CanRename`, F2 or `StartRename`. Enter or the focus
-  leaving keeps the name, Escape gives up. MyGo's `EditableText` has no way
-  to start from a menu, so the list draws its own field.
-- **Assistive technology** sees a tree. A tree item is one accessible name
-  with no elements of its own, so the name carries the state: "Inbox, 12",
-  or the title and `SourceRow.Spoken`.
-
-The tree's `Prefix` is empty: the rows take the `TreeRow` and call its
-`Arrow` inside their own row, so that the whole width takes menus and
-drops, and a header's whole title opens and closes it.
-
-![The source list example](../images/sourcelist.png)
-
-The picture is `examples/sourcelist` drawn by its snapshot test.
-
-The [example's command table and helper](../../examples/sourcelist/demo.go)
-add **Open Example Link** to the main menu and palette, without a key
-binding. It opens `https://example.org` through [`Opener`](#opener) on a
-worker. The helper snapshots the opener, URL and post function before the
-worker starts. Pending state and status text belong to the UI thread.
-While pending, the command is disabled and the helper guards duplicate
-opens. Completion posts through the
-[example's `Window.Update` adapter](../../examples/sourcelist/main.go),
-then clears pending state and sets persistent success or error text.
-The text includes the URL and any launch error. It uses larger,
-normal-color `Body` text instead of smaller, muted `Caption` text to make
-persistent results easier to read. Both [text styles](../../text.go) use
-`ui.Text`'s existing width-based wrapping; this changes the size and color,
-not wrapping support. Nothing appears before invocation, so the initial
-snapshot stays unchanged.
-
-The [headless tests](../../examples/sourcelist/demo_test.go) inject
-`Opener.Launch` and use [`frostuitest.Loop`](../../frostuitest/loop.go).
-Channels synchronize a blocked launch without sleeps or desktop access.
-The tests check main-menu success, palette discovery, launch errors,
-duplicate guards and command enablement. Empty, JavaScript and hostless
-HTTPS targets are refused without launch; the assertions check the visible
-failure prefix, target and reason, not the full library error format.
-They also check that New Note works while launch blocks, and that
-completion changes no UI state until its post runs.
-`TestExampleLinkLongErrorStaysReadableInNarrowWindow` injects a long launch
-error in a 520×680-DIP window. On native renderer platforms it compares
-the status height with an independently laid-out multiline `Body`
-paragraph plus padding, checks that the bounds stay inside the viewport,
-and repeats those checks after New Note. Under Node, js/wasm uses MyGo's
-stub text engine without wrapping or glyphs; the test checks the full
-status text and its persistence after New Note, but not multiline geometry.
-This guards body-text readability and persistence, not newly introduced
-wrapping. This adopts the existing
-[Opener contract](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md)
-and completes the example portion of [roadmap phase 6](../plans/roadmap.md#phase-6--commands-navigation-and-settings-for-v020-medium-done).
-
-### Settings layout
-
-`settings.go`: `Settings` draws a list of `SettingsPage`s at the left and the
-chosen page's `SettingsGroup`s, cards of `Setting` rows, at the right, filling
-a window (`View`) or in a dialog (`Dialog`, `Show(id)`). A `Setting` has a
-title, a subtitle and one control: `Switch` (`SwitchRow`), `Choice`
-(`SelectRow`), `Text` (`TextRow`), `Number` (`NumberRow`), `Control` (the
-app's) or a read-only `Value`. A group's `Values` draw with `KeyValues`, and
-a page's `Body` draws what is not a row, as a list of accounts. With
-`Search`, a field finds settings on every page by the words of the query in
-their title, subtitle, keywords or value; whole words rather than `Match`'s
-scattered letters, which nearly any sentence would hold. A match on a page's
-title or `Keywords` shows the whole page.
-
-### Opener
-
-`opener.go`: `Opener` opens what comes from outside the app (a link in a
-message, an attachment) with the system's handlers, through MyGo's
-`Shell.OpenExternal` and `Shell.OpenPath`, on every platform. It holds no
-state and is safe from any goroutine; it waits for the system, so call it
-from a worker. Anything not allowed returns an error wrapping
-`ErrNotAllowed`; `CheckURL` and `CheckFile` answer without opening.
-The [source-list example](#source-list) demonstrates a worker launch with
-UI-thread pending state and a posted result.
-
-- `OpenURL`: the scheme must be in `Schemes` (http, https and mailto by
-  default); http and https need a host; spaces and control characters are
-  refused; `file:` is refused even when listed. A mailto link opens as
-  `SanitizeMailto` returns it, whatever `Schemes` lists, and one left with
-  no address and no field names nothing and is refused.
-- `SanitizeMailto`: a mailto link keeps its address and the fields `to`,
-  `cc`, `bcc`, `subject` and `body`, in any ASCII case, as written. Every
-  other field (`attach=`, `attachment=`, `file=`, `reply-to=`, any header)
-  is removed rather than refused, as is a field whose name is encoded
-  (`%61ttach`, and `%74o` too) or has no `=`, the fragment, and a `?` with
-  nothing after it. It decodes nothing: a kept value passes byte for byte
-  (`+`, `%20` and malformed escapes as written), and a repeated field stays
-  every time, in order. An app that is the system's mailto handler calls it
-  on the links it receives, and keeps no copy of the rule.
-- `OpenFile`: an absolute path that, symbolic links followed, is under one
-  of `Roots` (none opens nothing); a regular file, or a folder with
-  `Folders`; not executable; not on a deny list of types that run, install
-  or redirect, listed in `Extensions` or not; and in `Extensions` when that
-  is set.
-
-The deny list is a backstop and cannot be complete, so an app sets
-`Extensions` for files from outside it, as attachments. The check and the
-open are two steps, so a file swapped between them is opened as swapped: the
-roots are the app's own directories. The policy is
-[ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md),
-and the mailto rule
-[ADR-0010](../adr/0010-keep-only-a-mailto-links-addressees-subject-and-body.md).
-
-### Tray
-
-`tray.go`, `tray_linux.go`, `tray_other.go`
-([ADR-0012](../adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)):
-`Tray` is an icon in the notification area or menu bar over MyGo's
-`mygo.NewTray`, with 1 menu shape for every app. It belongs to the UI
-thread: `NewTray(TrayOptions)` runs in `mygo.App.WhenReady`, after the
-window exists, and fails when `Window` is nil, the icon is not a PNG, or the
-platform has no tray (on Linux MyGo serves the icon as a StatusNotifierItem on the session bus itself, with no extra library).
-
-- **Menu.** From the top: the status line (`SetStatus`), disabled, and a
-  separator, while there is a status; Open (`OpenLabel`, "Open" when
-  empty), which shows and focuses `Window`; the app's `TrayItem`s
-  (`SetItems`; each `Click` runs on the UI thread); a separator; Quit
-  (MyGo's `RoleQuit`, which runs `App.Quit` and takes the platform's label).
-  IDs that start with `frostui.tray.` are the kit's.
-- **Clicks.** The menu is always set. On Linux the panel draws the
-  StatusNotifierItem's menu; the panel's activation (GNOME: a double click;
-  KDE Plasma: a click) shows and focuses `Window`.
-- **Tooltip.** `ToolTip`, then " — " and the status line. GNOME shows no
-  tooltip, so the status line carries what the tooltip says.
-- **Dot.** `SetDot(true)` sets a copy of the icon with a disc of the
-  Frostyard dark theme's Danger (`#e07a72`) in its top right corner,
-  about 2 fifths of the icon wide, cut out of the icon by a clear ring;
-  `SetDot(false)` sets the icon again. The copy is drawn once, in
-  `NewTray`. The dot is never the only cue: say its meaning in the status
-  line.
-- **Close to tray.** The app keeps its setting and its own `OnClose`, and
-  calls `CloseToTray(e, enabled)` there. It prevents the close and hides
-  the window only when `enabled`, the event is for `Window`, no quit runs
-  (the tray follows `App.OnBeforeQuit` and `App.OnQuitCanceled`, so the
-  menu's Quit, `App.Quit` and SIGTERM on Linux close the window), the tray
-  is not destroyed, and `TrayHosted` reports true. Else it reports false
-  and the close goes on as without a tray. frostyard's apps offer close to
-  tray as an opt-in setting, off by default, so a close quits as before
-  until the user turns it on; the kit takes the setting at each close. The
-  kit does nothing at login: the tray shows while the app runs. The app
-  shows a hidden window again in `App.OnSecondInstance`.
-- **`TrayHosted`.** On Linux, whether `org.kde.StatusNotifierWatcher` has
-  an owner on the session bus (`NameHasOwner` through GIO), false when the
-  bus cannot be asked or gives no answer within 0.5 seconds. The query runs
-  on a goroutine, so the deadline covers the connection to the bus too; a
-  query that outlives it goes on, and the next checks wait on it rather
-  than start more: GNOME has no watcher without
-  an extension that hosts StatusNotifierItems, and MyGo's tray then shows nothing with no
-  error. `CloseToTray` asks at each close, as a panel can go and come back.
-  Elsewhere it reports true.
-- **`Destroy`** removes the icon and the quit listeners; `CloseToTray`
-  reports false after it, and later calls do nothing.
-
-A tray keeps nothing alive by itself, and the menu shape is fixed: an app
-that needs another shape calls `mygo.NewTray` itself. A Flatpak app
-needs `--talk-name=org.kde.StatusNotifierWatcher`, without which the
-sandbox's bus answers that the watcher has no owner. `examples/commandcenter`
-shows a tray with a status, a dot after a failed sync, an item, and a
-"Close to the tray" setting.
+The kit held more parts, for the MyGo clients that Frostmail and
+Frostnotes have since removed: the frame without the rail (`PaneShell`),
+`Panes`, the connection status, `SourceList`, the settings layout,
+`DiffView`, `Opener` and `Tray`. No maintained app used them any longer, and
+[ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+removed them. Root tags up to v0.12.1 keep the code and this document's
+sections on it. The removed names are under [API changes](#api-changes).
 
 ### Theming
 
@@ -690,7 +366,7 @@ The kit draws frostyard's brand, in two themes of its own
 [spec](../specs/frostyard-theme.md)): **Frostyard**, near-black blue inks
 with a sky accent, and **Frostyard light**, an ice ground with the brand's
 ink as text and a deep sky accent. `Adapt` runs once, at the top of the
-root view (`Shell.View` and `PaneShell.View` call it), and follows the
+root view (`Shell.View` calls it), and follows the
 desktop from then on: it takes Frostyard when MyGo picked a dark theme for the
 desktop and Frostyard light otherwise, applies the desktop's preferences
 without the accent (text size applies, the accent stays the brand's, also
@@ -836,7 +512,7 @@ every name the kit draws is mapped (`TestKitDrawsOnlyMappedIcons`).
 
 ### Platforms
 
-Five functions have a Linux part and a fallback
+Four functions have a Linux part and a fallback
 ([ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md)).
 Each exported function sits in an untagged file and calls a lower-case
 function from `*_linux.go` or `*_other.go` (`//go:build !linux`):
@@ -847,7 +523,6 @@ function from `*_linux.go` or `*_other.go` (`//go:build !linux`):
 | `DesktopIconTheme` (`icons*.go`) | as above | "" |
 | `NewIcons` (`icons*.go`) | embedded icons, the theme directories, then the kit's set | embedded icons, then the kit's set |
 | `LaunchDesktopApp` (`launch*.go`) | GIO resolves and launches the desktop ID, without waiting for the application; stdout and stderr go to `/dev/null` | an error wrapping `errors.ErrUnsupported` |
-| `TrayHosted` (`tray*.go`) | GIO asks the session bus whether `org.kde.StatusNotifierWatcher` has an owner; false when it cannot ask | true |
 
 Only the first `SetAppID` call counts, on every system. On Linux, call it
 before `mygo.App.Run`: `App.Run` names the program after its executable
@@ -867,7 +542,7 @@ no display, up to `gtk_init_check`, and check that the name holds.
   else (`TestModuleRequiresOnlyMyGoAndPurego`).
 - **No app code.** A helper that is about one app stays in that app; one
   that any app could use (a pill, a row, a status, a dialog) belongs here.
-- **Threads.** Views and every model (a `Tray` too) belong to the UI thread, except
+- **Threads.** Views and every model belong to the UI thread, except
   `Console.Add`/`Addf`/`Writer`, `Progress.Set`/`Log` and `Waker.Wake`,
   which any goroutine may call. Apps hand work back with MyGo's
   `Window.Update`. A view runs once and follows signals; each model has a
@@ -905,16 +580,16 @@ no display, up to `gtk_init_check`, and check that the name holds.
   job queue's order, serialization, cancellation and panic recovery,
   dialogs and the shell; `components_test.go` and `widgets_test.go` the
   pieces; `commandtable_test.go`, `editors_test.go` (MyGo's real rich text
-  and code editors), `palette_sources_test.go`, `sourcelist_test.go`,
-  `settings_test.go`, `opener_test.go` and `tray_test.go` (the menu shape, the close table, the dot) the shared pieces; `*_linux_test.go` the freedesktop parts (`LaunchDesktopApp`
+  and code editors), `palette_sources_test.go` and
+  `shell_table_test.go` the shared pieces; `*_linux_test.go` the freedesktop parts (`LaunchDesktopApp`
   against a temporary desktop entry); `*_other_test.go` the fallbacks,
   which run under `make test-wasm`. `frostuitest.Loop` stands in for the UI
   thread: workers `Post` from any goroutine and the test runs what they
   posted with `Flush`, `RunUntil(t, cond)` or `Settle(quiet)`.
 - **Pictures.** `Tester.Image()` gives a frame as an image.
-  `FROSTUI_SNAPSHOT_DIR=<dir>` makes the examples' snapshot tests write
-  `commandcenter.png`, `threepane.png`, `sourcelist.png` and their `-dark`
-  forms (`make snapshot` writes them to `build/snapshots`). To prove a refactor changes nothing on screen,
+  `FROSTUI_SNAPSHOT_DIR=<dir>` makes the example's snapshot test write
+  `commandcenter.png` and its `-dark`
+  form (`make snapshot` writes them to `build/snapshots`). To prove a refactor changes nothing on screen,
   render before and after and compare the PNGs: spinners and wall-clock
   times differ between runs, nothing else.
 - **MyGo.** After a MyGo bump, read its source in `GOMODCACHE` for the
@@ -956,6 +631,23 @@ ChairLift's examples (Homebrew taps, firmware, bootc deployments); and
 `Pipeline`'s list is named "Pipeline" instead of "Update run".
 
 ## API changes
+
+2026-12-28: breaking, the parts no maintained app uses are removed
+([ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)).
+Each name below, with its fields and methods, was in v0.12.1 and has no
+replacement; an app that needs one stays on v0.12.1 or copies the code
+(MIT). Nothing else changes in signature.
+
+- `PaneShell`, `PaneFrame`, `Panes`, `Pane`, `PaneLayout` and
+  `PaletteField`. `Shell` draws its palette field itself, as before.
+- `Connection`, `ConnectionState` (`Connected`, `Connecting`,
+  `Reconnecting`), `ConnectionStatus` and `ConnectingScreen`.
+- `SourceList`, `SourceSection`, `SourceRow` and `DropOn`.
+- `Settings`, `SettingsPage`, `SettingsGroup`, `Setting`, `SelectRow`,
+  `TextRow` and `NumberRow`. `SwitchRow` stays.
+- `DiffView`, and `Segment` with `SegmentBar`.
+- `Opener`, `DefaultOpenSchemes`, `SanitizeMailto` and `ErrNotAllowed`.
+- `Tray`, `TrayOptions`, `TrayItem`, `NewTray` and `TrayHosted`.
 
 2026-12-14: added `Pane.Key string`; nothing removed or changed in
 signature. A change to a pane's `Key` makes its bar and content again from
@@ -1212,10 +904,10 @@ nothing; an app that filtered mailto links itself can drop its copy.
 
 ## References
 
-- Rationale: [ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md), [ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md), [ADR-0006](../adr/0006-a-frame-without-the-rail.md), [ADR-0007](../adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md), [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md), [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), [ADR-0010](../adr/0010-keep-only-a-mailto-links-addressees-subject-and-body.md), [ADR-0012](../adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md), [ADR-0013](../adr/0013-hold-text-to-7-to-1-under-high-contrast.md)
+- Rationale: [ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md), [ADR-0005](../adr/0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md), [ADR-0006](../adr/0006-a-frame-without-the-rail.md), [ADR-0007](../adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md), [ADR-0008](../adr/0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md), [ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), [ADR-0010](../adr/0010-keep-only-a-mailto-links-addressees-subject-and-body.md), [ADR-0012](../adr/0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md), [ADR-0013](../adr/0013-hold-text-to-7-to-1-under-high-contrast.md), [ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 - Contracts: [spec: API stability](../specs/api-stability.md)
-- Beside it: [workspaceui](workspaceui.md), the kit for NSGo apps, a module
-  of its own ([ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md))
+- Removed: [workspaceui](workspaceui.md), the kit for NSGo apps
+  ([ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md))
 - Beside it: [suite](suite.md), the kit for apps on Wails, a module and a web
   package of its own ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md))
 - Built in: [roadmap — Phase 1](../plans/roadmap.md#phase-1--extract-the-kit-done), [Phase 5](../plans/roadmap.md#phase-5--the-frame-and-the-layout-done), [Phase 6](../plans/roadmap.md#phase-6--commands-navigation-and-settings-for-v020-medium-done), [Phase 7](../plans/roadmap.md#phase-7--native-diff-viewer), [Phase 8](../plans/roadmap.md#phase-8--tray-icon-small)

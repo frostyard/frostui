@@ -61,16 +61,12 @@ func TestChartsAndGauges(t *testing.T) {
 			Legend(Accent, "CPU 12%")
 			Gauge(288, 512, "288 GB", "free", Success, 160)
 			Gauge(1, 0, "?", "no total", Neutral, 80)
-			SegmentBar("Disk", 100, []Segment{{Label: "Home", Value: 60, Tone: Accent}, {Label: "Empty", Value: 0}}, func(s Segment) string {
-				return s.Label + " part"
-			})
-			SegmentBar("Nothing", 0, nil, nil)
 			ToggleTile("application-x-addon", "Docker", "On · 28.5", true, false, func() { clicks++ })
 			ToggleTile("application-x-addon", "Incus", "Working…", false, true, func() { clicks += 10 })
 		})
 	}, 900, 1000, ui.TesterOptions{Dark: true})
-	hasAll(t, tt, "CPU 12%", "288 GB", "free", "Home part", "Docker", "Incus")
-	for _, label := range []string{"Processor and memory", "free: 288 GB", "Disk"} {
+	hasAll(t, tt, "CPU 12%", "288 GB", "free", "Docker", "Incus")
+	for _, label := range []string{"Processor and memory", "free: 288 GB"} {
 		if _, ok := tt.Find(label); !ok {
 			t.Errorf("no element named %q", label)
 		}

@@ -93,56 +93,45 @@ func TestRailChosenItemReadsWithAndWithoutFocus(t *testing.T) {
 	}
 }
 
-// Settings draws the same rail in the window's own theme, and the
-// keyboard's Tab onto it, with the pointer away, shows that the rail has
-// the focus and Tab off it that it has lost it. In MyGo's own light theme,
-// with its accent and with a light desktop accent, the rail keeps MyGo's
-// drawing: the chosen item on the accent with the focus and on
-// SurfacePressed without. In Frostyard the chosen item stays the selected
-// fill, its title held to 4.5:1 (7:1 under high contrast), and a focus ring
-// drawn inside the rail stands out from its chrome by at least 3:1.
-func TestSettingsRailShowsTheKeyboardFocus(t *testing.T) {
+// The keyboard's Tab onto the rail, with the pointer away, shows that the
+// rail has the focus, and Tab off it that it has lost it. The chosen item
+// stays the selected fill, its title held to 4.5:1 (7:1 under high
+// contrast), and a focus ring drawn inside the rail stands out from its
+// chrome by at least 3:1.
+func TestRailShowsTheKeyboardFocus(t *testing.T) {
 	if runtime.GOOS == "js" {
 		t.Skip("Headless wasm has no native glyph renderer for this pixel check")
 	}
 	type railCase struct {
-		name        string
-		brand, dark bool
-		high        bool
-		accent      string
+		name string
+		dark bool
+		high bool
 	}
 	for _, tc := range []railCase{
-		{name: "MyGo light"},
-		{name: "MyGo light, accent #f5c211", accent: "#f5c211"},
-		{name: "Frostyard light", brand: true},
-		{name: "Frostyard dark", brand: true, dark: true},
-		{name: "Frostyard light, high contrast", brand: true, high: true},
+		{name: "Frostyard light"},
+		{name: "Frostyard dark", dark: true},
+		{name: "Frostyard light, high contrast", high: true},
 	} {
 		prefs := ui.Preferences{HighContrast: tc.high}
-		if tc.accent != "" {
-			prefs.Accent = s.Hex(tc.accent)
-		}
-		st := Settings{}
+		var sh Shell
+		sh.Select("general")
 		var th *ui.Theme
-		set := false
 		tt := ui.NewTesterWith(func() {
-			c := ui.Current()
-			if tc.brand {
-				Adapt()
-			} else if !set {
-				set = true
-				c.SetTheme(ui.LightTheme().WithPreferences(prefs))
-			}
-			th = c.Theme()
-			st.View([]SettingsPage{
-				{ID: "general", Title: "General", Icon: "preferences-system", Body: func() { ui.Button("Elsewhere") }},
-				{ID: "sound", Title: "Sound", Icon: "audio-volume-high", Body: func() { ui.Button("Elsewhere") }},
+			sh.View(Frame{
+				Nav: func() []NavSection {
+					return []NavSection{{Items: []NavItem{
+						{ID: "general", Title: "General", Icon: "preferences-system"},
+						{ID: "sound", Title: "Sound", Icon: "audio-volume-high"},
+					}}}
+				},
+				Content: func() { ui.Button("Elsewhere") },
 			})
+			th = ui.Current().Theme()
 		}, 1000, 700, ui.TesterOptions{Dark: tc.dark, Preferences: prefs})
 		tt.MoveTo(ui.Point{X: 900, Y: 650})
 		tt.Frame()
-		if _, ok := frostyardColors(th); ok != tc.brand {
-			t.Fatalf("%s: the window's theme is Frostyard: %v", tc.name, ok)
+		if _, ok := frostyardColors(th); !ok {
+			t.Fatalf("%s: the window's theme is not Frostyard", tc.name)
 		}
 		want := 4.5
 		if tc.high {
@@ -160,6 +149,8 @@ func TestSettingsRailShowsTheKeyboardFocus(t *testing.T) {
 			return px
 		}
 		before, idle := face(), edge()
+		// The top bar's palette field comes before the rail.
+		tt.Key(0, ui.KeyTab)
 		tt.Key(0, ui.KeyTab)
 		if !tt.Focused("General") {
 			t.Fatalf("%s: Tab did not put the focus in the rail", tc.name)
@@ -167,18 +158,9 @@ func TestSettingsRailShowsTheKeyboardFocus(t *testing.T) {
 		focused, ring := face(), edge()
 		tt.Key(0, ui.KeyTab)
 		if tt.Focused("General") {
-			t.Fatalf("%s: a second Tab left the focus in the rail", tc.name)
+			t.Fatalf("%s: another Tab left the focus in the rail", tc.name)
 		}
 		after, left := face(), edge()
-		if !tc.brand {
-			// MyGo's own drawing, untouched by the kit.
-			if colorDistance(focused, th.Accent) > 12 || colorDistance(before, th.SurfacePressed) > 12 || colorDistance(after, th.SurfacePressed) > 12 {
-				t.Errorf("%s: the chosen item is %v, then %v with the focus, then %v; want MyGo's %v, %v, %v",
-					tc.name, before, focused, after, th.SurfacePressed, th.Accent, th.SurfacePressed)
-			}
-			t.Logf("%s: chosen item %v, %v with the focus (%.2f:1 between them)", tc.name, before, focused, contrast(before, focused, focused))
-			continue
-		}
 		k := ColorsOf(th)
 		fill := k.SelectedFill.Over(k.Chrome)
 		for _, f := range []s.Color{before, focused, after} {

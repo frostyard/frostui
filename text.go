@@ -104,7 +104,7 @@ func Toned[V ui.StringValue](v V, tone Tone) ui.Element {
 }
 
 // Label is an uppercase monospace label with letter spacing, in the
-// theme colors' Label: a section title in a rail or source list. It
+// theme colors' Label: a section title in a rail. It
 // shows its text in capitals and keeps the text as its accessible name.
 func Label[V ui.StringValue](v V) ui.Element {
 	c := ui.Current()

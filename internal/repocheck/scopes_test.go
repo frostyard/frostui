@@ -35,7 +35,7 @@ var handlerCalls = []string{"After", "Post", "Update", "AfterFunc"}
 
 // handlerFields are the struct fields of the kit's own types (and MyGo's)
 // that hold a function the kit runs on an event: Command.Run, Job.Run
-// and Done, TrayItem.Click, and any field named On followed by a capital
+// and Done, Click, and any field named On followed by a capital
 // letter (Confirm.OnConfirm, Jobs.OnIdle).
 var handlerFields = []string{"Run", "Done", "Click"}
 

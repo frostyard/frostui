@@ -1,6 +1,6 @@
 # 0006 — A frame without the rail, whose top-bar segments live in the panes' columns
 
-- **Status:** Accepted
+- **Status:** Superseded by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 - **Date:** 2026-11-10
 
 ## Context

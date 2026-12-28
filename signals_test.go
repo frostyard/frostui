@@ -30,19 +30,6 @@ func TestKitViewsLogNoSignalWarnings(t *testing.T) {
 	con := NewConsole(16)
 	con.Add(LevelInfo, "Work", "Inbox synced")
 
-	t.Run("pane shell", func(t *testing.T) {
-		var s PaneShell
-		tt := ui.NewTester(func() { s.View(segmentedFrame(con)) }, 1200, 700)
-		tt.Frame()
-		tt.Key(ui.Cmd, ui.KeyJ)
-		tt.Frame()
-		tt.Key(ui.Cmd, ui.KeyK)
-		tt.Frame()
-		tt.Resize(700, 600)
-		tt.Frame()
-		noSignalWarnings(t, "PaneShell", tt)
-	})
-
 	t.Run("shell", func(t *testing.T) {
 		var s Shell
 		s.Select("a")
@@ -74,15 +61,12 @@ func TestKitViewsLogNoSignalWarnings(t *testing.T) {
 		}})
 		<-started
 		defer func() { close(release); sp.RunUntil(t, func() bool { return !q.Busy() }) }()
-		var diff DiffView
-		diff.SetPatch("--- a/x.go\n+++ b/x.go\n@@ -1 +1 @@\n-a\n+b\n")
 		tt := ui.NewTester(func() {
 			JobCard(q)
 			KeyValues([]KeyValue{{Key: "ID", Value: "org.example.App", Mono: true}})
 			Icon("no-such-icon")
-			diff.View()
 		}, 800, 600)
 		tt.Frame()
-		noSignalWarnings(t, "JobCard, KeyValues, Icon and DiffView", tt)
+		noSignalWarnings(t, "JobCard, KeyValues and Icon", tt)
 	})
 }

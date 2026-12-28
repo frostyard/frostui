@@ -1,6 +1,6 @@
 # 0012 — One tray component, with a close-to-tray check the app switches
 
-- **Status:** Accepted
+- **Status:** Superseded by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md) for the MyGo kit; the suite's tray still follows its close-to-tray rule
 - **Date:** 2026-11-15
 
 ## Context

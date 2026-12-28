@@ -4,8 +4,8 @@
 unfinished steps, including the Frostmail adoption in Phase 7, the macOS
 work in Phase 8, and the ports and other work in Later / ideas. Landed
 work and the original plan remain below for reference. No new suite
-features; retirement follows the merge of delivery item 022 (Frostmail
-taking ownership of its web parts). This does not change existing pins.
+features. Delivery item 022 (Frostmail taking ownership of its web parts)
+has merged; removing the kit is a decision of its own. This does not change existing pins.
 
 [ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md) retired native Windows and macOS support and checks.
 The native targets, fixtures and verification instructions below are a
@@ -497,9 +497,8 @@ the control, its tests and the spec.
 - **A high-contrast block**, `prefers-contrast: more`, as a look change.
 - **Touch and pen presses on Windows:** a probe of their own, like P6-S3a's, before the spec promises anything for them
   ([ADR-0021](../adr/0021-hear-a-windows-press-from-its-parents-notice.md)).
-- **Retiring `workspaceui`** after Frostmail's NSGo client, its last user,
-  is removed, and
-  the MyGo kit after ChairLift and Firn move. Each is an ADR.
+- **Retiring `workspaceui`**: done, by
+  [ADR-0026](../adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md).
 
 ## Open questions
 
