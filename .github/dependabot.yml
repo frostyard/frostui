@@ -2,15 +2,12 @@
 # for each ecosystem. Each catch-all group opens at most 1 version-update PR
 # for its ecosystem per month (ADR-0075). The groups have no `applies-to`, so
 # security updates stay immediate and ungrouped. Before merging a MyGo bump,
-# read its source (AGENTS.md, "MyGo's rules"). Before merging an NSGo bump,
-# read its release notes (docs/design/workspaceui.md).
+# read its source (AGENTS.md, "MyGo's rules").
 version: 2
 updates:
   - package-ecosystem: "gomod"
     directories:
       - "/"
-      - "/workspaceui"
-      - "/workspaceui/gallery"
       - "/suite"
       - "/suite/gallery"
     schedule:

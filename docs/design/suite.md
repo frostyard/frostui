@@ -15,8 +15,9 @@ Built in: [plan: the suite kit](../plans/suite.md).
 
 **No new features.** [ADR-0024](../adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
 closes the [rollout plan](../plans/suite.md) and retires the kit after
-delivery item 022 merges. Frostmail stays on Wails
-and takes ownership of the web parts it uses; ChairLift and the Firn GUI
+delivery item 022, which has merged. The code is still here: removing it
+needs a decision of its own. Frostmail stays on Wails
+and owns the web parts it uses; ChairLift and the Firn GUI
 stay on MyGo. The supported native desktop is Linux. The web package
 also runs in browsers independently of the native module.
 
@@ -691,9 +692,10 @@ pass the console lines to `ConsoleView`. P4-S8 covers the live gallery tour.
   offline build again. A change of the Go module regenerates its Go
   sources.
 - **Who uses it:**
-  - Frostmail pins the web package until delivery item 022; its Wails
-    shell stays in Frostmail.
-  - Other apps with pins can continue using their pinned versions.
+  - Frostmarks, Frostnotes, Lodge and Porter pin the web package at
+    `suite/v0.8.0`.
+  - Frostmail and ChairLift no longer use the kit. No frostyard app
+    requires the Go module.
 
 ## References
 

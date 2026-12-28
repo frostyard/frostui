@@ -1,6 +1,6 @@
 # 0008 — Open behind allow-lists, and let editors keep their keys
 
-- **Status:** Accepted
+- **Status:** Accepted; the MyGo kit's `Opener` removed by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md), while the suite still follows its rule for web addresses
 - **Date:** 2026-11-10
 
 ## Context

@@ -1,6 +1,6 @@
 # 0009 — The top bar's end belongs to the window, and the palette field turns compact
 
-- **Status:** Accepted
+- **Status:** Accepted; its rules for `PaneShell` superseded by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 - **Date:** 2026-11-11
 
 ## Context

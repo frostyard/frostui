@@ -56,4 +56,4 @@ alone is not enough to remove the module.
 - Builds on [ADR-0014](0014-hold-the-nsgo-kit-as-a-second-module.md), which
   established the NSGo module and its tag series and remains accepted.
 - Current architecture: [WorkspaceUI design](../design/workspaceui.md).
-- Consumer notice: [WorkspaceUI README](../../workspaceui/README.md).
+- Consumer notice: [WorkspaceUI README](https://github.com/frostyard/frostui/blob/18f3764/workspaceui/README.md).

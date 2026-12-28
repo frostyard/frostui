@@ -5,6 +5,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// ConsoleCommandID is the ID of Shell.ConsoleCommand.
+const ConsoleCommandID = "frostui.console"
+
 // NavItem is one page of the left rail.
 type NavItem struct {
 	ID, Title, Icon string
@@ -352,5 +355,117 @@ func statusItem(it StatusItem) {
 		if it.Progress >= 0 && it.Progress <= 1 && it.Progress != 0 {
 			ui.ProgressBar(it.Progress).Style(style.Width(90)).Label(it.Text)
 		}
+	})
+}
+
+// consoleCommand is the command that shows or hides a frame's console.
+func consoleCommand(title string, toggle func()) Command {
+	return Command{ID: ConsoleCommandID, Title: title, Group: "View", Icon: "utilities-terminal",
+		Keys: []string{"Ctrl", "J"}, Bindings: []KeyBinding{{Mods: ui.Cmd, Key: ui.KeyJ, Scope: Everywhere}}, Run: toggle}
+}
+
+// joinConsole brings a frame's console command to the table, whose keys
+// are then the window's only ones, or takes it back with show false. An
+// app's own console command in cmds goes in the table, so its key works.
+func joinConsole(t *CommandTable, console Command, cmds []Command, show bool) {
+	if !show {
+		t.withdraw(ConsoleCommandID)
+		return
+	}
+	for _, cmd := range cmds {
+		if cmd.ID == ConsoleCommandID {
+			bindings := console.Bindings
+			console = cmd
+			if len(console.Bindings) == 0 {
+				console.Bindings = bindings
+			}
+		}
+	}
+	t.provide(console)
+}
+
+// mainMenuButton is the top bar's main menu button, the bar's last item;
+// it draws nothing for a nil menu.
+func mainMenuButton(menu func(*ui.Menu)) {
+	if menu == nil {
+		return
+	}
+	ui.MenuButton("", menu).Label("Main menu").Tooltip("Main menu").Children(func() {
+		Icon("open-menu")
+	})
+}
+
+// toggleButton is an IconButton that stays pressed while on reports true,
+// and says so to assistive technology.
+func toggleButton(icon, label string, on func() bool) ui.Element {
+	return IconButton(icon, label).Selected(on).Role(ui.RoleToggleButton).Checked(on)
+}
+
+// The palette field's name and tooltip, which its compact button shares.
+const (
+	paletteLabel   = "Search or run a command"
+	paletteTooltip = "Command palette (Ctrl K)"
+)
+
+// The palette field's widths in DIPs: what it takes when the bar has room,
+// and the least it gives way to before it is drawn compact.
+const (
+	paletteFieldWidth = 380
+	paletteFieldLeast = 180
+)
+
+// fieldWidth is the palette field's width in a bar with room DIPs for it:
+// want, or less down to least; 0, for less room than least, draws the
+// field compact.
+func fieldWidth(room, want, least float32) float32 {
+	if room < least {
+		return 0
+	}
+	return min(room, want)
+}
+
+// paletteButton is the palette field drawn compact, for a bar without
+// room for it: its icon on a button with its name, its tooltip and its
+// key, which opens the palette.
+func paletteButton(p *Palette) ui.Element {
+	b := ui.Button("").Style(ghostStyle(), style.NoShrink(true)).Label(paletteLabel).Tooltip(paletteTooltip).KeyShortcuts(ui.Cmd, ui.KeyK)
+	b.OnClick(p.Show)
+	return b.Children(func() { Icon("system-search") })
+}
+
+// measured follows the width of an element made after the bindings that
+// read it, as the bar fits the palette field to the controls after it:
+// of tells it the element, again as the element is made again.
+//
+// gen is layout bookkeeping written as the element is made, inside a
+// view body, with no event to write it from: it opts in with MyGo's
+// OwnedWrite, as MyGo's own boundaries and lists do for their counters.
+type measured struct {
+	size ui.Reader[ui.Size]
+	gen  *ui.Signal[int]
+}
+
+func newMeasured() *measured { return &measured{gen: ui.NewSignal(0).OwnedWrite()} }
+
+func (m *measured) of(e ui.Element) {
+	m.size = e.Size()
+	m.gen.Set(m.gen.Peek() + 1)
+}
+
+// w is the element's width as last laid out, 0 before. It is tracked.
+func (m *measured) w() float32 {
+	m.gen.Get()
+	if m.size == nil {
+		return 0
+	}
+	return m.size.Get().Width
+}
+
+// titleBarPadding pads a top bar by SpaceL plus the room the window's
+// title bar buttons take at each end, following it.
+func titleBarPadding(tb ui.Reader[ui.TitleBar]) style.Attr {
+	return style.Dynamic(func() style.Attr {
+		b := tb.Get()
+		return style.Padding(0, SpaceL+b.Right, 0, SpaceL+b.Left)
 	})
 }

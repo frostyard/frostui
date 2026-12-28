@@ -12,18 +12,14 @@ at [docs/design/frostui.md](docs/design/frostui.md), then
 
 [ADR-0024](docs/adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) is the toolkit decision.
 Do not port ChairLift or the Firn GUI installer to Wails. Frostmail stays on
-Wails and owns its web parts. WorkspaceUI is retired from active development;
-retire the suite kit only after Frostmail's web-parts move (delivery item 022)
-merges. Add no new features to either kit. Keep existing tags and the
-Linux and browser code and checks; [ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)
+Wails and owns its web parts; its move off the suite kit (delivery item 022)
+has merged. Add no new features to the suite kit, and remove it only by an
+ADR of its own. [ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+removed WorkspaceUI and the MyGo parts no app used. Keep existing tags and
+the Linux and browser code and checks; [ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)
 ends native Windows and macOS support.
 
-The repository holds 2 more Go modules: `workspaceui/`
-(`github.com/frostyard/frostui/workspaceui`), the kit for frostyard's apps
-on [NSGo](https://github.com/nsgo-dev/nsgo)
-([ADR-0014](docs/adr/0014-hold-the-nsgo-kit-as-a-second-module.md),
-[design](docs/design/workspaceui.md), [spec](docs/specs/workspaceui.md),
-[plan](docs/plans/workspaceui.md)), and `suite/`
+The repository holds 1 more kit, `suite/`
 (`github.com/frostyard/frostui/suite`), the Go side of the kit for apps on
 Wails v3, released with the web package in `suite/web` under 1 tag
 ([ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
@@ -50,7 +46,7 @@ The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
 role windows to app-dialed daemon connections.
 The modules share no code. In this file "the
 kit" is the MyGo kit at the root, and a rule is the root module's unless it
-names `workspaceui` or `suite`.
+names `suite`.
 
 This file (`AGENTS.md`) is the CANONICAL agent instructions — `CLAUDE.md`,
 `GEMINI.md`, `.cursorrules`, and `.github/copilot-instructions.md` are symlinks
@@ -60,26 +56,13 @@ the canonical paths; keep content tool-agnostic.
 
 ## Build, test, lint
 
-The Makefile's `MODULES` lists the root, `workspaceui` and
-`workspaceui/gallery`, and every `go` and lint step below runs in each.
+The Makefile's `MODULES` lists the root, and every `go` and lint step below
+runs in it.
 `suite` is deliberately not in it: it has its own targets (`make
 suite-check`, `make suite-ci`), so the root's
-`CGO_ENABLED=0`, js/wasm and cross-build loops keep the older kits' scope.
+`CGO_ENABLED=0`, js/wasm and cross-build loops keep the MyGo kit's scope.
 A `go` command you run yourself at the root stops at a nested go.mod: run
 it again in that module's directory.
-
-- `make gallery` opens the NSGo kit's gallery in a window; `make
-  gallery-live` runs its picture tours in a real GTK 4 window under Xvfb,
-  and `make gallery-pictures` takes the kept pictures again
-  (`workspaceui/gallery/comparison/linux`). A change of the kit's look runs
-  `make gallery-pictures` and commits the changed PNGs. An NSGo upgrade
-  that changes them commits 2 sets on its branch, the pre-bump baseline
-  retaken first and the new set second, each from the same runner, so the
-  upgrade's change is reviewable on its own. `make
-  gallery-pictures-web` takes the same pictures in a headless Chromium,
-  to look at; git ignores them. A real-window run
-  goes through these targets, which set `GDK_BACKEND=x11`: `xvfb-run` alone
-  opens GTK's windows on a Wayland desktop.
 
 - `mise install` — installs Go from `go.mod`'s `go` line and golangci-lint
   and Node from `mise.toml`'s pins. `mise.lock` records the resolved versions
@@ -114,10 +97,9 @@ it again in that module's directory.
   `x11-utils`, `imagemagick` and `fonts-dejavu-core`. See the
   [gallery recipe](suite/gallery/README.md) for local runs and captures.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
-  (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png`, `threepane.png` and
-  `sourcelist.png` to `docs/images/` to refresh the docs' pictures.
-- `go run ./examples/commandcenter`, `go run ./examples/threepane` and
-  `go run ./examples/sourcelist` — the example windows (need GTK 4.14 or
+  (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png` to `docs/images/` to
+  refresh the docs' picture.
+- `go run ./examples/commandcenter` — the example window (needs GTK 4.14 or
   later on Linux).
 
 ## Skills (follow these for common tasks)
@@ -138,14 +120,6 @@ its skills there (core ADR-0026); start a repo-local one from
   `examples/`. go.mod requires MyGo and purego directly and nothing else.
   Guards: `internal/repocheck.TestKitImportsOnlyMyGoAndPurego` (with
   fixtures) and `TestModuleRequiresOnlyMyGoAndPurego`.
-- **`workspaceui`'s imports.** Every file of `workspaceui/`, tests
-  included, imports only the standard library and NSGo
-  (`github.com/nsgo-dev/nsgo/...`), and its go.mod requires NSGo directly
-  and nothing else: never MyGo, never the root module. The root module
-  never imports `workspaceui`. Guards: `workspaceui/imports_test.go`
-  (`TestKitImportsOnlyNSGo`, `TestModuleRequiresOnlyNSGo`). The root's
-  guards skip a directory with its own go.mod, and `api.txt` does not pin
-  `workspaceui`'s API ([spec](docs/specs/workspaceui.md)).
 - **`suite`'s imports.** The guard walks the suite module and skips a
   directory with its own go.mod (`suite/gallery`), a directory whose name
   starts with `.` or `_`, and `testdata`, `vendor` and `node_modules`. Every
@@ -153,8 +127,8 @@ its skills there (core ADR-0026); start a repo-local one from
   standard library, Wails v3
   (`github.com/wailsapp/wails/v3/...`), godbus
   (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
-  suite's own packages. Never MyGo, NSGo, the root module or `workspaceui`,
-  and none of them imports the suite. The gallery is a separate module
+  suite's own packages. Never MyGo, NSGo or the root module, and the root
+  never imports the suite. The gallery is a separate module
   outside that walk. Record its direct imports in `suite/gallery/go.mod`.
   In `suite/go.mod`, add Wails v3
   and godbus as direct requirements for role windows and the Linux
@@ -167,14 +141,6 @@ its skills there (core ADR-0026); start a repo-local one from
   same Wails release. The root's guards skip the suite's
   go.mod, and the suite's API is pinned in `suite/api.txt`
   ([spec](docs/specs/suite.md)).
-- **`workspaceui`'s tests** run headless on NSGo's `nsgotest`, by test id,
-  label and frame. A measure in its spec changes with the test that holds
-  it.
-- **The right control.** A need takes NSGo's control for it, by the
-  [control map](docs/specs/workspaceui.md#the-control-map); the kit adds a
-  part only where NSGo's `ui` has none. A new part is drawn in the gallery
-  (`workspaceui/gallery`, a module of its own that imports the kit and
-  NSGo only) and accepted there before it enters the kit.
 - **Cross-platform builds.** The module builds and vets with
   `CGO_ENABLED=0` for Linux on amd64 and arm64 and for js/wasm
   ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)). Windows and macOS desktop
@@ -206,11 +172,10 @@ its skills there (core ADR-0026); start a repo-local one from
   ChairLift, Frostmail or Frostnotes wording in code, comments or default
   strings, no app configuration, no command tracer. A helper any app could
   use belongs here; one that is about one app stays in it.
-- **UI thread.** Views and every model (`Shell`, `PaneShell`, `Panes`,
-  `Jobs`, `Palette`, `Dialogs`, `ConsoleView`, `CommandTable`, `SourceList`,
-  `Settings`, `DiffView`, `Tray`) belong to the UI thread; only `Console.Add`, `Addf`, `Writer`,
-  `Progress.Set`, `Progress.Log`, `Waker.Wake`, `PaletteQuery.Context` and
-  `Opener` are safe from any goroutine. Workers hand results back through
+- **UI thread.** Views and every model (`Shell`, `Jobs`,
+  `Palette`, `Dialogs`, `ConsoleView`, `CommandTable`) belong to the UI thread; only `Console.Add`, `Addf`, `Writer`,
+  `Progress.Set`, `Progress.Log`, `Waker.Wake` and `PaletteQuery.Context`
+  are safe from any goroutine. Workers hand results back through
   the post function the app gives `NewJobs` (MyGo's `Window.Update`); a
   model's tracked `Rev` moves when a post lands. Coalesce bursts (`Waker`).
 - **MyGo's rules.** A view runs once and follows signals: `Adapt` runs once
@@ -239,9 +204,7 @@ its skills there (core ADR-0026); start a repo-local one from
 - **Tests run headless.** Views are tested with `ui.NewTester`; a test that
   stands in for the UI thread posts to a `frostuitest.Loop`. No test
   needs a display, a network or a real desktop app; `LaunchDesktopApp` is
-  tested against a temporary desktop entry, `Opener` through its
-  `Launch` and `LaunchFile` fields, and `Tray` through a fake icon and an
-  injected watcher check.
+  tested against a temporary desktop entry.
 - Run `make verify` before you call any change done, and `make ci` before
   you push. CI job `verify` runs `make ci-legacy`, which also checks the
   corrections records in `.memory/corrections/` against the PR base: no
@@ -274,10 +237,9 @@ neither overlaps the caption buttons. Happy DOM has no layout engine.
 every glob carries a level, and a PR that touches one gets that level label from
 `.github/workflows/risk-paths.yml` (`level:L1` read every line, `level:L2` read
 the diff, `level:L3` skim, `level:L4` title and CI), plus `risk:high` at L1 and
-L2, which declares tier 3. Here go.mod, go.sum, `workspaceui`'s go.mod,
-go.sum and `imports_test.go`, `suite`'s go.mod, go.sum, `imports_test.go`
+L2, which declares tier 3. Here go.mod, go.sum, `suite`'s go.mod, go.sum, `imports_test.go`
 and `api.txt`, the guards (`internal/repocheck/**`, with `api.txt`),
-`.golangci.yml`, `appid_linux.go`, `launch_linux.go` and `tray_linux.go` are
+`.golangci.yml`, `appid_linux.go` and `launch_linux.go` are
 L2, and `.svu.yml`, `.svu-suite.yml`, `scripts/bump-suite.sh` and the tool pins are
 L1. Add a path
 when you add a file of that kind (signing, auth, publish, secrets,
@@ -300,13 +262,11 @@ by hand (`make verify` checks their hashes).
 
 - **Releases.** Tags are `vMAJOR.MINOR.PATCH`; svu derives the next one from
   the Conventional Commits since the last tag (`.svu.yml`: prefix `v`, `v0:
-  true`). The maintainer (Brian) runs `make bump`. `workspaceui` has tags of
-  its own, `workspaceui/vMAJOR.MINOR.PATCH`, and the maintainer runs `make
-  bump-workspaceui`. The suite, the Go module in `suite/` and the web
+  true`). The maintainer (Brian) runs `make bump`. The suite, the Go module in `suite/` and the web
   package in `suite/web` together, has 1 series, `suite/vMAJOR.MINOR.PATCH`;
   the maintainer runs `make bump-suite`, naming the first tag with
   `VERSION=suite/v0.8.0`, and svu derives later ones from the `suite/v*`
-  tags and the commits under `suite/`. Agents never run any of the 3,
+  tags and the commits under `suite/`. Agents never run either,
   create or push a tag, or cut a release; an agent that finds a release due
   proposes `svu next` and asks.
 - **A library, not a product.** No binaries are published: no GoReleaser,
@@ -318,9 +278,7 @@ by hand (`make verify` checks their hashes).
   `NOTICE`, and add only MIT, ISC or Apache-2.0 icons, never GPL, LGPL or
   CC-BY-SA ([ADR-0007](docs/adr/0007-embed-a-lucide-icon-set-as-the-last-fallback.md)).
   The fonts in `fonts/` are Inter, under the SIL Open Font License 1.1:
-  keep `fonts/OFL.txt` and `NOTICE`, and add only OFL-1.1 fonts.
-  `workspaceui/fonts/` holds a copy of the upright file with its own
-  `OFL.txt`, since a module embeds only files under its own directory
+  keep `fonts/OFL.txt` and `NOTICE`, and add only OFL-1.1 fonts
   ([ADR-0011](docs/adr/0011-draw-the-frostyard-brand-in-a-dark-and-a-light-theme.md)).
 - No secrets, credentials or personal data anywhere in the repository.
 
@@ -330,16 +288,15 @@ The facts that recurring repository checks read. The release rules are the
 **Releases** bullet of [Repository boundary](#repository-boundary); they are
 not repeated here.
 
-- Tag format: 3 series. `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) is the
-  root module's. `workspaceui/vMAJOR.MINOR.PATCH` (for example
-  `workspaceui/v0.2.0`) is the `workspaceui` module's (ADR-0014).
+- Tag format: 2 series. `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) is the
+  root module's.
   `suite/vMAJOR.MINOR.PATCH` (for example `suite/v0.8.0`) is the suite's, 1
   tag for the Go module in `suite/` and the web package in `suite/web`
-  (ADR-0015, [spec](docs/specs/suite.md)).
+  (ADR-0015, [spec](docs/specs/suite.md)). The `workspaceui/v*` tags of the
+  removed NSGo kit stay, and the series ends at `workspaceui/v0.6.0`
+  (ADR-0026).
 - How a release starts: `make bump` tags the root's next version and pushes
-  the tag; `make bump-workspaceui` does the same for `workspaceui`
-  (`VERSION=workspaceui/vX.Y.Z` names a version; without it, svu derives
-  the next one). `make bump-suite` tags the suite: it refuses a tree that is
+  the tag. `make bump-suite` tags the suite: it refuses a tree that is
   not clean and equal to `origin/main`, a version that differs from
   `suite/web/package.json`'s and `suite/web/CHANGELOG.md`'s first release
   heading, and a failing `make suite-check`; `VERSION=suite/vX.Y.Z` names
@@ -348,31 +305,24 @@ not repeated here.
 - Who tags: the maintainer. Agents never tag, push a tag or release.
 - Version rule: `svu next` from the Conventional Commits since the last tag
   (`.svu.yml`). `make bump` passes `--pattern 'v*'`, since svu stops on a
-  `workspaceui/v*` or `suite/v*` tag otherwise; `make bump-workspaceui`
-  counts only the commits that touched `workspaceui/`, and `make
-  bump-suite` counts only the commits under `suite/` over the `suite/v*`
-  tags. A commit under `workspaceui/` or `suite/` also counts toward the
+  `workspaceui/v*` or `suite/v*` tag otherwise; `make bump-suite`
+  counts only the commits under `suite/` over the `suite/v*`
+  tags. A commit under `suite/` also counts toward the
   root's next version.
 - Internal dependencies: none. go.mod directly requires only MyGo
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
-  `workspaceui/go.mod` directly requires only NSGo
-  (`github.com/nsgo-dev/nsgo` v0.5.0), which frostyard does not own.
   `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
   and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
-- Who uses this repository:
-  - Go modules: `frostyard/chairlift` uses the root and suite modules in
-    `go.mod`. `frostyard/firn` uses the root module in `gui/go.mod`.
-  - Suite web package (`suite/web`): `frostyard/chairlift`
-    (`cmd/chairlift-wails/_web/package.json`), `frostyard/frostmail`
-    (`cmd/frostmail-wails/frontend/package.json`), `frostyard/frostmarks`
-    (`web/package.json`), `frostyard/frostnotes` (`app/package.json`),
-    `frostyard/lodge` (`shell/package.json`), and `frostyard/porter`
-    (`web/package.json`). Frostnotes removed its NSGo client
-    (frostnotes ADR-0050) and uses the suite web package.
-  - `workspaceui`: no Frostyard production consumer found in the scoped
-    check. `Dwsy/apksim-gui` pins `v0.6.0` but uses a vendored copy; see
-    [ADR-0023](docs/adr/0023-retire-workspaceui.md) for scope and evidence.
+- Who uses this repository (checked at the default branches on 2026-12-28):
+  - Root module: `frostyard/chairlift` in `go.mod` and `frostyard/firn` in
+    `gui/go.mod`.
+  - Suite web package (`suite/web`), all at `suite/v0.8.0`:
+    `frostyard/frostmarks` (`web/package.json`), `frostyard/frostnotes`
+    (`app/package.json`), `frostyard/lodge` (`shell/package.json`) and
+    `frostyard/porter` (`web/package.json`).
+  - Suite Go module: no frostyard app. ChairLift and Frostmail do not use
+    the suite kit.
 
 ## Documentation rules (enforced)
 
@@ -548,8 +498,7 @@ category's `TEMPLATE.md`** and follows its structure:
   A new org-wide rule goes in a core ADR listed in `docs/org-adrs.md`; a new
   project rule goes in a new ADR.
 - `docs/design/` — how it fits together. Living; updated in place to match
-  reality. `docs/design/frostui.md` is the entry point, and
-  `docs/design/workspaceui.md` is `workspaceui`'s.
+  reality. `docs/design/frostui.md` is the entry point.
 - `docs/specs/` — exact contracts. Change only alongside implementing code.
 - `docs/plans/` — order of work. Phases with "Done when" outcomes.
 

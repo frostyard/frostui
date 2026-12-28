@@ -1,6 +1,6 @@
 # 0010 — Keep only a mailto link's addressees, subject and body
 
-- **Status:** Accepted
+- **Status:** Superseded by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 - **Date:** 2026-11-11
 
 ## Context

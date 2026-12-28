@@ -2,8 +2,8 @@
 #
 # https://github.com/caarlos0/svu
 verbose: false
-# The MyGo kit's series only: workspaceui, the NSGo kit, has its own tags
-# (workspaceui/vX.Y.Z, make bump-workspaceui).
+# The MyGo kit's series only: the suite has its own tags (suite/vX.Y.Z), and
+# the tags of the removed NSGo kit (workspaceui/vX.Y.Z, ADR-0026) stay.
 tag.pattern: "v*"
 tag.prefix: "v"
 tag.mode: all

@@ -6,14 +6,15 @@
 frostui is a Go module that gives desktop apps on [MyGo](https://github.com/egoist/mygo) a command-center window and the pieces to fill it, for frostyard's apps: [ChairLift](https://github.com/frostyard/chairlift) and the [Firn GUI installer](https://github.com/frostyard/firn/tree/main/gui).
 
 **Toolkit decision:** ChairLift and the Firn GUI installer stay on MyGo;
-Frostmail stays on Wails and owns its web parts. WorkspaceUI is retired from
-active development. The suite kit retires after Frostmail's web-parts move
-(delivery item 022) merges. Neither kit takes new features
+Frostmail stays on Wails and owns its web parts. The suite kit takes no new
+features; Frostmail has moved off it
 ([ADR-0024](docs/adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)).
+WorkspaceUI, the kit for NSGo apps, is removed, and its tags stay
+([ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)).
 
 **Status:** pre-release. Until v1, a minor version may change the API, and each change is listed in the [design doc](docs/design/frostui.md#api-changes).
 
-**Documentation:** [pkg.go.dev/github.com/frostyard/frostui](https://pkg.go.dev/github.com/frostyard/frostui), [pkg.go.dev/github.com/frostyard/frostui/workspaceui](https://pkg.go.dev/github.com/frostyard/frostui/workspaceui)
+**Documentation:** [pkg.go.dev/github.com/frostyard/frostui](https://pkg.go.dev/github.com/frostyard/frostui)
 
 ![The command-center example in the middle of a sync](docs/images/commandcenter.png)
 
@@ -21,15 +22,8 @@ active development. The suite kit retires after Frostmail's web-parts move
 
 | Package | What it gives you |
 | --- | --- |
-| `frostui` | The shell (top bar with a command palette, rail, console and status bar), a frame without the rail for apps made of panes, a serial job queue, a command table behind keys, menus and the palette, a source list, a settings layout, an allow-listed opener, a tray icon with a close-to-tray check, dialogs, cards, rows, charts, a native unified diff viewer, the desktop's icons (with an embedded set), and frostyard's look: the Frostyard and Frostyard light themes, set in Inter. |
+| `frostui` | The shell (top bar with a command palette, rail, console and status bar), a serial job queue, a command table behind keys, menus and the palette, dialogs, cards, rows, charts, the desktop's icons (with an embedded set), and frostyard's look: the Frostyard and Frostyard light themes, set in Inter. |
 | `frostuitest` | A stand-in for the UI thread, so tests run what workers post without a window. |
-
-The repository also holds [`workspaceui`](docs/design/workspaceui.md), a
-module of its own (`github.com/frostyard/frostui/workspaceui`) for apps on
-[NSGo](https://github.com/nsgo-dev/nsgo): the Frostyard themes as an NSGo
-theme set in Inter, a shell with a navigation sidebar and side panels, a
-file explorer, a conversation view and a notice. It shares no code with
-`frostui` and does not require MyGo.
 
 `suite/` holds the [Wails kit](docs/design/suite.md) and its
 [web package](suite/web/README.md), which supplies the shared look,
@@ -85,15 +79,15 @@ Use `Icon("cpu")` for a processor glyph. The [embedded icon set](docs/design/fro
 provides `cpu` and `cpu-symbolic` when neither the app nor the desktop theme does.
 
 The kits target Linux desktops and browsers ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)).
-The root and legacy Go kits build without CGO for Linux on amd64 and arm64,
+The root Go kit builds without CGO for Linux on amd64 and arm64,
 and for js/wasm. Native Windows and macOS builds are no longer supported.
-The freedesktop parts (app ID, icon theme, launching desktop apps, whether
-a panel hosts the tray icon) work on Linux and fall back elsewhere.
+The freedesktop parts (app ID, icon theme, launching desktop apps) work on
+Linux and fall back elsewhere.
 
 ## Requirements
 
 - Go 1.27.
-- At run time, what MyGo 1.0 needs on Linux: GTK 4.14 or later and Pango. Vulkan is optional (without it MyGo draws on the CPU). A tray icon needs no extra library: MyGo serves it on the session bus.
+- At run time, what MyGo 1.0 needs on Linux: GTK 4.14 or later and Pango. Vulkan is optional (without it MyGo draws on the CPU).
 - For the tests: Pango and cairo, and no display.
 
 ## Install
@@ -137,18 +131,7 @@ func main() {
 }
 ```
 
-[examples/commandcenter](examples/commandcenter) adds the palette, the console, the job queue and the status bar: `go run ./examples/commandcenter`. [examples/threepane](examples/threepane) is a window of panes with no rail: `go run ./examples/threepane`. [examples/sourcelist](examples/sourcelist) shows a source list, a command table, a lazy palette source and a settings dialog: `go run ./examples/sourcelist`.
-
-The source-list example also has **Open Example Link** in its main menu
-and command palette, with no new key binding. Its
-[command and helper](examples/sourcelist/demo.go) call
-[`Opener.OpenURL`](docs/design/frostui.md#opener) for `https://example.org`
-on a worker. The UI thread shows pending status and disables duplicate
-opens until it applies the worker's posted result. The result stays
-visible, with the URL and any launch error; no status appears before
-invocation.
-See the [source-list design and test coverage](docs/design/frostui.md#source-list)
-for the rendering and headless checks.
+[examples/commandcenter](examples/commandcenter) adds the palette, the console, the job queue and the status bar: `go run ./examples/commandcenter`.
 
 ## Develop
 

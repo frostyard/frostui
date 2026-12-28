@@ -76,7 +76,7 @@ func ToneFill(t *ui.Theme, tone Tone) s.Color { return ColorsOf(t).Fill(tone) }
 // whenever the desktop's preferences change, for as long as the calling
 // component lives. A Frostyard theme the app set itself is kept, given the
 // kit's high-contrast values when the desktop asks for them. Call it once,
-// at the top of the root view; Shell.View and PaneShell.View do. A second
+// at the top of the root view; Shell.View does. A second
 // call changes nothing. The first call registers the kit's font.
 func Adapt() *ui.Theme {
 	c := ui.Current()

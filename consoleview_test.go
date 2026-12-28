@@ -246,3 +246,50 @@ func TestConsoleControlsAllShowAndTakeClicks(t *testing.T) {
 		})
 	}
 }
+
+func TestConsoleViewTakesATitleAndItsLevels(t *testing.T) {
+	v := ConsoleView{Title: "Activity", Subtitle: "what the service did", EmptyNote: "No activity yet."}
+	v.Offered = 1<<LevelInfo | 1<<LevelWarn | 1<<LevelError | 1<<LevelDebug
+	con := NewConsole(16)
+	tt := ui.NewTester(func() { v.View(con) }, 1000, 300)
+	tt.Frame()
+	if !tt.HasText("Activity") || !tt.HasText("No activity yet.") || tt.HasText("Console") {
+		t.Errorf("%q", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleRegion, "Activity"); !ok {
+		t.Error("the region is not named by the title")
+	}
+	for _, name := range []string{"Info", "Warn", "Error", "Debug"} {
+		if !tt.HasText(name) {
+			t.Errorf("no %s toggle in %q", name, tt.Texts())
+		}
+	}
+	for _, name := range []string{"Output", "Command", "Dry run"} {
+		if tt.HasText(name) {
+			t.Errorf("%s is offered: %q", name, tt.Texts())
+		}
+	}
+	if _, ok := tt.Find("Close Activity"); !ok {
+		t.Error("no Close Activity button")
+	}
+	con.Add(LevelCommand, "x", "a line of a level not offered")
+	con.Add(LevelInfo, "x", "a line of a level offered")
+	tt.Frame()
+	if tt.HasText("a line of a level not offered") || !tt.HasText("a line of a level offered") {
+		t.Errorf("%q", tt.Texts())
+	}
+}
+
+func TestConsoleViewDefaultsAreUnchanged(t *testing.T) {
+	var v ConsoleView
+	tt := ui.NewTester(func() { v.View(NewConsole(16)) }, 1000, 300)
+	tt.Frame()
+	for _, want := range []string{"Console", "every command the app runs, as it runs", "Commands and their output show here as they run.", "Output", "Command", "Dry run"} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
+	}
+	if _, ok := tt.Find("Close the console"); !ok {
+		t.Error("no Close the console button")
+	}
+}
