@@ -27,7 +27,9 @@ WorkspaceUI, the kit for NSGo apps, is removed, and its tags stay
 
 The MyGo shell gives the search field room before spacing it in the top
 bar. Disclosure cards show keyboard focus inside their header, and the
-rail's running-job card wraps progress messages.
+rail's running-job card wraps progress messages to four lines; activating
+the message opens the full status in a dialog whose text shows a focus ring
+when reached by Tab and scrolls with the keyboard.
 
 `suite/` holds the [Wails kit](docs/design/suite.md) and its
 [web package](suite/web/README.md), which supplies the shared look,

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-30",
+  "scope": "pipeline.go (JobCard full-status dialog)",
+  "correction": "Inset the focus ring on the full JobCard status text so the dialog body ScrollView does not clip it. Guard the painted edge after Tab, not just whether the text has focus.",
+  "evidence": "frostyard/frostui fix/jobcard-long-status, blocking review of 5805563: the status text took focus but showed no indicator until its ring was inset.",
+  "promoted_to": "pipeline_test.go (TestJobCardLongStatusKeepsRailPagesReachable)"
+}

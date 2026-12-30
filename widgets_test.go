@@ -201,5 +201,17 @@ func TestJobCardWrapsProgress(t *testing.T) {
 		if didNotWrap || wrapped.X+wrapped.W > card.X+card.W || wrapped.Y+wrapped.H > card.Y+card.H {
 			t.Errorf("text scale %v: progress at %+v does not wrap inside card %+v (short line height %v)", scale, wrapped, card, single.H)
 		}
+		if runtime.GOOS != "js" {
+			// In the native renderer this message takes two lines at 100%
+			// and four at 200%; fewer means its end is cut off.
+			lines := 2
+			if scale == 2 {
+				lines = 4
+			}
+			delta := wrapped.H - float32(lines)*single.H
+			if delta < -1 || delta > 1 {
+				t.Errorf("text scale %v: ordinary progress is %v high, want its full %d lines of %v", scale, wrapped.H, lines, single.H)
+			}
+		}
 	}
 }

@@ -252,7 +252,10 @@ of its own.
   `Gauge`, `ToggleTile`, `Pipeline` (stages of steps with
   states; its list is named "Pipeline", and an app chains `Label` to name
   its run), `JobCard` (the rail's running job with a Stop button and
-  wrapping progress text) and `StateOf` (a job's state as a step's).
+  progress text that wraps to four lines; activating the text opens the full
+  status in a dialog whose text takes Tab focus, shows an inset focus ring
+  inside the scroll view and scrolls with the keyboard) and `StateOf` (a job's
+  state as a step's).
 
 #### Icon-only button labels
 
