@@ -167,9 +167,12 @@ func stepWord(s StepState) string {
 }
 
 // JobCard is the rail's card for the running job: its title, the batch's
-// progress and "Job 2 of 5". It shows nothing while the queue is idle, and
-// follows the queue by itself.
+// progress and "Job 2 of 5". The status wraps to at most four lines;
+// activating it opens the full text in a scrollable dialog. It shows nothing
+// while the queue is idle, and follows the queue by itself.
 func JobCard(q *Jobs) {
+	var info Info
+	info.View()
 	type shown struct {
 		id       int
 		stopping bool
@@ -197,7 +200,7 @@ func JobCard(q *Jobs) {
 				}
 			})
 			ui.ProgressBar(q.BatchFraction).Label("Progress")
-			Caption(func() string {
+			status := func() string {
 				if q.Stopping() {
 					return "Finishing; the queued jobs were dropped"
 				}
@@ -206,7 +209,18 @@ func JobCard(q *Jobs) {
 				}
 				done, total := q.Batch()
 				return sprintf("Job %d of %d", done+1, total)
-			}).Style(style.Wrap(true))
+			}
+			ui.ButtonBase().Style(style.Width(style.Fill), style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(false), style.Cursor(style.CursorPointer)).
+				Label(status).Tooltip("Open the full job status").HasPopup(ui.PopupDialog).Expanded(info.Showing).
+				OnClick(func() {
+					text := status()
+					info.Show(cur.Title+" status", func() {
+						Body(text).Style(style.Wrap(true)).Selectable()
+					})
+				}).
+				Children(func() {
+					Caption(status).Style(style.Wrap(true), style.MaxLines(4))
+				})
 		})
 	})
 }
