@@ -192,8 +192,9 @@ its skills there (core ADR-0026); start a repo-local one from
   A state style (`s.Hover`, `s.Pressed`, `s.Focused`, `s.Disabled`) takes
   only constants: MyGo panics on a function or signal there. Take MyGo's
   own behavior and look where it has them, and keep a custom layer only
-  for keyboard use, screen readers or the 7:1 high-contrast floor. Never
-  load a UI library in an `init` function or a package-level variable.
+  for keyboard use, screen readers or the 7:1 high-contrast floor. Inset
+  MyGo's focus ring on a disclosure header so the card does not clip it.
+  Never load a UI library in an `init` function or a package-level variable.
   After a MyGo bump, read its source in `GOMODCACHE` (signals and their
   equality, `Dynamic`, `Window.Update`, the Tester's hit test) before
   merging.

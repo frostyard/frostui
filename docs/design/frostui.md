@@ -64,8 +64,8 @@ messages, not the footer.
 
 In a narrow window the brand and the bar's trailing controls (`Actions`,
 the console's button, the main menu) keep their size, and the palette field
-gives way: from 380 DIPs down to 180, then to its compact button
-([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), see
+gives way: at standard text size, from 380 DIPs down to 180, then to its
+compact button ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md), see
 [narrow bars](#narrow-bars)).
 
 The shell binds Ctrl K (palette) and, with a console, Ctrl J (console), and
@@ -86,15 +86,17 @@ overview, an accounts page of `CommandRow`s and a settings page of
 The brand and the trailing controls (`Actions`, the console's button, the
 main menu) never shrink; the palette field gives way. The end of the bar belongs to the window
 ([ADR-0009](../adr/0009-the-top-bars-end-belongs-to-the-window.md)). The
-field shrinks from 380 DIPs down to 180; with less room it is drawn
-compact, an icon button with the field's name ("Search or run a command"),
-its tooltip ("Command palette (Ctrl K)") and its key for assistive
+field takes its width before the two spacers share the remaining room. At
+standard text size it shrinks from 380 DIPs down to 180; both limits can
+increase at larger text sizes. With less room it is drawn compact, an icon
+button with the field's name ("Search or run a command"), its tooltip ("Command palette (Ctrl K)") and its key for assistive
 technology. A click opens the palette, as Ctrl K does.
 
 The bar follows the widths of the brand and the trailing controls as
 tracked sizes, so it lays out again only when one changes.
 `TestShellBarEndStaysInTheWindow` (`barend_test.go`) keeps the controls
-inside the window, apart, and working.
+inside the window, apart, and working. `TestShellPaletteUsesAvailableRoom`
+checks that the full label fits at 1280 DIPs at standard and 200% text.
 
 ### Action toast
 
@@ -241,16 +243,16 @@ of its own.
   for dense rows), `VersionChange` ("1.2 → 1.3"), `CommandRow` (icon tile,
   title with an optional "admin" pill, the command line in monospace, a
   132 DIP status cell and a 72 DIP action cell), `StepTile`, `SwitchRow`
-  (returns its switch), `DisclosureCard` (opens in the frame of the click)
-  and `TileGrid`.
+  (returns its switch), `DisclosureCard` (opens in the frame of activation;
+  its keyboard focus ring is inside the header) and `TileGrid`.
 - `wizard.go`, `toasts.go`: `Hero`, `StepDots` (a progress for screen
   readers, "2 / 5") and `TopToasts` (at the top of the window, each with a
   close button named by the app).
 - `viz.go`, `pipeline.go`: `LiveChart` (0–100 series, smoothed), `Legend`,
   `Gauge`, `ToggleTile`, `Pipeline` (stages of steps with
   states; its list is named "Pipeline", and an app chains `Label` to name
-  its run), `JobCard` (the rail's running job with a Stop button) and
-  `StateOf` (a job's state as a step's).
+  its run), `JobCard` (the rail's running job with a Stop button and
+  wrapping progress text) and `StateOf` (a job's state as a step's).
 
 #### Icon-only button labels
 

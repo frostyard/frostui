@@ -2,6 +2,7 @@ package frostui
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -167,6 +168,38 @@ func TestPipelineTakesTheCallersName(t *testing.T) {
 	for _, name := range []string{"Pipeline", "Sync run"} {
 		if _, ok := tt.AccessByRole(ui.RoleList, name); !ok {
 			t.Errorf("no list named %q", name)
+		}
+	}
+}
+
+func TestJobCardWrapsProgress(t *testing.T) {
+	q := NewJobs(func(func()) {}, nil)
+	const title = "Checking for updates"
+	const message = "Preparing to check whether updates are available…"
+	q.Enqueue(&Job{Title: title})
+	tt := ui.NewTester(func() {
+		Adapt()
+		ui.Column().Style(style.Width(RailWidth-2*SpaceL), style.Align(style.Stretch)).Children(func() {
+			JobCard(q)
+		})
+	}, RailWidth, 280)
+	t.Cleanup(tt.Close)
+	for _, scale := range []float32{1, 2} {
+		tt.SetPreferences(ui.Preferences{TextScale: scale})
+		q.Current().Status = "Working now"
+		q.changed()
+		tt.Frame()
+		single := rect(t, tt, "Working now")
+		q.Current().Status = message
+		q.changed()
+		tt.Frame()
+		wrapped := rect(t, tt, message)
+		card := rect(t, tt, title)
+		// MyGo's js/wasm text stub under Node has no canvas and never
+		// wraps. The native Tester exercises line layout as well as bounds.
+		didNotWrap := runtime.GOOS != "js" && wrapped.H <= single.H
+		if didNotWrap || wrapped.X+wrapped.W > card.X+card.W || wrapped.Y+wrapped.H > card.Y+card.H {
+			t.Errorf("text scale %v: progress at %+v does not wrap inside card %+v (short line height %v)", scale, wrapped, card, single.H)
 		}
 	}
 }
