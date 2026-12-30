@@ -81,10 +81,24 @@ func TestJobCardLongStatusKeepsRailPagesReachable(t *testing.T) {
 	if !tt.Focused("Close") {
 		t.Error("the reopened full status did not start with Close focused")
 	}
+	idle := tt.Image()
 	tt.Key(0, ui.KeyTab)
 	keyboardBefore, ok := tt.AccessByRole(ui.RoleText, status)
 	if !ok || !keyboardBefore.Focused {
-		t.Errorf("Tab did not focus the full status text: found %v, %+v", ok, keyboardBefore)
+		t.Fatalf("Tab did not focus the full status text: found %v, %+v", ok, keyboardBefore)
+	}
+	// Check the painted edge inside the viewport, not just the focus state:
+	// the dialog's ScrollView clips a ring that is outside the text box.
+	focused := tt.Image()
+	r := keyboardBefore.Bounds
+	y := r.Y + r.H/2
+	best := 0.0
+	for x := r.X; x < r.X+5; x++ {
+		base := pixelAt(idle, x, y)
+		best = max(best, contrast(pixelAt(focused, x, y), base, base))
+	}
+	if best < 3 {
+		t.Errorf("focused status edge contrast = %.2f:1, want at least 3:1", best)
 	}
 	tt.Key(0, ui.KeyEnd)
 	keyboardAfter, ok := tt.AccessByRole(ui.RoleText, status)

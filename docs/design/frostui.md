@@ -253,8 +253,9 @@ of its own.
   states; its list is named "Pipeline", and an app chains `Label` to name
   its run), `JobCard` (the rail's running job with a Stop button and
   progress text that wraps to four lines; activating the text opens the full
-  status in a dialog whose text takes Tab focus and scrolls with the keyboard)
-  and `StateOf` (a job's state as a step's).
+  status in a dialog whose text takes Tab focus, shows an inset focus ring
+  inside the scroll view and scrolls with the keyboard) and `StateOf` (a job's
+  state as a step's).
 
 #### Icon-only button labels
 

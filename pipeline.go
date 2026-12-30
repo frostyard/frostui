@@ -216,8 +216,9 @@ func JobCard(q *Jobs) {
 				OnClick(func() {
 					text := status()
 					info.Show(cur.Title+" status", func() {
-						// Tab reaches the text, so the scroll keys find its surrounding view.
-						Body(text).Style(style.Wrap(true)).Selectable().Focusable()
+						// Tab reaches the text for scrolling. Inset its ring so the
+						// surrounding ScrollView does not clip it.
+						Body(text).Style(style.Wrap(true)).Selectable().Focusable().FocusRingOffset(-2)
 					})
 				}).
 				Children(func() {
