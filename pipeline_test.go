@@ -77,6 +77,23 @@ func TestJobCardLongStatusKeepsRailPagesReachable(t *testing.T) {
 	if dialog, ok := tt.AccessByRole(ui.RoleDialog, title+" status"); !ok {
 		t.Errorf("Enter did not open the full status dialog: %+v", dialog)
 	}
+	// Tab from Close reaches the text; End alone scrolls it to the end.
+	if !tt.Focused("Close") {
+		t.Error("the reopened full status did not start with Close focused")
+	}
+	tt.Key(0, ui.KeyTab)
+	keyboardBefore, ok := tt.AccessByRole(ui.RoleText, status)
+	if !ok || !keyboardBefore.Focused {
+		t.Errorf("Tab did not focus the full status text: found %v, %+v", ok, keyboardBefore)
+	}
+	tt.Key(0, ui.KeyEnd)
+	keyboardAfter, ok := tt.AccessByRole(ui.RoleText, status)
+	if !ok || keyboardAfter.UnclippedBounds.Y >= keyboardBefore.UnclippedBounds.Y {
+		t.Errorf("End did not scroll the full status: before %+v, after %+v", keyboardBefore, keyboardAfter)
+	}
+	if keyboardAfter.UnclippedBounds.Y+keyboardAfter.UnclippedBounds.H > keyboardAfter.Bounds.Y+keyboardAfter.Bounds.H+1 {
+		t.Errorf("the end of the status is still below the dialog after End: %+v", keyboardAfter)
+	}
 	tt.Key(0, ui.KeyEscape)
 
 	if err := tt.Click("Page 01"); err != nil {

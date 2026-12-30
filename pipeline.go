@@ -168,8 +168,9 @@ func stepWord(s StepState) string {
 
 // JobCard is the rail's card for the running job: its title, the batch's
 // progress and "Job 2 of 5". The status wraps to at most four lines;
-// activating it opens the full text in a scrollable dialog. It shows nothing
-// while the queue is idle, and follows the queue by itself.
+// activating it opens the full text in a dialog whose focusable text scrolls
+// with the keyboard. It shows nothing while the queue is idle, and follows
+// the queue by itself.
 func JobCard(q *Jobs) {
 	var info Info
 	info.View()
@@ -215,7 +216,8 @@ func JobCard(q *Jobs) {
 				OnClick(func() {
 					text := status()
 					info.Show(cur.Title+" status", func() {
-						Body(text).Style(style.Wrap(true)).Selectable()
+						// Tab reaches the text, so the scroll keys find its surrounding view.
+						Body(text).Style(style.Wrap(true)).Selectable().Focusable()
 					})
 				}).
 				Children(func() {

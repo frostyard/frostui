@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-30",
+  "scope": "pipeline.go (JobCard full-status dialog)",
+  "correction": "Make the full JobCard status text focusable so Tab leaves Close for the text and MyGo's keyboard scroll keys reach its surrounding ScrollView; guard Tab and End reaching the end without pointer scrolling.",
+  "evidence": "frostyard/frostui fix/jobcard-long-status, review of ac359c7: at 1040x640 and 150% text, Close kept focus and Down, PageDown and End did not scroll the full status.",
+  "promoted_to": "pipeline_test.go (TestJobCardLongStatusKeepsRailPagesReachable)"
+}
