@@ -59,11 +59,52 @@ func TestShellStatusBarIsReadableWithoutLiveAnnouncements(t *testing.T) {
 	if bar, ok := tt.AccessByRole(ui.RoleProgress, "Installing"); !ok || bar.Now != 0.5 {
 		t.Errorf("updated progress is not readable: found %v, value %v", ok, bar.Now)
 	}
-	if err := tt.Focus("Open Updates"); err != nil {
+	if err := tt.Focus("Updates"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyEnter)
 	if opened != 1 {
 		t.Errorf("keyboard activated the status control %d times, want 1", opened)
+	}
+}
+
+func TestShellStatusButtonsExposeChangingTextAndProgress(t *testing.T) {
+	var s Shell
+	job := ui.NewSignal("Downloading")
+	progress := ui.NewSignal(0.25)
+	updates := ui.NewSignal("2 updates")
+	tt := ui.NewTester(func() {
+		s.View(Frame{
+			Status: func() []StatusItem {
+				return []StatusItem{
+					{Text: job.Get(), Tooltip: "Open job details", Progress: progress.Get(), OnClick: func() {}},
+					{Text: updates.Get(), Tooltip: "Available updates", Progress: -1, Menu: func(m *ui.Menu) { m.Item("Show updates") }},
+				}
+			},
+		})
+	}, 1000, 800)
+	t.Cleanup(tt.Close)
+	tt.UseScreenReader()
+	read := func(role ui.AccessRole, text, description string) {
+		t.Helper()
+		if a, ok := tt.AccessByRole(role, text); !ok || !a.Focusable || a.Description != description {
+			t.Errorf("want focusable %q with description %q; found %v, focusable %v, description %q", text, description, ok, a.Focusable, a.Description)
+		}
+	}
+	tt.Frame()
+	read(ui.RoleButton, "Downloading", "Open job details\n25% complete")
+	read(ui.RoleMenuButton, "2 updates", "Available updates")
+
+	job.Set("Installing")
+	progress.Set(0.5)
+	updates.Set("1 update")
+	tt.Frame()
+	read(ui.RoleButton, "Installing", "Open job details\n50% complete")
+	read(ui.RoleMenuButton, "1 update", "Available updates")
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Downloading"); ok {
+		t.Error("old job title is still readable")
+	}
+	if said := tt.Announcements(); len(said) > 0 {
+		t.Errorf("changing the status buttons announced %q", said)
 	}
 }
