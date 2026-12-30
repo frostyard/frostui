@@ -1,6 +1,8 @@
 package frostui
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -167,7 +169,8 @@ func stepWord(s StepState) string {
 }
 
 // JobCard is the rail's card for the running job: its title, the batch's
-// progress and "Job 2 of 5". The status wraps to at most four lines;
+// progress and "Job 2 of 5". A title that does not fit beside the icons
+// wraps to at most three lines on its own row. The status wraps to at most four lines;
 // activating it opens the full text in a dialog whose focusable text scrolls
 // with the keyboard. It shows nothing while the queue is idle, and follows
 // the queue by itself.
@@ -188,18 +191,8 @@ func JobCard(q *Jobs) {
 		if k.id == 0 || cur == nil {
 			return
 		}
-		ui.Column().Style(style.Gap(6), style.Padding(10, 12), style.Radius(RadiusChip), style.Background(style.Palette.Accent.Alpha(0.10)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.35)), style.Align(style.Stretch)).Role(ui.RoleStatus).Label(cur.Title).Children(func() {
-			ui.Row().Style(style.Gap(SpaceS), style.Align(style.Center)).Children(func() {
-				ui.Spinner().Label("Working")
-				ui.Text(cur.Title).Style(textSize(12.5), style.FontWeight(style.Bold), style.SingleLine(true), style.Grow(1))
-				stop := "Stop: drop the queued jobs and cancel this one"
-				if cur.Unstoppable {
-					stop = "Stop: drop the queued jobs; this one cannot be stopped and finishes first"
-				}
-				if !k.stopping {
-					IconButton("process-stop", stop).OnClick(q.CancelAll)
-				}
-			})
+		ui.Column().Style(style.Gap(jobCardGap), style.Padding(10, 12), style.Radius(RadiusChip), style.Background(style.Palette.Accent.Alpha(0.10)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.35)), style.Align(style.Stretch)).Role(ui.RoleStatus).Label(cur.Title).Children(func() {
+			jobCardHeader(cur, k.stopping, q.CancelAll)
 			ui.ProgressBar(q.BatchFraction).Label("Progress")
 			status := func() string {
 				if q.Stopping() {
@@ -226,4 +219,68 @@ func JobCard(q *Jobs) {
 				})
 		})
 	})
+}
+
+const jobCardGap = 6
+
+// jobCardHeader uses a single set of elements in either arrangement. The
+// Placer chooses from their intrinsic sizes and the header's assigned
+// width during layout, not from a title that was cut in a previous frame.
+func jobCardHeader(job *Job, stopping bool, cancel func()) {
+	h := &jobHeader{ctx: ui.Current(), multiline: strings.ContainsAny(job.Title, "\r\n")}
+	ui.Box().Style(style.Width(style.Fill)).Placer(h).Children(func() {
+		h.spinner = ui.Spinner().Label("Working")
+		h.title = ui.Text(job.Title).Style(textSize(12.5), style.FontWeight(style.Bold), style.Wrap(true), style.MaxLines(3))
+		if !stopping {
+			stop := "Stop: drop the queued jobs and cancel this one"
+			if job.Unstoppable {
+				stop = "Stop: drop the queued jobs; this one cannot be stopped and finishes first"
+			}
+			h.stop = IconButton("process-stop", stop).OnClick(cancel)
+		}
+	})
+}
+
+type jobHeader struct {
+	ctx                  *ui.Context
+	spinner, title, stop ui.Element
+	multiline            bool
+	height               float32
+}
+
+// The header fills the card horizontally and reports its height back to
+// MyGo, which remeasures it in this frame if Place changed that height.
+func (h *jobHeader) ContentSize() (float32, float32) { return 0, h.height }
+
+func (h *jobHeader) Place(width, _ float32) {
+	const unbounded = 1e30
+	spinW, spinH := h.spinner.MeasureWithin(unbounded, unbounded)
+	stopW, stopH := h.stop.MeasureWithin(unbounded, unbounded)
+	titleX := spinW + SpaceS
+	titleW := width - titleX
+	if stopW > 0 {
+		titleW -= stopW + SpaceS
+	}
+	wantW, titleH := h.title.MeasureWithin(unbounded, unbounded)
+	iconH := max(spinH, stopH)
+	rowH := max(iconH, titleH)
+	titleY := (rowH - titleH) / 2
+	if h.multiline || wantW > titleW {
+		titleX, titleW = 0, width
+		_, titleH = h.title.MeasureWithin(width, unbounded)
+		rowH = iconH
+		titleY = rowH + jobCardGap
+	}
+	h.height = max(rowH, titleY+titleH)
+
+	rtl := h.ctx.Direction() == ui.RightToLeft
+	place := func(el ui.Element, x, y, w, height float32) {
+		if rtl {
+			x = width - x - w
+		}
+		el.Place(x, y, w, height)
+	}
+	place(h.spinner, 0, (rowH-spinH)/2, spinW, spinH)
+	place(h.title, titleX, titleY, titleW, titleH)
+	place(h.stop, width-stopW, (rowH-stopH)/2, stopW, stopH)
 }

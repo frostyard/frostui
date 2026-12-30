@@ -194,7 +194,9 @@ its skills there (core ADR-0026); start a repo-local one from
   own behavior and look where it has them, and keep a custom layer only
   for keyboard use, screen readers or the 7:1 high-contrast floor. Inset
   MyGo's focus ring on disclosure headers and the full `JobCard` status text
-  so the card or dialog scroll view does not clip it.
+  so the card or dialog scroll view does not clip it. Fit `JobCard` titles
+  within the existing rail width, using the current text size in the same
+  layout frame rather than reacting to a title cut in a previous frame.
   Never load a UI library in an `init` function or a package-level variable.
   After a MyGo bump, read its source in `GOMODCACHE` (signals and their
   equality, `Dynamic`, `Window.Update`, the Tester's hit test) before

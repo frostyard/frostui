@@ -251,11 +251,15 @@ of its own.
 - `viz.go`, `pipeline.go`: `LiveChart` (0–100 series, smoothed), `Legend`,
   `Gauge`, `ToggleTile`, `Pipeline` (stages of steps with
   states; its list is named "Pipeline", and an app chains `Label` to name
-  its run), `JobCard` (the rail's running job with a Stop button and
-  progress text that wraps to four lines; activating the text opens the full
-  status in a dialog whose text takes Tab focus, shows an inset focus ring
-  inside the scroll view and scrolls with the keyboard) and `StateOf` (a job's
-  state as a step's).
+  its run), `JobCard` (the rail's running job with a Stop button) and
+  `StateOf` (a job's state as a step's). The job title stays beside the icons
+  when it fits; otherwise it wraps in a full-width row below them and cuts
+  after three lines. The card keeps the full title as its accessible name.
+  The fit is measured during layout at the current text size, without
+  widening the rail or replacing the Stop button. Status text wraps to four
+  lines; activating it opens the full status in a dialog whose text takes Tab
+  focus, shows an inset focus ring inside the scroll view and scrolls with the
+  keyboard.
 
 #### Icon-only button labels
 
