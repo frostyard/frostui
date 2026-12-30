@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-30",
+  "scope": "shell.go (Shell status bar, clickable StatusItem)",
+  "correction": "Name a clickable footer item by its visible text and describe the tooltip and any shown progress. MyGo does not expose the text or progress bar inside a button, and the footer must stay readable without live announcements.",
+  "evidence": "frostyard/frostui fix/quiet-statusbar, cross-review of f34a059c: the tooltip replaced the button's visible label and the button hid its progress bar from the accessibility tree.",
+  "promoted_to": "shell_status_test.go (TestShellStatusButtonsExposeChangingTextAndProgress)"
+}

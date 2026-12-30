@@ -53,6 +53,14 @@ job's `JobCard`, a host card), `Content` (the selected page), `Commands`,
 rail's page, tracked; the app reads it to pick `Content` and calls
 `Shell.Select` to navigate. `Nav`, `Commands`, `Status` and `StatusEnd` are
 functions, read where they are drawn, so a count changes in place.
+The footer is exposed as a non-live group named "Status bar". Screen
+readers can read its current text and reach its controls without hearing
+the whole footer on each change. A clickable `StatusItem` is named by
+its visible text (or its tooltip if there is no text); its description
+includes the tooltip and the percentage when a progress bar is shown.
+Orca’s **Present status bar** command no longer reads the footer. Apps
+should announce meaningful outcomes through their existing result
+messages, not the footer.
 
 In a narrow window the brand and the bar's trailing controls (`Actions`,
 the console's button, the main menu) keep their size, and the palette field

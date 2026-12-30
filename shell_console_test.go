@@ -53,11 +53,15 @@ func shellConsoleTester(s *Shell, menu bool) *ui.Tester {
 // button, the status bar's console item and Ctrl J each open and close
 // the console of the command center.
 func TestShellConsoleControlsFlipTheConsole(t *testing.T) {
-	for _, name := range []string{"Console (Ctrl J)", "Show or hide the console (Ctrl J)"} {
+	for _, button := range []struct{ name, description string }{
+		{"Console (Ctrl J)", "Console (Ctrl J)"},
+		{"Console", "Show or hide the console (Ctrl J)"},
+	} {
+		name := button.name
 		var s Shell
 		tt := shellConsoleTester(&s, false)
-		if a, ok := tt.AccessByRole(ui.RoleButton, name); !ok {
-			t.Fatalf("no button %q: %+v", name, a)
+		if a, ok := tt.AccessByRole(ui.RoleButton, name); !ok || a.Description != button.description {
+			t.Fatalf("want button %q with description %q; found %v, description %q", name, button.description, ok, a.Description)
 		}
 		for _, want := range []bool{true, false, true} {
 			if err := tt.Click(name); err != nil {

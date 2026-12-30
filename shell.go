@@ -1,6 +1,8 @@
 package frostui
 
 import (
+	"fmt"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -28,7 +30,7 @@ type NavSection struct {
 type StatusItem struct {
 	Icon, Text string
 	Tone       Tone
-	// Tooltip explains the item; it also names it for screen readers.
+	// Tooltip describes the item. It names a button only if Text is empty.
 	Tooltip string
 	// OnClick makes the item a button.
 	OnClick func()
@@ -303,7 +305,7 @@ func (s *Shell) statusBar(f Frame) {
 			}
 		})
 	}
-	ui.Row().Style(style.Height(28), style.Padding(0, SpaceM), style.Gap(SpaceL), style.Align(style.Center), style.Background(themed(Chrome))).Role(ui.RoleStatus).Children(func() {
+	ui.Row().Style(style.Height(28), style.Padding(0, SpaceM), style.Gap(SpaceL), style.Align(style.Center), style.Background(themed(Chrome))).Role(ui.RoleGroup).Label("Status bar").Children(func() {
 		items(f.Status)
 		ui.Spacer()
 		items(f.StatusEnd)
@@ -322,10 +324,11 @@ func statusItem(it StatusItem) {
 		color = themed(func(t *ui.Theme) style.Color { return ToneColor(t, it.Tone) })
 	}
 	clickable := it.OnClick != nil || it.Menu != nil
+	showProgress := it.Progress > 0 && it.Progress <= 1
 	var row ui.Element
 	if clickable {
 		label := it.Text
-		if it.Tooltip != "" {
+		if label == "" {
 			label = it.Tooltip
 		}
 		row = ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Cursor(style.CursorPointer), style.Hover(style.Background(style.Palette.SurfaceHover))).Label(label)
@@ -333,6 +336,11 @@ func statusItem(it StatusItem) {
 			row.Menu(it.Menu)
 		} else {
 			row.OnClick(it.OnClick)
+		}
+		if showProgress {
+			// MyGo makes a button's children presentational. Describe the
+			// current progress on the button itself, alongside its tooltip.
+			row.Description(fmt.Sprintf("%.0f%% complete", 100*it.Progress))
 		}
 	} else {
 		row = ui.Row()
@@ -352,7 +360,7 @@ func statusItem(it StatusItem) {
 		if !clickable || it.Tone != Neutral {
 			text.Style(style.TextColor(color))
 		}
-		if it.Progress >= 0 && it.Progress <= 1 && it.Progress != 0 {
+		if showProgress {
 			ui.ProgressBar(it.Progress).Style(style.Width(90)).Label(it.Text)
 		}
 	})

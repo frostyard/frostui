@@ -517,7 +517,7 @@ func TestShellShowsRailStatusAndConsole(t *testing.T) {
 	if !clicked {
 		t.Error("status item click did not run")
 	}
-	if err := tt.Click("Show or hide the console (Ctrl J)"); err != nil {
+	if err := tt.Click("Console"); err != nil {
 		t.Fatal(err)
 	}
 	if !s.Console.IsOpen() || !tt.HasText("$ brew outdated --json=v2") {
