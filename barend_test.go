@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -114,5 +115,42 @@ func barEndWorks(t *testing.T, tt *ui.Tester, w int, p *Palette, console *Consol
 	}
 	if !console.IsOpen() {
 		t.Errorf("window %v: the button did not open the console", w)
+	}
+}
+
+func TestShellPaletteUsesAvailableRoom(t *testing.T) {
+	var shell Shell
+	shell.Brand.Name = "Example"
+	const width = 1280
+	tt := ui.NewTester(func() {
+		shell.View(Frame{
+			Actions:     func() { IconButton("view-refresh", "App item") },
+			Menu:        func(m *ui.Menu) { m.Item("About") },
+			ConsoleData: NewConsole(16),
+			Content:     func() { Muted(paletteLabel).Style(style.AlignSelf(style.Start)).Label("Unconstrained label") },
+		})
+	}, width, 600)
+	t.Cleanup(tt.Close)
+	controls := ui.TitleBar{Height: TopBarHeight, Right: 120}
+	tt.SetTitleBar(controls)
+	for _, tc := range []struct {
+		name  string
+		scale float32
+	}{{name: "default", scale: 1}, {name: "large text", scale: 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt.SetPreferences(ui.Preferences{TextScale: tc.scale})
+			tt.Frame()
+			barEndClear(t, tt, width, controls, "Example", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
+			barApart(t, tt, width, "Example", paletteLabel, "App item", "Console (Ctrl J)", "Main menu")
+			field := rect(t, tt, paletteLabel)
+			label := rect(t, tt, "Unconstrained label")
+			ctrl := rect(t, tt, "Ctrl")
+			// The label needs room before the shortcut, in addition to the
+			// leading inset, search icon, two gaps and Ctrl key padding.
+			room := ctrl.X - field.X - (10 + 16*tc.scale + 2*SpaceS + 6)
+			if room < label.W {
+				t.Errorf("palette label has %.1f DIPs before the shortcut, needs %.1f", room, label.W)
+			}
+		})
 	}
 }

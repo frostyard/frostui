@@ -25,6 +25,10 @@ WorkspaceUI, the kit for NSGo apps, is removed, and its tags stay
 | `frostui` | The shell (top bar with a command palette, rail, console and status bar), a serial job queue, a command table behind keys, menus and the palette, dialogs, cards, rows, charts, the desktop's icons (with an embedded set), and frostyard's look: the Frostyard and Frostyard light themes, set in Inter. |
 | `frostuitest` | A stand-in for the UI thread, so tests run what workers post without a window. |
 
+The MyGo shell gives the search field room before spacing it in the top
+bar. Disclosure cards show keyboard focus inside their header, and the
+rail's running-job card wraps progress messages.
+
 `suite/` holds the [Wails kit](docs/design/suite.md) and its
 [web package](suite/web/README.md), which supplies the shared look,
 React controls and a browser desktop adapter. Its

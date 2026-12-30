@@ -206,7 +206,7 @@ func JobCard(q *Jobs) {
 				}
 				done, total := q.Batch()
 				return sprintf("Job %d of %d", done+1, total)
-			}).Style(style.SingleLine(true))
+			}).Style(style.Wrap(true))
 		})
 	})
 }

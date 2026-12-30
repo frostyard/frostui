@@ -223,8 +223,10 @@ func DisclosureCard(open *ui.Signal[bool], d Disclosure) ui.Element {
 		return c.Theme().Border
 	}
 	return ui.Column().Style(style.Radius(RadiusCard), style.BorderWidth(1), style.BorderColor(border), style.Align(style.Stretch), style.Overflow(style.Clip), panelFace()).Children(func() {
+		// The card clips the area outside the header, so ring it inside.
 		ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Padding(12, 16), style.Gap(SpaceM), style.Align(style.Center), style.Cursor(style.CursorPointer),
 			style.Hover(style.Background(style.Palette.SurfaceHover.Alpha(0.5)))).
+			FocusRingOffset(-3).
 			Label(d.Title).Description(d.Subtitle).Expanded(open).
 			OnClick(func() {
 				open.Set(!open.Peek())

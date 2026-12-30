@@ -205,10 +205,14 @@ func (s *Shell) topBar(f Frame) {
 	// The room left for the field, between the window controls, the
 	// brand and the trailing controls; under its least width, it is drawn
 	// compact.
-	compact := func() bool {
+	field := func() float32 {
 		b := tb.Get()
 		room := size.Get().Width - 2*SpaceL - b.Left - b.Right - (RailWidth - SpaceL) - 4*SpaceM - s.trailW.w()
-		return fieldWidth(room, paletteFieldWidth, paletteFieldLeast) == 0
+		// Keep the usual width, allowing more room for the label and keys
+		// at large text sizes. Below the minimum, use the icon button.
+		want := max(paletteFieldWidth, scaleText(c.Theme(), 240))
+		least := max(paletteFieldLeast, scaleText(c.Theme(), paletteFieldLeast))
+		return fieldWidth(room, want, least)
 	}
 	ui.Row().Style(style.Height(TopBarHeight), titleBarPadding(tb), style.Gap(SpaceM), style.Align(style.Center), style.Background(themed(Chrome))).DragWindow().Children(func() {
 		ui.Row().Style(style.Width(RailWidth-SpaceL), style.NoShrink(true), style.Gap(10), style.Align(style.Center)).Children(func() {
@@ -225,9 +229,9 @@ func (s *Shell) topBar(f Frame) {
 			})
 		})
 		ui.Spacer()
-		ui.Show(func() bool { return !compact() }, func() {
-			// Looks like a search field and opens the palette.
-			ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Grow(1), style.Basis(0), style.MaxWidth(paletteFieldWidth), style.MinWidth(paletteFieldLeast),
+		ui.Show(func() bool { return field() > 0 }, func() {
+			// Give the field its width before the spacers divide the rest.
+			ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Width(field), style.NoShrink(true),
 				style.Height(32), style.Padding(0, 10), style.Gap(SpaceS), style.Radius(RadiusChip), style.Align(style.Center),
 				style.Background(themeColor(func(k ThemeColors) style.Color { return k.Code })), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 				style.Hover(style.BorderColor(style.Palette.Accent)), style.Cursor(style.CursorPointer)).
