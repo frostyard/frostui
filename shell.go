@@ -303,7 +303,7 @@ func (s *Shell) statusBar(f Frame) {
 			}
 		})
 	}
-	ui.Row().Style(style.Height(28), style.Padding(0, SpaceM), style.Gap(SpaceL), style.Align(style.Center), style.Background(themed(Chrome))).Role(ui.RoleStatus).Children(func() {
+	ui.Row().Style(style.Height(28), style.Padding(0, SpaceM), style.Gap(SpaceL), style.Align(style.Center), style.Background(themed(Chrome))).Role(ui.RoleGroup).Label("Status bar").Children(func() {
 		items(f.Status)
 		ui.Spacer()
 		items(f.StatusEnd)
