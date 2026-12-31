@@ -138,6 +138,8 @@ func main() {
 ```
 
 [examples/commandcenter](examples/commandcenter) adds the palette, the console, the job queue and the status bar: `go run ./examples/commandcenter`.
+The running job's title stays beside the icons if it fits; otherwise it wraps
+on its own row without widening the rail.
 
 ## Develop
 
