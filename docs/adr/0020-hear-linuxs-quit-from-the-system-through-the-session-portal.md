@@ -1,6 +1,6 @@
 # 0020 — Hear Linux's quit from the system through the session portal
 
-- **Status:** Proposed
+- **Status:** Superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-07
 
 ## Context
@@ -8,7 +8,7 @@
 - **The suite asks before it quits.** A quit asks every window that may
   refuse and closes none until all have agreed. Each request carries its
   kind, and one kind is a quit from the system
-  ([design: the quit and close rules](../design/suite.md#desktop-integration)).
+  ([design: the quit and close rules](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration)).
   The wizard refuses while a step that cannot stop runs.
 - **Wails gives Linux no session-end source.** Wails v3.0.0 calls its
   `ShouldQuit` callback from the Linux app-destroy path. The callback carries
@@ -134,9 +134,9 @@ portal, and holds logout as far as the portal allows.
 
 ## References
 
-- Shapes: [design/suite.md](../design/suite.md#desktop-integration),
-  [specs/suite.md](../specs/suite.md#desktop) (in step P5-S6b2's PR),
-  [plans/suite.md](../plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1a, P5-S6b1b, P5-S6b2)
+- Shapes: [design/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration),
+  [specs/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/specs/suite.md#desktop) (in step P5-S6b2's PR),
+  [plans/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md#phase-5--linuxs-desktop-large) (P5-S6b1a, P5-S6b1b, P5-S6b2)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0012](0012-one-tray-component-with-a-close-to-tray-check-the-app-switches.md)
 - Portal interface: [org.freedesktop.portal.Inhibit](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)

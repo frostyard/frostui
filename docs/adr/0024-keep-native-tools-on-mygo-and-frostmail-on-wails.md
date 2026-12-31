@@ -1,6 +1,6 @@
 # 0024 — Keep native tools on MyGo and Frostmail on Wails
 
-- **Status:** Accepted; its retention of native Windows/macOS code, behavior and checks superseded by [0025](0025-target-linux-desktops-and-browsers.md)
+- **Status:** Accepted; native Windows/macOS rules superseded by [0025](0025-target-linux-desktops-and-browsers.md) and interim suite retention superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-24
 
 ## Context
@@ -87,5 +87,5 @@ is not approval to port any app.
 - Resolves [ADR-0023](0023-retire-workspaceui.md); builds on
   [ADR-0022](0022-move-the-kit-to-mygo-1-0s-retained-signals.md).
 - Shapes: [MyGo kit design](../design/frostui.md),
-  [suite design](../design/suite.md), [WorkspaceUI design](../design/workspaceui.md),
-  [suite plan](../plans/suite.md), [WorkspaceUI plan](../plans/workspaceui.md).
+  [suite design](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md), [WorkspaceUI design](../design/workspaceui.md),
+  [suite plan](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md), [WorkspaceUI plan](../plans/workspaceui.md).

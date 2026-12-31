@@ -6,9 +6,11 @@
 frostui is a Go module that gives desktop apps on [MyGo](https://github.com/egoist/mygo) a command-center window and the pieces to fill it, for frostyard's apps: [ChairLift](https://github.com/frostyard/chairlift) and the [Firn GUI installer](https://github.com/frostyard/firn/tree/main/gui).
 
 **Toolkit decision:** ChairLift and the Firn GUI installer stay on MyGo;
-Frostmail stays on Wails and owns its web parts. The suite kit takes no new
-features; Frostmail has moved off it
+Frostmail stays on Wails and owns its web parts
 ([ADR-0024](docs/adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)).
+The former Wails kit (`suite/`, including `suite/web`) is removed from
+`main`; its tags and published versions stay
+([ADR-0027](docs/adr/0027-remove-the-retired-suite-kit.md)).
 WorkspaceUI, the kit for NSGo apps, is removed, and its tags stay
 ([ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)).
 
@@ -30,36 +32,6 @@ bar. Disclosure cards show keyboard focus inside their header, and the
 rail's running-job card wraps progress messages to four lines; activating
 the message opens the full status in a dialog whose text shows a focus ring
 when reached by Tab and scrolls with the keyboard.
-
-`suite/` holds the [Wails kit](docs/design/suite.md) and its
-[web package](suite/web/README.md), which supplies the shared look,
-React controls and a browser desktop adapter. Its
-[`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) shell combines a
-title-bar toolbar with a resizable sidebar and panes that open as sheets
-in narrow windows. Its [`CommandCenter`](docs/specs/suite-web.md#commandcenter)
-combines a page rail, command palette, optional console and status bar.
-Its [`Wizard`](docs/specs/suite-web.md#wizard) shows app-owned steps and pages,
-supports app-defined footer actions and focus when the page changes,
-and guards window close while a step runs.
-Apps can feed the command center's console and the web
-[job card](docs/specs/suite-web.md#jobs) from the suite's
-[serial Go queue](docs/specs/suite.md#jobs). The [Go desktop core](docs/specs/suite.md#desktop)
-creates Wails role windows, forwards arguments from subsequent launches,
-restores a window’s size and maximized state, and applies content policies
-to embedded assets and app routes. On Linux with GTK 4 it also configures
-the client-side frame and WebKitGTK spelling, and enforces navigation,
-network isolation and browser-opening policy, and supports a hosted tray.
-Roles can opt into [close negotiation](docs/specs/suite.md#desktop):
-their pages can refuse a window close or an app quit. On Linux a compatible
-desktop portal also routes system logout through those votes and requests
-a best-effort logout hold.
-The [desktop adapter](docs/specs/suite-web.md#desktop)
-connects the calling page to native window controls, menus, dialogs and
-notifications in Wails. On Linux it also supports role-scoped file drops
-and allow-listed desktop entry launch. The app can override the desktop
-color scheme across its windows; browser and Lodge frames keep their
-existing defaults. The [Go bridge](docs/specs/suite.md#bridge)
-relays each page-opened Wails stream to its own app-dialed daemon connection.
 
 [`Info` dialogs](docs/design/frostui.md#dialogs), including About and
 keyboard shortcuts, stack their body content vertically. The body takes
@@ -84,7 +56,7 @@ its ghost hairline.
 Use `Icon("cpu")` for a processor glyph. The [embedded icon set](docs/design/frostui.md#the-kits-icon-set)
 provides `cpu` and `cpu-symbolic` when neither the app nor the desktop theme does.
 
-The kits target Linux desktops and browsers ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)).
+The kit targets Linux desktops and browsers ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)).
 The root Go kit builds without CGO for Linux on amd64 and arm64,
 and for js/wasm. Native Windows and macOS builds are no longer supported.
 The freedesktop parts (app ID, icon theme, launching desktop apps) work on

@@ -7,9 +7,8 @@ import (
 	"testing"
 )
 
-// The cases for Match, Filter and Rank live in testdata/palette-rank.json so
-// that the suite's TypeScript ranking test reads the same fixtures. Order in
-// the file is the order the tests assert and iterate in.
+// The cases for Match, Filter and Rank live in testdata/palette-rank.json.
+// Order in the file is the order the tests assert and iterate in.
 
 const paletteRankFixture = "testdata/palette-rank.json"
 

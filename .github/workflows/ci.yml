@@ -1,4 +1,4 @@
-# Required checks: verify, suite, suite-live (ADR-0025).
+# Required check: verify (ADR-0027).
 # Actions use full SHA pins and least privilege.
 name: CI
 
@@ -55,77 +55,6 @@ jobs:
       - run: make ci-legacy BASE="$BASE"
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
-
-  # The suite's checks: its own setup (Go from suite/go.mod, mise's lint and
-  # Node, the packageManager's pnpm), so the verify job installs no pnpm or
-  # Node package (baseline B12). The live test has a separate job.
-  suite:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Go comes from suite/go.mod's go line, the suite module's only Go pin.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: suite/go.mod
-      # golangci-lint and Node come from mise.toml and mise.lock (ADR-0043),
-      # checksum-verified; corepack takes pnpm from
-      # suite/web/package.json's packageManager.
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          install: true
-          install_args: golangci-lint node
-          cache: true
-      - name: Install GTK 4 and WebKitGTK 6
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
-      - run: make suite-check
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-
-  suite-live:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: suite/go.mod
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          install: true
-          install_args: node
-          cache: true
-      - name: Install the real-window test stack
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
-            xvfb xauth dbus openbox xdotool x11-utils imagemagick fonts-dejavu-core
-      - name: Capture the gallery pictures with display evidence
-        run: make suite-live
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-          # One artifact: every PNG of both policies and schemes, plus the
-          # manifest tying them to this checkout, run and display stack.
-          SUITE_LIVE_PICTURES: ${{ runner.temp }}/suite-live/pictures
-          SUITE_LIVE_EVIDENCE: ${{ runner.temp }}/suite-live
-      - name: Upload the gallery capture evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: suite-live-evidence-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/suite-live
-          if-no-files-found: error
-          retention-days: 14
 
   cross-build:
     name: cross-build (${{ matrix.target }})

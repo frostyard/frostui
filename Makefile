@@ -1,4 +1,4 @@
-.PHONY: verify verify-static verify-template check ci ci-legacy suite-ci suite-web-check suite-check suite-live fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump bump-suite
+.PHONY: verify verify-static verify-template check ci ci-legacy fmt lint lint-version-check test test-wasm race cross snapshot tidy corrections-base bump
 
 GOCMD ?= go
 
@@ -7,8 +7,6 @@ GOCMD ?= go
 CGO_ENABLED = 0
 
 # The Go modules that every gate below runs in: the MyGo kit at the root.
-# The go command stops at a nested go.mod; the suite's modules have gates of
-# their own (SUITE_MODULES).
 MODULES := .
 
 # Pinned golangci-lint release, read from mise.toml:
@@ -163,50 +161,9 @@ ci-legacy: verify
 	$(MAKE) --no-print-directory cross
 	@echo "==> ci-legacy passed"
 
-# The suite's Go modules (ADR-0015): the kit and its separate gallery. They are not in MODULES: the root's CGO_ENABLED=0,
-# js/wasm and cross-build loops keep the MyGo kit's scope, and
-# TestCrossTargetsAreListedEverywhere keeps the root's cross matrix as it is.
-SUITE_MODULES := suite suite/gallery
-
-# The web package: a frozen install with mise's Node and the packageManager's
-# pnpm, then Biome, tsc and Vitest, the contrast test included.
-suite-web-check:
-	@if ! command -v node >/dev/null 2>&1; then echo "FAIL: suite-web-check requires Node.js (run: mise install)"; exit 1; fi
-	@if ! command -v corepack >/dev/null 2>&1; then echo "FAIL: suite-web-check requires corepack (comes with mise's Node)"; exit 1; fi
-	@echo "==> suite-web-check: frozen install"
-	cd suite/web && corepack pnpm install --frozen-lockfile
-	@echo "==> suite-web-check: Biome, tsc and Vitest"
-	cd suite/web && corepack pnpm run check
-
-# suite-check is the suite's credential-free Go and web gate: the web
-# package, then tidy, vet, the pinned lint and the race tests in each module
-# of SUITE_MODULES, on Linux with cgo, plus the desktop production-tag
-# tests (ADR-0015 decision 6). make bump-suite runs it before a tag.
-suite-check: suite-web-check
-	$(MAKE) --no-print-directory lint-version-check
-	@for module in $(SUITE_MODULES); do \
-		echo "==> suite-check: $$module"; \
-		(cd $$module && $(GOCMD) mod tidy -diff) || exit 1; \
-		(cd $$module && CGO_ENABLED=1 $(GOCMD) vet ./...) || exit 1; \
-		(cd $$module && CGO_ENABLED=1 golangci-lint run) || exit 1; \
-		(cd $$module && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race ./...) || exit 1; \
-	done
-	@echo "==> suite-check: suite/desktop (production)"
-	cd suite && $(HEADLESS) CGO_ENABLED=1 $(GOCMD) test -race -tags production ./desktop
-	@echo "==> suite-check passed"
-
-# The live gate runs in its own hosted job. Serialize the local suite checks
-# because suite-check and suite-live share the suite/web frozen install.
-.NOTPARALLEL: ci suite-ci
-suite-live:
-	GOCMD="$(GOCMD)" bash suite/gallery/live.sh
-
-suite-ci: suite-check suite-live
-	@echo "==> suite-ci passed"
-
 # List the hosted targets directly so Core's ciCoverageGaps (B12) can
 # match each prerequisite to its workflow step. Keep this rule recipe-free.
-ci: ci-legacy suite-check suite-live
+ci: ci-legacy
 
 # The records in .memory/corrections/ against BASE: no record removed or
 # renamed, only an empty promoted_to filled, and the old single corrections
@@ -235,14 +192,3 @@ bump:
 		echo "Tagged version $$version"; \
 		echo "Pushing tag $$version to origin..."; \
 		git push origin $$version
-
-# Tag the next version of the suite and push it. The suite is the Go module
-# in suite/ and the web package in suite/web, released under 1 tag,
-# suite/vX.Y.Z (ADR-0015 decision 5). The script refuses unless the tree is
-# clean and equals origin/main, the version equals suite/web/package.json's
-# and suite/web/CHANGELOG.md's first release, and make suite-check passes.
-# VERSION is required for the first tag; after it, svu's next version over
-# the suite/v* tags and the suite/ commits. The maintainer runs it; agents
-# never run it, create or push a tag, not even in a fixture.
-bump-suite:
-	@VERSION="$(VERSION)" scripts/bump-suite.sh

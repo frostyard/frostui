@@ -1,6 +1,6 @@
 # 0008 — Open behind allow-lists, and let editors keep their keys
 
-- **Status:** Accepted; the MyGo kit's `Opener` removed by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md), while the suite still follows its rule for web addresses
+- **Status:** Accepted; the MyGo kit's `Opener` removed by [0026](0026-remove-workspaceui-and-the-unused-mygo-parts.md), and the suite removed by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-11-10
 
 ## Context
@@ -68,5 +68,5 @@ every scope.
 ## References
 
 - Shapes: [design: frostui](../design/frostui.md#opener), [command table](../design/frostui.md#command-table),
-  [the suite kit's page policy and key map](../design/suite.md#desktop-integration)
+  [the suite kit's page policy and key map](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration)
 - Builds on: [ADR-0004](0004-extract-the-ui-kit-into-its-own-module.md)

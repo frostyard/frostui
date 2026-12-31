@@ -1,6 +1,6 @@
 # 0025 — Target Linux desktops and browsers
 
-- **Status:** Accepted
+- **Status:** Accepted; remaining suite check requirements superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-24
 
 ## Context
@@ -45,12 +45,12 @@ have to be restored to return to the previous gate.
 
 ## References
 
-- Shapes: [root design](../design/frostui.md), [suite design](../design/suite.md),
+- Shapes: [root design](../design/frostui.md), [suite design](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md),
   [workspaceui design](../design/workspaceui.md), [API stability](../specs/api-stability.md),
-  [workspaceui spec](../specs/workspaceui.md), [suite spec](../specs/suite.md),
-  [web spec](../specs/suite-web.md), [org rules](../org-adrs.md),
+  [workspaceui spec](../specs/workspaceui.md), [suite spec](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/specs/suite.md),
+  [web spec](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/specs/suite-web.md), [org rules](../org-adrs.md),
   [root roadmap](../plans/roadmap.md)
-  and [suite plan](../plans/suite.md).
+  and [suite plan](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md).
 - Narrows [ADR-0005](0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md),
   [ADR-0014](0014-hold-the-nsgo-kit-as-a-second-module.md) and
   [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md) on target support,

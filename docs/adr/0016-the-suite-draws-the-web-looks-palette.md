@@ -1,6 +1,6 @@
 # 0016 — The suite draws the web look's palette
 
-- **Status:** Accepted; its migration and MyGo retirement superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
+- **Status:** Superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-03
 
 ## Context
@@ -62,7 +62,7 @@
 
 ## References
 
-- Shapes: [design/suite.md](../design/suite.md#the-look)
+- Shapes: [design/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#the-look)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0011](0011-draw-the-frostyard-brand-in-a-dark-and-a-light-theme.md),
   [ADR-0013](0013-hold-text-to-7-to-1-under-high-contrast.md),

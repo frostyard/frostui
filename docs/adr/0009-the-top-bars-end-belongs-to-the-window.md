@@ -77,5 +77,5 @@ and their field did not give way.
 ## References
 
 - Shapes: [design: frostui](../design/frostui.md#the-frame-without-the-rail), [the command-center shell](../design/frostui.md#the-command-center-shell),
-  [the suite kit's command center](../design/suite.md#shells)
+  [the suite kit's command center](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#shells)
 - Builds on: [ADR-0006](0006-a-frame-without-the-rail.md)

@@ -115,17 +115,12 @@ func TestMakeCIRuleHasNoRecipeFixture(t *testing.T) {
 	}
 }
 
-// TestSuiteRaceTestForcesCGO keeps make suite-check's -race test from
-// inheriting the file-wide CGO_ENABLED=0: go test -race then exits with
-// "-race requires cgo" before a test runs.
-func TestSuiteRaceTestForcesCGO(t *testing.T) {
-	line, ok := "", false
-	for _, l := range strings.Split(readRepoFile(t, "Makefile"), "\n") {
-		if strings.Contains(l, "test -race ./...") {
-			line, ok = l, true
-		}
-	}
-	if !ok || !strings.Contains(line, "CGO_ENABLED=1") {
-		t.Errorf("the suite's -race command does not set CGO_ENABLED=1: %q", line)
+// TestRaceForcesCGO keeps the race detector from inheriting the Makefile's
+// normal CGO_ENABLED=0, which go test -race cannot run with.
+func TestRaceForcesCGO(t *testing.T) {
+	_, rule, ok := strings.Cut(readRepoFile(t, "Makefile"), "\nrace:\n")
+	recipe, _, _ := strings.Cut(rule, "\n\n")
+	if !ok || !strings.Contains(recipe, "CGO_ENABLED=1 $(GOCMD) test -race") {
+		t.Errorf("make race must set CGO_ENABLED=1 on go test -race, got %q", recipe)
 	}
 }

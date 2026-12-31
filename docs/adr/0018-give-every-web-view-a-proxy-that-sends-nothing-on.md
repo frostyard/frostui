@@ -1,13 +1,13 @@
 # 0018 — Give every web view a proxy that sends nothing on
 
-- **Status:** Proposed
+- **Status:** Superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-04
 
 ## Context
 
 - **The kit's page policy has 4 rules** today
   ([ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
-  decision 6; [design](../design/suite.md#desktop-integration)): the CSP,
+  decision 6; [design](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration)): the CSP,
   navigation on the app's origin, refused new windows, and the opener's
   check after a press. Frostmail's Wails client held the same 4 when the
   kit's plan was written, and the plan moves its policy into the kit
@@ -95,6 +95,6 @@ This adds a rule to ADR-0015's decision 6, which listed 4.
 - [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   decision 6
 - [ADR-0019](0019-take-windows-from-frostmails-wails-client.md)
-- [Design: desktop integration](../design/suite.md#desktop-integration)
-- [Plan: the suite kit](../plans/suite.md), steps P5-S2 and P5-S3b
+- [Design: desktop integration](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration)
+- [Plan: the suite kit](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md), steps P5-S2 and P5-S3b
 - [frostmail ADR-0071](https://github.com/frostyard/frostmail/blob/main/docs/adr/0071-give-every-web-view-a-proxy-that-sends-nothing-on.md)

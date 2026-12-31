@@ -12,41 +12,12 @@ at [docs/design/frostui.md](docs/design/frostui.md), then
 
 [ADR-0024](docs/adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md) is the toolkit decision.
 Do not port ChairLift or the Firn GUI installer to Wails. Frostmail stays on
-Wails and owns its web parts; its move off the suite kit (delivery item 022)
-has merged. Add no new features to the suite kit, and remove it only by an
-ADR of its own. [ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+Wails and owns its web parts. [ADR-0027](docs/adr/0027-remove-the-retired-suite-kit.md)
+removed the suite kit after Frostmail moved off it.
+[ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
 removed WorkspaceUI and the MyGo parts no maintained app used. Keep existing tags and
 the Linux and browser code and checks; [ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)
 ends native Windows and macOS support.
-
-The repository holds 1 more kit, `suite/`
-(`github.com/frostyard/frostui/suite`), the Go side of the kit for apps on
-Wails v3, released with the web package in `suite/web` under 1 tag
-([ADR-0015](docs/adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
-[design](docs/design/suite.md), [spec](docs/specs/suite.md),
-[plan](docs/plans/suite.md)). The web package includes the
-[`PaneWorkspace`](docs/specs/suite-web.md#paneworkspace) and
-[`CommandCenter`](docs/specs/suite-web.md#commandcenter) shells and the
-[`Wizard`](docs/specs/suite-web.md#wizard) for app-owned pages, navigation
-decisions and running-step close policy.
-The [jobs package](docs/specs/suite.md#jobs) supplies the serial queue and
-console stream for the web package's [job controls](docs/specs/suite-web.md#jobs).
-The [desktop package](docs/specs/suite.md#desktop) supplies Wails role
-windows, single-instance argument forwarding, kept window size and asset
-content policy. On Linux with GTK 4 its page service supplies native window
-chrome, menus, confirmation, notifications, opt-in file drops and
-allow-listed desktop entry launch, with a browser print fallback and
-WebKitGTK page policy enforcement. The Go app can configure a hosted tray,
-close-to-tray roles and an app-wide color scheme override. Opted-in
-roles can refuse a close or quit through their own page. Linux system quit
-uses the session portal independently of the window lock. Quit waits for
-every eligible window and any owed Query End answer. Logout holds are
-best-effort requests.
-The [bridge package](docs/specs/suite.md#bridge) relays Wails streams from
-role windows to app-dialed daemon connections.
-The modules share no code. In this file "the
-kit" is the MyGo kit at the root, and a rule is the root module's unless it
-names `suite`.
 
 This file (`AGENTS.md`) is the CANONICAL agent instructions — `CLAUDE.md`,
 `GEMINI.md`, `.cursorrules`, and `.github/copilot-instructions.md` are symlinks
@@ -58,11 +29,6 @@ the canonical paths; keep content tool-agnostic.
 
 The Makefile's `MODULES` lists the root, and every `go` and lint step below
 runs in it.
-`suite` is deliberately not in it: it has its own targets (`make
-suite-check`, `make suite-ci`), so the root's
-`CGO_ENABLED=0`, js/wasm and cross-build loops keep the MyGo kit's scope.
-A `go` command you run yourself at the root stops at a nested go.mod: run
-it again in that module's directory.
 
 - `mise install` — installs Go from `go.mod`'s `go` line and golangci-lint
   and Node from `mise.toml`'s pins. `mise.lock` records the resolved versions
@@ -74,28 +40,13 @@ it again in that module's directory.
   -diff`, `go vet`, the gofmt check, the pinned golangci-lint (on Linux and for js/wasm), the template gate (`scripts/check-template.mjs`
   and `test/*.test.mjs`, Node 22 or later), then `make test`.
 - `make check` — `make fmt`, then `make verify`.
-- `make ci` — the whole gate, with `ci-legacy`, `suite-check`
-  and `suite-live` as direct prerequisites. CI runs these
-  targets across separate jobs ([core
-  ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)),
-  with `verify`, `suite` and `suite-live` as required jobs; the `cross-build`
-  matrix is supplemental. The `verify` job runs
-  `make ci-legacy`: `make verify`, the corrections check against `BASE`,
-  `make test-wasm`, `make race` and `make cross` (build and vet every
-  `CROSS_TARGETS` pair). Locally, `make suite-ci` runs the two suite gates.
-  The `suite` job runs `make suite-check` (web checks, tidy, vet, lint,
-  race tests in the suite modules and a production-tag desktop race run). The
-  `suite-live` job runs the same `make suite-live` gate as local CI. The
-  target captures the real gallery, writes a manifest and runs the offline
-  verifier on the pictures and manifest. It uses disposable storage by
-  default. The hosted job keeps the verified artifact for upload. See the
-  [capture evidence recipe](suite/gallery/README.md#capture-evidence-and-the-hosted-artifact).
-  Run `make ci BASE=origin/main` before you push.
-- The Linux `suite` and `suite-live` jobs use `ubuntu-26.04` with
-  `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libx11-dev`. The live job
-  also installs `xvfb`, `xauth`, `dbus`, `openbox`, `xdotool`,
-  `x11-utils`, `imagemagick` and `fonts-dejavu-core`. See the
-  [gallery recipe](suite/gallery/README.md) for local runs and captures.
+- `make ci` — the whole gate, with `ci-legacy` as its direct prerequisite
+  ([core ADR-0073](https://github.com/frostyard/core/blob/main/docs/adr/0073-let-ci-run-the-make-ci-targets-as-separate-jobs.md)).
+  The required `verify` job runs `make ci-legacy`: `make verify`, the
+  corrections check against `BASE`, `make test-wasm`, `make race` and
+  `make cross` (build and vet every `CROSS_TARGETS` pair). The hosted
+  `cross-build` matrix is supplemental. Run `make ci BASE=origin/main`
+  before you push.
 - `make snapshot` — the examples' frames as PNGs in `build/snapshots`
   (`FROSTUI_SNAPSHOT_DIR`); copy `commandcenter.png` to `docs/images/` to
   refresh the docs' picture.
@@ -120,27 +71,6 @@ its skills there (core ADR-0026); start a repo-local one from
   `examples/`. go.mod requires MyGo and purego directly and nothing else.
   Guards: `internal/repocheck.TestKitImportsOnlyMyGoAndPurego` (with
   fixtures) and `TestModuleRequiresOnlyMyGoAndPurego`.
-- **`suite`'s imports.** The guard walks the suite module and skips a
-  directory with its own go.mod (`suite/gallery`), a directory whose name
-  starts with `.` or `_`, and `testdata`, `vendor` and `node_modules`. Every
-  file it reaches, in subpackages and tests included, imports only the
-  standard library, Wails v3
-  (`github.com/wailsapp/wails/v3/...`), godbus
-  (`github.com/godbus/dbus/v5`, for the desktop's portals on Linux) and the
-  suite's own packages. Never MyGo, NSGo or the root module, and the root
-  never imports the suite. The gallery is a separate module
-  outside that walk. Record its direct imports in `suite/gallery/go.mod`.
-  In `suite/go.mod`, add Wails v3
-  and godbus as direct requirements for role windows and the Linux
-  appearance portal. When the dependency policy changes, check both the guard's
-  failure message and its comment against the spec. The jobs adapter takes
-  the app's event callback. Guards:
-  `suite/imports_test.go` (`TestKitImportsOnlyWailsAndGodbus`,
-  `TestModuleRequiresOnlyWailsAndGodbus`). `TestWailsPinsMatch` runs in the
-  required suite job and keeps both Go modules and the web lockfile on the
-  same Wails release. The root's guards skip the suite's
-  go.mod, and the suite's API is pinned in `suite/api.txt`
-  ([spec](docs/specs/suite.md)).
 - **Cross-platform builds.** The module builds and vets with
   `CGO_ENABLED=0` for Linux on amd64 and arm64 and for js/wasm
   ([ADR-0025](docs/adr/0025-target-linux-desktops-and-browsers.md)). Windows and macOS desktop
@@ -153,9 +83,7 @@ its skills there (core ADR-0026); start a repo-local one from
   `TestCrossTargetsAreListedEverywhere` (the test's, the Makefile's and
   CI's targets agree).
 - **API stability and semver.** `internal/repocheck/testdata/api.txt` pins
-  every exported declaration (`TestExportedAPIIsUnchanged`); the suite's
-  exports are pinned the same way in `suite/api.txt`
-  (`TestSuiteExportedAPIIsUnchanged`). Adding is a
+  every exported declaration (`TestExportedAPIIsUnchanged`). Adding is a
   minor change (`feat:`). Removing or changing a line breaks every app: it
   needs a major version, or a minor one while the module is v0, a `feat!:`
   commit or `BREAKING CHANGE:` footer, and an entry under "API changes" in
@@ -230,22 +158,13 @@ when no test can catch it. The same PR adds 1 record file under
 `.memory/corrections/` (name `<date>-pr-<N>-<words>.json`; `evidence`: the PR
 and the review; `promoted_to`: the test or the rule). See `.memory/README.md`.
 
-**CommandCenter fit.** For changes to narrow CommandCenter layout, measure
-actual browser bounds at 316–332 CSS pixels, around 410 CSS pixels with
-three right caption buttons, and on both sides of the compact-to-field
-transition. Check that the brand and palette stay visible, the console
-and main menu are reachable and fully inside the title-bar content, and
-neither overlaps the caption buttons. Happy DOM has no layout engine.
-
 **Risk paths.** `.github/risk-paths.json` is a level list (schema version 2):
 every glob carries a level, and a PR that touches one gets that level label from
 `.github/workflows/risk-paths.yml` (`level:L1` read every line, `level:L2` read
 the diff, `level:L3` skim, `level:L4` title and CI), plus `risk:high` at L1 and
-L2, which declares tier 3. Here go.mod, go.sum, `suite`'s go.mod, go.sum, `imports_test.go`
-and `api.txt`, the guards (`internal/repocheck/**`, with `api.txt`),
+L2, which declares tier 3. Here go.mod, go.sum, the guards (`internal/repocheck/**`, with `api.txt`),
 `.golangci.yml`, `appid_linux.go` and `launch_linux.go` are
-L2, and `.svu.yml`, `.svu-suite.yml`, `scripts/bump-suite.sh` and the tool pins are
-L1. Add a path
+L2, and `.svu.yml` and the tool pins are L1. Add a path
 when you add a file of that kind (signing, auth, publish, secrets,
 destructive operations, CI, native code). The `why` of an L1 or L2 entry
 starts with 1 category of core's
@@ -253,10 +172,6 @@ starts with 1 category of core's
 and a colon, such as `auth:` or `governance:`; core's check rejects any
 other word (for example `security` or `native code`). The gate
 requires schema version 2.
-
-**GTK file lists.** Release the `GSList` container returned by
-`gdk_file_list_get_files()` with `g_slist_free()`. Its `GFile` elements
-remain owned by the boxed file list.
 
 **Vendored files.** `scripts/lib/risk-paths.mjs` and
 `scripts/check-corrections.mjs` are copies from frostyard/core; never edit them
@@ -266,11 +181,7 @@ by hand (`make verify` checks their hashes).
 
 - **Releases.** Tags are `vMAJOR.MINOR.PATCH`; svu derives the next one from
   the Conventional Commits since the last tag (`.svu.yml`: prefix `v`, `v0:
-  true`). The maintainer (Brian) runs `make bump`. The suite, the Go module in `suite/` and the web
-  package in `suite/web` together, has 1 series, `suite/vMAJOR.MINOR.PATCH`;
-  the maintainer runs `make bump-suite`, naming the first tag with
-  `VERSION=suite/v0.8.0`, and svu derives later ones from the `suite/v*`
-  tags and the commits under `suite/`. Agents never run either,
+  true`). The maintainer (Brian) runs `make bump`. Agents never run it,
   create or push a tag, or cut a release; an agent that finds a release due
   proposes `svu next` and asks.
 - **A library, not a product.** No binaries are published: no GoReleaser,
@@ -292,48 +203,31 @@ The facts that recurring repository checks read. The release rules are the
 **Releases** bullet of [Repository boundary](#repository-boundary); they are
 not repeated here.
 
-- Tag format: 2 series. `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) is the
-  root module's.
-  `suite/vMAJOR.MINOR.PATCH` (for example `suite/v0.8.0`) is the suite's, 1
-  tag for the Go module in `suite/` and the web package in `suite/web`
-  (ADR-0015, [spec](docs/specs/suite.md)). The `workspaceui/v*` tags of the
-  removed NSGo kit stay, and the series ends at `workspaceui/v0.6.0`
-  (ADR-0026).
+- Tag format: `vMAJOR.MINOR.PATCH` (for example `v0.6.0`) for the root
+  module, the only active series. Existing `workspaceui/v*` and `suite/v*`
+  tags and published versions stay. Those series end at `workspaceui/v0.6.0`
+  and `suite/v0.12.0` ([ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md),
+  [ADR-0027](docs/adr/0027-remove-the-retired-suite-kit.md)).
 - How a release starts: `make bump` tags the root's next version and pushes
-  the tag. `make bump-suite` tags the suite: it refuses a tree that is
-  not clean and equal to `origin/main`, a version that differs from
-  `suite/web/package.json`'s and `suite/web/CHANGELOG.md`'s first release
-  heading, and a failing `make suite-check`; `VERSION=suite/vX.Y.Z` names
-  the first tag. No release workflow runs and no GitHub release is made:
-  each module is a library, and the Go module proxy serves the tag.
+  the tag. No release workflow runs and no GitHub release is made: the Go
+  module proxy serves the tag.
 - Who tags: the maintainer. Agents never tag, push a tag or release.
 - Version rule: `svu next` from the Conventional Commits since the last tag
-  (`.svu.yml`). `make bump` passes `--pattern 'v*'`, since svu stops on a
-  `workspaceui/v*` or `suite/v*` tag otherwise; `make bump-suite`
-  counts only the commits under `suite/` over the `suite/v*`
-  tags. A commit under `suite/` also counts toward the
-  root's next version.
+  (`.svu.yml`). `make bump` passes `--pattern 'v*'` so svu ignores tags from
+  the retired series.
 - Internal dependencies: none. go.mod directly requires only MyGo
   (`github.com/egoist/mygo`) and purego, which frostyard does not own; after
   a MyGo bump, follow **MyGo's rules** under Code conventions.
-  `suite/go.mod` directly requires Wails v3 (v3.1.0) for `suite/desktop`
-  and `suite/bridge`, and godbus (v5.2.2) for the Linux appearance portal.
-- Who uses this repository (checked at the default branches on 2026-12-28):
-  - Root module: `frostyard/chairlift` in `go.mod` and `frostyard/firn` in
-    `gui/go.mod`.
-  - Suite web package (`suite/web`), all at `suite/v0.8.0`:
-    `frostyard/frostmarks` (`web/package.json`), `frostyard/frostnotes`
-    (`app/package.json`), `frostyard/lodge` (`shell/package.json`) and
-    `frostyard/porter` (`web/package.json`).
-  - Suite Go module: no frostyard app. ChairLift and Frostmail do not use
-    the suite kit.
+- Who uses this repository:
+  - `frostyard/chairlift` (`go.mod`) and `frostyard/firn` (`gui/go.mod`)
+    use the root module only.
+  - Frostmail stays on Wails, owns its web parts and does not use this kit.
+  - The former suite web consumers are retired and stay pinned to
+    `suite/v0.8.0`: `frostyard/frostmarks` (`web/package.json`),
+    `frostyard/frostnotes` (`app/package.json`), `frostyard/lodge`
+    (`shell/package.json`) and `frostyard/porter` (`web/package.json`).
 
 ## Documentation rules (enforced)
-
-When planning suite release notes, check changes to existing controls
-as well as new public APIs. If a disclosure test spans promotion of a
-pending entry, require CI fixtures for both its pending and dated
-headings and for a missing section.
 
 For a plan step that relies on an external service to hold or
 acknowledge something (a portal, a session or a bus peer), specify the
@@ -364,8 +258,8 @@ write path. A new external integration of that kind gets an ADR first.
 
 For a plan step that adds code which must stay dormant in production, its
 guard covers every way the framework can call into it, not only the
-constructor: a lifecycle hook (such as a Wails `ServiceStartup`) on a
-registered type can start it from `App.Run`. The dormant code's file
+constructor: a lifecycle hook on a registered type can start it when
+the app runs. The dormant code's file
 declares no method on a type declared elsewhere, and the guard's fixture
 shows the exact mutant failing on an assertion. The guard names each
 exception the passing baseline keeps (such as an adapter that only
@@ -377,9 +271,8 @@ size-table row lists only what the step's own acceptance runs, found by
 following the calls in the source, not by a line range. A ported test
 drops the assertions on state that a later step installs, and that step
 adds them back. A test that calls a package's unexported code lives in
-that package as a test-only file, built and run the way the existing
-live fixtures are (`go test -c` of the package), never through a bridge
-in a non-test file. A helper that a step's tests reach while production does
+that package as a test-only file, never through a bridge in a non-test
+file. A helper that a step's tests reach while production does
 not stays dormant under the dormant-code rule above; its guard rejects
 any reference outside the helper's declaration (a call, a function or
 method value, a callback registration), with a direct and an indirect
@@ -387,99 +280,10 @@ mutant in its fixture. The step that brings its first production caller
 narrows that guard
 (`.memory/corrections/2026-12-08-pr-259-helpers-come-with-their-callers.json`).
 
-For a plan step that lifts a platform's refusal of untrusted content,
-read when that platform puts the page policy on a web view. Where it
-comes after the window has a web view, or again after a web view is
-replaced, the step admits untrusted routes by window: refused before
-the first install, from a failure until the replacement has the policy,
-and for good after an install fails, each with a test that holds or
-fails the install. Those tests drive the window's real navigations (its
-first page and the page a rebuild restores), not only a fetch, and the
-step says how a page refused while pending recovers once the policy is
-on. The retry belongs to the refused document itself, never a reload of
-whatever document is current, so an install that finishes before the
-refused navigation does, or a newer navigation, cannot misdirect it; a
-live test lets the install finish between the refusal and the refused
-navigation's end. Content that cannot retry itself (a frame without
-scripts) is loaded only after its page reads the window's current
-admission, never on a one-time event that the page may miss. Admission is tested with 2 known windows at once, one admitted and
-one not, so that 1 state for the whole app fails the test. A rule that
-relies on a user's own press names the
-platform's source of that press, with evidence from a real window, or
-says the platform has none and what the request does then
-(`.memory/corrections/2026-12-08-pr-264-untrusted-routes-wait-for-the-policy.json`,
-`.memory/corrections/2026-12-08-pr-264-a-press-needs-a-source.json`,
-`.memory/corrections/2026-12-08-pr-264-a-refused-page-reloads.json`,
-`.memory/corrections/2026-12-08-pr-264-admission-tested-with-two-windows.json`,
-`.memory/corrections/2026-12-08-pr-264-the-refused-document-retries-itself.json`,
-`.memory/corrections/2026-12-08-pr-264-a-scriptless-frame-reads-the-state.json`,
-`.memory/corrections/2026-12-08-pr-264-pending-and-failed-answers-differ.json`).
-
-For a plan step that makes a user's own press the grant for a call
-(a press source, its drag or time check), the row says four things. Each
-path that can act on one gesture (a runtime call and a native request, for
-example) takes the same grant. The live test covers both orders: it
-observes both dispatches in the order asserted, shows the native event was
-eligible (a user-initiated flag true), names the winner, and counts the
-opener's calls for the winner's address. A run that sees only the first
-dispatch fails. A check that samples a value at the call says
-what it samples and when, and how that differs from the property it
-stands for. A negative live test proves the call arrived (it counts the
-asks) before it asserts nothing opened, since a drag need not fire a click.
-A claim about an input kind (keyboard, touch, pen) rests on a probe of
-that kind in the real fixture, or the row and the spec make no promise for
-it
-(`.memory/corrections/2026-12-09-pr-266-one-grant-for-both-paths.json`,
-`.memory/corrections/2026-12-09-pr-266-a-sample-is-not-the-release.json`,
-`.memory/corrections/2026-12-09-pr-266-no-promise-for-an-unprobed-input.json`,
-`.memory/corrections/2026-12-09-pr-266-both-dispatches-are-observed.json`).
-
-For a plan step that gives a response for each state of a window, a
-policy or a retry (served, held, refused), the row states the responses
-once, as a list, and each test in the row asserts that list: a test that
-expects another response for a state the list names is a contradiction, and
-the row is not ready for an implementer
-(`.memory/corrections/2026-12-09-pr-266-one-response-per-state.json`).
-
-For a plan step that retries or recovers a page by a browser operation
-(a reload, a replace, an assignment), the row names the operation by what
-the HTML Standard says it does for each address shape the page can have (a
-fragment, an empty fragment, a query, none), and a live test runs the shapes
-that differ in a real web view of each platform. A navigation to the page's
-own address with a non-null fragment (an empty one, a trailing `#`, included)
-is a move inside the same document and makes no request. The row quotes the
-standard's condition exactly, and its live cases list each shape that
-condition names: no fragment, an empty one, one with text, and a query kept
-through the retry. A case's address reaches the web view as the row says: a
-shape that a library drops on the way (Go's URL drops a trailing `#`) is
-set from the browser side, and the test asserts the document's own
-serialized address shows the shape before it acts
-(`.memory/corrections/2026-12-09-p6-s3b-a-retry-names-its-address-shapes.json`,
-`.memory/corrections/2026-12-09-pr-267-quote-the-condition-exactly.json`,
-`.memory/corrections/2026-12-09-pr-267-the-case-reaches-the-web-view.json`).
-
-For a plan step in which the kit serves a page of its own before a policy is
-in place (a holding page, its script and its questions), the row names the
-one policy that page carries. A browser enforces every policy a response
-names, so an app's added policy (`AdditionalCSP`) can only narrow the page
-and could leave it stuck: the kit's page carries its own policy and the
-app's or the route's is never added to it, and a test sets the most
-restrictive accepted `AdditionalCSP` and shows the page still works
-(`.memory/corrections/2026-12-09-p6-s3b-the-kits-page-has-its-own-policy.json`).
-
-For a plan step in which a contract exempts a class of case by a missing
-capability (a frame that cannot run the recovery), the row names every
-capability the protocol needs (scripts and the page's own origin), and the
-live test configures each way to lack one: a sandboxed frame without
-`allow-scripts` and one without `allow-same-origin` are 2 cases, and a frame
-with both is the control
-(`.memory/corrections/2026-12-09-pr-267-every-needed-capability.json`).
-
 For a plan step that changes an existing control, read its code, tests
 and styles first. Name each existing test, style rule and other reader
-(the gallery's tours and capture loops included: search the repository
-for the attribute or selector) that the change alters, and how it
-carries over; never claim the tests pass unchanged
+(search for the attribute or selector) that the change alters, and how
+it carries over; never claim the tests pass unchanged
 when the change moves what they assert. Mark behavior the control does
 not have today (such as moving focus) as new, and give its fallback
 for each missing, disabled or absent target. Every new state an API
@@ -487,11 +291,6 @@ exposes (disabled, pending) gets a test that it blocks the action. A lock
 on the control's own buttons and a refusal of a window close are
 separate rules: name which states hold each, and keep the existing one
 unless the step scopes and tests the change.
-
-For a plan step that adds hosted gallery evidence, name each capture and
-the per-scene omission test that would catch its absence. For keyboard
-behavior, specify the live state the page checks before acknowledging
-the action and the runner test that rejects a missing acknowledgement.
 
 Docs live in `docs/` in four categories. **Every new doc starts from its
 category's `TEMPLATE.md`** and follows its structure:

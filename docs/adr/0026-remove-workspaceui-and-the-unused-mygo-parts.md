@@ -1,6 +1,6 @@
 # 0026 — Remove WorkspaceUI and the unused MyGo parts
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 5 (suite retention) superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-28
 
 ## Context
@@ -80,7 +80,7 @@ Every `make verify`, race, js/wasm and cross-build run also ran in
 
 - Shapes: [design/frostui.md](../design/frostui.md#removed-parts),
   [design/workspaceui.md](../design/workspaceui.md),
-  [design/suite.md](../design/suite.md),
+  [design/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md),
   [specs/workspaceui.md](../specs/workspaceui.md),
   [plans/workspaceui.md](../plans/workspaceui.md),
   [plans/roadmap.md](../plans/roadmap.md)
