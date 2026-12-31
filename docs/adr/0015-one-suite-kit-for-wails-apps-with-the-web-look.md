@@ -1,6 +1,6 @@
 # 0015 — One suite kit for apps on Wails, with the web look, held here
 
-- **Status:** Accepted; its rollout and retirement plan superseded by [0024](0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md); decision 6's native Windows/macOS platform and CI rules superseded by [0025](0025-target-linux-desktops-and-browsers.md)
+- **Status:** Superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-03
 
 ## Context
@@ -194,7 +194,7 @@
 
 ## References
 
-- Shapes: [the suite design](../design/suite.md) and [the web package spec](../specs/suite-web.md)
+- Shapes: [the suite design](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md) and [the web package spec](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/specs/suite-web.md)
 - Builds on: [ADR-0004](0004-extract-the-ui-kit-into-its-own-module.md),
   [ADR-0005](0005-build-everywhere-with-freedesktop-parts-behind-build-tags.md),
   [ADR-0008](0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md),

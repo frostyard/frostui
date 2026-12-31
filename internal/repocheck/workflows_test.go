@@ -107,16 +107,6 @@ func TestPinnedUsesFixtures(t *testing.T) {
 	}
 }
 
-// makeRuleParts returns the literal prerequisites of a gate rule.
-func makeRuleParts(makefile, target string) []string {
-	for _, line := range strings.Split(makefile, "\n") {
-		if rest, ok := strings.CutPrefix(line, target+":"); ok {
-			return strings.Fields(rest)
-		}
-	}
-	return nil
-}
-
 // workflowJob matches a job id in ci.yml: 2 spaces, the name, a colon.
 var workflowJob = regexp.MustCompile(`^  ([A-Za-z0-9_-]+):\s*$`)
 
@@ -308,108 +298,70 @@ func workflowMakeTargets(workflow string) (map[string][]string, error) {
 	return running, nil
 }
 
-const ciPrerequisites = "ci-legacy suite-check suite-live"
-const suiteCIPrerequisites = "suite-check suite-live"
+const ciPrerequisites = "ci-legacy"
 
-// checkMakeCIParts maps each literal make ci prerequisite to its one hosted
-// job. The suite-ci aggregate remains available for local runs.
+// checkMakeCIParts maps the direct make ci prerequisite to its one hosted
+// job. Only an executable make command counts (core baseline B12).
 func checkMakeCIParts(makefile, workflow string) error {
 	parts, _ := makeCIRule(makefile)
 	if strings.Join(parts, " ") != ciPrerequisites {
 		return fmt.Errorf("make ci must directly list %s, got %q", ciPrerequisites, parts)
 	}
-	if suiteParts := makeRuleParts(makefile, "suite-ci"); strings.Join(suiteParts, " ") != suiteCIPrerequisites {
-		return fmt.Errorf("make suite-ci must list %s, got %q", suiteCIPrerequisites, suiteParts)
-	}
 	running, err := workflowMakeTargets(workflow)
 	if err != nil {
 		return err
 	}
-	owners := map[string]string{"ci-legacy": "verify", "suite-check": "suite", "suite-live": "suite-live"}
-	executions := make(map[string][]string)
+	var owners []string
 	for job, targets := range running {
 		for _, target := range targets {
-			if target == "ci" || target == "suite-ci" {
-				return fmt.Errorf("job %s runs aggregate %s; use individually owned targets", job, target)
+			switch target {
+			case "ci":
+				return fmt.Errorf("job %s runs aggregate ci; use individually owned targets", job)
+			case ciPrerequisites:
+				owners = append(owners, job)
 			}
-			executions[target] = append(executions[target], job)
 		}
 	}
-	for _, part := range parts {
-		jobs := executions[part]
-		if len(jobs) != 1 {
-			return fmt.Errorf("make ci runs %s, but ci.yml runs it %d times: %q", part, len(jobs), jobs)
-		}
-		if jobs[0] != owners[part] {
-			return fmt.Errorf("make %s belongs to ci.yml job %s, got %s", part, owners[part], jobs[0])
-		}
+	if len(owners) != 1 {
+		return fmt.Errorf("make ci runs %s, but ci.yml runs it %d times: %q", ciPrerequisites, len(owners), owners)
+	}
+	if owners[0] != "verify" {
+		return fmt.Errorf("make %s belongs to ci.yml job verify, got %s", ciPrerequisites, owners[0])
 	}
 	return nil
 }
 
-// TestCIJobsRunEveryMakeCIPart keeps each prerequisite of make ci in exactly 1 job
-// of ci.yml, so no job runs a check it has not prepared (core baseline B12,
-// docs/design/suite.md, Versions and gates). Only an executable make
-// command counts; an echo, a comment or a longer target name does not.
 func TestCIJobsRunEveryMakeCIPart(t *testing.T) {
 	if err := checkMakeCIParts(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestSuiteWorkflowOwnershipFixture(t *testing.T) {
-	const makefile = "ci: " + ciPrerequisites + "\nsuite-ci: " + suiteCIPrerequisites + "\n"
-	const valid = "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n" +
-		"  suite:\n    steps:\n      - run: make suite-check\n" +
-		"  suite-live:\n    steps:\n      - run: make suite-live\n"
+func TestCIWorkflowOwnershipFixtures(t *testing.T) {
+	const makefile = "ci: " + ciPrerequisites + "\n"
+	const valid = "jobs:\n  verify:\n    steps:\n      - run: make ci-legacy\n"
 	if err := checkMakeCIParts(makefile, valid); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ name, makefile, workflow, want string }{
-		{"old aggregate", "ci: ci-legacy suite-ci\nsuite-ci: " + suiteCIPrerequisites + "\n", valid, "must directly list"},
-		{"omitted prerequisite", strings.Replace(makefile, " suite-live", "", 1), valid, "must directly list"},
-		{"duplicate prerequisite", strings.Replace(makefile, " suite-live", " suite-live suite-live", 1), valid, "must directly list"},
-		{"incomplete local aggregate", strings.ReplaceAll(makefile, "suite-ci: "+suiteCIPrerequisites, "suite-ci: suite-check"), valid, "make suite-ci must list"},
-		{"missing job", makefile, strings.Split(valid, "  suite-live:")[0], "runs suite-live, but ci.yml runs it 0 times"},
-		{"echo", makefile, strings.Replace(valid, "run: make suite-live", "run: echo 'make suite-live'", 1), "runs it 0 times"},
-		{"comment", makefile, strings.Replace(valid, "run: make suite-live", "run: |\n          # make suite-live", 1), "runs it 0 times"},
-		{"target prefix", makefile, strings.Replace(valid, "run: make suite-live", "run: make suite-live-extra", 1), "runs it 0 times"},
-		{"duplicate job", makefile, valid + "  other:\n    steps:\n      - run: make suite-live\n", "runs it 2 times"},
-		{"duplicate step", makefile, valid + "      - run: make suite-live\n", "runs it 2 times"},
-		{"wrong owner", makefile, strings.Replace(valid, "  suite-live:", "  other:", 1), "belongs to ci.yml job suite-live"},
-		{"hosted aggregate", makefile, strings.Replace(valid, "make suite-check", "make suite-ci", 1), "runs aggregate suite-ci"},
-		{"indirect command", makefile, strings.Replace(valid, "run: make suite-live", "run: bash -c 'make suite-live'", 1), "unsupported way to run make"},
+		{"omitted prerequisite", "ci:\n", valid, "must directly list"},
+		{"duplicate prerequisite", "ci: ci-legacy ci-legacy\n", valid, "must directly list"},
+		{"missing job", makefile, "jobs:\n", "runs it 0 times"},
+		{"echo", makefile, strings.Replace(valid, "run: make ci-legacy", "run: echo 'make ci-legacy'", 1), "runs it 0 times"},
+		{"comment", makefile, strings.Replace(valid, "run: make ci-legacy", "run: |\n          # make ci-legacy", 1), "runs it 0 times"},
+		{"target prefix", makefile, strings.Replace(valid, "run: make ci-legacy", "run: make ci-legacy-extra", 1), "runs it 0 times"},
+		{"duplicate job", makefile, valid + "  other:\n    steps:\n      - run: make ci-legacy\n", "runs it 2 times"},
+		{"duplicate step", makefile, valid + "      - run: make ci-legacy\n", "runs it 2 times"},
+		{"wrong owner", makefile, strings.Replace(valid, "  verify:", "  other:", 1), "belongs to ci.yml job verify"},
+		{"hosted aggregate", makefile, strings.Replace(valid, "make ci-legacy", "make ci", 1), "runs aggregate ci"},
+		{"indirect command", makefile, strings.Replace(valid, "run: make ci-legacy", "run: bash -c 'make ci-legacy'", 1), "unsupported way to run make"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkMakeCIParts(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("checkMakeCIParts gave %v, want %q", err, tc.want)
+				t.Fatalf("checkMakeCIParts gave %v, want an error containing %q", err, tc.want)
 			}
 		})
 	}
-}
-
-// makefileVariable returns a simple Makefile assignment's value.
-func makefileVariable(makefile, name string) (string, bool) {
-	for _, line := range strings.Split(makefile, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		rest, ok := strings.CutPrefix(trimmed, name)
-		if !ok {
-			continue
-		}
-		rest = strings.TrimSpace(rest)
-		switch {
-		case strings.HasPrefix(rest, "?="), strings.HasPrefix(rest, ":="):
-			return strings.TrimSpace(rest[2:]), true
-		case strings.HasPrefix(rest, "+="):
-			return strings.TrimSpace(rest[2:]), true
-		case strings.HasPrefix(rest, "="):
-			return strings.TrimSpace(rest[1:]), true
-		}
-	}
-	return "", false
 }
 
 // envKeysAt reads the keys of an env mapping whose value follows an env:
@@ -500,12 +452,12 @@ func stepEnvKeys(step string) ([]string, error) {
 	return keys, nil
 }
 
-// rejectSuiteCheckEnv rejects env that could suppress or narrow the hosted suite gate.
-func rejectSuiteCheckEnv(keys []string) error {
+// rejectVerifyEnv rejects env that could suppress or narrow the required verify gate.
+func rejectVerifyEnv(keys []string) error {
 	for _, key := range keys {
 		switch yamlKey(key) {
-		case "SUITE_MODULES",
-			"GOCMD", "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES":
+		case "GOCMD", "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES", "MAKEFILES",
+			"MODULES", "CROSS_TARGETS", "GOFLAGS":
 			return fmt.Errorf("must not override %s", key)
 		}
 	}
@@ -657,179 +609,117 @@ func splitFlowEntries(inner string) []string {
 	return append(entries, current.String())
 }
 
-// checkHostedSuiteCheck keeps the required suite job's make suite-check
-// unconditional, failure-reporting and free of overrides that could skip
-// the checks or scope them to fewer modules.
-func checkHostedSuiteCheck(makefile, workflow string) error {
-	modules, ok := makefileVariable(makefile, "SUITE_MODULES")
-	if !ok {
-		return fmt.Errorf("Makefile has no SUITE_MODULES assignment")
-	}
-	for _, want := range []string{"suite", "suite/gallery"} {
-		if !slices.Contains(strings.Fields(modules), want) {
-			return fmt.Errorf("SUITE_MODULES must include %s, got %q", want, modules)
-		}
-	}
+// checkHostedVerify keeps the required verify job's Make invocation
+// unconditional, failure-reporting and free of overrides that skip checks.
+func checkHostedVerify(workflow string) error {
 	workflowKeys, err := workflowEnvKeys(workflow)
 	if err != nil {
 		return fmt.Errorf("workflow env: %w", err)
 	}
-	if err := rejectSuiteCheckEnv(workflowKeys); err != nil {
+	if err := rejectVerifyEnv(workflowKeys); err != nil {
 		return fmt.Errorf("workflow %w", err)
 	}
-	jobs := workflowJobs(workflow)
-	body, ok := jobs["suite"]
+	body, ok := workflowJobs(workflow)["verify"]
 	if !ok {
-		return fmt.Errorf("ci.yml has no suite job")
+		return fmt.Errorf("ci.yml has no verify job")
 	}
 	if condition, ok := jobField(body, "if"); ok {
-		return fmt.Errorf("suite job must not have a condition, got %q", condition)
+		return fmt.Errorf("verify job must not have a condition, got %q", condition)
 	}
 	if _, ok := jobField(body, "continue-on-error"); ok {
-		return fmt.Errorf("suite job must not mask a failure with continue-on-error")
+		return fmt.Errorf("verify job must not mask a failure with continue-on-error")
 	}
 	keys, err := jobEnvKeys(body)
 	if err != nil {
-		return fmt.Errorf("suite job env: %w", err)
+		return fmt.Errorf("verify job env: %w", err)
 	}
-	if err := rejectSuiteCheckEnv(keys); err != nil {
-		return fmt.Errorf("suite job %w", err)
+	if err := rejectVerifyEnv(keys); err != nil {
+		return fmt.Errorf("verify job %w", err)
 	}
 	count := 0
 	for _, step := range workflowSteps(body) {
 		targets, err := jobMakeTargets(step)
 		if err != nil {
-			return fmt.Errorf("suite job: %w", err)
+			return fmt.Errorf("verify job: %w", err)
 		}
-		if !slices.Contains(targets, "suite-check") {
+		if !slices.Contains(targets, ciPrerequisites) {
 			continue
 		}
 		count++
 		if condition, ok := stepValue(step, "if"); ok {
-			return fmt.Errorf("suite-check step must not have a condition, got %q", condition)
+			return fmt.Errorf("ci-legacy step must not have a condition, got %q", condition)
 		}
 		if _, ok := stepValue(step, "continue-on-error"); ok {
-			return fmt.Errorf("suite-check step must not mask a failure with continue-on-error")
+			return fmt.Errorf("ci-legacy step must not mask a failure with continue-on-error")
 		}
 		keys, err := stepEnvKeys(step)
 		if err != nil {
-			return fmt.Errorf("suite-check step env: %w", err)
+			return fmt.Errorf("ci-legacy step env: %w", err)
 		}
-		if err := rejectSuiteCheckEnv(keys); err != nil {
-			return fmt.Errorf("suite-check step %w", err)
+		if err := rejectVerifyEnv(keys); err != nil {
+			return fmt.Errorf("ci-legacy step %w", err)
 		}
-		run, ok := stepValue(step, "run")
-		if !ok || strings.TrimSpace(run) != "make suite-check" {
-			return fmt.Errorf("suite-check step must run exactly make suite-check, got %q", strings.TrimSpace(run))
+		const want = `make ci-legacy BASE="$BASE"`
+		if run, _ := stepValue(step, "run"); run != want {
+			return fmt.Errorf("ci-legacy step must run exactly %s, got %q", want, run)
 		}
 	}
 	if count != 1 {
-		return fmt.Errorf("suite job must run make suite-check once, got %d", count)
+		return fmt.Errorf("verify job must run make ci-legacy once, got %d", count)
 	}
 	return nil
 }
 
-func TestHostedSuiteCheck(t *testing.T) {
-	if err := checkHostedSuiteCheck(readRepoFile(t, "Makefile"), readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
+func TestHostedVerify(t *testing.T) {
+	if err := checkHostedVerify(readRepoFile(t, ".github/workflows/ci.yml")); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestHostedSuiteCheckFixtures(t *testing.T) {
-	const makefile = "SUITE_MODULES := suite suite/gallery\n"
-	const valid = "jobs:\n  suite:\n    runs-on: ubuntu-26.04\n    steps:\n" +
-		"      - run: make suite-check\n"
-	if err := checkHostedSuiteCheck(makefile, valid); err != nil {
-		t.Fatal(err)
+func TestHostedVerifyFixtures(t *testing.T) {
+	const run = `run: make ci-legacy BASE="$BASE"`
+	const valid = "jobs:\n  verify:\n    steps:\n      - " + run + "\n        env: { BASE: main }\n"
+	if err := checkHostedVerify("env: { FOO: bar }\n" + valid); err != nil {
+		t.Fatalf("valid workflow rejected: %v", err)
 	}
-	if err := checkHostedSuiteCheck(makefile, "env: { FOO: bar }\n"+valid); err != nil {
-		t.Fatalf("a non-narrowing top-level env was rejected: %v", err)
+	jobField := func(field string) string {
+		return strings.Replace(valid, "    steps:", "    "+field+"\n    steps:", 1)
 	}
-	type fixture struct{ name, makefile, workflow, want string }
+	stepField := func(field string) string {
+		return strings.Replace(valid, "      - "+run, "      - "+field+"\n        "+run, 1)
+	}
+	type fixture struct{ name, workflow, want string }
 	cases := []fixture{
-		{"no-op step", makefile, strings.Replace(valid, "run: make suite-check", "run: echo make suite-check", 1), "once, got 0"},
-		{"workflow env flow narrows modules", makefile, "env: { SUITE_MODULES: suite }\n" + valid, "workflow must not override SUITE_MODULES"},
-		{"step env flow suppresses checks", makefile, strings.Replace(valid, "      - run: make suite-check", "      - env: { MAKEFLAGS: '-n' }\n        run: make suite-check", 1), "suite-check step must not override MAKEFLAGS"},
-		{"missing gallery module", "SUITE_MODULES := suite\n", valid, "SUITE_MODULES must include suite/gallery"},
-		{"missing suite job", makefile, strings.Replace(valid, "  suite:", "  other:", 1), "no suite job"},
-		{"skipped job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    if: false\n", 1), "suite job must not have a condition"},
-		{"masked job", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    continue-on-error: true\n", 1), "suite job must not mask"},
-		{"quoted job condition", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    \"if\" : false\n", 1), "suite job must not have a condition"},
-		{"quoted job masking", makefile, strings.Replace(valid, "    runs-on: ubuntu-26.04\n", "    runs-on: ubuntu-26.04\n    \"continue-on-error\" : true\n", 1), "suite job must not mask"},
-		{"skipped step", makefile, strings.Replace(valid, "      - run: make suite-check", "      - if: false\n        run: make suite-check", 1), "suite-check step must not have a condition"},
-		{"masked step", makefile, strings.Replace(valid, "      - run: make suite-check", "      - continue-on-error: true\n        run: make suite-check", 1), "suite-check step must not mask"},
-		{"quoted step condition", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"if\" : false\n        run: make suite-check", 1), "suite-check step must not have a condition"},
-		{"quoted step masking", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"continue-on-error\" : true\n        run: make suite-check", 1), "suite-check step must not mask"},
-		{"workflow env quoted module", makefile, "env:\n  \"SUITE_MODULES\" : suite\n" + valid, "workflow must not override SUITE_MODULES"},
-		{"job env quoted key narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env:\n      \"SUITE_MODULES\" : suite\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
-		{"job env flow narrows modules", makefile, strings.Replace(valid, "    steps:\n", "    env: { 'SUITE_MODULES': suite }\n    steps:\n", 1), "suite job must not override SUITE_MODULES"},
-		{"job env unsupported shape", makefile, strings.Replace(valid, "    steps:\n", "    env: ${{ matrix.env }}\n    steps:\n", 1), "unsupported env shape"},
-		{"quoted step env block narrows modules", makefile, strings.Replace(valid, "      - run: make suite-check", "      - \"env\" :\n          'SUITE_MODULES': suite\n        run: make suite-check", 1), "suite-check step must not override SUITE_MODULES"},
-		{"argument narrows modules", makefile, strings.Replace(valid, "run: make suite-check", "run: make suite-check SUITE_MODULES=suite", 1), "must run exactly make suite-check"},
-		{"environment prefix narrows modules", makefile, strings.Replace(valid, "run: make suite-check", "run: SUITE_MODULES=suite make suite-check", 1), "unsupported way to run make"},
-		{"extra target", makefile, strings.Replace(valid, "run: make suite-check", "run: make suite-check verify", 1), "must run exactly make suite-check"},
-		{"duplicate step", makefile, valid + "      - run: make suite-check\n", "once, got 2"},
+		{"no-op step", strings.Replace(valid, "run: make", "run: echo make", 1), "once, got 0"},
+		{"skipped job", jobField(`"if" : false`), "verify job must not have a condition"},
+		{"masked job", jobField(`"continue-on-error" : true`), "verify job must not mask"},
+		{"skipped step", stepField(`"if" : false`), "ci-legacy step must not have a condition"},
+		{"masked step", stepField(`"continue-on-error" : true`), "ci-legacy step must not mask"},
+		{"workflow env flow", "env: { 'CROSS_TARGETS': linux/amd64 }\n" + valid, "workflow must not override CROSS_TARGETS"},
+		{"job env flow", jobField("env: { 'GOCMD': true }"), "verify job must not override GOCMD"},
+		{"step env flow", strings.Replace(valid, "{ BASE: main }", "{ BASE: main, MAKEFLAGS: '-n' }", 1), "ci-legacy step must not override MAKEFLAGS"},
+		{"unsupported env", jobField("env: ${{ matrix.env }}"), "unsupported env shape"},
+		{"override modules", strings.Replace(valid, run, run+" MODULES=", 1), "must run exactly"},
+		{"skip corrections", strings.Replace(valid, run, "run: make ci-legacy", 1), "must run exactly"},
 	}
 	for _, env := range []struct{ key, value string }{
 		{"GOCMD", "'true'"},
 		{"MAKEFLAGS", "'-n'"},
-		{"GNUMAKEFLAGS", "'SUITE_MODULES=suite'"},
-		{"MAKEOVERRIDES", "'SUITE_MODULES=suite'"},
+		{"GNUMAKEFLAGS", "'MODULES='"},
+		{"MAKEOVERRIDES", "'MODULES='"},
 	} {
+		keyValue := `"` + env.key + `" : ` + env.value
 		cases = append(cases,
-			fixture{"workflow env " + env.key, makefile, "env:\n  " + env.key + ": " + env.value + "\n" + valid, "workflow must not override " + env.key},
-			fixture{"job env " + env.key, makefile, strings.Replace(valid, "    steps:\n", "    env:\n      "+env.key+": "+env.value+"\n    steps:\n", 1), "suite job must not override " + env.key},
-			fixture{"step env " + env.key, makefile, strings.Replace(valid, "      - run: make suite-check", "      - env:\n          "+env.key+": "+env.value+"\n        run: make suite-check", 1), "suite-check step must not override " + env.key},
+			fixture{"workflow env " + env.key, "env:\n  " + keyValue + "\n" + valid, "workflow must not override " + env.key},
+			fixture{"job env " + env.key, jobField("env:\n      " + keyValue), "verify job must not override " + env.key},
+			fixture{"step env " + env.key, strings.Replace(valid, "env: { BASE: main }", "env:\n          BASE: main\n          "+keyValue, 1), "ci-legacy step must not override " + env.key},
 		)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := checkHostedSuiteCheck(tc.makefile, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("checkHostedSuiteCheck gave %v, want an error containing %q", err, tc.want)
+			if err := checkHostedVerify(tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("checkHostedVerify gave %v, want an error containing %q", err, tc.want)
 			}
 		})
-	}
-}
-
-var suiteJobPermissions = regexp.MustCompile(`(?m)^    (permissions: \{\}|permissions:(?:\n      [^\n]+)+)$`)
-
-// Check the suite gate map and its job-level permission blocks.
-func checkSuiteGatePermissions(design, workflow string) error {
-	_, gateMap, ok := strings.Cut(design, "**The gate map.**")
-	if !ok {
-		return fmt.Errorf("suite design has no gate map")
-	}
-	gateMap, _, _ = strings.Cut(gateMap, "- **Required checks:**")
-	const linux = "The `suite` and `suite-live` jobs grant only `contents: read`."
-	paragraph := strings.Join(strings.Fields(gateMap), " ")
-	if !strings.Contains(paragraph, linux) {
-		return fmt.Errorf("suite gate map must state %q", linux)
-	}
-	jobs := workflowJobs(workflow)
-	for _, tc := range []struct{ job, permissions string }{
-		{"suite", "permissions:\n      contents: read"},
-		{"suite-live", "permissions:\n      contents: read"},
-	} {
-		match := suiteJobPermissions.FindStringSubmatch(jobs[tc.job])
-		if len(match) != 2 || match[1] != tc.permissions {
-			return fmt.Errorf("%s job permissions = %q, want %q", tc.job, match, tc.permissions)
-		}
-	}
-	return nil
-}
-
-func TestSuiteGatePermissions(t *testing.T) {
-	design := readRepoFile(t, "docs/design/suite.md")
-	workflow := readRepoFile(t, ".github/workflows/ci.yml")
-	if err := checkSuiteGatePermissions(design, workflow); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct{ design, workflow, want string }{
-		{strings.Replace(design, "jobs grant only `contents: read`", "jobs use `permissions: {}`", 1), workflow, "suite gate map must state"},
-		{design, strings.Replace(workflow, "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: read", "  suite-live:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 20\n    permissions:\n      contents: write", 1), "suite-live job permissions"},
-	} {
-		if err := checkSuiteGatePermissions(tc.design, tc.workflow); err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("checkSuiteGatePermissions gave %v, want %q", err, tc.want)
-		}
 	}
 }

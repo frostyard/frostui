@@ -39,6 +39,7 @@ Docs are split by the question they answer:
 - [0024 — Keep native tools on MyGo and Frostmail on Wails](adr/0024-keep-native-tools-on-mygo-and-frostmail-on-wails.md)
 - [0025 — Target Linux desktops and browsers](adr/0025-target-linux-desktops-and-browsers.md)
 - [0026 — Remove WorkspaceUI and the unused MyGo parts](adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)
+- [0027 — Remove the retired suite kit](adr/0027-remove-the-retired-suite-kit.md)
 
 ### Org-wide decisions
 
@@ -52,7 +53,6 @@ Docs are split by the question they answer:
 
 - [frostui: frostyard's desktop UI kit](design/frostui.md): start here
 - [workspaceui: the kit for NSGo apps (removed)](design/workspaceui.md)
-- [suite: the kit for apps on Wails](design/suite.md): the second module and the web package
 - [Agent-ready repository](design/agent-ready-repository.md)
 
 ### Specs
@@ -60,16 +60,12 @@ Docs are split by the question they answer:
 - [API stability and versions](specs/api-stability.md)
 - [The Frostyard themes](specs/frostyard-theme.md)
 - [The workspaceui module (removed)](specs/workspaceui.md)
-- [The suite module](specs/suite.md)
-- [The suite web package](specs/suite-web.md)
 
 ### Plans
 
 - [Roadmap](plans/roadmap.md)
 - [The Frostyard look](plans/frostyard-look.md)
 - [The NSGo kit and its look (closed)](plans/workspaceui.md)
-- [The suite kit for apps on Wails](plans/suite.md)
-- [Verify local gallery captures](plans/local-gallery-verifier.md)
 
 ## Conventions
 

@@ -89,8 +89,8 @@ Wails' own options first and began with finding out.
 - [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   decision 6
 - [ADR-0018](0018-give-every-web-view-a-proxy-that-sends-nothing-on.md)
-- [Design: desktop integration](../design/suite.md#desktop-integration)
-- [Plan: the suite kit](../plans/suite.md), Phases 6 and 7
+- [Design: desktop integration](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration)
+- [Plan: the suite kit](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md), Phases 6 and 7
 - [frostmail plan 0022](https://github.com/frostyard/frostmail/blob/main/docs/plans/0022-the-wails-client-on-windows.md),
   [frostmail ADR-0070](https://github.com/frostyard/frostmail/blob/main/docs/adr/0070-read-the-web-view-out-of-wails-window-on-windows.md),
   [frostmail#533](https://github.com/frostyard/frostmail/issues/533)

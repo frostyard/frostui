@@ -2,16 +2,14 @@
 
 ## Supported versions
 
-Only the latest release tag of each series and the `main` branch get fixes.
-The series are:
+Only the latest release tag of the root MyGo kit (`vX.Y.Z`) and the `main`
+branch get fixes.
 
-- `vX.Y.Z` for the MyGo kit at the repository root;
-- `suite/vX.Y.Z` for the suite kit, the Go module in `suite/` and the web
-  package in `suite/web` together.
-
-The NSGo kit, `workspaceui`, is removed from `main` and gets no more fixes.
-Its `workspaceui/vX.Y.Z` tags stay
-([ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md)).
+The NSGo kit (`workspaceui/`) and Wails kit (`suite/`, including `suite/web`)
+have been removed from `main` and get no more fixes. Their existing tags
+and published versions stay
+([ADR-0026](docs/adr/0026-remove-workspaceui-and-the-unused-mygo-parts.md),
+[ADR-0027](docs/adr/0027-remove-the-retired-suite-kit.md)).
 
 While a module is v0, a fix ships in a new patch or minor release, never as a
 change to an old tag.

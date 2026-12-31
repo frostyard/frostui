@@ -13,6 +13,9 @@ Frostmail stays on Wails and owns its web UI ([ADR-0024](../adr/0024-keep-native
 came out of ChairLift's `internal/frostui`
 ([ADR-0004](../adr/0004-extract-the-ui-kit-into-its-own-module.md)). It builds without CGO
 for Linux on amd64 and arm64 and for js/wasm ([ADR-0025](../adr/0025-target-linux-desktops-and-browsers.md)).
+The root is the only module on `main`. [ADR-0027](../adr/0027-remove-the-retired-suite-kit.md)
+removed the suite kit without changing the root API. Its `suite/v*` tags
+and published versions stay.
 
 ```
 app state ──► Shell.View(Frame{…}) ───► top bar · rail · page · console · status bar
@@ -31,14 +34,6 @@ The picture is `examples/commandcenter` drawn by its snapshot test
 ## Design
 
 ### The command-center shell
-
-For existing Wails consumers, the [suite web package](suite.md) provides
-[`CommandCenter`](suite.md#shells) with the same frame and a filtered
-console over app-supplied lines. Apps can use the suite's
-[Go queue and page stream](suite.md#jobs) to supply those lines and show job progress.
-The suite’s [Go desktop core](suite.md#desktop-integration) owns role
-windows, single-instance launch forwarding and kept window size. On GTK 4
-Linux it also supports a hosted tray and notifications.
 
 `Shell` (`shell.go`) is the window: a top bar (brand, a field that opens the
 command palette, the app's buttons, a main menu), a left rail of pages with
@@ -802,11 +797,6 @@ rows; primary buttons and cards take MyGo's accent face and the flat panel
 color instead of the brand gradient; every pane divider reads "Divider",
 with no orientation, and steps 10 DIPs.
 
-2026-12-07: the [suite desktop service](suite.md#desktop-integration) adds
-`Role.FileDrop`, `Options.LaunchIDs`, `Options.Scheme` and `Desktop.SetScheme`
-on the Go side. The [web desktop adapter](../specs/suite-web.md#desktop)
-adds a typed file-drop subscription, launch and scheme methods.
-
 2026-11-24: the embedded icon set supports `cpu` and its `cpu-symbolic`
 form, with no Go signature or lookup order change. See
 [The kit's icon set](#the-kits-icon-set) and
@@ -925,6 +915,4 @@ nothing; an app that filtered mailto links itself can drop its copy.
 - Contracts: [spec: API stability](../specs/api-stability.md)
 - Removed: [workspaceui](workspaceui.md), the kit for NSGo apps
   ([ADR-0014](../adr/0014-hold-the-nsgo-kit-as-a-second-module.md))
-- Beside it: [suite](suite.md), the kit for apps on Wails, a module and a web
-  package of its own ([ADR-0015](../adr/0015-one-suite-kit-for-wails-apps-with-the-web-look.md))
 - Built in: [roadmap — Phase 1](../plans/roadmap.md#phase-1--extract-the-kit-done), [Phase 5](../plans/roadmap.md#phase-5--the-frame-and-the-layout-done), [Phase 6](../plans/roadmap.md#phase-6--commands-navigation-and-settings-for-v020-medium-done), [Phase 7](../plans/roadmap.md#phase-7--native-diff-viewer), [Phase 8](../plans/roadmap.md#phase-8--tray-icon-small)

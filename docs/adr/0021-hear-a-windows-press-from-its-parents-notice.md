@@ -16,7 +16,7 @@
   press only on a new-window request (`IsUserInitiated`), not on a Wails
   runtime call. In windowed hosting, the web view's input window belongs
   to WebView2's browser process, so the app's thread gets none of its mouse
-  messages ([plan P6-S3a](../plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
+  messages ([plan P6-S3a](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md#phase-6--windows-from-frostmails-client-medium)).
 - **The plan probed one candidate** (Brian, 2026-12-08): the notice
   Windows sends a parent window when a mouse button goes down over a child
   window (`WM_PARENTNOTIFY`), which Wails' `WndProcInterceptor` can read.
@@ -147,9 +147,9 @@ when the page asks.
 
 ## References
 
-- Shapes: [design/suite.md](../design/suite.md#desktop-integration),
-  [specs/suite.md](../specs/suite.md#desktop) (in step P6-S3c's PR),
-  [plans/suite.md](../plans/suite.md#phase-6--windows-from-frostmails-client-medium) (P6-S3a, P6-S3c)
+- Shapes: [design/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#desktop-integration),
+  [specs/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/specs/suite.md#desktop) (in step P6-S3c's PR),
+  [plans/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/plans/suite.md#phase-6--windows-from-frostmails-client-medium) (P6-S3a, P6-S3c)
 - Builds on: [ADR-0008](0008-open-behind-allow-lists-and-let-editors-keep-their-keys.md),
   [ADR-0018](0018-give-every-web-view-a-proxy-that-sends-nothing-on.md),
   [ADR-0019](0019-take-windows-from-frostmails-wails-client.md)

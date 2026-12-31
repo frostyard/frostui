@@ -1,6 +1,6 @@
 # 0017 — Build the suite's controls on shadcn/ui and Base UI
 
-- **Status:** Accepted
+- **Status:** Superseded by [0027](0027-remove-the-retired-suite-kit.md)
 - **Date:** 2026-12-03
 
 ## Context
@@ -133,7 +133,7 @@
 
 ## References
 
-- Shapes: [design/suite.md](../design/suite.md#controls)
+- Shapes: [design/suite.md](https://github.com/frostyard/frostui/blob/3c30379795970083c961e773e088604c48fff877/docs/design/suite.md#controls)
 - Builds on: [ADR-0015](0015-one-suite-kit-for-wails-apps-with-the-web-look.md),
   [ADR-0016](0016-the-suite-draws-the-web-looks-palette.md)
 - The survey of the apps' controls: the docs pull request that adds this

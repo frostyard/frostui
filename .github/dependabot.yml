@@ -6,10 +6,7 @@
 version: 2
 updates:
   - package-ecosystem: "gomod"
-    directories:
-      - "/"
-      - "/suite"
-      - "/suite/gallery"
+    directory: "/"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
@@ -18,24 +15,6 @@ updates:
       include: "scope"
     groups:
       gomod:
-        patterns: ["*"]
-
-  - package-ecosystem: "npm"
-    directories:
-      - "/suite/web"
-      - "/suite/gallery/web"
-    schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "build"
-      include: "scope"
-    ignore:
-      # Keep Node types on the pinned Node.js major.
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-    groups:
-      npm:
         patterns: ["*"]
 
   - package-ecosystem: "github-actions"

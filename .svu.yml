@@ -2,8 +2,8 @@
 #
 # https://github.com/caarlos0/svu
 verbose: false
-# The MyGo kit's series only: the suite has its own tags (suite/vX.Y.Z), and
-# the tags of the removed NSGo kit (workspaceui/vX.Y.Z, ADR-0026) stay.
+# The MyGo kit's series only: the retained workspaceui/v* and suite/v*
+# tags belong to the retired kits (ADR-0026 and ADR-0027).
 tag.pattern: "v*"
 tag.prefix: "v"
 tag.mode: all
