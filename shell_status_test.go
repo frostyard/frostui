@@ -79,6 +79,7 @@ func TestShellStatusButtonsExposeChangingTextAndProgress(t *testing.T) {
 				return []StatusItem{
 					{Text: job.Get(), Tooltip: "Open job details", Progress: progress.Get(), OnClick: func() {}},
 					{Text: updates.Get(), Tooltip: "Available updates", Progress: -1, Menu: func(m *ui.Menu) { m.Item("Show updates") }},
+					{Tooltip: "Sync details", Progress: 0.75, OnClick: func() {}},
 				}
 			},
 		})
@@ -94,6 +95,7 @@ func TestShellStatusButtonsExposeChangingTextAndProgress(t *testing.T) {
 	tt.Frame()
 	read(ui.RoleButton, "Downloading", "Open job details\n25% complete")
 	read(ui.RoleMenuButton, "2 updates", "Available updates")
+	read(ui.RoleButton, "Sync details", "75% complete")
 
 	job.Set("Installing")
 	progress.Set(0.5)
