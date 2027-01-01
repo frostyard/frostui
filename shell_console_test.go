@@ -54,7 +54,7 @@ func shellConsoleTester(s *Shell, menu bool) *ui.Tester {
 // the console of the command center.
 func TestShellConsoleControlsFlipTheConsole(t *testing.T) {
 	for _, button := range []struct{ name, description string }{
-		{"Console (Ctrl J)", "Console (Ctrl J)"},
+		{"Console (Ctrl J)", ""},
 		{"Console", "Show or hide the console (Ctrl J)"},
 	} {
 		name := button.name
@@ -82,22 +82,27 @@ func TestShellConsoleControlsFlipTheConsole(t *testing.T) {
 	}
 }
 
-// TestShellMainMenuShowsOnlyWithAMenu pins the command center's main
-// menu button: it shows, named and described "Main menu", only with
-// Frame.Menu, and opens the menu.
+// TestShellMainMenuShowsOnlyWithAMenu checks that Frame.Menu supplies a
+// working button named "Main menu" without a description repeating its name.
 func TestShellMainMenuShowsOnlyWithAMenu(t *testing.T) {
 	var s Shell
+	const name = "Main menu"
 	tt := shellConsoleTester(&s, false)
-	if _, ok := tt.Find("Main menu"); ok {
+	t.Cleanup(tt.Close)
+	if _, ok := tt.Find(name); ok {
 		t.Error("a main menu shows with no Frame.Menu")
+	}
+	if _, ok := tt.AccessNamed(name); ok {
+		t.Error("a main menu is exposed with no Frame.Menu")
 	}
 	var m Shell
 	tt = shellConsoleTester(&m, true)
-	a, ok := tt.AccessNamed("Main menu")
-	if !ok || a.Description != "Main menu" {
-		t.Fatalf("main menu: %v, %+v", ok, a)
+	t.Cleanup(tt.Close)
+	a, ok := tt.AccessByRole(ui.RoleMenuButton, name)
+	if !ok || a.Description != "" {
+		t.Fatalf("want menu button %q with no description; found %v, description %q", name, ok, a.Description)
 	}
-	if err := tt.Click("Main menu"); err != nil {
+	if err := tt.Click(name); err != nil {
 		t.Fatal(err)
 	}
 	if got := tt.Menu(); len(got) != 1 || got[0] != "About" {
